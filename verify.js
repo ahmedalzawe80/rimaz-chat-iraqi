@@ -935,10 +935,10 @@ try {
   const notifyContext={db:{notifications},accountKey:x=>x,crypto:{randomUUID:()=> 'new'},Date,save:()=>{throw new Error('disk failure');},console:{error:()=>{},warn:()=>{}}};
   vm.createContext(notifyContext);vm.runInContext(notifyFn+';globalThis.run=notify;',notifyContext);
   const notifyRollback=notifyContext.run('member',{text:'new'})===false&&notifyContext.db.notifications.member===previousNotifications;
-  const roomList=[{name:'member',until:1}],roomContext={db:{roomBans:{public:roomList}},Date:{now:()=>100},keyName:x=>x,save:()=>{throw new Error('disk failure');},console:{error:()=>{}}};
+  const roomList=[{name:'member',until:1}],roomContext={db:{roomBans:{public:roomList}},Date:{now:()=>100},keyName:x=>x,save:()=>{throw new Error('disk failure');},console:{error:()=>{},warn:()=>{}}};
   vm.createContext(roomContext);vm.runInContext(roomFn+';globalThis.run=roomBanned;',roomContext);
   const roomRollback=roomContext.run('member','public')===false&&roomContext.db.roomBans.public===roomList;
-  const nameBan={until:1},ipBan={until:1},globalContext={db:{globalBans:{member:nameBan},globalIpBans:{'1.2.3.4':ipBan}},keyName:x=>x,normalizeIp:x=>x,save:()=>{throw new Error('disk failure');},console:{error:()=>{}}};
+  const nameBan={until:1},ipBan={until:1},globalContext={db:{globalBans:{member:nameBan},globalIpBans:{'1.2.3.4':ipBan}},keyName:x=>x,normalizeIp:x=>x,save:()=>{throw new Error('disk failure');},console:{error:()=>{},warn:()=>{}}};
   vm.createContext(globalContext);vm.runInContext(globalFn+';globalThis.run=globalBanStatus;',globalContext);
   const globalRollback=globalContext.run('member','1.2.3.4',100)===null&&globalContext.db.globalBans.member===nameBan&&globalContext.db.globalIpBans['1.2.3.4']===ipBan;
   if(sessionRollback&&notifyRollback&&roomRollback&&globalRollback)pass('session creation, notification writes, and expired room/global ban cleanup restore prior state on save failure');
@@ -1252,7 +1252,7 @@ try {
   const context={db,Date,Set,Map,Object,Number,String,Math,ANNOUNCEMENT_INTERVAL_MS:900000,
     announcementMessage:(x,at,id)=>({id,announcementId:x.id,type:'announcement',at}),
     io:{emit:()=>{}},save:()=>{saveAttempts++;if(saveAttempts===1)throw new Error('disk failure');},
-    scheduleAllPermanentAnnouncements:()=>{},console:{error:()=>{}},
+    scheduleAllPermanentAnnouncements:()=>{},console:{error:()=>{},warn:()=>{}},
     setTimeout:(fn,ms)=>{const timer={fn,ms,unref(){}};timers.push(timer);return timer;},clearTimeout:()=>{},
   };
   vm.createContext(context);
@@ -1601,7 +1601,7 @@ try {
     const context={
       setTimeout:(fn,delay)=>{delays.push(delay);return {fn,unref(){}};},
       clearTimeout:()=>{},
-      console:{error:()=>{}},
+      console:{error:()=>{},warn:()=>{}},
       db:{messages:[{id:'existing'}]},
       save(){if(failures-->0)throw new Error('simulated disk failure');saved=context.db.messages.map(item=>item.id);}
     };
@@ -3250,7 +3250,7 @@ try {
         save(){if(failSave)throw new Error('simulated final save failure');},
         io:{close:callback=>{events.push('transport-closed');callback();}},
         process:{exit:code=>events.push(['exit',code])},
-        console:{error:()=>{}}
+        console:{error:()=>{},warn:()=>{}}
       };
       vm.createContext(context);
       vm.runInContext(helper+'\n'+shutdown+'\ngracefulShutdown("SIGTERM");',context);
@@ -3277,7 +3277,7 @@ try {
         save(){events.push('save-attempt');if(failSave)throw new Error('simulated persistent disk failure');},
         io:{close:callback=>{events.push('transport-close-started');closeCallback=()=>{events.push('transport-closed');callback();};if(!context.pendingMessageWrites.length)closeCallback();}},
         process:{exit:code=>events.push(['exit',code])},
-        console:{error:()=>{}}
+        console:{error:()=>{},warn:()=>{}}
       };
       vm.createContext(context);
       vm.runInContext(helper+'\n'+shutdown+'\ngracefulShutdown("SIGTERM");',context);
@@ -4027,7 +4027,7 @@ try {
   publishAnnouncement:()=>[],
   setTimeout:(fn,ms)=>{const timer={fn,ms,unref(){}};timers.push(timer);return timer;},
   clearTimeout:timer=>{if(timer){timer.cleared=true;cleared.push(timer);}},
-  console:{error:()=>{}}
+  console:{error:()=>{},warn:()=>{}}
  };
  vm.createContext(context);
  vm.runInContext(block+';globalThis.rebuild=scheduleAllAnnouncements;',context);
