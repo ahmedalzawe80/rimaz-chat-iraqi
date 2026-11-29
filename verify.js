@@ -2842,6 +2842,39 @@ try {
   else fail('startup orphaned-session cleanup',JSON.stringify({grace,sessionKeys:[...sessions.keys()],dbSessionKeys:Object.keys(db.sessions),guest:!!db.guests['stale-guest'],wallReadAt:db.wallReadAt,saves,emits,cleared}));
 } catch(error) { fail('startup orphaned-session cleanup',error.message); }
 
+// Startup snapshot references are released even when every session reconnects or restore replaces the database.
+try {
+  const source=fs.readFileSync(server,'utf8');
+  const start=source.indexOf('const startupSessionDatabase=db;');
+  const end=source.indexOf('function clearPrivateConversationForUser(name){',start);
+  const block=source.slice(start,end);
+  const user={name:'reconnected',type:'member'};
+  const sessions=new Map([['reconnected-sid',user]]);
+  const db={sessions:{'reconnected-sid':user}};
+  const callbacks=[];
+  const context={db,sessions,socketUsers:new Map([['reconnected-sid',{name:'reconnected'}]]),sessionDisconnectTimers:new Map(),SESSION_DISCONNECT_GRACE_MS:60000,
+    hasConnectedSessionForUser:()=>true,save:()=>{},clearSessionTransientState:()=>{},emitState:()=>{},keyName:x=>String(x||'').toLowerCase(),
+    console:{log(){},error(){}},setTimeout:(fn,ms)=>{callbacks.push({fn,ms});return {unref(){}};}
+  };
+  vm.createContext(context);
+  vm.runInContext(block+';globalThis.runStartupCleanup=cleanupOrphanedStartupSessions;',context);
+  callbacks[0]?.fn();
+  const reconnectedReleased=vm.runInContext('startupSessionEntries.length',context)===0&&sessions.has('reconnected-sid');
+
+  const replacedUser={name:'replaced-db-session',type:'member'};
+  const replacedSessions=new Map([['old-sid',replacedUser]]);
+  const replacedContext={db:{sessions:{'old-sid':replacedUser}},sessions:replacedSessions,socketUsers:new Map(),sessionDisconnectTimers:new Map(),SESSION_DISCONNECT_GRACE_MS:60000,
+    hasConnectedSessionForUser:()=>false,save:()=>{},clearSessionTransientState:()=>{},emitState:()=>{},keyName:x=>String(x||'').toLowerCase(),
+    console:{log(){},error(){}},setTimeout:(fn,ms)=>({unref(){}})};
+  vm.createContext(replacedContext);
+  vm.runInContext(block+';globalThis.runStartupCleanup=cleanupOrphanedStartupSessions;',replacedContext);
+  replacedContext.db={sessions:{}};
+  replacedContext.runStartupCleanup();
+  const replacedDbReleased=vm.runInContext('startupSessionEntries.length',replacedContext)===0;
+  if(reconnectedReleased&&replacedDbReleased)pass('startup session snapshot releases references after reconnect-only cleanup and database replacement');
+  else fail('startup session snapshot release on no-op paths',JSON.stringify({reconnectedReleased,replacedDbReleased}));
+} catch(error) { fail('startup session snapshot release on no-op paths',error.message); }
+
 // A failed batch save must restore session and guest state and schedule a bounded retry.
 try {
   const source=fs.readFileSync(server,'utf8');
