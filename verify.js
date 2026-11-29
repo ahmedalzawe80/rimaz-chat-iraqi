@@ -3013,7 +3013,7 @@ try {
 try {
   const source=fs.readFileSync(server,'utf8');
   const route=source.split('\n').find(line=>line.startsWith("app.delete('/api/admin/room/:id'"));
-  const ok=!!route&&route.includes('clearDeletedRoomRuntime(req.params.id)')&&route.indexOf('clearDeletedRoomRuntime(req.params.id)')>route.indexOf('try{save()}catch');
+  const ok=!!route&&route.includes('clearDeletedRoomRuntime(req.params.id)')&&route.indexOf('clearDeletedRoomRuntime(req.params.id)')>route.indexOf('try{save()}catch')&&route.includes("if(removed.image&&String(removed.image).startsWith('/uploads/'))removePublicUploadIfUnreferenced(removed.image)")&&route.indexOf('removePublicUploadIfUnreferenced(removed.image)')>route.indexOf('try{save()}catch');
   if(ok)pass('room deletion invokes runtime cleanup only after the database save succeeds');
   else fail('room deletion cleanup ordering');
 } catch(error) { fail('room deletion cleanup ordering',error.message); }
