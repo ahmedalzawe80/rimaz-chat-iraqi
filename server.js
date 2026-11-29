@@ -2674,6 +2674,10 @@ app.post('/api/media',requireAuth,upload.single('file'),validateUploadedContent(
       syncDirectory(UP_DIR);
       media.url='/api/private/media/'+privateFilename;
     }catch(error){
+      // A failed cross-directory move must not strand the upload in either
+      // storage area. Each cleanup helper enforces its own path/reference guard.
+      removeUploadedFile(req.file);
+      removePrivateMediaIfUnreferenced('/api/private/media/'+privateFilename);
       console.error('Private media durable move failed:',error.message);
       return res.status(500).json({error:'تعذر تأمين تخزين الوسائط الخاصة'});
     }
