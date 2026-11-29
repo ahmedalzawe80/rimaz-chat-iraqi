@@ -583,9 +583,10 @@ function removePrivateMediaIfUnreferenced(url){
   if(!value.startsWith(prefix))return;
   const filename=value.slice(prefix.length);
   if(!filename||path.basename(filename)!==filename||!/^[a-zA-Z0-9._-]{1,180}$/.test(filename))return;
-  // Search the complete in-memory database, not only the retained message list:
-  // a shared reference must keep the protected file alive.
-  if(containsStoredUrl(db,value))return;
+  // Check retained messages and every other database branch. Avoid rescanning
+  // the entire 5,000-message history for each item evicted at the retention edge.
+  if((db.privateMessages||[]).some(message=>message?.media?.url===value))return;
+  for(const [key,branch] of Object.entries(db))if(key!=='privateMessages'&&containsStoredUrl(branch,value))return;
   const file=path.resolve(PRIVATE_MEDIA_DIR,filename);
   if(path.dirname(file)!==path.resolve(PRIVATE_MEDIA_DIR))return;
   try{fs.unlinkSync(file);}
