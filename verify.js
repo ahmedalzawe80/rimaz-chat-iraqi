@@ -3984,3 +3984,51 @@ try {
  pass('idempotency request cache binds each request ID to its payload fingerprint');
  pass('idempotency request cache enforces its hard cap under fully concurrent pending load');
 })().catch(error=>{fail('idempotency request cache hard-cap runtime test',error.message);process.exitCode=1;});
+
+
+// Database restore must discard timers from the previous announcement set and rebuild from committed data.
+try {
+ const source=fs.readFileSync(server,'utf8');
+ const start=source.indexOf('function scheduleAnnouncementExpiry(item,retryDelay=null){');
+ const end=source.indexOf('\nconst PUBLIC_RETENTION_MS',start);
+ if(start<0||end<0)throw new Error('announcement scheduler block not found');
+ const block=source.slice(start,end);
+ const timers=[];
+ const cleared=[];
+ const db={announcements:[
+  {id:'old-temporary',duration:'15m',at:Date.now()},
+  {id:'old-permanent',duration:'permanent',at:Date.now()}
+ ]};
+ const context={
+  db,Date,Map,Math,Number,String,ANNOUNCEMENT_INTERVAL_MS:900000,
+  announcementExpiryTimers:new Map(),permanentAnnouncementTimers:new Map(),
+  publishAnnouncement:()=>[],
+  setTimeout:(fn,ms)=>{const timer={fn,ms,unref(){}};timers.push(timer);return timer;},
+  clearTimeout:timer=>{if(timer){timer.cleared=true;cleared.push(timer);}},
+  console:{error:()=>{}}
+ };
+ vm.createContext(context);
+ vm.runInContext(block+';globalThis.rebuild=scheduleAllAnnouncements;',context);
+ const oldTimers=[...timers];
+ db.announcements=[
+  {id:'restored-temporary',duration:'5m',at:Date.now()},
+  {id:'restored-permanent',duration:'permanent',at:Date.now()}
+ ];
+ context.rebuild();
+ const oldReleased=oldTimers.length===2&&oldTimers.every(timer=>timer.cleared);
+ const expiryKeys=[...context.announcementExpiryTimers.keys()];
+ const permanentKeys=[...context.permanentAnnouncementTimers.keys()];
+ const rebuilt=expiryKeys.length===1&&expiryKeys[0]==='restored-temporary'&&permanentKeys.length===1&&permanentKeys[0]==='restored-permanent';
+ const restoreRouteStart=source.indexOf("app.post('/api/admin/restore/database/confirm'");
+ const restoreRouteEnd=source.indexOf("app.get('/api/admin/data'",restoreRouteStart);
+ const restoreRoute=source.slice(restoreRouteStart,restoreRouteEnd);
+ const durableCommit=restoreRoute.indexOf('databasePersisted=true;');
+ const rebuildAfterCommit=restoreRoute.indexOf('scheduleAllAnnouncements();');
+ const rebuildBeforeRollback=restoreRoute.indexOf('}catch(e){');
+ if(!oldReleased||!rebuilt||durableCommit<0||rebuildAfterCommit<durableCommit||rebuildBeforeRollback<rebuildAfterCommit) {
+  throw new Error(JSON.stringify({oldReleased,rebuilt,expiryKeys,permanentKeys,durableCommit,rebuildAfterCommit,rebuildBeforeRollback}));
+ }
+ pass('database restore clears previous announcement timers and rebuilds schedules only after durable commit');
+} catch(error) {
+ fail('database restore announcement timer lifecycle',error.message);
+}
