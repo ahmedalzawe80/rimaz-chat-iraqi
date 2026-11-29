@@ -1509,6 +1509,17 @@ try {
 
 
 
+// Private conversation hiding must use the shared all-database reference guard before deleting media.
+try {
+  const source = fs.readFileSync(server, 'utf8');
+  const start = source.indexOf("app.post('/api/private/hide'");
+  const end = source.indexOf("\n});", start);
+  const route = start >= 0 && end > start ? source.slice(start, end) : '';
+  if (route.includes('for(const message of removed)removePrivateMediaIfUnreferenced(message?.media?.url)') &&
+      !route.includes('fs.unlinkSync(path.join(PRIVATE_MEDIA_DIR')) pass('hiding a private conversation preserves media referenced outside retained private messages');
+  else fail('hiding a private conversation preserves media referenced outside retained private messages');
+} catch (error) { fail('private conversation media reference guard', error.message); }
+
 // Gift, VIP, and visual rank are mutually exclusive member distinctions.
 try {
   const source = fs.readFileSync(server, 'utf8');
