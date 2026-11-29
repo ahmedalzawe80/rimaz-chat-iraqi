@@ -1354,7 +1354,10 @@ function getOnlineUsers(viewer=null,context=null){
   for(const [sid,u] of context.activeEntries){
     if(!canSeePresence(viewer,u,context))continue;
     const role=roleOf(u),so=context.socketsBySid.get(sid),active=socketUsers.get(sid);
-    arr.push({...u,memberNumber:Number(u.memberNumber||db.memberNumbers?.[memberNumberIdentity(u.name,u.type)]||0),role,owner:role==='owner',admin:['owner','admin'].includes(role),staff:['owner','admin','banner','super'].includes(role),panelAccess:role==='owner'||hasPermission(u,'panel_access'),room:active?.room||u.room||'',countryCode:countryCodeFromSocket(so),displayName:displayName(u.name),likes:userLikes(u),level:level(userLikes(u)),profile:profile(u.name)});
+    // Resolve profile and likes once per visible session; these helpers may scan or mutate
+    // account data, so repeating them for the same presence projection wastes work.
+    const userProfile=profile(u.name),likes=userLikes(u);
+    arr.push({...u,memberNumber:Number(u.memberNumber||db.memberNumbers?.[memberNumberIdentity(u.name,u.type)]||0),role,owner:role==='owner',admin:['owner','admin'].includes(role),staff:['owner','admin','banner','super'].includes(role),panelAccess:role==='owner'||hasPermission(u,'panel_access'),room:active?.room||u.room||'',countryCode:countryCodeFromSocket(so),displayName:userProfile.displayName||cleanName(u.name),likes,level:level(likes),profile:userProfile});
   }
   const seen=new Set();return arr.filter(x=>{const k=keyName(x.name);if(seen.has(k))return false;seen.add(k);return true;});
 }
