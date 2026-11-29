@@ -2711,6 +2711,7 @@ function allowPrivateMessage(sid,text,now=Date.now()){
 }
 function clearSessionTransientState(sid){
   if(!sid)return;
+  clearCompletedSocketMessageRequests(sid);
   botMessageWindows.delete(sid);
   privateMessageWindows.delete(sid);
   callSignalWindows.delete(sid);
@@ -2755,6 +2756,11 @@ async function processBuiltInBotCommand(socket,user,room,text,onError=null){
 const SOCKET_MESSAGE_REQUEST_LIMIT=2048;
 const SOCKET_MESSAGE_REQUEST_TTL_MS=5*60*1000;
 const socketMessageRequestCache=new Map();
+function clearCompletedSocketMessageRequests(sid){
+  if(!sid)return;
+  const prefix=String(sid)+':';
+  for(const [key,entry] of socketMessageRequestCache)if(key.startsWith(prefix)&&!entry.pending)socketMessageRequestCache.delete(key);
+}
 function sendSocketMessageResponse(socket,acknowledge,result){
   if(typeof acknowledge==='function'){acknowledge(result);return;}
   if(!result?.ok)socket.emit('error-msg',{error:result?.error||'تعذر إرسال الرسالة، حاول مرة أخرى'});
@@ -2782,7 +2788,7 @@ async function executeSocketMessageRequest(sid,requestId,scope,task,payloadFinge
     socketMessageRequestCache.delete(evictableKey);
   }
   const entry={expiresAt:now+SOCKET_MESSAGE_REQUEST_TTL_MS,pending:true,fingerprint,promise:null};
-  entry.promise=run().then(result=>{entry.pending=false;entry.expiresAt=Date.now()+SOCKET_MESSAGE_REQUEST_TTL_MS;return result;});
+  entry.promise=run().then(result=>{entry.pending=false;entry.expiresAt=Date.now()+SOCKET_MESSAGE_REQUEST_TTL_MS;if(!sessions.has(sid)&&socketMessageRequestCache.get(cacheKey)===entry)socketMessageRequestCache.delete(cacheKey);return result;});
   socketMessageRequestCache.set(cacheKey,entry);
   return entry.promise;
 }
