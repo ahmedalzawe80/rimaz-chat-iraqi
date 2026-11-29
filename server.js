@@ -3022,7 +3022,7 @@ app.get(/.*/,(req,res)=>sendSeoIndex(req,res));
 const processBootId=crypto.randomUUID();
 function processLifecycleMemorySummary(){
   const memory=process.memoryUsage();
-  return `boot=${processBootId} uptime=${Math.floor(process.uptime())}s rss=${memory.rss} heapUsed=${memory.heapUsed} external=${memory.external} arrayBuffers=${memory.arrayBuffers||0}`;
+  return `boot=${processBootId} pid=${process.pid} uptime=${Math.floor(process.uptime())}s rss=${memory.rss} heapUsed=${memory.heapUsed} external=${memory.external} arrayBuffers=${memory.arrayBuffers||0}`;
 }
 // Observe fatal exceptions without changing Node's default termination behavior.
 process.on('uncaughtExceptionMonitor',(error,origin)=>{
