@@ -1583,6 +1583,9 @@ try {
     &&source.includes('function gracefulShutdown(signal)'))
     pass('chat message writes retain the pending queue across repeated save failures, use capped backoff and a bounded admission limit, and flush during graceful shutdown');
   else fail('chat message write batching, durable retry queue, and shutdown flush');
+  if(source.includes("process.on('uncaughtExceptionMonitor'")&&source.includes("process.once('exit'")&&source.includes('Rimaz graceful shutdown requested')&&source.includes('Rimaz fatal-process diagnostics'))
+    pass('process lifecycle diagnostics record fatal exceptions, exit status, uptime, and memory without intercepting Node termination');
+  else fail('process lifecycle diagnostics preserve default fatal-exception behavior');
 } catch(error){fail('chat write batching checks',error.message);}
 
 // Exercise the real queue functions with transient and persistent storage failures.
