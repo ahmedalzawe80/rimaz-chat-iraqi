@@ -1503,7 +1503,7 @@ try {
   const messageRoute = source.match(/app\.post\('\/api\/message',[\s\S]*?\n\}\);/);
   if (messageRoute && messageRoute[0].includes('so.data?.sid===sessionId') && messageRoute[0].includes('so.rooms.has(room)')) pass('HTTP messages require active membership in the requested room');
   else fail('HTTP messages require active membership in the requested room');
-  if (source.includes('db.privateMessages=[...(db.privateMessages||[]),m].slice(-5000)') && source.includes('privateMessages: []') && source.includes('db.wall=previousWall')) pass('private media stays in memory while wall posts retain rollback protection');
+  if (source.includes('db.privateMessages=[...previousPrivateMessages,m].slice(-5000)') && source.includes('removePrivateMediaIfUnreferenced(oldMessage.media.url)') && source.includes('privateMessages: []') && source.includes('db.wall=previousWall')) pass('private media stays in memory, evicted media is removed only when unreferenced, and wall posts retain rollback protection');
   else fail('private media stays in memory while wall posts retain rollback protection');
 } catch (error) { fail('upload/message authorization checks', error.message); }
 
