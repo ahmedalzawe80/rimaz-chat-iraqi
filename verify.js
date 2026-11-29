@@ -2755,12 +2755,13 @@ try {
   const sockets=new Map([[socketOld.id,socketOld],[socketA.id,socketA],[socketB.id,socketB],[socketC.id,socketC]]);
   const sessionData=new Map([['session-a',{name:'Ahmed',type:'member',created:1}],['session-b',{name:'Ahmed',type:'member',created:2}],['session-c',{name:'Other',type:'guest',created:3}],['session-stale',{name:'Ghosted',type:'member',created:4}]]);
   const activeData=new Map([['session-a',{name:'Ahmed',room:'public',socketId:'socket-a',joinedAt:100}],['session-b',{name:'Ahmed',room:'public',socketId:'socket-b',joinedAt:200}],['session-c',{name:'Other',room:'friends',socketId:'socket-c',joinedAt:150}],['session-stale',{name:'Ghosted',room:'public',socketId:'missing-socket',joinedAt:300}]]);
-  const ctx={io:{sockets:{sockets}},socketUsers:activeData,sessions:sessionData,db:{rooms:[]},keyName:x=>String(x||'').trim().toLowerCase(),isOwner:()=>false,hasPermission:()=>false,roleOf:()=> 'member',displayName:x=>x,userLikes:()=>0,level:()=>1,profile:()=>({}),sessionUser:sid=>sessionData.get(sid)};
+  let profileCalls=0,likesCalls=0;
+  const ctx={io:{sockets:{sockets}},socketUsers:activeData,sessions:sessionData,db:{rooms:[]},keyName:x=>String(x||'').trim().toLowerCase(),isOwner:()=>false,hasPermission:()=>false,roleOf:()=> 'member',displayName:x=>x,userLikes:()=>{likesCalls++;return 0;},level:()=>1,profile:()=>{profileCalls++;return {};},sessionUser:sid=>sessionData.get(sid)};
   vm.createContext(ctx);
   vm.runInContext(runtimeSource+`\nglobalThis.testContext=buildPresenceContext;globalThis.testOnline=getOnlineUsers;globalThis.testRoom=onlineInRoom;globalThis.testSocket=socketBySession;globalThis.testCurrent=isCurrentSessionSocket;`,ctx);
   const presence=ctx.testContext(),online=ctx.testOnline(null,presence),publicCount=ctx.testRoom('public',null,presence),friendsCount=ctx.testRoom('friends',null,presence);
   const ahmed=online.find(x=>x.name==='Ahmed');
-  const runtimeOk=presence.activeEntries.length===3&&online.length===2&&ahmed?.room==='public'&&ahmed?.countryCode==='US'&&publicCount===1&&friendsCount===1&&ctx.testSocket('session-a')===socketA&&ctx.testCurrent(socketA)&&!ctx.testCurrent(socketOld);
+  const runtimeOk=presence.activeEntries.length===3&&online.length===2&&ahmed?.room==='public'&&ahmed?.countryCode==='US'&&publicCount===1&&friendsCount===1&&profileCalls===2&&likesCalls===2&&ctx.testSocket('session-a')===socketA&&ctx.testCurrent(socketA)&&!ctx.testCurrent(socketOld);
   if(runtimeOk)pass('presence runtime fixture: stale socket ignored, duplicate account counted once, latest session metadata selected');
   else fail('presence runtime fixture',JSON.stringify({active:presence.activeEntries.length,online:online.map(x=>({name:x.name,room:x.room,countryCode:x.countryCode})),publicCount,friendsCount}));
 } catch(error) { fail('v46.93.37 presence and unread-counter regression suite',error.message); }
