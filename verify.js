@@ -932,7 +932,7 @@ try {
   let sessionThrew=false;try{sessionContext.run('member','member');}catch{sessionThrew=true;}
   const sessionRollback=sessionThrew&&sessionContext.sessions.size===0&&!Object.hasOwn(sessionContext.db.sessions,'sid-1')&&cleanupScheduled;
   const notifications={member:[{id:'old'}]},previousNotifications=notifications.member;
-  const notifyContext={db:{notifications},accountKey:x=>x,crypto:{randomUUID:()=> 'new'},Date,save:()=>{throw new Error('disk failure');},console:{error:()=>{}}};
+  const notifyContext={db:{notifications},accountKey:x=>x,crypto:{randomUUID:()=> 'new'},Date,save:()=>{throw new Error('disk failure');},console:{error:()=>{},warn:()=>{}}};
   vm.createContext(notifyContext);vm.runInContext(notifyFn+';globalThis.run=notify;',notifyContext);
   const notifyRollback=notifyContext.run('member',{text:'new'})===false&&notifyContext.db.notifications.member===previousNotifications;
   const roomList=[{name:'member',until:1}],roomContext={db:{roomBans:{public:roomList}},Date:{now:()=>100},keyName:x=>x,save:()=>{throw new Error('disk failure');},console:{error:()=>{}}};
@@ -3245,6 +3245,7 @@ try {
       const events=[];
       const context={
         shutdownStarted:false,messageSaveTimer:null,pendingMessageWrites:[],messageSaveAttempts:0,db:{messages:[]},
+        processLifecycleMemorySummary:()=> 'test-uptime=0s',
         clearTimeout:()=>{},setTimeout:()=>({}),
         save(){if(failSave)throw new Error('simulated final save failure');},
         io:{close:callback=>{events.push('transport-closed');callback();}},
@@ -3271,6 +3272,7 @@ try {
       };
       const context={
         shutdownStarted:false,messageSaveTimer:null,pendingMessageWrites:[pendingEntry],messageSaveAttempts:0,db:{messages:[]},
+        processLifecycleMemorySummary:()=> 'test-uptime=0s',
         clearTimeout, setTimeout:(fn,delay)=>setTimeout(fn,delay===10000?10000:0),
         save(){events.push('save-attempt');if(failSave)throw new Error('simulated persistent disk failure');},
         io:{close:callback=>{events.push('transport-close-started');closeCallback=()=>{events.push('transport-closed');callback();};if(!context.pendingMessageWrites.length)closeCallback();}},
