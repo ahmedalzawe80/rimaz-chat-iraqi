@@ -1864,7 +1864,7 @@ app.post('/api/private/hide',requireAuth,(req,res)=>{if(!siteModuleEnabled('priv
     console.error('Private conversation hide failed:',error.message);
     return res.status(500).json({error:'تعذر حفظ إنهاء المحادثة'});
   }
-  for(const message of removed){const url=String(message?.media?.url||''),prefix='/api/private/media/';if(!url.startsWith(prefix))continue;const filename=url.slice(prefix.length);if(!/^[a-zA-Z0-9._-]{1,180}$/.test(filename))continue;const stillUsed=(db.privateMessages||[]).some(m=>m?.media?.url===url);if(!stillUsed){try{fs.unlinkSync(path.join(PRIVATE_MEDIA_DIR,filename))}catch(error){if(error.code!=='ENOENT')console.warn('Private media cleanup failed:',error.message);}}}
+  for(const message of removed)removePrivateMediaIfUnreferenced(message?.media?.url);
   res.json({ok:true});
 });
 app.get('/api/private/contacts',requireAuth,(req,res)=>{
