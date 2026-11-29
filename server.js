@@ -3019,9 +3019,10 @@ app.use((err,req,res,next)=>{
   return res.status(500).json({error:'حدث خطأ غير متوقع في الخادم'});
 });
 app.get(/.*/,(req,res)=>sendSeoIndex(req,res));
+const processBootId=crypto.randomUUID();
 function processLifecycleMemorySummary(){
   const memory=process.memoryUsage();
-  return `uptime=${Math.floor(process.uptime())}s rss=${memory.rss} heapUsed=${memory.heapUsed} external=${memory.external} arrayBuffers=${memory.arrayBuffers||0}`;
+  return `boot=${processBootId} uptime=${Math.floor(process.uptime())}s rss=${memory.rss} heapUsed=${memory.heapUsed} external=${memory.external} arrayBuffers=${memory.arrayBuffers||0}`;
 }
 // Observe fatal exceptions without changing Node's default termination behavior.
 process.on('uncaughtExceptionMonitor',(error,origin)=>{
@@ -3031,7 +3032,7 @@ process.on('uncaughtExceptionMonitor',(error,origin)=>{
 process.once('exit',code=>{
   console.log(`Rimaz process exiting: code=${code}; ${processLifecycleMemorySummary()}`);
 });
-server.listen(PORT,()=>console.log(`Rimaz server listening on ${PORT}`));
+server.listen(PORT,()=>console.log(`Rimaz server listening on ${PORT}; ${processLifecycleMemorySummary()}`));
 async function persistPendingMessagesDuringShutdown(maxAttempts=8,retryDelayMs=250){
   if(messageSaveTimer){clearTimeout(messageSaveTimer);messageSaveTimer=null;}
   for(let attempt=1;pendingMessageWrites.length&&attempt<=maxAttempts;attempt++){
