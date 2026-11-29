@@ -3019,6 +3019,18 @@ app.use((err,req,res,next)=>{
   return res.status(500).json({error:'حدث خطأ غير متوقع في الخادم'});
 });
 app.get(/.*/,(req,res)=>sendSeoIndex(req,res));
+function processLifecycleMemorySummary(){
+  const memory=process.memoryUsage();
+  return `uptime=${Math.floor(process.uptime())}s rss=${memory.rss} heapUsed=${memory.heapUsed} external=${memory.external} arrayBuffers=${memory.arrayBuffers||0}`;
+}
+// Observe fatal exceptions without changing Node's default termination behavior.
+process.on('uncaughtExceptionMonitor',(error,origin)=>{
+  console.error(`FATAL: uncaught exception from ${origin}; process will terminate:`,error?.stack||error);
+  console.error('Rimaz fatal-process diagnostics: '+processLifecycleMemorySummary());
+});
+process.once('exit',code=>{
+  console.log(`Rimaz process exiting: code=${code}; ${processLifecycleMemorySummary()}`);
+});
 server.listen(PORT,()=>console.log(`Rimaz server listening on ${PORT}`));
 async function persistPendingMessagesDuringShutdown(maxAttempts=8,retryDelayMs=250){
   if(messageSaveTimer){clearTimeout(messageSaveTimer);messageSaveTimer=null;}
@@ -3041,6 +3053,7 @@ async function persistPendingMessagesDuringShutdown(maxAttempts=8,retryDelayMs=2
 }
 function gracefulShutdown(signal){
   if(shutdownStarted)return;
+  console.warn(`Rimaz graceful shutdown requested: signal=${signal}; ${processLifecycleMemorySummary()}`);
   shutdownStarted=true;
   if(messageSaveTimer){clearTimeout(messageSaveTimer);messageSaveTimer=null;}
   const forceExit=setTimeout(()=>process.exit(1),10000);
