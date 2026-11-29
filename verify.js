@@ -2767,6 +2767,19 @@ try {
   const runtimeOk=presence.activeEntries.length===3&&online.length===2&&ahmed?.room==='public'&&ahmed?.countryCode==='US'&&publicCount===1&&friendsCount===1&&profileCalls===2&&likesCalls===2&&ctx.testSocket('session-a')===socketA&&ctx.testCurrent(socketA)&&!ctx.testCurrent(socketOld);
   if(runtimeOk)pass('presence runtime fixture: stale socket ignored, duplicate account counted once, latest session metadata selected');
   else fail('presence runtime fixture',JSON.stringify({active:presence.activeEntries.length,online:online.map(x=>({name:x.name,room:x.room,countryCode:x.countryCode})),publicCount,friendsCount}));
+  const ghostSocket={id:'socket-ghost',connected:true,data:{sid:'session-ghost'},handshake:{headers:{}},emit(){}};
+  const normalSocket={id:'socket-normal',connected:true,data:{sid:'session-normal'},handshake:{headers:{}},emit(){}};
+  sockets.set(ghostSocket.id,ghostSocket);sockets.set(normalSocket.id,normalSocket);
+  sessionData.set('session-ghost',{name:'Shared',type:'member',ghost:true});
+  sessionData.set('session-normal',{name:'Shared',type:'member'});
+  activeData.set('session-ghost',{name:'Shared',room:'public',socketId:ghostSocket.id,joinedAt:400});
+  activeData.set('session-normal',{name:'Shared',room:'public',socketId:normalSocket.id,joinedAt:300});
+  const ghostPresence=ctx.testContext();
+  const ghostVisibleToOther=ctx.testOnline({name:'Observer'},ghostPresence).some(x=>x.name==='Shared');
+  const ghostVisibleToSelf=ctx.testOnline(sessionData.get('session-ghost'),ghostPresence).some(x=>x.name==='Shared');
+  const ghostCacheOk=ghostPresence.ghostAccounts.has('shared')&&!ghostVisibleToOther&&ghostVisibleToSelf;
+  if(ghostCacheOk)pass('presence ghost-account index preserves cross-tab invisibility and self visibility');
+  else fail('presence ghost-account index',JSON.stringify({ghostAccounts:[...ghostPresence.ghostAccounts],ghostVisibleToOther,ghostVisibleToSelf}));
 } catch(error) { fail('v46.93.37 presence and unread-counter regression suite',error.message); }
 
 
