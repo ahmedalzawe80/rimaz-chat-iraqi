@@ -873,13 +873,7 @@ function clearPrivateConversationForUser(name){
     console.error('Transient private conversation cleanup save failed; retrying:',error.message);
     return false;
   }
-  for(const message of removed){
-    const url=String(message?.media?.url||''),prefix='/api/private/media/';
-    if(!url.startsWith(prefix))continue;
-    const filename=url.slice(prefix.length);
-    if(!/^[a-zA-Z0-9._-]{1,180}$/.test(filename))continue;
-    if(!nextMessages.some(item=>item?.media?.url===url)){try{fs.unlinkSync(path.join(PRIVATE_MEDIA_DIR,filename));}catch(error){if(error.code!=='ENOENT')console.warn('Private media cleanup failed:',error.message);}}
-  }
+  for(const message of removed)removePrivateMediaIfUnreferenced(message?.media?.url);
   for(const peer of peers)emitToUser(peer,'private-conversation-ended',{with:name});
   return true;
 }
