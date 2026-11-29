@@ -4067,3 +4067,30 @@ try {
 } catch(error) {
  fail('database restore announcement timer lifecycle',error.message);
 }
+
+
+// Private-media retention removes only files whose last database reference was evicted.
+try {
+  const source=fs.readFileSync(server,'utf8');
+  const helper=source.match(/function removePrivateMediaIfUnreferenced\(url\)\{[\s\S]*?\n\}/)?.[0];
+  if(!helper)throw new Error('private-media retention helper missing');
+  const removed=[];
+  const db={privateMessages:[],profiles:{sharedMedia:'/api/private/media/shared.mp4'}};
+  const context={db,containsStoredUrl:(value,url)=>{const walk=(item,seen=new Set())=>{if(item===url)return true;if(!item||typeof item!=='object'||seen.has(item))return false;seen.add(item);return Object.values(item).some(child=>walk(child,seen));};return walk(value);},path:{basename:x=>x.split('/').pop(),resolve:(...x)=>x.join('/'),dirname:x=>x.slice(0,x.lastIndexOf('/'))},PRIVATE_MEDIA_DIR:'/private-media',fs:{unlinkSync:file=>removed.push(file)},console:{warn:()=>{}}};
+  vm.createContext(context);vm.runInContext(helper+';globalThis.clean=removePrivateMediaIfUnreferenced;',context);
+  context.clean('/api/private/media/shared.mp4');
+  const sharedPreserved=removed.length===0;
+  delete db.profiles.sharedMedia;
+  context.clean('/api/private/media/orphan.mp4');
+  const orphanRemoved=removed.length===1&&removed[0]==='/private-media/orphan.mp4';
+  context.clean('/api/private/media/../outside.mp4');
+  context.clean('/api/private/media/subdir/file.mp4');
+  const invalidPreserved=removed.length===1;
+  const checks=[
+    ['private media shared elsewhere in database is preserved',sharedPreserved],
+    ['unreferenced evicted private media is removed from protected storage',orphanRemoved],
+    ['private media cleanup rejects traversal and nested paths',invalidPreserved],
+    ['both private media and text message retention paths invoke reference-aware cleanup',source.includes('for(const oldMessage of evictedPrivateMessages)if(oldMessage?.media?.url)removePrivateMediaIfUnreferenced(oldMessage.media.url);')&&source.split('removePrivateMediaIfUnreferenced(oldMessage.media.url)').length===3]
+  ];
+  for(const [label,ok] of checks)ok?pass(label):fail(label);
+} catch(error) { fail('private-media retention cleanup regression checks',error.message); }
