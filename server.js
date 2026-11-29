@@ -774,11 +774,11 @@ function scheduleSessionDisconnectCleanup(sid,user){
   timer.unref?.();sessionDisconnectTimers.set(sid,timer);
 }
 const startupSessionDatabase=db;
-const startupSessionEntries=[...sessions.entries()];
+let startupSessionEntries=[...sessions.entries()];
 function cleanupOrphanedStartupSessions(){
-  if(db!==startupSessionDatabase)return;
+  if(db!==startupSessionDatabase){startupSessionEntries=[];return;}
   const candidates=startupSessionEntries.filter(([sid,user])=>sessions.get(sid)===user&&!socketUsers.has(sid)&&!sessionDisconnectTimers.has(sid));
-  if(!candidates.length)return;
+  if(!candidates.length){startupSessionEntries=[];return;}
   const removedSessions=[];
   const guestSnapshots=new Map();
   for(const [sid,user] of candidates){
@@ -819,6 +819,7 @@ function cleanupOrphanedStartupSessions(){
     return;
   }
   for(const {sid} of removedSessions)clearSessionTransientState(sid);
+  startupSessionEntries=[];
   console.log('Startup cleanup removed '+removedSessions.length+' orphaned session(s) after reconnect grace.');
   emitState();
 }
