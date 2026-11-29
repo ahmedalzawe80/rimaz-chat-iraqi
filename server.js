@@ -748,7 +748,7 @@ const sessionDisconnectTimers = new Map();
 const privateDisconnectTimers = new Map();
 const SESSION_DISCONNECT_GRACE_MS=60000;
 const PRIVATE_DISCONNECT_GRACE_MS=60000;
-function hasConnectedSessionForUser(name){return [...socketUsers.values()].some(active=>keyName(active?.name)===keyName(name));}
+function hasConnectedSessionForUser(name){const wanted=keyName(name);if(!wanted)return false;for(const active of socketUsers.values())if(keyName(active?.name)===wanted)return true;return false;}
 function cancelSessionDisconnectCleanup(sid){const timer=sessionDisconnectTimers.get(sid);if(timer){clearTimeout(timer);sessionDisconnectTimers.delete(sid);}}
 function scheduleSessionDisconnectCleanup(sid,user){
   if(!sid||!user?.name||!sessions.has(sid))return;
