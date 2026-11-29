@@ -1300,16 +1300,19 @@ function buildPresenceContext(){
     if (!group) sessionsByAccount.set(accountKey, group = []);
     group.push(user);
   }
+  const ghostAccounts=new Set();
+  for(const [accountKey,group] of sessionsByAccount)if(group.some(user=>user.ghost))ghostAccounts.add(accountKey);
   activeEntries.sort((a,b)=>Number(socketUsers.get(b[0])?.joinedAt||0)-Number(socketUsers.get(a[0])?.joinedAt||0));
-  return { socketsBySid, activeEntries, sessionsBySid, sessionsByAccount, activeByRoom };
+  return { socketsBySid, activeEntries, sessionsBySid, sessionsByAccount, activeByRoom, ghostAccounts };
 }
 function canSeePresence(viewer,target,context=null){
   if(!target)return false;
   if(viewer&&keyName(viewer.name)===keyName(target.name))return true;
-  const sameAccountSessions = context
-    ? (context.sessionsByAccount.get(keyName(target.name)) || [])
-    : [...buildPresenceContext().sessionsBySid.values()].filter(u=>keyName(u.name)===keyName(target.name));
-  if(sameAccountSessions.some(u=>u.ghost))return false;
+  const accountKey=keyName(target.name);
+  const hasGhostSession=context
+    ? context.ghostAccounts.has(accountKey)
+    : [...buildPresenceContext().sessionsBySid.values()].some(u=>keyName(u.name)===accountKey&&u.ghost);
+  if(hasGhostSession)return false;
   if(target.ghost)return false;
   if(target.hidden)return !!viewer&&(isOwner(viewer)||hasPermission(viewer,'presence_hidden_view'));
   return true;
