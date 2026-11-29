@@ -1313,8 +1313,8 @@ function canSeePresenceNotice(viewer,notice){
 function visibleRooms(viewer,context=null){context=context||buildPresenceContext();return db.rooms.map(r=>{const {passwordHash,...safe}=r;return {...safe,locked:!!passwordHash,online:onlineInRoom(r.id,viewer,context)};});}
 function hasInvisibleActiveSession(name,viewer,context=null){
   context=context||buildPresenceContext();
-  const active=[...context.sessionsBySid.entries()].filter(([sid,u])=>keyName(u.name)===keyName(name));
-  return active.length>0&&!active.some(([,u])=>canSeePresence(viewer,u,context));
+  const active=context.sessionsByAccount.get(keyName(name))||[];
+  return active.length>0&&!active.some(u=>canSeePresence(viewer,u,context));
 }
 function emitState(){
   const context=buildPresenceContext();
