@@ -559,8 +559,15 @@ function scheduleAllPermanentAnnouncements(){
   items.filter(a=>Number(a.lastPublishedAt)>0).forEach(schedulePermanentAnnouncement);
 }
 
-for(const item of (db.announcements||[]))if(['5m','15m'].includes(item.duration))scheduleAnnouncementExpiry(item);
-scheduleAllPermanentAnnouncements();
+function scheduleAllAnnouncements(){
+  for(const timer of announcementExpiryTimers.values())clearTimeout(timer);
+  announcementExpiryTimers.clear();
+  for(const timer of permanentAnnouncementTimers.values())clearTimeout(timer);
+  permanentAnnouncementTimers.clear();
+  for(const item of (db.announcements||[]))if(['5m','15m'].includes(item.duration))scheduleAnnouncementExpiry(item);
+  scheduleAllPermanentAnnouncements();
+}
+scheduleAllAnnouncements();
 
 const PUBLIC_RETENTION_MS=24*60*60*1000;
 function containsStoredUrl(value,url,seen=new Set()){
@@ -2492,6 +2499,8 @@ app.post('/api/admin/restore/database/confirm',requireAdmin,(req,res)=>{
   save();
   databasePersisted=true;
   discardDatabaseRestorePreview(token,pending);
+  // A restored database has a different announcement schedule; discard every old timer and rebuild from committed data.
+  scheduleAllAnnouncements();
   // Invalidate every pre-restore in-memory identity before disconnect callbacks run.
   // Otherwise the old sessions Map can continue authenticating stale session IDs during
   // the normal disconnect grace period, even though the restored database has no sessions.
