@@ -912,7 +912,13 @@ try {
   const chatBannerDeleteStart=source.indexOf("app.delete('/api/admin/chat-banners/:rank'");
   const chatBannerDelete=source.slice(chatBannerDeleteStart,source.indexOf("app.put('/api/admin/member-decoration'",chatBannerDeleteStart));
   const helper=source.slice(source.indexOf('function removePublicUploadIfUnreferenced('),source.indexOf('\n}',source.indexOf('function removePublicUploadIfUnreferenced('))+2);
-  const ok=missing.length===0&&chatBannerDelete.includes('removePublicUploadIfUnreferenced(previous.url)')&&helper.includes("value.startsWith('/uploads/')")&&helper.includes('containsStoredUrl(db,value)')&&helper.includes('path.basename');
+  const wallStart=source.indexOf("app.post('/api/admin/wall/control'");
+  const wallEnd=source.indexOf("\napp.post",wallStart);
+  const wallControl=source.slice(wallStart,wallEnd);
+  const chatToolsStart=source.indexOf("app.put('/api/admin/chat-tools'");
+  const chatToolsEnd=source.indexOf("\napp.put",chatToolsStart);
+  const chatTools=source.slice(chatToolsStart,chatToolsEnd);
+  const ok=missing.length===0&&chatBannerDelete.includes('removePublicUploadIfUnreferenced(previous.url)')&&helper.includes("value.startsWith('/uploads/')")&&helper.includes('containsStoredUrl(db,value)')&&helper.includes('path.basename')&&wallControl.includes('removedPosts=previous.filter(post=>!db.wall.includes(post))')&&wallControl.indexOf('try{save();}')<wallControl.indexOf('removePublicUploadIfUnreferenced(post.media.url)')&&wallControl.split('removePublicUploadIfUnreferenced(post.media.url)').length===3&&chatTools.includes('for(const item of (oldM||[]))if(item?.icon?.startsWith(\'/uploads/\'))removePublicUploadIfUnreferenced(item.icon)')&&chatTools.indexOf('try{save()}catch(e)')<chatTools.indexOf('removePublicUploadIfUnreferenced(item.icon)');
   if(ok)pass('media replacement/deletion uses reference-aware upload cleanup and protects shared files');
   else fail('reference-aware upload cleanup',JSON.stringify({missing,helper}));
 } catch(error) { fail('reference-aware upload cleanup checks',error.message); }
