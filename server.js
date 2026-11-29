@@ -2709,6 +2709,11 @@ function allowPrivateMessage(sid,text,now=Date.now()){
   privateMessageWindows.set(key,state);
   return state.count<=PRIVATE_MESSAGE_WINDOW_LIMIT&&state.repeat<=PRIVATE_MESSAGE_REPEAT_LIMIT;
 }
+function clearCompletedSocketMessageRequests(sid){
+  if(!sid)return;
+  const prefix=String(sid)+':';
+  for(const [key,entry] of socketMessageRequestCache)if(key.startsWith(prefix)&&!entry.pending)socketMessageRequestCache.delete(key);
+}
 function clearSessionTransientState(sid){
   if(!sid)return;
   clearCompletedSocketMessageRequests(sid);
@@ -2756,11 +2761,6 @@ async function processBuiltInBotCommand(socket,user,room,text,onError=null){
 const SOCKET_MESSAGE_REQUEST_LIMIT=2048;
 const SOCKET_MESSAGE_REQUEST_TTL_MS=5*60*1000;
 const socketMessageRequestCache=new Map();
-function clearCompletedSocketMessageRequests(sid){
-  if(!sid)return;
-  const prefix=String(sid)+':';
-  for(const [key,entry] of socketMessageRequestCache)if(key.startsWith(prefix)&&!entry.pending)socketMessageRequestCache.delete(key);
-}
 function sendSocketMessageResponse(socket,acknowledge,result){
   if(typeof acknowledge==='function'){acknowledge(result);return;}
   if(!result?.ok)socket.emit('error-msg',{error:result?.error||'تعذر إرسال الرسالة، حاول مرة أخرى'});
