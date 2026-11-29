@@ -577,6 +577,20 @@ function containsStoredUrl(value,url,seen=new Set()){
   for(const child of Object.values(value))if(containsStoredUrl(child,url,seen))return true;
   return false;
 }
+function removePrivateMediaIfUnreferenced(url){
+  const value=String(url||'');
+  const prefix='/api/private/media/';
+  if(!value.startsWith(prefix))return;
+  const filename=value.slice(prefix.length);
+  if(!filename||path.basename(filename)!==filename||!/^[a-zA-Z0-9._-]{1,180}$/.test(filename))return;
+  // Search the complete in-memory database, not only the retained message list:
+  // a shared reference must keep the protected file alive.
+  if(containsStoredUrl(db,value))return;
+  const file=path.resolve(PRIVATE_MEDIA_DIR,filename);
+  if(path.dirname(file)!==path.resolve(PRIVATE_MEDIA_DIR))return;
+  try{fs.unlinkSync(file);}
+  catch(error){if(error.code!=='ENOENT')console.warn('Private media retention cleanup failed:',error.message);}
+}
 function removePublicUploadIfUnreferenced(url){
   const value=String(url||'');
   if(!value.startsWith('/uploads/'))return;
@@ -2670,7 +2684,11 @@ app.post('/api/media',requireAuth,upload.single('file'),validateUploadedContent(
     }
     const m={id:crypto.randomUUID(),room:'__private__',from:u.name,fromDisplayName:displayName(u.name),to,type:'media',media,at:Date.now(),profile:profile(u.name),role:roleOf(u),vip:vipActive(u.name),likes:userLikes(u)};
     const toKey=keyName(to),fromKey=keyName(u.name);
-    db.privateMessages=[...(db.privateMessages||[]),m].slice(-5000);
+    const previousPrivateMessages=Array.isArray(db.privateMessages)?db.privateMessages:[];
+    const privateMessageOverflow=Math.max(0,previousPrivateMessages.length+1-5000);
+    const evictedPrivateMessages=privateMessageOverflow?previousPrivateMessages.slice(0,privateMessageOverflow):[];
+    db.privateMessages=[...previousPrivateMessages,m].slice(-5000);
+    for(const oldMessage of evictedPrivateMessages)if(oldMessage?.media?.url)removePrivateMediaIfUnreferenced(oldMessage.media.url);
     if(db.privateHidden?.[toKey])db.privateHidden[toKey]=db.privateHidden[toKey].filter(x=>keyName(x)!==fromKey);
     if(db.privateHidden?.[fromKey])db.privateHidden[fromKey]=db.privateHidden[fromKey].filter(x=>keyName(x)!==toKey);
     // Match text-DM delivery: fan out to every currently owned socket for this account.
@@ -2970,7 +2988,11 @@ io.on('connection',socket=>{
       if(socket.data.privateTypingTimer){clearTimeout(socket.data.privateTypingTimer);socket.data.privateTypingTimer=null;}
       if(socket.data.privateTypingTo){emitToUser(socket.data.privateTypingTo,'private-typing',{from:u.name,typing:false});socket.data.privateTypingTo='';}
       const message={id:crypto.randomUUID(),from:u.name,fromDisplayName:displayName(u.name),to,toDisplayName:displayName(to),type:'text',text,at:Date.now(),profile:profile(u.name),role:roleOf(u),vip:vipActive(u.name),likes:userLikes(u)};
-      db.privateMessages=[...(db.privateMessages||[]),message].slice(-5000);
+      const previousPrivateMessages=Array.isArray(db.privateMessages)?db.privateMessages:[];
+      const privateMessageOverflow=Math.max(0,previousPrivateMessages.length+1-5000);
+      const evictedPrivateMessages=privateMessageOverflow?previousPrivateMessages.slice(0,privateMessageOverflow):[];
+      db.privateMessages=[...previousPrivateMessages,message].slice(-5000);
+      for(const oldMessage of evictedPrivateMessages)if(oldMessage?.media?.url)removePrivateMediaIfUnreferenced(oldMessage.media.url);
       emitToUser(to,'private-message',message);
       socket.emit('private-message',message);
       return {ok:true,messageId:message.id};
