@@ -2283,7 +2283,7 @@ try {
   for (const [label, ok] of checks) ok ? pass(label) : fail(label);
   let transientRuntime=false;
   try{
-    const helperStart=serverText.indexOf('function clearSessionTransientState(sid){');
+    const helperStart=serverText.indexOf('function clearCompletedSocketMessageRequests(sid){');
     const helperEnd=serverText.indexOf('const sessionTransientCleanupTimer=',helperStart);
     const helperSource=serverText.slice(helperStart,helperEnd);
     const botMessageWindows=new Map([['gone',{}],['live',{}]]),privateMessageWindows=new Map([['gone',{}]]),callSignalWindows=new Map([['gone',{}]]),voiceSignalWindows=new Map([['gone',{}]]),welcomeSentSessions=new Set(['gone','live']),sessions=new Map([['gone',{}],['live',{}]]),socketUsers=new Map([['live',{}]]),sessionDisconnectTimers=new Map([['gone',{}]]),socketMessageRequestCache=new Map([['gone:done',{pending:false}],['gone:pending',{pending:true}],['live:done',{pending:false}]]);
@@ -3965,9 +3965,11 @@ try {
  const runtimeSource=fs.readFileSync(server,'utf8');
  const helperStart=runtimeSource.indexOf('const SOCKET_MESSAGE_REQUEST_LIMIT=');
  const helperEnd=runtimeSource.indexOf("\nio.on('connection'",helperStart);
- if(helperStart<0||helperEnd<0)throw new Error('request idempotency helper boundaries not found');
+ const cleanupStart=runtimeSource.indexOf('function clearCompletedSocketMessageRequests(sid){');
+ const cleanupEnd=runtimeSource.indexOf('\nfunction clearSessionTransientState',cleanupStart);
+ if(helperStart<0||helperEnd<0||cleanupStart<0||cleanupEnd<0)throw new Error('request idempotency helper boundaries not found');
  const fixture={Map,Date,Promise,console,crypto:require('node:crypto'),sessions:new Map([['session-test',{}]])};
- vm.runInNewContext(runtimeSource.slice(helperStart,helperEnd)+';globalThis.execute=executeSocketMessageRequest;globalThis.cache=socketMessageRequestCache;globalThis.limit=SOCKET_MESSAGE_REQUEST_LIMIT;globalThis.clearCompleted=clearCompletedSocketMessageRequests;',fixture);
+ vm.runInNewContext(runtimeSource.slice(helperStart,helperEnd)+runtimeSource.slice(cleanupStart,cleanupEnd)+';globalThis.execute=executeSocketMessageRequest;globalThis.cache=socketMessageRequestCache;globalThis.limit=SOCKET_MESSAGE_REQUEST_LIMIT;globalThis.clearCompleted=clearCompletedSocketMessageRequests;',fixture);
  const resolvers=[],pending=[];
  for(let i=0;i<fixture.limit;i++)pending.push(fixture.execute('session-test',`pending_${i}`,'public',()=>new Promise(resolve=>resolvers.push(resolve))));
  const overflow=await fixture.execute('session-test','overflow_000','public',()=>({ok:true}));
