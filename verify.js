@@ -11,6 +11,7 @@ const { readJsonFile, validateJsonFile } = require('./lib/json-reader');
 const { inspectDatabaseRestoreFile } = require('./lib/restore-inspector');
 const { createBackupMediaSnapshot, collectReferencedUploadReferences, auditReferencedUploads } = require('./lib/backup-media-snapshot');
 const { createMemorySampler } = require('./lib/memory-sampler');
+const { inspectSmileyCatalog, imageSignature } = require('./lib/smiley-integrity');
 const { normalizeTrustedProxyHeader, createTrustedProxyTrust, resolveClientIp } = require('./lib/client-ip');
 const { readCgroupMetrics } = require('./lib/cgroup-metrics');
 const { cleanupStaleBackupTemps } = require('./lib/backup-temp-cleanup');
@@ -3908,6 +3909,52 @@ try {
     fs.rmSync(temp, { recursive: true, force: true });
   }
 } catch (error) { fail('media integrity audit regression', error.message); }
+
+// Smiley catalogue diagnostics validate stored image references without changing them.
+try {
+  const temp=fs.mkdtempSync(path.join(os.tmpdir(),'rimaz-smiley-integrity-'));
+  const builtin=path.join(temp,'smileys'),uploads=path.join(temp,'uploads');
+  fs.mkdirSync(builtin);fs.mkdirSync(uploads);
+  const gif=Buffer.from('GIF89a\x01\x00\x01\x00\x80\x00\x00\x00\x00\x00\xff\xff\xff!\xf9\x04\x01\x00\x00\x00\x00,\x00\x00\x00\x00\x01\x00\x01\x00\x00\x02\x02D\x01\x00;','binary');
+  const png=Buffer.from([137,80,78,71,13,10,26,10,0,0,0,0]);
+  fs.writeFileSync(path.join(builtin,'smiley-001.gif'),gif);
+  fs.writeFileSync(path.join(builtin,'smiley-002.png'),gif);
+  fs.writeFileSync(path.join(uploads,'custom.gif'),gif);
+  try {
+    assert.equal(imageSignature(gif),'gif');
+    const smileys=[
+      {id:'builtin',name:'Built in',icon:'/smileys/smiley-001.gif'},
+      {id:'legacy',name:'Legacy',icon:'/classic-smileys/smiley-old.gif'},
+      {id:'upload',name:'Upload',icon:'/uploads/custom.gif'},
+      {id:'missing',name:'Missing',icon:'/uploads/lost.gif'},
+      {id:'bad',name:'Bad signature',icon:'/smileys/smiley-002.png'},
+      {id:'external',name:'Remote',icon:'https://cdn.example.test/smiley.gif'},
+      {id:'emoji',name:'Emoji',icon:'😂'}
+    ];
+    const report=inspectSmileyCatalog({
+      smileys,builtinDirectory:builtin,uploadDirectory:uploads,
+      builtinFiles:new Set(['smiley-001.gif','smiley-002.png']),
+      aliases:{'smiley-old.gif':'smiley-001.gif'},maxResults:10
+    });
+    assert.equal(report.counts.total,7);
+    assert.equal(report.counts.healthyBuiltin,2);
+    assert.equal(report.counts.healthyUpload,1);
+    assert.equal(report.counts.externalUrl,1);
+    assert.equal(report.counts.textEmoji,1);
+    assert.equal(report.counts.missing,1);
+    assert.equal(report.counts.invalid,1);
+    assert.deepEqual(report.issues.map(item=>item.id).sort(),['bad','missing']);
+    assert.ok(!JSON.stringify(report).includes('private file bytes'));
+    const src=fs.readFileSync(server,'utf8');
+    const html=fs.readFileSync(path.join(root,'public','index.html'),'utf8');
+    assert.ok(src.includes("app.get('/api/admin/smiley-integrity',requireAdmin,"));
+    assert.ok(html.includes('function isSmileyImageIcon(value)'));
+    assert.ok(html.includes('isSmileyImageIcon(icon)'));
+    assert.equal(fs.readFileSync(path.join(root,'index.html'),'utf8'),html);
+    pass('smiley audit distinguishes healthy built-ins/uploads, legacy aliases, missing files, bad signatures, external URLs and text emoji');
+    pass('chat picker, message rendering and composer share one image-reference classifier; root/public pages remain identical');
+  } finally { fs.rmSync(temp,{recursive:true,force:true}); }
+} catch(error) { fail('smiley catalogue integrity regression',error.message); }
 
 // Upload cleanup must never unlink a public file that remains referenced by committed database state.
 try {
