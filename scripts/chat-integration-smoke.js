@@ -155,7 +155,7 @@ async function main() {
     // Exercise every committed smiley asset through the same HTTP static route used by browsers.
     // This catches packaging omissions and wrong content types beyond a single representative GIF.
     const smileyDirectory = path.join(__dirname, '..', 'public', 'smileys');
-    const smileyFiles = fs.readdirSync(smileyDirectory).filter(file => /^smiley-\\d+\\.(?:gif|png|jpe?g|webp)$/i.test(file)).sort();
+    const smileyFiles = fs.readdirSync(smileyDirectory).filter(file => /^smiley-\d+\.(?:gif|png|jpe?g|webp)$/i.test(file)).sort();
     assert.ok(smileyFiles.length > 0, 'the production image directory must contain built-in smileys');
     for (const filename of smileyFiles) {
       const response = await fetch(baseUrl + '/smileys/' + encodeURIComponent(filename));
@@ -164,9 +164,9 @@ async function main() {
       assert.ok(bytes.length >= 12, 'built-in smiley response must not be truncated: ' + filename);
       const type = filename.toLowerCase().endsWith('.gif') ? 'gif'
         : filename.toLowerCase().endsWith('.png') ? 'png'
-        : /\\.jpe?g$/i.test(filename) ? 'jpeg' : 'webp';
+        : /\.jpe?g$/i.test(filename) ? 'jpeg' : 'webp';
       const contentType = response.headers.get('content-type') || '';
-      assert.match(contentType, new RegExp('^image/' + type + '\\\\b', 'i'), 'built-in smiley content type must match its extension: ' + filename);
+      assert.match(contentType, new RegExp('^image/' + type + '\\b', 'i'), 'built-in smiley content type must match its extension: ' + filename);
       const validSignature = type === 'gif'
         ? bytes.subarray(0, 6).toString('ascii').startsWith('GIF8')
         : type === 'png'
