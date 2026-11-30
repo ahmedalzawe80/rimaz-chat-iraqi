@@ -3854,7 +3854,7 @@ try {
     const refs = collectReferencedUploadReferences(database);
     const missingRef = refs.find(item => item.filename === 'missing.jpg');
     assert.equal(missingRef.referenceCount, 1);
-    assert.deepEqual(missingRef.locations, ['$.messages[*].media.url']);
+    assert.deepEqual(missingRef.locations, ['root.messages[*].media.url']);
     const report = auditReferencedUploads({ database, uploadDirectory: uploads });
     assert.equal(report.referencedFileCount, 3);
     assert.equal(report.healthyFileCount, 1);
