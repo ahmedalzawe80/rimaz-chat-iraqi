@@ -14,6 +14,7 @@ const { readCgroupMetrics } = require('./lib/cgroup-metrics');
 const { createMemorySampler } = require('./lib/memory-sampler');
 const { auditReferencedUploads } = require('./lib/backup-media-snapshot');
 const { inspectSmileyCatalog } = require('./lib/smiley-integrity');
+const { reconcileSmileyCatalog } = require('./lib/smiley-catalogue-seed');
 const { cleanupStaleBackupTemps } = require('./lib/backup-temp-cleanup');
 const { syncFileAndDirectory, syncDirectory } = require('./lib/durable-file');
 const bcrypt = require('bcryptjs');
@@ -294,14 +295,12 @@ if(!Array.isArray(db.chatShortcuts)) db.chatShortcuts=[]; if(!Array.isArray(db.c
     changed=true;
   }
   if(Number(db.smileysSeedVersion||0)<10){
-    if(!Array.isArray(db.customSmileys))db.customSmileys=[];
-    const existingIds=new Set(db.customSmileys.map(item=>String(item?.id||'')).filter(Boolean));
-    const missingDefaults=[...artwork,...mobile].filter(item=>!existingIds.has(item.id));
-    if(missingDefaults.length)db.customSmileys=[...missingDefaults,...db.customSmileys];
+    const reconciliation=reconcileSmileyCatalog(db.customSmileys,[...artwork,...mobile]);
+    db.customSmileys=reconciliation.smileys;
     db.smileysSeedVersion=10;
     db.smileysSeeded=true;
     changed=true;
-    console.log(`Reconciled smiley catalogue migration v10; restored ${missingDefaults.length} missing built-in entries while preserving ${db.customSmileys.length-missingDefaults.length} existing entries.`);
+    console.log(`Reconciled smiley catalogue migration v10; restored ${reconciliation.restoredCount} missing built-in entries while preserving ${db.customSmileys.length-reconciliation.restoredCount} existing entries.`);
   }
   if(changed){
     try { save(); }
