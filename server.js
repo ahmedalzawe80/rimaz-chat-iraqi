@@ -300,7 +300,13 @@ if(Array.isArray(db.welcomeMessages) && db.welcomeMessages.length===2 && db.welc
 try { save(); } catch(e) { console.error('FATAL: could not persist welcome-message defaults/migration; startup stopped:',e.message); throw new Error('Welcome-message migration could not be persisted; refusing to start with uncommitted startup state.'); }
 // Remove expired timed announcements after restarts; expiry is stored with the announcement.
 const expiredAnnouncementIds=new Set((db.announcements||[]).filter(a=>a&&['5m','15m'].includes(a.duration)&&Number(a.at)+900000<=Date.now()).map(a=>String(a.id)));
-if(expiredAnnouncementIds.size){db.announcements=(db.announcements||[]).filter(a=>!expiredAnnouncementIds.has(String(a.id)));db.messages=(db.messages||[]).filter(m=>![...expiredAnnouncementIds].some(id=>String(m.id||'').startsWith(id+'-')));try{save()}catch(e){console.error('FATAL: could not persist expired-announcement cleanup; startup stopped:',e.message);throw new Error('Expired-announcement cleanup could not be persisted; refusing to start with uncommitted startup state.')}}
+if(expiredAnnouncementIds.size){
+  const expiredAnnouncementMessages=(db.messages||[]).filter(message=>[...expiredAnnouncementIds].some(id=>String(message.announcementId||'')===id||String(message.id||'').startsWith(id+'-')));
+  db.announcements=(db.announcements||[]).filter(a=>!expiredAnnouncementIds.has(String(a.id)));
+  db.messages=(db.messages||[]).filter(message=>![...expiredAnnouncementIds].some(id=>String(message.announcementId||'')===id||String(message.id||'').startsWith(id+'-')));
+  try{save()}catch(e){console.error('FATAL: could not persist expired-announcement cleanup; startup stopped:',e.message);throw new Error('Expired-announcement cleanup could not be persisted; refusing to start with uncommitted startup state.')}
+  for(const message of expiredAnnouncementMessages)if(message?.media?.url)removePublicUploadIfUnreferenced(message.media.url);
+}
 // Direct private conversations and the wall are separate from db.rooms.
 // Keep room announcements available in every configured room, including rooms
 // whose access kind is private; only one-to-one DMs and the wall are excluded.
