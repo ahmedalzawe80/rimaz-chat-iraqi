@@ -20,17 +20,17 @@ const { syncFileAndDirectory, syncDirectory } = require('./lib/durable-file');
 const { isWithinPersistentRoot, resolveDataDirectory, canInitializeEmptyDatabase } = require('./lib/data-directory');
 
 const root = __dirname;
-// Regression: smiley URLs must revalidate instead of being marked immutable for a year.
-try {
-  const staticServerSource = fs.readFileSync(path.join(root, 'server.js'), 'utf8');
-  assert.match(staticServerSource, /app\\.use\\(['\"]\\/smileys['\"],\\s*express\\.static\\(BUILTIN_ASSET_DIRS\\.smileys,\\s*\\{\\s*maxAge:\\s*0/);
-  assert.match(staticServerSource, /if \\(url === ['\"]smileys['\"]\\) continue/);
-  pass('built-in smiley assets avoid immutable caching and allow cache revalidation');
-} catch (error) { fail('smiley cache policy regression', error.message); }
-
 const failures = [];
 const pass = (label) => console.log(`✓ ${label}`);
 const fail = (label, detail) => { failures.push(label); console.error(`✗ ${label}${detail ? `: ${detail}` : ''}`); };
+// Regression: smiley URLs must revalidate instead of being marked immutable for a year.
+try {
+  const staticServerSource = fs.readFileSync(path.join(root, 'server.js'), 'utf8');
+  assert.ok(staticServerSource.includes("app.use('/smileys', express.static(BUILTIN_ASSET_DIRS.smileys, { maxAge: 0, fallthrough: true }))"));
+  assert.ok(staticServerSource.includes("if (url === 'smileys') continue"));
+  pass('built-in smiley assets avoid immutable caching and allow cache revalidation');
+} catch (error) { fail('smiley cache policy regression', error.message); }
+
 
 
 // Memory diagnostics keep a bounded in-process history and never retain runtime objects.
