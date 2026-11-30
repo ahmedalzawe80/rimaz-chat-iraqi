@@ -164,6 +164,16 @@ async function main() {
     assert.match(correctedSmiley.headers.get('content-type') || '', /^image\/gif\b/i, 'corrected legacy smiley must retain its GIF content type');
     const correctedSmileyBytes = Buffer.from(await correctedSmiley.arrayBuffer());
     assert.ok(correctedSmileyBytes.subarray(0, 6).toString('ascii').startsWith('GIF8'), 'corrected legacy smiley response must contain GIF bytes');
+    const legacyClassicSmiley = await fetch(baseUrl + '/classic-smileys/smiley-018.gif', { redirect: 'manual' });
+    assert.equal(legacyClassicSmiley.status, 301, 'persisted legacy classic-smiley URLs must redirect to the current smiley asset namespace');
+    assert.equal(legacyClassicSmiley.headers.get('location'), '/smileys/smiley-018.gif', 'legacy classic-smiley redirect must preserve the verified asset filename');
+    const classicSmileyResponse = await fetch(baseUrl + legacyClassicSmiley.headers.get('location'));
+    const classicSmileyBytes = Buffer.from(await classicSmileyResponse.arrayBuffer());
+    assert.equal(classicSmileyResponse.status, 200, 'legacy classic-smiley target must be served');
+    assert.ok(classicSmileyBytes.subarray(0, 6).toString('ascii').startsWith('GIF8'), 'legacy classic-smiley target must return real GIF bytes');
+    const legacyClassicAlias = await fetch(baseUrl + '/classic-smileys/smiley-125.png', { redirect: 'manual' });
+    assert.equal(legacyClassicAlias.status, 301, 'legacy classic-smiley extension aliases must be normalized');
+    assert.equal(legacyClassicAlias.headers.get('location'), '/smileys/smiley-125.gif', 'legacy classic-smiley alias must point at the verified canonical file');
     const oversizedJsonResponse = await fetch(baseUrl + '/api/wall/read', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
