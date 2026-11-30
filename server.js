@@ -488,13 +488,17 @@ function publishAnnouncement(item){
   const hadNextScheduledAt=Object.prototype.hasOwnProperty.call(item,'nextScheduledAt');
   if(item.duration==='permanent'){item.lastPublishedAt=at;delete item.nextScheduledAt;}
   const message=announcementMessage(item,at,String(at));
-  db.messages=[...(db.messages||[]),message].slice(-1000);
+  const nextMessages=[...(db.messages||[]),message];
+  const evictedMessages=nextMessages.slice(0,Math.max(0,nextMessages.length-1000));
+  db.messages=nextMessages.slice(-1000);
   try{save();}catch(error){
     if(previousMessages===undefined)delete db.messages;else db.messages=previousMessages;
     if(hadLastPublishedAt)item.lastPublishedAt=previousLastPublishedAt;else delete item.lastPublishedAt;
     if(hadNextScheduledAt)item.nextScheduledAt=previousNextScheduledAt;else delete item.nextScheduledAt;
     throw error;
   }
+  // Retire media evicted by the bounded history only after its replacement is durable.
+  for(const evicted of evictedMessages)if(evicted?.media?.url)removePublicUploadIfUnreferenced(evicted.media.url);
   // Announcements are site-wide; broadcast only after durable commit.
   io.emit('message',message);
   return [message];
