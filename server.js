@@ -432,7 +432,7 @@ function save(){
     try { fs.unlinkSync(tempFile); } catch (_) {}
     throw caught;
   } finally {
-    recordDatabaseSaveDiagnostic(startedAt,phases,bytes,error);
+    if(typeof recordDatabaseSaveDiagnostic==='function')recordDatabaseSaveDiagnostic(startedAt,phases,bytes,error);
   }
 }
 // v46.82.0: seed the current standard catalogue once and forcibly replace legacy VIP entries once.
@@ -3211,7 +3211,7 @@ async function persistPendingMessagesDuringShutdown(maxAttempts=8,retryDelayMs=2
 }
 function gracefulShutdown(signal){
   if(shutdownStarted)return;
-  eventLoopDelayMonitor.disable();
+  if(typeof eventLoopDelayMonitor!=='undefined')eventLoopDelayMonitor.disable();
   clearInterval(memorySamplerTimer);memorySamplerTimer=null;
   console.warn(`Rimaz graceful shutdown requested: signal=${signal}; ${processLifecycleMemorySummary()}`);
   shutdownStarted=true;
