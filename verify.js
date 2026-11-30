@@ -3318,7 +3318,7 @@ try {
       const context={
         shutdownStarted:false,messageSaveTimer:null,pendingMessageWrites:[],messageSaveAttempts:0,db:{messages:[]},
         processLifecycleMemorySummary:()=> 'test-uptime=0s',
-        clearTimeout:()=>{},setTimeout:()=>({}),
+        clearInterval:()=>{},clearTimeout:()=>{},setTimeout:()=>({}),
         save(){if(failSave)throw new Error('simulated final save failure');},
         io:{close:callback=>{events.push('transport-closed');callback();}},
         process:{exit:code=>events.push(['exit',code])},
@@ -3345,7 +3345,7 @@ try {
       const context={
         shutdownStarted:false,messageSaveTimer:null,pendingMessageWrites:[pendingEntry],messageSaveAttempts:0,db:{messages:[]},
         processLifecycleMemorySummary:()=> 'test-uptime=0s',
-        clearTimeout, setTimeout:(fn,delay)=>setTimeout(fn,delay===10000?10000:0),
+        clearInterval:()=>{},clearTimeout, setTimeout:(fn,delay)=>setTimeout(fn,delay===10000?10000:0),
         save(){events.push('save-attempt');if(failSave)throw new Error('simulated persistent disk failure');},
         io:{close:callback=>{events.push('transport-close-started');closeCallback=()=>{events.push('transport-closed');callback();};if(!context.pendingMessageWrites.length)closeCallback();}},
         process:{exit:code=>events.push(['exit',code])},
