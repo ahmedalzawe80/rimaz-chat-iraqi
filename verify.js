@@ -3252,11 +3252,13 @@ try {
     if(helperStart<0||helperEnd<0)throw new Error('shutdown persistence helper was not found');
     const helper=source.slice(helperStart,helperEnd);
     const makeContext=(failures)=>{
-      let left=failures,saved=[],resolved=0;
+      let left=failures,saved=[],resolved=0,removed=[];
+      const initialMessages=Array.from({length:1000},(_,index)=>({id:'existing-'+index,...(index===0?{media:{url:'/uploads/oldest.jpg'}}:{})}));
       const context={
         messageSaveTimer:null,pendingMessageWrites:[{message:{id:'queued'},resolve:()=>resolved++,reject:()=>{}}],
-        messageSaveAttempts:1,db:{messages:[{id:'existing'}]},
+        messageSaveAttempts:1,db:{messages:initialMessages},
         clearTimeout:()=>{},setTimeout:(fn)=>setTimeout(fn,1),
+        removePublicUploadIfUnreferenced(url){if(!saved.length)throw new Error('media cleanup ran before durable save');removed.push(url);},
         save(){if(left-->0)throw new Error('simulated transient disk failure');saved=context.db.messages.map(x=>x.id);},
         console:{error(){}}
       };
@@ -3266,11 +3268,12 @@ try {
     };
     const transient=makeContext(1);
     const recovered=await transient.context.flushAtShutdown(3,1);
-    const retryWorks=recovered===true&&transient.context.pendingMessageWrites.length===0&&transient.saved.join(',')==='existing,queued'&&transient.resolved===1;
+    const retryWorks=recovered===true&&transient.context.pendingMessageWrites.length===0&&transient.saved.length===1000&&transient.saved[0]==='existing-1'&&transient.saved[999]==='queued'&&transient.resolved===1;
+    const cleanupAfterCommit=transient.removed.join(',')==='/uploads/oldest.jpg';
     const permanent=makeContext(5);
-    const remainsPending=await permanent.context.flushAtShutdown(2,1)===false&&permanent.context.pendingMessageWrites.length===1&&permanent.context.db.messages.length===1;
-    if(retryWorks&&remainsPending)pass('shutdown retries transient message-save failures and retains uncommitted messages on persistent failure');
-    else fail('shutdown pending-message retry fixture',JSON.stringify({retryWorks,remainsPending}));
+    const remainsPending=await permanent.context.flushAtShutdown(2,1)===false&&permanent.context.pendingMessageWrites.length===1&&permanent.context.db.messages.length===1000&&permanent.removed.length===0;
+    if(retryWorks&&cleanupAfterCommit&&remainsPending)pass('shutdown retries message-save failures, cleans evicted media only after durable commit, and retains uncommitted messages on persistent failure');
+    else fail('shutdown pending-message retry and media-retention fixture',JSON.stringify({retryWorks,cleanupAfterCommit,remainsPending}));
     const shutdownStart=source.indexOf('function gracefulShutdown(signal){');
     const shutdownEnd=source.indexOf("\nprocess.once('SIGTERM'",shutdownStart);
     const shutdown=source.slice(shutdownStart,shutdownEnd);
