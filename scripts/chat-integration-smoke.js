@@ -184,7 +184,8 @@ async function main() {
     assert.ok(builtInSmileyBytes.subarray(0, 6).toString('ascii').startsWith('GIF8'), 'built-in smiley response must contain the actual GIF bytes');
 
     const legacySmiley = await fetch(baseUrl + '/smileys/smiley-125.png', { redirect: 'manual' });
-    assert.equal(legacySmiley.status, 301, 'legacy smiley filename must redirect only after the static file lookup misses');
+    assert.equal(legacySmiley.status, 302, 'legacy smiley filename must use a temporary redirect after the static file lookup misses');
+    assert.equal(legacySmiley.headers.get('cache-control'), 'no-store', 'legacy smiley redirects must not be cached');
     assert.equal(legacySmiley.headers.get('location'), '/smileys/smiley-125.gif', 'legacy smiley redirect must target its corrected filename');
     const correctedSmiley = await fetch(baseUrl + legacySmiley.headers.get('location'));
     assert.equal(correctedSmiley.status, 200, 'corrected legacy smiley target must be served');
@@ -192,14 +193,16 @@ async function main() {
     const correctedSmileyBytes = Buffer.from(await correctedSmiley.arrayBuffer());
     assert.ok(correctedSmileyBytes.subarray(0, 6).toString('ascii').startsWith('GIF8'), 'corrected legacy smiley response must contain GIF bytes');
     const legacyClassicSmiley = await fetch(baseUrl + '/classic-smileys/smiley-018.gif', { redirect: 'manual' });
-    assert.equal(legacyClassicSmiley.status, 301, 'persisted legacy classic-smiley URLs must redirect to the current smiley asset namespace');
+    assert.equal(legacyClassicSmiley.status, 302, 'persisted legacy classic-smiley URLs must use a temporary redirect to the current smiley asset namespace');
+    assert.equal(legacyClassicSmiley.headers.get('cache-control'), 'no-store', 'legacy classic-smiley redirects must not be cached');
     assert.equal(legacyClassicSmiley.headers.get('location'), '/smileys/smiley-018.gif', 'legacy classic-smiley redirect must preserve the verified asset filename');
     const classicSmileyResponse = await fetch(baseUrl + legacyClassicSmiley.headers.get('location'));
     const classicSmileyBytes = Buffer.from(await classicSmileyResponse.arrayBuffer());
     assert.equal(classicSmileyResponse.status, 200, 'legacy classic-smiley target must be served');
     assert.ok(classicSmileyBytes.subarray(0, 6).toString('ascii').startsWith('GIF8'), 'legacy classic-smiley target must return real GIF bytes');
     const legacyClassicAlias = await fetch(baseUrl + '/classic-smileys/smiley-125.png', { redirect: 'manual' });
-    assert.equal(legacyClassicAlias.status, 301, 'legacy classic-smiley extension aliases must be normalized');
+    assert.equal(legacyClassicAlias.status, 302, 'legacy classic-smiley extension aliases must use a temporary redirect');
+    assert.equal(legacyClassicAlias.headers.get('cache-control'), 'no-store', 'legacy classic-smiley alias redirects must not be cached');
     assert.equal(legacyClassicAlias.headers.get('location'), '/smileys/smiley-125.gif', 'legacy classic-smiley alias must point at the verified canonical file');
     const oversizedJsonResponse = await fetch(baseUrl + '/api/wall/read', {
       method: 'POST',
