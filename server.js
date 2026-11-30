@@ -785,7 +785,7 @@ function clearDeletedRoomRuntime(room){
 }
 const sessionDisconnectTimers = new Map();
 const privateDisconnectTimers = new Map();
-const SESSION_DISCONNECT_GRACE_MS=60000;
+const SESSION_DISCONNECT_GRACE_MS=5*60*1000;
 const PRIVATE_DISCONNECT_GRACE_MS=60000;
 function hasConnectedSessionForUser(name){const wanted=keyName(name);if(!wanted)return false;for(const active of socketUsers.values())if(keyName(active?.name)===wanted)return true;return false;}
 function cancelSessionDisconnectCleanup(sid){const timer=sessionDisconnectTimers.get(sid);if(timer){clearTimeout(timer);sessionDisconnectTimers.delete(sid);}}
