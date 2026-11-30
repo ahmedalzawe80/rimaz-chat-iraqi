@@ -3264,7 +3264,7 @@ try {
       };
       vm.createContext(context);
       vm.runInContext(helper+';globalThis.flushAtShutdown=persistPendingMessagesDuringShutdown;',context);
-      return {context,get saved(){return saved;},get resolved(){return resolved;}};
+      return {context,get saved(){return saved;},get resolved(){return resolved;},get removed(){return removed;}};
     };
     const transient=makeContext(1);
     const recovered=await transient.context.flushAtShutdown(3,1);
