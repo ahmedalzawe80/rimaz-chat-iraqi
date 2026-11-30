@@ -150,6 +150,20 @@ async function assertNoEvent(client, name, emit, timeout = 300) {
 async function main() {
   const clients = [];
   try {
+    const builtInSmiley = await fetch(baseUrl + '/smileys/smiley-018.gif', { redirect: 'manual' });
+    assert.equal(builtInSmiley.status, 200, 'existing built-in smiley files must be served instead of intercepted by the legacy alias route');
+    assert.match(builtInSmiley.headers.get('content-type') || '', /^image\/gif\b/i, 'built-in smiley must retain its GIF content type');
+    const builtInSmileyBytes = Buffer.from(await builtInSmiley.arrayBuffer());
+    assert.ok(builtInSmileyBytes.subarray(0, 6).toString('ascii').startsWith('GIF8'), 'built-in smiley response must contain the actual GIF bytes');
+
+    const legacySmiley = await fetch(baseUrl + '/smileys/smiley-125.png', { redirect: 'manual' });
+    assert.equal(legacySmiley.status, 301, 'legacy smiley filename must redirect only after the static file lookup misses');
+    assert.equal(legacySmiley.headers.get('location'), '/smileys/smiley-125.gif', 'legacy smiley redirect must target its corrected filename');
+    const correctedSmiley = await fetch(baseUrl + legacySmiley.headers.get('location'));
+    assert.equal(correctedSmiley.status, 200, 'corrected legacy smiley target must be served');
+    assert.match(correctedSmiley.headers.get('content-type') || '', /^image\/gif\b/i, 'corrected legacy smiley must retain its GIF content type');
+    const correctedSmileyBytes = Buffer.from(await correctedSmiley.arrayBuffer());
+    assert.ok(correctedSmileyBytes.subarray(0, 6).toString('ascii').startsWith('GIF8'), 'corrected legacy smiley response must contain GIF bytes');
     const oversizedJsonResponse = await fetch(baseUrl + '/api/wall/read', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
