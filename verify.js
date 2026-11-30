@@ -1225,6 +1225,7 @@ try {
     const context={db,Date,Set,Map,Object,Number,String,Math,ANNOUNCEMENT_INTERVAL_MS:900000,
       announcementMessage:(x,at,id)=>({id,announcementId:x.id,type:'announcement',at,text:x.text}),
       io:{emit:(...args)=>events.push(['emit',...args])},
+      removePublicUploadIfUnreferenced:url=>events.push(['unlink',url]),
       save:()=>{events.push(['save']);if(failSave)throw new Error('disk failure');},
       scheduleAllPermanentAnnouncements:()=>events.push(['reschedule']),
       console:{error:(...args)=>events.push(['error',...args])},
@@ -1239,13 +1240,22 @@ try {
   const failed=makeContext(true),oldMessages=failed.db.messages;
   let publishThrew=false;try{failed.context.publish(failed.item);}catch{publishThrew=true;}
   const publishRollback=publishThrew&&failed.db.messages===oldMessages&&failed.item.lastPublishedAt===undefined&&failed.events.every(x=>x[0]!=='emit');
+  const overflow=makeContext(false);
+  overflow.db.messages=Array.from({length:1000},(_,index)=>({id:'old-'+index,...(index===0?{media:{url:'/uploads/announcement-evicted.jpg'}}:{})}));
+  overflow.context.publish(overflow.item);
+  const cleanupAfterCommit=overflow.db.messages.length===1000&&overflow.db.messages[0].id==='old-1'&&overflow.events.findIndex(x=>x[0]==='save')<overflow.events.findIndex(x=>x[0]==='unlink')&&overflow.events.findIndex(x=>x[0]==='unlink')<overflow.events.findIndex(x=>x[0]==='emit')&&overflow.events.some(x=>x[0]==='unlink'&&x[1]==='/uploads/announcement-evicted.jpg');
+  const failedOverflow=makeContext(true);
+  failedOverflow.db.messages=Array.from({length:1000},(_,index)=>({id:'old-'+index,...(index===0?{media:{url:'/uploads/announcement-evicted.jpg'}}:{})}));
+  const failedOverflowMessages=failedOverflow.db.messages;
+  let overflowThrew=false;try{failedOverflow.context.publish(failedOverflow.item);}catch{overflowThrew=true;}
+  const failedOverflowSafe=overflowThrew&&failedOverflow.db.messages===failedOverflowMessages&&!failedOverflow.events.some(x=>x[0]==='unlink');
   const delSuccess=makeContext(false);delSuccess.context.remove('a1');
   const deleteOk=delSuccess.events[0]?.[0]==='save'&&delSuccess.events.some(x=>x[0]==='emit')&&delSuccess.db.announcements.length===0;
   const delFail=makeContext(true),delMessages=delFail.db.messages,delAnnouncements=delFail.db.announcements;
   let deleteThrew=false;try{delFail.context.remove('a1');}catch{deleteThrew=true;}
   const deleteRollback=deleteThrew&&delFail.db.messages===delMessages&&delFail.db.announcements===delAnnouncements&&delFail.events.every(x=>x[0]!=='emit');
-  if(publishOk&&publishRollback&&deleteOk&&deleteRollback)pass('announcement publish/delete save before socket events and restore memory on persistence failure');
-  else fail('announcement publish/delete transaction safety',JSON.stringify({publishOk,publishRollback,deleteOk,deleteRollback}));
+  if(publishOk&&publishRollback&&cleanupAfterCommit&&failedOverflowSafe&&deleteOk&&deleteRollback)pass('announcement publish/delete save before socket events, clean evicted media only after commit, and restore memory on persistence failure');
+  else fail('announcement publish/delete transaction safety',JSON.stringify({publishOk,publishRollback,cleanupAfterCommit,failedOverflowSafe,deleteOk,deleteRollback}));
 } catch(error) { fail('announcement publish/delete transaction safety',error.message); }
 
 // Timed announcement expiry retries after a failed save rather than silently losing its only timer.
