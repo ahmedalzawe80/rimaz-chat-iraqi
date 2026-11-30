@@ -102,7 +102,8 @@ jobs:
           grep -Eiq '^content-type: image/gif([;[:space:]]|$)' /tmp/rimaz-smiley-headers.txt
           node -e "const fs=require('fs');const b=fs.readFileSync('/tmp/rimaz-smiley.gif');if(b.length<6||!['GIF87a','GIF89a'].includes(b.toString('ascii',0,6)))process.exit(1)"
           # Historical extension aliases must redirect to the canonical existing image.
-          curl --fail --silent --show-error --output /dev/null --write-out '%{http_code}' http://127.0.0.1:3000/smileys/smiley-125.png | grep -qx '301'
+          curl --fail --silent --show-error --dump-header /tmp/rimaz-smiley-alias-headers.txt --output /dev/null --write-out '%{http_code}' http://127.0.0.1:3000/smileys/smiley-125.png | grep -qx '302'
+          grep -Eiq '^cache-control: no-store([;[:space:]]|$)' /tmp/rimaz-smiley-alias-headers.txt
           curl --fail --silent 'http://127.0.0.1:3000/socket.io/?EIO=4&transport=polling' -o /tmp/rimaz-socketio.txt
           grep -q '^0{' /tmp/rimaz-socketio.txt
           node scripts/chat-integration-smoke.js
@@ -147,7 +148,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          export ARCHIVE="$RUNNER_TEMP/rimaz-final-deep-audit-46.93.72.zip"
+          export ARCHIVE="$RUNNER_TEMP/rimaz-final-deep-audit-46.93.73.zip"
           python3 - <<'PY'
           import os, re, stat, subprocess, zipfile
           archive=os.environ['ARCHIVE']
@@ -205,7 +206,7 @@ jobs:
           mkdir -p "$PROJECT"
           python3 - <<'PY'
           import os, re, stat, zipfile
-          archive=os.environ['RUNNER_TEMP']+'/rimaz-final-deep-audit-46.93.72.zip'
+          archive=os.environ['RUNNER_TEMP']+'/rimaz-final-deep-audit-46.93.73.zip'
           target=os.environ['RUNNER_TEMP']+'/rimaz-release-archive'
           with zipfile.ZipFile(archive) as z:
               if z.testzip():
@@ -243,6 +244,6 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: rimaz-release-archive
-          path: ${{ runner.temp }}/rimaz-final-deep-audit-46.93.72.zip
+          path: ${{ runner.temp }}/rimaz-final-deep-audit-46.93.73.zip
           if-no-files-found: error
           retention-days: 30
