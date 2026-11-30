@@ -3961,6 +3961,10 @@ try {
     assert.equal(report.counts.textEmoji,1);
     assert.equal(report.counts.missing,1);
     assert.equal(report.counts.invalid,1);
+    assert.equal(report.imageReferences.length,5);
+    assert.ok(report.imageReferences.some(item=>item.id==='bad'&&item.reference==='/smileys/smiley-002.png'));
+    assert.ok(report.imageReferences.some(item=>item.id==='missing'&&item.reference==='/uploads/lost.gif'));
+    assert.equal(report.imageReferencesTruncated,false);
     assert.deepEqual(report.issues.map(item=>item.id).sort(),['bad','missing']);
     assert.equal(report.issues.find(item=>item.id==='missing').reference,'/uploads/lost.gif');
     assert.equal(report.issues.find(item=>item.id==='bad').reference,'/smileys/smiley-002.png');
@@ -3970,6 +3974,8 @@ try {
     assert.ok(src.includes("app.get('/api/admin/smiley-integrity',requireAdmin,"));
     assert.ok(src.includes("hasPermission(req.user,'smileys_manage')"));
     assert.ok(html.includes('function runSmileyIntegrityCheck()'));
+    assert.ok(html.includes('img.decode()'));
+    assert.ok(html.includes('report.imageReferences'));
     assert.ok(html.includes('function isSmileyImageIcon(value)'));
     assert.ok(html.includes('isSmileyImageIcon(icon)'));
     assert.equal(fs.readFileSync(path.join(root,'index.html'),'utf8'),html);
