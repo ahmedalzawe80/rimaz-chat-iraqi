@@ -97,6 +97,12 @@ jobs:
           done
           test -s /tmp/rimaz-home.html
           grep -qi '<html' /tmp/rimaz-home.html
+          # Verify the real built-in smiley route returns image bytes, not the SPA HTML fallback.
+          curl --fail --silent --show-error --dump-header /tmp/rimaz-smiley-headers.txt http://127.0.0.1:3000/smileys/smiley-001.gif -o /tmp/rimaz-smiley.gif
+          grep -Eiq '^content-type: image/gif([;[:space:]]|$)' /tmp/rimaz-smiley-headers.txt
+          node -e "const fs=require('fs');const b=fs.readFileSync('/tmp/rimaz-smiley.gif');if(b.length<6||!['GIF87a','GIF89a'].includes(b.toString('ascii',0,6)))process.exit(1)"
+          # Historical extension aliases must redirect to the canonical existing image.
+          curl --fail --silent --show-error --output /dev/null --write-out '%{http_code}' http://127.0.0.1:3000/smileys/smiley-125.png | grep -qx '301'
           curl --fail --silent 'http://127.0.0.1:3000/socket.io/?EIO=4&transport=polling' -o /tmp/rimaz-socketio.txt
           grep -q '^0{' /tmp/rimaz-socketio.txt
           node scripts/chat-integration-smoke.js
