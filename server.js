@@ -54,12 +54,7 @@ const ALL_MOBILE_EMOJIS = [
 const PORT = Number(process.env.PORT || 3000);
 const MEMORY_SAMPLE_INTERVAL_MS = 30 * 1000;
 const memorySampler = createMemorySampler({ capacity: 120, cgroupMetrics: readCgroupMetrics });
-try { memorySampler.capture(); } catch (error) { console.warn('Initial memory diagnostic sample failed:', error.message); }
-const memorySamplerTimer = setInterval(() => {
-  try { memorySampler.capture(); }
-  catch (error) { console.warn('Memory diagnostic sample failed:', error.message); }
-}, MEMORY_SAMPLE_INTERVAL_MS);
-memorySamplerTimer.unref?.();
+let memorySamplerTimer = null;
 const ROOT = __dirname;
 const INDEX_CANDIDATES = [path.join(ROOT, 'index.html'), path.join(ROOT, 'public', 'index.html')];
 const INDEX_FILE = INDEX_CANDIDATES.find(file => fs.existsSync(file));
@@ -3096,7 +3091,16 @@ process.on('uncaughtExceptionMonitor',(error,origin)=>{
 process.once('exit',code=>{
   console.log(`Rimaz process exiting: code=${code}; ${processLifecycleMemorySummary()}`);
 });
-server.listen(PORT,()=>console.log(`Rimaz server listening on ${PORT}; ${processLifecycleMemorySummary()}`));
+server.listen(PORT,()=>{
+  try { memorySampler.capture(); }
+  catch (error) { console.warn('Initial memory diagnostic sample failed:', error.message); }
+  memorySamplerTimer=setInterval(()=>{
+    try { memorySampler.capture(); }
+    catch (error) { console.warn('Memory diagnostic sample failed:', error.message); }
+  },MEMORY_SAMPLE_INTERVAL_MS);
+  memorySamplerTimer.unref?.();
+  console.log(`Rimaz server listening on ${PORT}; ${processLifecycleMemorySummary()}`);
+});
 async function persistPendingMessagesDuringShutdown(maxAttempts=8,retryDelayMs=250){
   if(messageSaveTimer){clearTimeout(messageSaveTimer);messageSaveTimer=null;}
   for(let attempt=1;pendingMessageWrites.length&&attempt<=maxAttempts;attempt++){
@@ -3122,7 +3126,7 @@ async function persistPendingMessagesDuringShutdown(maxAttempts=8,retryDelayMs=2
 }
 function gracefulShutdown(signal){
   if(shutdownStarted)return;
-  clearInterval(memorySamplerTimer);
+  clearInterval(memorySamplerTimer);memorySamplerTimer=null;
   console.warn(`Rimaz graceful shutdown requested: signal=${signal}; ${processLifecycleMemorySummary()}`);
   shutdownStarted=true;
   if(messageSaveTimer){clearTimeout(messageSaveTimer);messageSaveTimer=null;}
