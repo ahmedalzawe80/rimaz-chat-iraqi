@@ -1221,7 +1221,7 @@ try {
   const block=source.slice(start,end);
   const makeContext=(failSave=false)=>{
     const events=[],item={id:'a1',duration:'15m',at:1,text:'hello'};
-    const db={announcements:[item],messages:[{id:'a1-message',announcementId:'a1'}]};
+    const db={announcements:[item],messages:[{id:'a1-message',announcementId:'a1',media:{url:'/uploads/announcement-media.jpg'}}]};
     const context={db,Date,Set,Map,Object,Number,String,Math,ANNOUNCEMENT_INTERVAL_MS:900000,
       announcementMessage:(x,at,id)=>({id,announcementId:x.id,type:'announcement',at,text:x.text}),
       io:{emit:(...args)=>events.push(['emit',...args])},
@@ -1250,10 +1250,10 @@ try {
   let overflowThrew=false;try{failedOverflow.context.publish(failedOverflow.item);}catch{overflowThrew=true;}
   const failedOverflowSafe=overflowThrew&&failedOverflow.db.messages===failedOverflowMessages&&!failedOverflow.events.some(x=>x[0]==='unlink');
   const delSuccess=makeContext(false);delSuccess.context.remove('a1');
-  const deleteOk=delSuccess.events[0]?.[0]==='save'&&delSuccess.events.some(x=>x[0]==='emit')&&delSuccess.db.announcements.length===0;
+  const deleteOk=delSuccess.events[0]?.[0]==='save'&&delSuccess.events.findIndex(x=>x[0]==='unlink')>delSuccess.events.findIndex(x=>x[0]==='save')&&delSuccess.events.findIndex(x=>x[0]==='unlink')<delSuccess.events.findIndex(x=>x[0]==='emit')&&delSuccess.events.some(x=>x[0]==='unlink'&&x[1]==='/uploads/announcement-media.jpg')&&delSuccess.db.announcements.length===0;
   const delFail=makeContext(true),delMessages=delFail.db.messages,delAnnouncements=delFail.db.announcements;
   let deleteThrew=false;try{delFail.context.remove('a1');}catch{deleteThrew=true;}
-  const deleteRollback=deleteThrew&&delFail.db.messages===delMessages&&delFail.db.announcements===delAnnouncements&&delFail.events.every(x=>x[0]!=='emit');
+  const deleteRollback=deleteThrew&&delFail.db.messages===delMessages&&delFail.db.announcements===delAnnouncements&&delFail.events.every(x=>x[0]!=='emit'&&x[0]!=='unlink');
   if(publishOk&&publishRollback&&cleanupAfterCommit&&failedOverflowSafe&&deleteOk&&deleteRollback)pass('announcement publish/delete save before socket events, clean evicted media only after commit, and restore memory on persistence failure');
   else fail('announcement publish/delete transaction safety',JSON.stringify({publishOk,publishRollback,cleanupAfterCommit,failedOverflowSafe,deleteOk,deleteRollback}));
 } catch(error) { fail('announcement publish/delete transaction safety',error.message); }
