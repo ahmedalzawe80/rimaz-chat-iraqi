@@ -13,6 +13,7 @@ const { normalizeIp, normalizeTrustedProxyHeader, createTrustedProxyTrust, resol
 const { readCgroupMetrics } = require('./lib/cgroup-metrics');
 const { createMemorySampler } = require('./lib/memory-sampler');
 const { auditReferencedUploads } = require('./lib/backup-media-snapshot');
+const { inspectSmileyCatalog } = require('./lib/smiley-integrity');
 const { cleanupStaleBackupTemps } = require('./lib/backup-temp-cleanup');
 const { syncFileAndDirectory, syncDirectory } = require('./lib/durable-file');
 const bcrypt = require('bcryptjs');
@@ -2430,6 +2431,24 @@ app.get('/api/admin/media-integrity',requireAdmin,(req,res)=>{
  }catch(error){
   console.error('Media integrity diagnostic failed:',error);
   return res.status(500).json({error:'تعذر فحص سلامة مراجع الوسائط'});
+ }
+});
+app.get('/api/admin/smiley-integrity',requireAdmin,(req,res)=>{
+ if(!isOwner(req.user)&&!hasPermission(req.user,'site_admin')&&!hasPermission(req.user,'health_view'))return res.status(403).json({error:'ما عندك صلاحية فحص سلامة السميلات'});
+ try{
+  const report=inspectSmileyCatalog({
+   smileys:db.customSmileys,
+   builtinDirectory:BUILTIN_ASSET_DIRS.smileys,
+   uploadDirectory:UP_DIR,
+   builtinFiles:BUILTIN_SMILEY_FILE_SET,
+   aliases:SMILEY_FILE_ALIASES,
+   maxResults:100
+  });
+  res.set('Cache-Control','no-store');
+  return res.json({ok:report.counts.missing===0&&report.counts.invalid===0&&report.counts.unsupported===0,report});
+ }catch(error){
+  console.error('Smiley catalogue diagnostic failed:',error);
+  return res.status(500).json({error:'تعذر فحص قائمة السميلات'});
  }
 });
 app.get('/api/admin/backup/database',requireAdmin,(req,res)=>{
