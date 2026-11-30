@@ -4348,7 +4348,7 @@ try {
   resolveFetch({shortcuts:[],smileys:[{id:'fresh',icon:'/smileys/fresh.gif'}],gifts:[],vipGifts:[]});
   await Promise.all([first,second]);
   if(context.window.chatSmileyCache?.[0]?.id!=='fresh'||context.window.chatToolsLoaded!==true)throw new Error('fresh catalogue was not committed after the forced refresh');
-  if(!loader.includes('generation===chatToolsLoadGeneration')||!html.includes("chatToolsLoadGeneration++;chatToolsLoadPromise=null;window.chatToolsLoaded=false"))throw new Error('catalogue invalidation does not fence stale requests');
+  if(!loader.includes('generation===chatToolsLoadGeneration')||!html.includes("chatToolsLoadGeneration++;chatToolsLoadPromise=null;window.chatShortcutCache=null;window.chatSmileyCache=null;window.chatToolsLoaded=false"))throw new Error('catalogue invalidation does not fence stale requests');
   pass('chat-tools loader shares pending refreshes, fences stale responses, and refreshes after catalogue invalidation');
 } catch(error) { fail('chat-tools catalogue refresh concurrency regression',error.message); }
 
