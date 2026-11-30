@@ -21,6 +21,8 @@ const { syncFileAndDirectory, syncDirectory } = require('./lib/durable-file');
 const bcrypt = require('bcryptjs');
 const multer = require('multer');
 const { Server } = require('socket.io');
+// Initialized before startup migrations, which may call save().
+const databaseSaveDiagnostics={count:0,failures:0,lastDurationMs:0,maxDurationMs:0,lastBytes:0,lastPhasesMs:{},lastError:''};
 const { monitorEventLoopDelay } = require('perf_hooks');
 
 // Initialize the Express application and its HTTP/Socket.IO servers before
@@ -386,7 +388,7 @@ function refreshLastKnownGoodDatabase(){
     throw new Error('Could not refresh the verified last-known-good database copy: '+error.message);
   }
 }
-const databaseSaveDiagnostics={count:0,failures:0,lastDurationMs:0,maxDurationMs:0,lastBytes:0,lastPhasesMs:{},lastError:''};
+
 function recordDatabaseSaveDiagnostic(startedAt,phases,bytes,error){
   const duration=Math.max(0,Date.now()-startedAt);
   databaseSaveDiagnostics.count++;
