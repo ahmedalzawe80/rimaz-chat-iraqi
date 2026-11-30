@@ -4329,6 +4329,7 @@ try {
 } catch(error) { fail('private-media retention cleanup regression checks',error.message); }
 
 
+(async()=>{
 // Chat-tools catalogue loading must not bypass a pending forced refresh or accept stale completions.
 try {
   const html=fs.readFileSync(path.join(root,'public','index.html'),'utf8');
@@ -4350,3 +4351,5 @@ try {
   if(!loader.includes('generation===chatToolsLoadGeneration')||!html.includes("chatToolsLoadGeneration++;chatToolsLoadPromise=null;window.chatToolsLoaded=false"))throw new Error('catalogue invalidation does not fence stale requests');
   pass('chat-tools loader shares pending refreshes, fences stale responses, and refreshes after catalogue invalidation');
 } catch(error) { fail('chat-tools catalogue refresh concurrency regression',error.message); }
+
+})().catch(error=>{console.error('chat-tools catalogue refresh concurrency regression failed:',error.message);process.exitCode=1;});
