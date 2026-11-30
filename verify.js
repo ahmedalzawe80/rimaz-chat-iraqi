@@ -544,6 +544,8 @@ try {
   const publicStaticRoot = source.indexOf("app.use(express.static(path.join(ROOT, 'public'), { index: false }));");
   if (smileyStaticMount >= 0 && legacySmileyAlias > smileyStaticMount && publicStaticRoot > legacySmileyAlias) pass('existing smiley files are served before legacy extension redirects');
   else fail('smiley static middleware must precede legacy extension redirects');
+  if (source.includes('LEGACY_CLASSIC_SMILEY_PATH') && source.includes('BUILTIN_SMILEY_FILE_SET.has(target)')) pass('legacy classic-smiley catalogue URLs are redirected only to verified bundled assets');
+  else fail('legacy classic-smiley URL compatibility must validate bundled asset targets');
 } catch (error) { fail('startup and smiley-pack regression checks', error.message); }
 
 const mainPath = path.join(root, 'index.html');
