@@ -519,6 +519,8 @@ function removeAnnouncement(itemId){
   }
   const expiryTimer=announcementExpiryTimers.get(id);if(expiryTimer)clearTimeout(expiryTimer);announcementExpiryTimers.delete(id);
   const permanentTimer=permanentAnnouncementTimers.get(id);if(permanentTimer)clearTimeout(permanentTimer);permanentAnnouncementTimers.delete(id);
+  // Remove any attached media only after the announcement/message snapshot is durable.
+  for(const message of removed)if(message?.media?.url)removePublicUploadIfUnreferenced(message.media.url);
   for(const message of removed)io.emit('message-deleted',{id:message.id});
   scheduleAllPermanentAnnouncements();
   return removed;
