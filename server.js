@@ -15,6 +15,7 @@ const { createMemorySampler } = require('./lib/memory-sampler');
 const { auditReferencedUploads } = require('./lib/backup-media-snapshot');
 const { inspectSmileyCatalog } = require('./lib/smiley-integrity');
 const { reconcileSmileyCatalog } = require('./lib/smiley-catalogue-seed');
+const { versionBuiltinSmileyUrl } = require('./lib/smiley-asset-urls');
 const { cleanupStaleBackupTemps } = require('./lib/backup-temp-cleanup');
 const { syncFileAndDirectory, syncDirectory } = require('./lib/durable-file');
 const bcrypt = require('bcryptjs');
@@ -45,7 +46,8 @@ function listBuiltinAssets(directory, pattern) {
 const BUILTIN_SMILEY_FILES = listBuiltinAssets(BUILTIN_ASSET_DIRS.smileys, /^smiley-\d+\.(?:gif|png|jpe?g|webp)$/i);
 const BUILTIN_GIFT_FILES = listBuiltinAssets(BUILTIN_ASSET_DIRS.gifts, /^[a-z0-9_-]+\.(?:gif|png|jpe?g|webp)$/i);
 const BUILTIN_VIP_GIFT_FILES = listBuiltinAssets(BUILTIN_ASSET_DIRS.vipGifts, /^vip-[a-z0-9_-]+\.gif$/i);
-const BUILTIN_SMILEYS = Object.fromEntries(BUILTIN_SMILEY_FILES.map(file => [file, '/smileys/' + file]));
+const SMILEY_ASSET_REVISION = require('./package.json').version || '1';
+const BUILTIN_SMILEYS = Object.fromEntries(BUILTIN_SMILEY_FILES.map(file => [file, `/smileys/${file}?v=${encodeURIComponent(SMILEY_ASSET_REVISION)}`]));
 // Redirect historical filenames whose extension did not match the actual image signature.
 const SMILEY_FILE_ALIASES = Object.freeze({'smiley-125.png':'smiley-125.gif','smiley-190.jpeg':'smiley-190.jpg','smiley-230.jpeg':'smiley-230.jpg','smiley-218.jpeg':'smiley-218.jpg','smiley-236.jpeg':'smiley-236.jpg'});
 const BUILTIN_SMILEY_FILE_SET = new Set(BUILTIN_SMILEY_FILES);
@@ -138,8 +140,8 @@ for (const [url, directory] of Object.entries(BUILTIN_ASSET_DIRS)) {
   const mount = url === 'vipGifts' ? '/vip-gifts' : '/' + url;
   app.use(mount, express.static(directory, { maxAge: '1y', immutable: true, fallthrough: true }));
 }
-app.get(LEGACY_CLASSIC_SMILEY_PATH,(req,res,next)=>{const file=String(req.params[0]||''),target=SMILEY_FILE_ALIASES[file]||file;if(!BUILTIN_SMILEY_FILE_SET.has(target))return next();return res.redirect(301,'/smileys/'+encodeURIComponent(target));});
-app.get('/smileys/:file', (req,res)=>{const target=SMILEY_FILE_ALIASES[String(req.params.file||'')];if(target)return res.redirect(301,'/smileys/'+target);return res.sendStatus(404);});
+app.get(LEGACY_CLASSIC_SMILEY_PATH,(req,res,next)=>{const file=String(req.params[0]||''),target=SMILEY_FILE_ALIASES[file]||file;if(!BUILTIN_SMILEY_FILE_SET.has(target))return next();return res.set('Cache-Control','no-store').redirect(302,'/smileys/'+encodeURIComponent(target));});
+app.get('/smileys/:file', (req,res)=>{const target=SMILEY_FILE_ALIASES[String(req.params.file||'')];if(target)return res.set('Cache-Control','no-store').redirect(302,'/smileys/'+target);return res.sendStatus(404);});
 // Keep crawler directives and the sitemap on the same authoritative origin as
 // the canonical URL. API, socket transport and private media are intentionally
 // excluded; the public homepage and public uploads remain crawlable.
@@ -305,6 +307,21 @@ if(!Array.isArray(db.chatShortcuts)) db.chatShortcuts=[]; if(!Array.isArray(db.c
     db.smileysSeeded=true;
     changed=true;
     console.log(`Reconciled smiley catalogue migration v10; restored ${reconciliation.restoredCount} missing built-in entries while preserving ${db.customSmileys.length-reconciliation.restoredCount} existing entries.`);
+  }
+  if(Number(db.smileysSeedVersion||0)<11){
+    let normalizedCount=0;
+    for(const item of db.customSmileys){
+      if(!item||typeof item!=='object')continue;
+      const normalized=versionBuiltinSmileyUrl(item.icon,{
+        files:BUILTIN_SMILEY_FILE_SET,
+        aliases:SMILEY_FILE_ALIASES,
+        revision:SMILEY_ASSET_REVISION
+      });
+      if(normalized!==item.icon){item.icon=normalized;normalizedCount++;changed=true;}
+    }
+    db.smileysSeedVersion=11;
+    changed=true;
+    console.log(`Migrated built-in smiley URLs to canonical revision ${SMILEY_ASSET_REVISION}; normalized ${normalizedCount} saved catalogue entries.`);
   }
   if(changed){
     try { save(); }
