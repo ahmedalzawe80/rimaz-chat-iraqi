@@ -3911,6 +3911,23 @@ try {
   }
 } catch (error) { fail('media integrity audit regression', error.message); }
 
+// Every committed built-in smiley must have a file signature matching its extension.
+try {
+  const directory=path.join(root,'public','smileys');
+  const files=fs.readdirSync(directory).filter(name=>/^smiley-\\d+\\.(?:gif|png|jpe?g|webp)$/i.test(name));
+  assert.ok(files.length>0,'built-in smiley asset directory is empty');
+  const mismatches=[];
+  for(const name of files){
+    const bytes=fs.readFileSync(path.join(directory,name));
+    const actual=imageSignature(bytes);
+    const extension=path.extname(name).toLowerCase();
+    const expected=extension==='.jpeg'?'jpg':extension.slice(1);
+    if(!actual||actual!==expected)mismatches.push({name,expected,actual});
+  }
+  assert.deepEqual(mismatches,[]);
+  pass(`all ${files.length} committed built-in smiley assets have valid matching image signatures`);
+} catch(error) { fail('built-in smiley asset signature audit',error.message); }
+
 // Smiley catalogue diagnostics validate stored image references without changing them.
 try {
   const temp=fs.mkdtempSync(path.join(os.tmpdir(),'rimaz-smiley-integrity-'));
