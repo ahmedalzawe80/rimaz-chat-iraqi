@@ -1592,7 +1592,7 @@ try {
     &&batch[0].includes('flushMessageWrites()')&&batch[0].includes('shutdownStarted')
     &&flush[0].includes('save()')&&flush[0].includes('db.messages=previousMessages')
     &&flush[0].includes('pendingMessageWrites.splice(0,batch.length)')
-    &&flush[0].includes('scheduleMessageSave(retryDelay)')
+    &&flush[0].includes('scheduleMessageSave(retryDelay)')\n    &&flush[0].includes('const evictedMessages=nextMessages.slice(0,Math.max(0,nextMessages.length-1000))')\n    &&flush[0].includes('for(const evicted of evictedMessages)if(evicted?.media?.url)removePublicUploadIfUnreferenced(evicted.media.url)')\n    &&flush[0].indexOf('save();')<flush[0].indexOf('removePublicUploadIfUnreferenced(evicted.media.url)')
     &&!flush[0].includes('pendingMessageWrites.splice(0)')
     &&!flush[0].includes('entry.reject(error)')
     &&source.includes('const MAX_PENDING_MESSAGE_WRITES=1000')
