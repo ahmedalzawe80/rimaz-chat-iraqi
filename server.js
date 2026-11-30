@@ -1552,7 +1552,6 @@ function flushMessageWrites(){
   const commitStartedAt=Date.now();
   try{
     save();
-    recordChatPathLatency('publicCommit',Date.now()-commitStartedAt);
     pendingMessageWrites.splice(0,batch.length);
     messageSaveAttempts=0;
     // Retention can orphan public media. Delete only after the reduced message
@@ -1568,7 +1567,7 @@ function flushMessageWrites(){
     console.error(`Batched chat-message save failed (attempt ${messageSaveAttempts}); retaining ${pendingMessageWrites.length} pending message(s) and retrying in ${retryDelay}ms:`,error.message);
     scheduleMessageSave(retryDelay);
     return false;
-  }
+  }finally{recordChatPathLatency('publicCommit',Date.now()-commitStartedAt);}
 }
 function addMessage(m){
   return new Promise((resolve,reject)=>{
