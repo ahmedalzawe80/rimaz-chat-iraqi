@@ -3978,6 +3978,11 @@ try {
     assert.ok(html.includes('report.imageReferences'));
     assert.ok(html.includes('function isSmileyImageIcon(value)'));
     assert.ok(html.includes('isSmileyImageIcon(icon)'));
+    assert.ok(html.includes('async function ensureChatToolsLoaded()'));
+    assert.ok(html.includes("socket.on('history',async d=>"));
+    assert.ok(html.includes("socket.on('message',async m=>"));
+    assert.ok(html.includes('async function emojiPicker(target)'));
+    assert.ok(html.includes('await ensureChatToolsLoaded().catch'));
     assert.equal(fs.readFileSync(path.join(root,'index.html'),'utf8'),html);
     pass('smiley audit distinguishes healthy built-ins/uploads, legacy aliases, missing files, bad signatures, external URLs and text emoji');
     pass('chat picker, message rendering and composer share one image-reference classifier; root/public pages remain identical');
