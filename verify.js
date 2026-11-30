@@ -261,7 +261,10 @@ try{
   const checks=[
     ['database candidate JSON is validated before atomic promotion',saveBody.includes('validateJsonFile(tempFile)')&&saveBody.indexOf('validateJsonFile(tempFile)')<saveBody.indexOf('fs.renameSync(tempFile, DB_FILE)')],
     ['database save preserves the previous verified generation before replacing the live file',saveBody.includes('refreshLastKnownGoodDatabase()')&&saveBody.indexOf('refreshLastKnownGoodDatabase()')<saveBody.indexOf('fs.renameSync(tempFile, DB_FILE)')],
-    ['invalid startup database never auto-applies an older recovery candidate',startupHasCandidate]
+    ['invalid startup database never auto-applies an older recovery candidate',startupHasCandidate],
+    ['database save records bounded phase timings without changing its synchronous durable commit contract',saveBody.includes('recordDatabaseSaveDiagnostic(startedAt,phases,bytes,error)')&&saveBody.includes('phases.serializeAndWriteMs')&&saveBody.includes('phases.fileSyncMs')&&saveBody.includes('phases.validationMs')&&saveBody.includes('phases.backupMs')&&saveBody.includes('phases.renameAndDirectorySyncMs')&&saveBody.includes('fs.fsyncSync(fd)')&&saveBody.includes('fs.renameSync(tempFile, DB_FILE)')],
+    ['admin health exposes database save phase timings and event-loop delay percentiles',source.includes('databaseSaveDiagnostics:{...databaseSaveDiagnostics}')&&source.includes('eventLoopDelayMs:{mean:')&&source.includes('eventLoopDelayMonitor.percentile(95)')&&source.includes("const { monitorEventLoopDelay } = require('perf_hooks')")],
+    ['chat latency diagnostics separately measure public queue wait, durable commit, private processing and wall persistence',source.includes('chatPathDiagnostics={public:')&&source.includes("recordChatPathLatency('publicQueueWait'")&&source.includes("recordChatPathLatency('publicCommit'")&&source.includes("scope==='public'||scope==='private'")&&source.includes('recordChatPathLatency(scope')&&source.includes("recordChatPathLatency('wallSave'")&&source.includes('chatPathDiagnostics:Object.fromEntries')]
   ];
   for(const [label,ok] of checks)ok?pass(label):fail(label);
 }catch(error){fail('database integrity/recovery guard checks',error.message);}
@@ -616,7 +619,7 @@ try {
     ['shortcut editor has one canonical full-width grid and multiline RTL textarea', html.includes('.shortcutEditorGrid{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;width:100%;min-width:0;box-sizing:border-box}') && html.includes('.shortcutEditorGrid>*{grid-column:1;display:block;width:100%;min-width:0;max-width:100%;box-sizing:border-box}') && html.includes('direction:rtl;text-align:right;unicode-bidi:plaintext') && html.includes('.shortcutSavedRow{grid-template-columns:minmax(0,1fr) auto;') && html.includes('shortcutSavedText')],
     ['admin three-column grid excludes shortcut editor instead of overriding it', html.includes('.adminPanel .adminGrid:not(.shortcutEditorGrid){grid-template-columns:repeat(3,minmax(0,1fr))}') && !html.includes('rimaz-shortcut-editor-and-arabic-message-fix')],
     ['shortcut editor height is fixed and independent of mobile viewport or keyboard resizing', html.includes('height:160px;min-height:160px;max-height:160px') && !html.includes('window.innerHeight||600)*0.52')],
-    ['shortcut text is normalized to one logical line before persistence and insertion', html.includes('function normalizeShortcutText(value)') && html.includes('text=normalizeShortcutText(document.getElementById(\'shortcutText\')?.value||\'\')') && html.includes('createTextNode(normalizeShortcutText(item.text))')],
+    ['shortcut text is normalized to one logical line before persistence and insertion', html.includes('function normalizeShortcutText(value)') && html.includes('text=normalizeShortcutText(document.getElementById(\'shortcutText\')?.value||\'\')') && html.includes('normalizeShortcutText(shortcut.text)')],
     ['public Arabic shortcut messages stay on one RTL line with horizontal access and no forced wrap', html.includes('.msgtext{display:block;min-width:0;max-width:100%;direction:ltr;text-align:left;unicode-bidi:plaintext;white-space:nowrap;overflow-x:auto;overflow-y:hidden;word-break:normal;scrollbar-width:none;}') && !html.includes('.msg .msgtext{display:block!important;clear:both!important;white-space:pre!important;')],
     ['ghost login is restricted to owner or explicitly authorized admin', privileged && privileged[0].includes("mode==='ghost'&&!isOwner(account)&&!hasPermission(account,'ghost_login')")],
     ['hidden login remains restricted to staff or panel-authorized rank', privileged && privileged[0].includes("mode==='hidden'&&!isOwner(account)&&!hasPermission(account,'hidden_login')")],
@@ -1654,7 +1657,7 @@ try {
   const add=source.match(/function addMessage\(m\)\s*\{[\s\S]*?\n\}/);
   const batch=source.match(/function scheduleMessageSave\(delay=100\)\s*\{[\s\S]*?\n\}/);
   const flush=source.match(/function flushMessageWrites\(\)\s*\{[\s\S]*?\n\}/);
-  if(add&&batch&&flush&&add[0].includes('pendingMessageWrites.push({message:m,resolve,reject})')
+  if(add&&batch&&flush&&add[0].includes('pendingMessageWrites.push({message:m,resolve,reject,enqueuedAt:Date.now()})')
     &&add[0].includes('MAX_PENDING_MESSAGE_WRITES')&&add[0].includes('shutdownStarted')
     &&batch[0].includes('flushMessageWrites()')&&batch[0].includes('shutdownStarted')
     &&flush[0].includes('save()')&&flush[0].includes('db.messages=previousMessages')
@@ -2751,6 +2754,9 @@ try {
     ['v46.93.72 package version is current',pkgNow.version==='46.93.73'],
   ['private text is nested under sender identity, not avatar row',html.includes('pmsgTitle') && html.includes('pmsgIdentity') && /<div class=\"pmsgIdentity\"><div class=\"pmsgTitle\"[\s\S]*?<div class=\"pmsgText\">/.test(html)],
   ['wall post shortcut resolver does not mutate composer and postWall does not call expansion mutator',html.includes('async function wallTextForSend(input)') && /async function postWall\(\)\{[^}]*wallTextForSend\(input\)[^}]*\}/.test(html) && !/async function postWall\(\)\{[^}]*expandChatShortcut\(input,true\)[^}]*\}/.test(html)],
+    ['public and private chat resolve shortcuts from a send snapshot without mutating the composer',html.includes('async function resolveChatTextForSend(input,sourceText)')&&html.includes('const composerSnapshot=readComposer(input).trim()')&&html.includes('await resolveChatTextForSend(input,composerSnapshot)')&&!html.includes('expandChatShortcut(input,true)')],
+    ['shortcut expansion is a pure outgoing-text transformation and never edits contenteditable nodes',html.includes('async function resolveChatTextForSend(input,sourceText)')&&html.includes('const original=String(sourceText??readComposer(input)).trim()')&&html.includes("return isSmileyImageIcon(icon)?'[[smiley:'+smiley.id+']]':icon")&&!/async function resolveChatTextForSend[\\s\\S]*?lastText\\.nodeValue=/.test(html)],
+    ['public and private send clear the composer only when it still matches the exact pre-send snapshot',html.includes('readComposer(input).trim()===composerSnapshot')&&html.includes('privateOpen&&key(privateTo)===key(recipient)&&readComposer(input).trim()===composerSnapshot')],
     ['private video obtains a short-lived authorized stream URL instead of buffering the full file into a Blob',html.includes("fetch('/api/private/media-ticket'")&&html.includes("if(type==='video')")&&html.includes('src=\"${esc(streamUrl)}\"')],
     ['private playback tickets are random, expire, and are bound to the requesting account and exact filename',source.includes('privateMediaPlaybackTickets = new Map()')&&source.includes('crypto.randomBytes(32).toString(\'hex\')')&&source.includes('expiresAt:now+15*60*1000')&&source.includes('createPrivateMediaPlaybackTicket(filename,keyName(req.user.name),now)')&&source.includes('MAX_PRIVATE_MEDIA_TICKETS=4096')&&source.includes('MAX_PRIVATE_MEDIA_TICKETS_PER_ACCOUNT=32')],
     ['stream endpoint rechecks participant authorization and serves byte ranges without exposing the private media directory',source.includes("app.get('/api/private/media-stream/:filename'")&&source.includes("'Accept-Ranges':'bytes'")&&source.includes('keyName(message.from)===ticket.account||keyName(message.to)===ticket.account')],
@@ -3590,7 +3596,7 @@ try {
   const checks=[
     ['HTTP room messages await the disk commit before broadcast and success response',!!http&&http[0].indexOf('await addMessage(m)')<http[0].indexOf("io.to(room).emit('message',m)")&&http[0].indexOf('await addMessage(m)')<http[0].indexOf('res.json({ok:true,message:m})')],
     ['Socket.IO room messages await the disk commit before broadcast',!!socket&&socket.indexOf('await addMessage(message)')<socket.indexOf("io.to(room).emit('message',message)")],
-    ['room message enqueue does not expose pending writes through db.messages',source.includes('pendingMessageWrites.push({message:m,resolve,reject})')&&!source.includes('function addMessage(m){\n  db.messages.push(m)')]
+    ['room message enqueue does not expose pending writes through db.messages',source.includes('pendingMessageWrites.push({message:m,resolve,reject,enqueuedAt:Date.now()})')&&!source.includes('function addMessage(m){\n  db.messages.push(m)')]
   ];
   for(const [label,ok] of checks)ok?pass(label):fail(label);
 } catch(error) { fail('chat durable-acknowledgement regression checks',error.message); }
@@ -4011,7 +4017,7 @@ try {
     assert.ok(html.includes("socket.on('history',async d=>"));
     assert.ok(html.includes("socket.on('message',async m=>"));
     assert.ok(html.includes('async function emojiPicker(target)'));
-    assert.ok(html.includes('await ensureChatToolsLoaded().catch'));
+    assert.ok(html.includes('if(!Array.isArray(window.chatShortcutCache)||!Array.isArray(window.chatSmileyCache))await ensureChatToolsLoaded();'));
     assert.equal(fs.readFileSync(path.join(root,'index.html'),'utf8'),html);
     pass('smiley audit distinguishes healthy built-ins/uploads, legacy aliases, missing files, bad signatures, external URLs and text emoji');
     pass('chat picker, message rendering and composer share one image-reference classifier; root/public pages remain identical');

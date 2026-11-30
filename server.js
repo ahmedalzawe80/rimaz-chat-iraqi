@@ -21,6 +21,19 @@ const { syncFileAndDirectory, syncDirectory } = require('./lib/durable-file');
 const bcrypt = require('bcryptjs');
 const multer = require('multer');
 const { Server } = require('socket.io');
+// Initialized before startup migrations, which may call save().
+const databaseSaveDiagnostics={count:0,failures:0,lastDurationMs:0,maxDurationMs:0,lastBytes:0,lastPhasesMs:{},lastError:''};
+const chatPathDiagnostics={public:{count:0,lastMs:0,maxMs:0,totalMs:0},private:{count:0,lastMs:0,maxMs:0,totalMs:0},wallSave:{count:0,lastMs:0,maxMs:0,totalMs:0},publicQueueWait:{count:0,lastMs:0,maxMs:0,totalMs:0},publicCommit:{count:0,lastMs:0,maxMs:0,totalMs:0}};
+function recordChatPathLatency(name,durationMs){
+  const metric=chatPathDiagnostics[name];
+  if(!metric)return;
+  const duration=Math.max(0,Number(durationMs)||0);
+  metric.count++;
+  metric.lastMs=duration;
+  metric.maxMs=Math.max(metric.maxMs,duration);
+  metric.totalMs+=duration;
+}
+const { monitorEventLoopDelay } = require('perf_hooks');
 
 // Initialize the Express application and its HTTP/Socket.IO servers before
 // registering middleware, routes, or socket handlers below.
@@ -59,6 +72,8 @@ const ALL_MOBILE_EMOJIS = [
 ];
 
 const PORT = Number(process.env.PORT || 3000);
+const eventLoopDelayMonitor=monitorEventLoopDelay({resolution:20});
+eventLoopDelayMonitor.enable();
 const MEMORY_SAMPLE_INTERVAL_MS = 30 * 1000;
 const memorySampler = createMemorySampler({ capacity: 120, cgroupMetrics: readCgroupMetrics });
 let memorySamplerTimer = null;
@@ -383,29 +398,53 @@ function refreshLastKnownGoodDatabase(){
     throw new Error('Could not refresh the verified last-known-good database copy: '+error.message);
   }
 }
+
+function recordDatabaseSaveDiagnostic(startedAt,phases,bytes,error){
+  const duration=Math.max(0,Date.now()-startedAt);
+  databaseSaveDiagnostics.count++;
+  if(error)databaseSaveDiagnostics.failures++;
+  databaseSaveDiagnostics.lastDurationMs=duration;
+  databaseSaveDiagnostics.maxDurationMs=Math.max(databaseSaveDiagnostics.maxDurationMs,duration);
+  databaseSaveDiagnostics.lastBytes=bytes;
+  databaseSaveDiagnostics.lastPhasesMs={...phases};
+  databaseSaveDiagnostics.lastError=error?String(error.message||error).slice(0,240):'';
+}
 function save(){
-  // Keep the synchronous/atomic contract while serializing in bounded chunks.
+  // Keep the synchronous/atomic contract while measuring each durable phase.
   // Private messages are deliberately memory-only and are never written to disk.
+  const startedAt=Date.now(),phases={};
   const snapshot = { ...db, privateMessages: [] };
   const tempFile = `${DB_FILE}.${process.pid}.${crypto.randomBytes(6).toString('hex')}.tmp`;
-  let fd = null;
+  let fd = null,bytes=0,error=null;
   try {
     fs.mkdirSync(DATA_DIR, { recursive: true });
     fd = fs.openSync(tempFile, 'wx', 0o600);
+    let phaseAt=Date.now();
     writeJsonSync(fd, snapshot);
+    phases.serializeAndWriteMs=Date.now()-phaseAt;
+    try{bytes=fs.fstatSync(fd).size}catch(_){}
+    phaseAt=Date.now();
     fs.fsyncSync(fd);
+    phases.fileSyncMs=Date.now()-phaseAt;
     fs.closeSync(fd); fd = null;
-    // Validate the complete candidate before preserving or replacing a committed generation.
+    phaseAt=Date.now();
     validateJsonFile(tempFile);
+    phases.validationMs=Date.now()-phaseAt;
+    phaseAt=Date.now();
     refreshLastKnownGoodDatabase();
+    phases.backupMs=Date.now()-phaseAt;
+    phaseAt=Date.now();
     fs.renameSync(tempFile, DB_FILE);
-    // Best-effort directory sync makes the atomic rename survive sudden power loss on supported filesystems.
     try { const dirFd=fs.openSync(DATA_DIR,'r'); try { fs.fsyncSync(dirFd); } finally { fs.closeSync(dirFd); } }
     catch (syncError) { console.error('Database directory sync unavailable after atomic replacement:',syncError.message); }
-  } catch (error) {
+    phases.renameAndDirectorySyncMs=Date.now()-phaseAt;
+  } catch (caught) {
+    error=caught;
     if (fd !== null) { try { fs.closeSync(fd); } catch (_) {} }
     try { fs.unlinkSync(tempFile); } catch (_) {}
-    throw error;
+    throw caught;
+  } finally {
+    if(typeof recordDatabaseSaveDiagnostic==='function')recordDatabaseSaveDiagnostic(startedAt,phases,bytes,error);
   }
 }
 // v46.82.0: seed the current standard catalogue once and forcibly replace legacy VIP entries once.
@@ -679,13 +718,14 @@ function appendWallPost(post){
     db.wallLikes=nextLikes;
     db.wallComments=nextComments;
   }
+  const wallSaveStartedAt=Date.now();
   try{save();}
   catch(error){
     if(previousWall===undefined)delete db.wall;else db.wall=previousWall;
     if(previousWallLikes===undefined)delete db.wallLikes;else db.wallLikes=previousWallLikes;
     if(previousWallComments===undefined)delete db.wallComments;else db.wallComments=previousWallComments;
     throw error;
-  }
+  }finally{if(typeof recordChatPathLatency==='function')recordChatPathLatency('wallSave',Date.now()-wallSaveStartedAt);}
   // Files and client state are changed only after the bounded wall snapshot is durable.
   for(const item of removed)if(item?.media?.url)removePublicUploadIfUnreferenced(item.media.url);
   return removed;
@@ -1508,6 +1548,8 @@ function flushMessageWrites(){
   const nextMessages=[...previousMessages,...batch.map(entry=>entry.message)];
   const evictedMessages=nextMessages.slice(0,Math.max(0,nextMessages.length-1000));
   db.messages=nextMessages.slice(-1000);
+  for(const entry of batch)if(typeof recordChatPathLatency==='function')recordChatPathLatency('publicQueueWait',Date.now()-(entry.enqueuedAt||Date.now()));
+  const commitStartedAt=Date.now();
   try{
     save();
     pendingMessageWrites.splice(0,batch.length);
@@ -1525,13 +1567,13 @@ function flushMessageWrites(){
     console.error(`Batched chat-message save failed (attempt ${messageSaveAttempts}); retaining ${pendingMessageWrites.length} pending message(s) and retrying in ${retryDelay}ms:`,error.message);
     scheduleMessageSave(retryDelay);
     return false;
-  }
+  }finally{if(typeof recordChatPathLatency==='function')recordChatPathLatency('publicCommit',Date.now()-commitStartedAt);}
 }
 function addMessage(m){
   return new Promise((resolve,reject)=>{
     if(shutdownStarted)return reject(new Error('Server is shutting down'));
     if(pendingMessageWrites.length>=MAX_PENDING_MESSAGE_WRITES)return reject(new Error('Message persistence queue is full; message was not accepted'));
-    pendingMessageWrites.push({message:m,resolve,reject});
+    pendingMessageWrites.push({message:m,resolve,reject,enqueuedAt:Date.now()});
     scheduleMessageSave();
   });
 }
@@ -2455,7 +2497,7 @@ app.get('/api/public/settings',(req,res)=>{const s=db.siteSettings||{};res.set('
 app.get('/api/admin/site-settings',requireAdmin,(req,res)=>{if(!isOwner(req.user)&&!hasPermission(req.user,'site_admin'))return res.status(403).json({error:'ما عندك صلاحية إدارة الموقع'});res.set('Cache-Control','no-store');res.json({settings:db.siteSettings||{}});});
 app.put('/api/admin/site-settings',requireAdmin,(req,res)=>{if(!isOwner(req.user)&&!hasPermission(req.user,'site_admin'))return res.status(403).json({error:'ما عندك صلاحية إدارة الموقع'});const b=req.body||{};const modules={...(db.siteSettings?.modules||DEFAULT_SITE_MODULES)};for(const key of Object.keys(DEFAULT_SITE_MODULES))if(Object.prototype.hasOwnProperty.call(b.modules||{},key))modules[key]=b.modules[key]===true;const next={siteName:String(b.siteName||'').trim().slice(0,60),tagline:String(b.tagline||'').trim().slice(0,300),notice:String(b.notice||'').trim().slice(0,300),allowRegistration:b.allowRegistration!==false,allowGuests:b.allowGuests!==false,modules};if(!next.siteName)return res.status(400).json({error:'اسم الموقع مطلوب'});const old=db.siteSettings,oldAudit=Array.isArray(db.adminAuditLogs)?db.adminAuditLogs.slice():db.adminAuditLogs;db.siteSettings=next;db.adminAuditLogs=db.adminAuditLogs||[];db.adminAuditLogs.unshift({id:crypto.randomUUID(),at:Date.now(),actor:String(req.user.name||'المالك').slice(0,32),method:'PUT',path:'/api/admin/site-settings',status:200});db.adminAuditLogs=db.adminAuditLogs.slice(0,500);try{save()}catch(e){if(old===undefined)delete db.siteSettings;else db.siteSettings=old;if(oldAudit===undefined)delete db.adminAuditLogs;else db.adminAuditLogs=oldAudit;return res.status(500).json({error:'تعذر حفظ إعدادات الموقع'});}io.emit('site-settings-changed',{siteName:next.siteName,tagline:next.tagline,notice:next.notice,modules:next.modules});res.json({ok:true,settings:next});});
 app.get('/api/admin/login-history',requireAdmin,(req,res)=>{if(!isOwner(req.user)&&!hasPermission(req.user,'site_admin'))return res.status(403).json({error:'ما عندك صلاحية عرض سجل الدخول'});res.set('Cache-Control','no-store');res.json({items:(db.loginHistory||[]).slice(0,500),total:(db.loginHistory||[]).length});});
-app.get('/api/admin/health',requireAdmin,(req,res)=>{if(!isOwner(req.user)&&!hasPermission(req.user,'health_view')&&!hasPermission(req.user,'site_admin'))return res.status(403).json({error:'ما عندك صلاحية فحص النظام'});const walk=(dir)=>{let files=0,bytes=0;try{for(const entry of fs.readdirSync(dir,{withFileTypes:true})){const full=path.join(dir,entry.name);if(entry.isDirectory()){const child=walk(full);files+=child.files;bytes+=child.bytes;}else if(entry.isFile()){const st=fs.statSync(full);files++;bytes+=st.size;}}}catch{}return {files,bytes};};let dbBytes=0;try{dbBytes=fs.statSync(DB_FILE).size}catch{}const uploads=walk(UP_DIR),memory=process.memoryUsage(),cgroup=readCgroupMetrics();const runtimeCounts={activeSockets:io.sockets.sockets.size,sessions:sessions.size,roomSocketGroups:roomSockets.size,roomSocketMemberships:[...roomSockets.values()].reduce((total,members)=>total+members.size,0),socketRequestCache:socketMessageRequestCache.size,pendingMessageWrites:pendingMessageWrites.length,privateMessages:(db.privateMessages||[]).length,activePrivateCalls:activeCallPairs.size,activeVoicePairs:activeVoicePairs.size,privateMediaTickets:privateMediaPlaybackTickets.size,sessionDisconnectTimers:sessionDisconnectTimers.size,privateDisconnectTimers:privateDisconnectTimers.size,restorePreviews:pendingDatabaseRestores.size,wallPosts:(db.wall||[]).length,wallMediaPosts:(db.wall||[]).filter(post=>!!post?.media?.url).length,adCampaigns:(db.adCampaigns||[]).length,subscriptions:(db.subscriptions||[]).length,subscriptionPlans:(db.subscriptionPlans||[]).length,announcements:(db.announcements||[]).length,permanentAnnouncementTimers:permanentAnnouncementTimers.size,announcementExpiryTimers:announcementExpiryTimers.size,botMessageWindows:botMessageWindows.size,privateMessageWindows:privateMessageWindows.size,callSignalWindows:callSignalWindows.size,voiceSignalWindows:voiceSignalWindows.size,welcomeSentSessions:welcomeSentSessions.size,adminBackupDownloadTickets:adminBackupDownloadTickets.size};res.set('Cache-Control','no-store');res.json({appVersion:require('./package.json').version||'unknown',node:process.version,uptimeSeconds:Math.floor(process.uptime()),dbBytes,uploads,heapUsed:memory.heapUsed,heapTotal:memory.heapTotal,external:memory.external,arrayBuffers:memory.arrayBuffers||0,rss:memory.rss,cgroup,memorySampleIntervalSeconds:30,memoryHistory:memorySampler.snapshot(60),runtimeCounts,ipAttribution:{trustedProxyConfigured:!!process.env.TRUSTED_PROXY_CIDRS&&!!trustedProxyHeader,trustedProxyRangesCount:String(process.env.TRUSTED_PROXY_CIDRS||'').split(',').map(x=>x.trim()).filter(Boolean).length,trustedProxyHeader:trustedProxyHeader||null},online:getOnlineUsers(req.user).length,rooms:(db.rooms||[]).length,modules:{...DEFAULT_SITE_MODULES,...(db.siteSettings?.modules||{})}});});
+app.get('/api/admin/health',requireAdmin,(req,res)=>{if(!isOwner(req.user)&&!hasPermission(req.user,'health_view')&&!hasPermission(req.user,'site_admin'))return res.status(403).json({error:'ما عندك صلاحية فحص النظام'});const walk=(dir)=>{let files=0,bytes=0;try{for(const entry of fs.readdirSync(dir,{withFileTypes:true})){const full=path.join(dir,entry.name);if(entry.isDirectory()){const child=walk(full);files+=child.files;bytes+=child.bytes;}else if(entry.isFile()){const st=fs.statSync(full);files++;bytes+=st.size;}}}catch{}return {files,bytes};};let dbBytes=0;try{dbBytes=fs.statSync(DB_FILE).size}catch{}const uploads=walk(UP_DIR),memory=process.memoryUsage(),cgroup=readCgroupMetrics();const runtimeCounts={activeSockets:io.sockets.sockets.size,sessions:sessions.size,roomSocketGroups:roomSockets.size,roomSocketMemberships:[...roomSockets.values()].reduce((total,members)=>total+members.size,0),socketRequestCache:socketMessageRequestCache.size,pendingMessageWrites:pendingMessageWrites.length,privateMessages:(db.privateMessages||[]).length,activePrivateCalls:activeCallPairs.size,activeVoicePairs:activeVoicePairs.size,privateMediaTickets:privateMediaPlaybackTickets.size,sessionDisconnectTimers:sessionDisconnectTimers.size,privateDisconnectTimers:privateDisconnectTimers.size,restorePreviews:pendingDatabaseRestores.size,wallPosts:(db.wall||[]).length,wallMediaPosts:(db.wall||[]).filter(post=>!!post?.media?.url).length,adCampaigns:(db.adCampaigns||[]).length,subscriptions:(db.subscriptions||[]).length,subscriptionPlans:(db.subscriptionPlans||[]).length,announcements:(db.announcements||[]).length,permanentAnnouncementTimers:permanentAnnouncementTimers.size,announcementExpiryTimers:announcementExpiryTimers.size,botMessageWindows:botMessageWindows.size,privateMessageWindows:privateMessageWindows.size,callSignalWindows:callSignalWindows.size,voiceSignalWindows:voiceSignalWindows.size,welcomeSentSessions:welcomeSentSessions.size,adminBackupDownloadTickets:adminBackupDownloadTickets.size};res.set('Cache-Control','no-store');res.json({appVersion:require('./package.json').version||'unknown',node:process.version,uptimeSeconds:Math.floor(process.uptime()),dbBytes,uploads,databaseSaveDiagnostics:{...databaseSaveDiagnostics},chatPathDiagnostics:Object.fromEntries(Object.entries(chatPathDiagnostics).map(([name,value])=>[name,{...value,averageMs:value.count?Number((value.totalMs/value.count).toFixed(2)):0}])),eventLoopDelayMs:{mean:Number.isFinite(eventLoopDelayMonitor.mean)?Number((eventLoopDelayMonitor.mean/1e6).toFixed(2)):0,max:Number((eventLoopDelayMonitor.max/1e6).toFixed(2)),p95:Number((eventLoopDelayMonitor.percentile(95)/1e6).toFixed(2))},heapUsed:memory.heapUsed,heapTotal:memory.heapTotal,external:memory.external,arrayBuffers:memory.arrayBuffers||0,rss:memory.rss,cgroup,memorySampleIntervalSeconds:30,memoryHistory:memorySampler.snapshot(60),runtimeCounts,ipAttribution:{trustedProxyConfigured:!!process.env.TRUSTED_PROXY_CIDRS&&!!trustedProxyHeader,trustedProxyRangesCount:String(process.env.TRUSTED_PROXY_CIDRS||'').split(',').map(x=>x.trim()).filter(Boolean).length,trustedProxyHeader:trustedProxyHeader||null},online:getOnlineUsers(req.user).length,rooms:(db.rooms||[]).length,modules:{...DEFAULT_SITE_MODULES,...(db.siteSettings?.modules||{})}});});
 app.get('/api/admin/media-integrity',requireAdmin,(req,res)=>{
  if(!isOwner(req.user)&&!hasPermission(req.user,'site_admin')&&!hasPermission(req.user,'health_view'))return res.status(403).json({error:'ما عندك صلاحية فحص سلامة الوسائط'});
  try{
@@ -2879,10 +2921,13 @@ function sendSocketMessageResponse(socket,acknowledge,result){
   if(!result?.ok)socket.emit('error-msg',{error:result?.error||'تعذر إرسال الرسالة، حاول مرة أخرى'});
 }
 async function executeSocketMessageRequest(sid,requestId,scope,task,payloadFingerprint=''){
-  const run=()=>Promise.resolve().then(task).catch(error=>{
-    console.error('Socket message request failed:',error.message);
-    return {ok:false,error:'تعذر إرسال الرسالة، حاول مرة أخرى'};
-  });
+  const run=()=>{
+    const startedAt=Date.now();
+    return Promise.resolve().then(task).catch(error=>{
+      console.error('Socket message request failed:',error.message);
+      return {ok:false,error:'تعذر إرسال الرسالة، حاول مرة أخرى'};
+    }).finally(()=>{if((scope==='public'||scope==='private')&&typeof recordChatPathLatency==='function')recordChatPathLatency(scope,Date.now()-startedAt);});
+  };
   const id=String(requestId||'');
   if(!sid||!/^[A-Za-z0-9_-]{8,80}$/.test(id))return run();
   const now=Date.now();
@@ -3184,6 +3229,7 @@ async function persistPendingMessagesDuringShutdown(maxAttempts=8,retryDelayMs=2
 }
 function gracefulShutdown(signal){
   if(shutdownStarted)return;
+  if(typeof eventLoopDelayMonitor!=='undefined')eventLoopDelayMonitor.disable();
   clearInterval(memorySamplerTimer);memorySamplerTimer=null;
   console.warn(`Rimaz graceful shutdown requested: signal=${signal}; ${processLifecycleMemorySummary()}`);
   shutdownStarted=true;
