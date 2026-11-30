@@ -40,7 +40,10 @@ try {
   assert.equal(samples[2].cgroupPeakBytes, 600);
   samples[0].rssBytes = -1;
   assert.equal(sampler.snapshot()[0].rssBytes, 300);
+  assert.deepEqual(sampler.snapshot(0), []);
   assert.throws(() => createMemorySampler({ capacity: 0 }), /capacity/);
+  assert.match(fs.readFileSync(server,'utf8'),/server\.listen\(PORT,\(\)=>\{\s*try\s*\{\s*memorySampler\.capture\(\)/);
+  assert.match(fs.readFileSync(server,'utf8'),/clearInterval\(memorySamplerTimer\)/);
   pass('memory diagnostics retain a bounded immutable history with RSS, heap, external, buffers and cgroup OOM counters');
 } catch (error) { fail('bounded memory sampler regression', error.message); }
 
