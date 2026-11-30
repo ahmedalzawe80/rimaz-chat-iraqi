@@ -1576,7 +1576,69 @@ function likesRows(rows){return rows.map(u=>`<div class="adminUser"><div><b>${es
 function filterLikesTable(){const q=key(document.getElementById('likesSearch')?.value||''),all=[...(window.adminCachedData?.users||[]),...(window.adminCachedData?.guests||[])];const box=document.getElementById('likesRows');if(box)box.innerHTML=likesRows(all.filter(u=>key(u.name).includes(q)).sort((a,b)=>(Number(b.likes)||0)-(Number(a.likes)||0)))}
 function adminShortcuts(d){const list=Array.isArray(d.chatShortcuts)?d.chatShortcuts:[],editingId=String(window.editingShortcutId||'');const editing=list.find(x=>String(x.id)===editingId);return `<div class="adminCard"><h3>⚡ ${editing?'تعديل الاختصار':'إضافة اختصار رسالة'}</h3><p>اكتب اسم الاختصار والنص الذي تريد إدراجه عند استخدامه في الدردشة. يمكنك تعديل أي اختصار محفوظ لاحقاً.</p><div class="adminGrid shortcutEditorGrid"><input id="shortcutTitle" maxlength="50" value="${esc(editing?.title||'')}" placeholder="اسم الاختصار"><textarea id="shortcutText" maxlength="500" rows="8" placeholder="النص الذي سيُدرج عند اختيار الاختصار">${esc(editing?.text||'')}</textarea><div class="shortcutEditorActions"><button type="button" onclick="saveShortcut()">${editing?'حفظ التعديل':'إضافة الاختصار'}</button>${editing?'<button type="button" class="plain" onclick="cancelShortcutEdit()">إلغاء</button>':''}</div></div></div><div class="adminCard"><h3>الاختصارات الحالية (${list.length})</h3>${list.map(x=>`<div class="adminUser shortcutSavedRow"><div class="shortcutSavedText"><b>${esc(x.title)}</b><small>${esc(x.text)}</small></div><div class="shortcutSavedActions"><button type="button" onclick="editChatShortcut(${jsq(x.id)})">تعديل</button><button type="button" class="red" onclick="deleteChatTool('shortcut',${jsq(x.id)})">حذف</button></div></div>`).join('')||'<p class="muted">لا توجد اختصارات بعد.</p>'}</div>`}
 function adminSmileys(d){const list=d.customSmileys||[];return `<div class="adminCard"><h3>فحص سلامة صور السميلات</h3><p>فحص قراءة فقط: يتحقق من وجود ملفات الصور وتطابق نوع الملف مع محتواه، ولا يغيّر أي صورة أو بيانات.</p><button type="button" onclick="runSmileyIntegrityCheck()">فحص الصور الآن</button><div id="smileyIntegrityResult" class="muted" style="margin-top:8px">لم يُجرَ الفحص بعد.</div></div><div class="adminCard"><h3>🙂 شبكة السميلات الجاهزة (${list.length})</h3><p>اختار أي سمايل من الشبكة، واكتب اختصاره مثل ض1 ثم اضغط حفظ. هذه السميلات جاهزة داخل ريماز، وتظهر أيضاً في زر السميلات بالدردشة.</p><input id="smileyGridSearch" placeholder="ابحث بالاختصار أو الاسم" oninput="filterSmileyGrid()" style="width:100%;margin:6px 0"><div class="smileyAdminGrid" id="smileyAdminGrid">${list.map(x=>`<div class="smileyAdminTile" data-smiley-search="${esc((x.name||'')+' '+(x.shortcut||''))}">${(String(x.icon||'').startsWith('/')||String(x.icon||'').startsWith('data:image/'))?`<img src="${esc(x.icon)}" alt="" loading="lazy">`:String(x.icon||'').startsWith('http')?`<img src="${esc(x.icon)}" alt="" loading="lazy">`:`<span class="smileyEmoji">${esc(x.icon)}</span>`}<b>${esc(x.name||'سميل')}</b><input class="smileyShortcutInput" id="smiley-shortcut-${esc(x.id)}" maxlength="24" value="${esc(x.shortcut||'')}" placeholder="اختصار مثل ض1"><button type="button" onclick="saveSmileyShortcut(${jsq(x.id)})">حفظ الاختصار</button><button type="button" class="red" onclick="deleteChatTool('smiley',${jsq(x.id)})">حذف</button></div>`).join('')||'<p class="muted">لا توجد سميلات في الشبكة.</p>'}</div></div><div class="adminCard"><h3>إضافة سميلات أخرى</h3><p>تقدر ترفع ملفات GIF متحركة أو PNG/JPG/WEBP وتضيفها إلى الشبكة.</p><div class="smileyUploadRow"><input id="smileyFile" type="file" accept="image/gif,image/png,image/jpeg,image/webp"><input id="smileyName" maxlength="40" placeholder="اسم السميل (اختياري)"><input id="smileyShortcut" maxlength="24" placeholder="الاختصار مثل ض301"></div><button style="margin-top:7px;width:100%" onclick="uploadSmiley()">رفع السميل وإضافته للشبكة</button><hr><h3>إضافة إيموجي نصي</h3><div class="adminGrid"><input id="smileyIcon" maxlength="24" placeholder="مثال 😍"><input id="smileyTextShortcut" maxlength="24" placeholder="اختصار مثل ض302"><button onclick="saveNewSmiley()">إضافة الإيموجي</button></div></div>`}
-async function runSmileyIntegrityCheck(){const box=document.getElementById('smileyIntegrityResult');if(!box)return;box.textContent='جارٍ فحص الملفات وتحميل الصور…';try{const result=await api('/api/admin/smiley-integrity');const report=result.report||{},c=report.counts||{},refs=Array.isArray(report.imageReferences)?report.imageReferences:[],failed=[];const decodeImage=item=>new Promise(resolve=>{const img=new Image();let settled=false;const finish=ok=>{if(settled)return;settled=true;clearTimeout(timer);resolve(ok)};const timer=setTimeout(()=>finish(false),10000);img.onerror=()=>finish(false);img.onload=()=>finish(img.naturalWidth>0&&img.naturalHeight>0);img.src=item.reference});for(let i=0;i<refs.length;i+=8){const batch=refs.slice(i,i+8),checks=await Promise.all(batch.map(decodeImage));checks.forEach((ok,j)=>{if(!ok)failed.push(batch[j])})}const summary=[['الإجمالي',c.total],['صور مدمجة اجتازت فحص الملف',c.healthyBuiltin],['صور مرفوعة اجتازت فحص الملف',c.healthyUpload],['صور محلية اختبرها المتصفح',refs.length],['صور فشل المتصفح بتحميلها أو فكّها',failed.length],['إيموجي نصي',c.textEmoji],['روابط خارجية غير مفحوصة',c.externalUrl],['صور مفقودة على الخادم',c.missing],['ملفات بتوقيع غير صالح',c.invalid],['مراجع غير مدعومة',c.unsupported]];const issues=[...(report.issues||[]),...failed.map(x=>({...x,status:'browser-decode-failed',reason:'فشل تحميل الصورة أو فكّها داخل المتصفح'}))];box.innerHTML='<b>نتيجة الفحص</b><div>'+summary.map(([label,value])=>'<div>'+esc(label)+': <b>'+Number(value||0)+'</b></div>').join('')+'</div>'+(issues.length?'<hr><b>المشاكل المكتشفة</b>'+issues.map(x=>'<div style="border-top:1px solid #ddd;padding:5px 0"><b>'+esc(x.name||x.id||('عنصر '+(x.index+1)))+'</b><br><small>'+esc(x.status||'')+' · '+esc(x.reason||x.source||x.filename||'')+'<br>'+esc(x.reference||'')+'</small></div>').join(''):'<p>لم تُكتشف مراجع محلية مفقودة أو صور فشل المتصفح بقراءتها.</p>')+(report.truncated||report.imageReferencesTruncated?'<p>الفحص محدود بعدد من المراجع؛ لم تُفحص كل العناصر.</p>':'');}catch(error){box.textContent='تعذر إجراء الفحص: '+String(error.message||error)}}
+async function runSmileyIntegrityCheck(){
+ const box=document.getElementById('smileyIntegrityResult');if(!box)return;
+ box.textContent='جارٍ فحص الملفات وطلبات الصور داخل المتصفح…';
+ try{
+  const result=await api('/api/admin/smiley-integrity'),report=result.report||{},c=report.counts||{},refs=Array.isArray(report.imageReferences)?report.imageReferences:[],failed=[];
+  const loadImage=url=>new Promise(resolve=>{
+   const img=new Image();let settled=false;
+   const finish=value=>{if(settled)return;settled=true;clearTimeout(timer);img.onload=null;img.onerror=null;resolve(value)};
+   const timer=setTimeout(()=>finish({status:'timeout',width:img.naturalWidth||0,height:img.naturalHeight||0}),12000);
+   img.onload=()=>finish({status:img.naturalWidth>0&&img.naturalHeight>0?'loaded':'zero-dimensions',width:img.naturalWidth||0,height:img.naturalHeight||0});
+   img.onerror=event=>finish({status:'image-error',eventType:String(event?.type||'error'),width:img.naturalWidth||0,height:img.naturalHeight||0});
+   img.src=url;
+  });
+  const inspectHttp=async url=>{
+   const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),10000);
+   try{
+    let response=await fetch(url,{method:'HEAD',credentials:'same-origin',cache:'no-store',redirect:'follow',signal:controller.signal});
+    let method='HEAD';
+    if(response.status===405||response.status===501){
+     response=await fetch(url,{method:'GET',headers:{Range:'bytes=0-0'},credentials:'same-origin',cache:'no-store',redirect:'follow',signal:controller.signal});
+     method='GET range';
+     try{await response.body?.cancel()}catch(_){}
+    }
+    return {method,status:response.status,ok:response.ok,contentType:response.headers.get('content-type')||'',contentLength:response.headers.get('content-length')||'',cacheControl:response.headers.get('cache-control')||'',age:response.headers.get('age')||'',finalUrl:response.url||url,redirected:!!response.redirected};
+   }catch(error){return {probeError:String(error?.name||'Error')+': '+String(error?.message||error).slice(0,140)}}
+   finally{clearTimeout(timer)}
+  };
+  for(let i=0;i<refs.length;i+=8){
+   const batch=refs.slice(i,i+8);
+   const checks=await Promise.all(batch.map(async(item,j)=>{
+    let url='';try{url=new URL(String(item.reference||''),document.baseURI).href}catch(_){return {...item,status:'invalid-url',reason:'تعذر تكوين عنوان مطلق للصورة',resolvedUrl:String(item.reference||'')}}
+    const first=await loadImage(url);
+    if(first.status==='loaded')return null;
+    const retryUrl=new URL(url);retryUrl.searchParams.set('_rimaz_audit',String(Date.now())+'-'+(i+j));
+    const retry=await loadImage(retryUrl.href);
+    if(retry.status==='loaded')return {...item,status:'cache-bypass-loaded',reason:'فشل العنوان الأصلي لكن نجح الطلب بعنوان غير مخزّن؛ يُشتبه في استجابة مخزّنة قديمة',resolvedUrl:url,firstLoad:first,retryLoad:retry};
+    const http=await inspectHttp(url);
+    let status='image-request-failed',reason='فشل تحميل الصورة رغم إعادة المحاولة دون استخدام النسخة المخزنة';
+    if(http.status===404) {status='http-404';reason='الخادم أعاد HTTP 404 للصورة'}
+    else if(http.status&&!http.ok){status='http-error';reason='الخادم أعاد HTTP '+http.status}
+    else if(http.ok&&http.contentType&&!/^image\//i.test(http.contentType)){status='non-image-response';reason='الخادم أعاد محتوى غير صوري: '+http.contentType}
+    else if(http.ok){status='browser-image-rejected';reason='استجابة HTTP ناجحة ونوعها صوري، لكن عنصر الصورة فشل؛ يلزم فحص فك الصورة أو سياسة المتصفح'}
+    else if(http.probeError){status='http-probe-failed';reason='تعذر تحديد استجابة HTTP: '+http.probeError}
+    return {...item,status,reason,resolvedUrl:url,firstLoad:first,retryLoad:retry,http};
+   }));
+   checks.forEach(item=>{if(item)failed.push(item)});
+  }
+  const loaded=refs.length-failed.length,cached=failed.filter(x=>x.status==='cache-bypass-loaded').length;
+  const summary=[['الإجمالي',c.total],['صور مدمجة اجتازت فحص الملف',c.healthyBuiltin],['صور مرفوعة اجتازت فحص الملف',c.healthyUpload],['مراجع الصور التي اختبرها المتصفح',refs.length],['صور حملها المتصفح',loaded],['صور نجحت بعد تجاوز التخزين المؤقت',cached],['صور بقيت فاشلة بعد إعادة الطلب',failed.length-cached],['إيموجي نصي',c.textEmoji],['روابط خارجية غير مفحوصة',c.externalUrl],['صور مفقودة على الخادم',c.missing],['ملفات بتوقيع غير صالح',c.invalid],['مراجع غير مدعومة',c.unsupported]];
+  const issues=[...(report.issues||[]),...failed];
+  const details=x=>{
+   const bits=[x.status||'',x.reason||x.source||x.filename||'',x.reference||''];
+   if(x.http)bits.push('HTTP '+x.http.status+' · '+(x.http.contentType||'نوع المحتوى غير متاح')+' · '+(x.http.contentLength||'حجم غير متاح')+' · '+x.http.method+(x.http.redirected?' · مع إعادة توجيه':''));
+   if(x.http?.cacheControl)bits.push('Cache-Control: '+x.http.cacheControl);
+   if(x.firstLoad)bits.push('المحاولة الأصلية: '+x.firstLoad.status+' ('+x.firstLoad.width+'×'+x.firstLoad.height+')');
+   if(x.retryLoad)bits.push('إعادة الطلب: '+x.retryLoad.status+' ('+x.retryLoad.width+'×'+x.retryLoad.height+')');
+   if(x.resolvedUrl)bits.push('العنوان النهائي المطلوب: '+x.resolvedUrl);
+   if(x.http?.finalUrl&&x.http.finalUrl!==x.resolvedUrl)bits.push('عنوان استجابة الخادم: '+x.http.finalUrl);
+   return bits.filter(Boolean).map(esc).join('<br>');
+  };
+  box.innerHTML='<b>نتيجة الفحص</b><div>'+summary.map(([label,value])=>'<div>'+esc(label)+': <b>'+Number(value||0)+'</b></div>').join('')+'</div>'+(issues.length?'<hr><b>تفاصيل المشاكل</b>'+issues.map(x=>'<div style="border-top:1px solid #ddd;padding:6px 0"><b>'+esc(x.name||x.id||('عنصر '+(x.index+1)))+'</b><br><small>'+details(x)+'</small></div>').join(''):'<p>لم تُكتشف مراجع محلية مفقودة أو صور فشل المتصفح بتحميلها.</p>')+(report.truncated||report.imageReferencesTruncated?'<p>الفحص محدود بعدد من المراجع؛ لم تُفحص كل العناصر.</p>':'');
+ }catch(error){box.textContent='تعذر إجراء الفحص: '+String(error.message||error)}
+}
 async function saveChatTools(shortcuts,smileys){if(!canUseChatPermission('shortcuts_manage')&&!canUseChatPermission('smileys_manage'))throw new Error('ما عندك صلاحية إدارة أدوات الدردشة');const r=await api('/api/admin/chat-tools',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({shortcuts,smileys})});if(!r||r.ok!==true)throw new Error(r?.error||'لم يؤكد الخادم حفظ الاختصارات والسميلات');window.adminCachedData=window.adminCachedData||{};window.adminCachedData.chatShortcuts=r.shortcuts||[];window.adminCachedData.customSmileys=r.smileys||[];window.chatShortcutCache=r.shortcuts||[];chatToolsLoadGeneration++;chatToolsLoadPromise=null;window.chatSmileyCache=r.smileys||[];window.chatToolsLoaded=true;return r}
 function normalizeShortcutText(value){return String(value??'').replace(/[\r\n\u2028\u2029]+/g,' ').replace(/[\t\u00a0 ]+/g,' ').trim()}
 window.editingShortcutId=window.editingShortcutId||'';
