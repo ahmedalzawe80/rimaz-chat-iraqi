@@ -130,7 +130,11 @@ app.use('/uploads', express.static(UP_DIR, { maxAge: '7d' }));
 // Serve existing bundled media before handling legacy filename aliases.
 // Express static falls through for missing files, allowing only the known historical
 // smiley extension mismatches below to redirect without shadowing real smiley assets.
+// Smiley catalog URLs are stable and historically cache-busted only at request time; avoid immutable year-long caching which can preserve broken/stale image responses.
+app.use('/smileys', express.static(BUILTIN_ASSET_DIRS.smileys, { maxAge: 0, fallthrough: true }));
+// Gifts use version-stable assets and retain their long-lived cache policy.
 for (const [url, directory] of Object.entries(BUILTIN_ASSET_DIRS)) {
+  if (url === 'smileys') continue;
   const mount = url === 'vipGifts' ? '/vip-gifts' : '/' + url;
   app.use(mount, express.static(directory, { maxAge: '1y', immutable: true, fallthrough: true }));
 }
