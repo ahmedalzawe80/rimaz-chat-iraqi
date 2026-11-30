@@ -1,6 +1,8 @@
 'use strict';
 
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
 
 const baseUrl = String(process.env.RIMAZ_BASE_URL || 'http://127.0.0.1:3000').replace(/\/+$/, '');
 const socketUrl = baseUrl.replace(/^http/, 'ws') + '/socket.io/?EIO=4&transport=websocket';
@@ -150,6 +152,31 @@ async function assertNoEvent(client, name, emit, timeout = 300) {
 async function main() {
   const clients = [];
   try {
+    // Exercise every committed smiley asset through the same HTTP static route used by browsers.
+    // This catches packaging omissions and wrong content types beyond a single representative GIF.
+    const smileyDirectory = path.join(__dirname, '..', 'public', 'smileys');
+    const smileyFiles = fs.readdirSync(smileyDirectory).filter(file => /^smiley-\d+\.(?:gif|png|jpe?g|webp)$/i.test(file)).sort();
+    assert.ok(smileyFiles.length > 0, 'the production image directory must contain built-in smileys');
+    for (const filename of smileyFiles) {
+      const response = await fetch(baseUrl + '/smileys/' + encodeURIComponent(filename));
+      assert.equal(response.status, 200, 'built-in smiley must be served: ' + filename);
+      const bytes = Buffer.from(await response.arrayBuffer());
+      assert.ok(bytes.length >= 12, 'built-in smiley response must not be truncated: ' + filename);
+      const type = filename.toLowerCase().endsWith('.gif') ? 'gif'
+        : filename.toLowerCase().endsWith('.png') ? 'png'
+        : /\.jpe?g$/i.test(filename) ? 'jpeg' : 'webp';
+      const contentType = response.headers.get('content-type') || '';
+      assert.match(contentType, new RegExp('^image/' + type + '\\b', 'i'), 'built-in smiley content type must match its extension: ' + filename);
+      const validSignature = type === 'gif'
+        ? bytes.subarray(0, 6).toString('ascii').startsWith('GIF8')
+        : type === 'png'
+          ? bytes.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]))
+          : type === 'jpeg'
+            ? bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff
+            : bytes.toString('ascii', 0, 4) === 'RIFF' && bytes.toString('ascii', 8, 12) === 'WEBP';
+      assert.ok(validSignature, 'built-in smiley response must contain matching image bytes: ' + filename);
+    }
+    console.log('Verified ' + smileyFiles.length + ' built-in smiley HTTP assets');
     const builtInSmiley = await fetch(baseUrl + '/smileys/smiley-018.gif', { redirect: 'manual' });
     assert.equal(builtInSmiley.status, 200, 'existing built-in smiley files must be served instead of intercepted by the legacy alias route');
     assert.match(builtInSmiley.headers.get('content-type') || '', /^image\/gif\b/i, 'built-in smiley must retain its GIF content type');

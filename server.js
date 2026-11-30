@@ -13,6 +13,8 @@ const { normalizeIp, normalizeTrustedProxyHeader, createTrustedProxyTrust, resol
 const { readCgroupMetrics } = require('./lib/cgroup-metrics');
 const { createMemorySampler } = require('./lib/memory-sampler');
 const { auditReferencedUploads } = require('./lib/backup-media-snapshot');
+const { inspectSmileyCatalog } = require('./lib/smiley-integrity');
+const { reconcileSmileyCatalog } = require('./lib/smiley-catalogue-seed');
 const { cleanupStaleBackupTemps } = require('./lib/backup-temp-cleanup');
 const { syncFileAndDirectory, syncDirectory } = require('./lib/durable-file');
 const bcrypt = require('bcryptjs');
@@ -279,17 +281,29 @@ if(!db.chatFilter || typeof db.chatFilter!=='object') db.chatFilter={enabled:fal
 if(!Array.isArray(db.chatFilter.words)) db.chatFilter.words=[];
 if(!Array.isArray(db.chatShortcuts)) db.chatShortcuts=[]; if(!Array.isArray(db.customSmileys)) db.customSmileys=[];
 // Gallery migration v9: install the supplied artwork pack and requested mobile emojis once.
-// After seeding, preserve the entire saved list: member-added smileys share this array.
-// Future built-in pack changes must use an explicit seed-version migration, never a length check.
+// Migration v10 repairs an empty/partial built-in catalogue without replacing member-added entries.
+// Seed items have stable IDs, so re-running this reconciliation cannot duplicate them.
 {
   const classicFiles=Object.keys(BUILTIN_SMILEYS).sort();
+  const artwork=classicFiles.map((file,i)=>({id:'rimaz-art-'+String(i+1).padStart(3,'0'),icon:BUILTIN_SMILEYS[file],name:'سميل '+String(i+1),shortcut:''}));
+  const mobile=ALL_MOBILE_EMOJIS.map((icon,i)=>({id:'rimaz-mobile-'+String(i+1).padStart(3,'0'),icon,name:'إيموجي موبايل '+String(i+1),shortcut:''}));
+  let changed=false;
   if(Number(db.smileysSeedVersion||0)<9){
-    const artwork=classicFiles.map((file,i)=>({id:'rimaz-art-'+String(i+1).padStart(3,'0'),icon:BUILTIN_SMILEYS[file],name:'سميل '+String(i+1),shortcut:''}));
-    const mobile=ALL_MOBILE_EMOJIS.map((icon,i)=>({id:'rimaz-mobile-'+String(i+1).padStart(3,'0'),icon,name:'إيموجي موبايل '+String(i+1),shortcut:''}));
     db.customSmileys=[...artwork,...mobile];
     db.smileysSeedVersion=9;
     db.smileysSeeded=true;
-    try { save(); console.log(`Installed ${artwork.length} supplied smileys + ${mobile.length} mobile emojis (migration v9).`); }
+    changed=true;
+  }
+  if(Number(db.smileysSeedVersion||0)<10){
+    const reconciliation=reconcileSmileyCatalog(db.customSmileys,[...artwork,...mobile]);
+    db.customSmileys=reconciliation.smileys;
+    db.smileysSeedVersion=10;
+    db.smileysSeeded=true;
+    changed=true;
+    console.log(`Reconciled smiley catalogue migration v10; restored ${reconciliation.restoredCount} missing built-in entries while preserving ${db.customSmileys.length-reconciliation.restoredCount} existing entries.`);
+  }
+  if(changed){
+    try { save(); }
     catch(e) { console.error('FATAL: could not persist smiley gallery migration; startup stopped:',e.message); throw new Error('Smiley gallery migration could not be persisted; refusing to start with uncommitted startup state.'); }
   }
 }
@@ -2266,7 +2280,7 @@ app.post('/api/admin/chat-tools/smiley-upload',requireAdmin,uploadSmallImage.sin
     res.json({ok:true,smiley:item});
   }catch(e){console.error('smiley upload failed:',e);res.status(500).json({error:'تعذر حفظ السميل المرفوع'});}
 });
-app.put('/api/admin/chat-tools',requireAdmin,(req,res)=>{try{const shortcuts=Array.isArray(req.body?.shortcuts)?req.body.shortcuts:[],smileys=Array.isArray(req.body?.smileys)?req.body.smileys:[];const same=(a,b)=>JSON.stringify(a||[])===JSON.stringify(b||[]);if(!same(shortcuts,db.chatShortcuts||[])&&!hasPermission(req.user,'shortcuts_manage'))return res.status(403).json({error:'ما عندك صلاحية إدارة الاختصارات'});if(!same(smileys,db.customSmileys||[])&&!hasPermission(req.user,'smileys_manage'))return res.status(403).json({error:'ما عندك صلاحية إدارة السميلات'});if(shortcuts.length>100)return res.status(400).json({error:'الحد الأعلى 100 اختصار'});if(smileys.length>450)return res.status(400).json({error:'الحد الأعلى 450 سميل'});const cleanShortcuts=[];for(const x of shortcuts){const title=String(x?.title||'').trim().slice(0,50),text=String(x?.text||'').trim().slice(0,500);if(!title&&!text)continue;if(!title||!text)return res.status(400).json({error:'كل اختصار يحتاج اسماً ونصاً'});cleanShortcuts.push({id:String(x.id||crypto.randomUUID()).slice(0,80),title,text});}const cleanSmileys=[];for(const x of smileys){const icon=String(x?.icon||'').trim().slice(0,12000),name=String(x?.name||'').trim().slice(0,40),shortcut=String(x?.shortcut||'').trim().slice(0,24);if(!icon&&!name)continue;if(!icon)return res.status(400).json({error:'رمز السميل مطلوب'});cleanSmileys.push({id:String(x.id||crypto.randomUUID()).slice(0,80),icon,name:name||'سميل',shortcut});}const oldS=db.chatShortcuts,oldM=db.customSmileys;db.chatShortcuts=cleanShortcuts;db.customSmileys=cleanSmileys;try{save()}catch(e){db.chatShortcuts=oldS;db.customSmileys=oldM;throw e;}for(const item of (oldM||[]))if(item?.icon?.startsWith('/uploads/'))removePublicUploadIfUnreferenced(item.icon);return res.json({ok:true,shortcuts:cleanShortcuts,smileys:cleanSmileys});}catch(e){console.error('chat-tools save failed:',e);return res.status(500).json({error:'تعذر حفظ الاختصارات والسميلات'});}});
+app.put('/api/admin/chat-tools',requireAdmin,(req,res)=>{try{const shortcuts=Array.isArray(req.body?.shortcuts)?req.body.shortcuts:[],smileys=Array.isArray(req.body?.smileys)?req.body.smileys:[];const same=(a,b)=>JSON.stringify(a||[])===JSON.stringify(b||[]);if(!same(shortcuts,db.chatShortcuts||[])&&!hasPermission(req.user,'shortcuts_manage'))return res.status(403).json({error:'ما عندك صلاحية إدارة الاختصارات'});if(!same(smileys,db.customSmileys||[])&&!hasPermission(req.user,'smileys_manage'))return res.status(403).json({error:'ما عندك صلاحية إدارة السميلات'});if(shortcuts.length>100)return res.status(400).json({error:'الحد الأعلى 100 اختصار'});if(smileys.length>450)return res.status(400).json({error:'الحد الأعلى 450 سميل'});const cleanShortcuts=[];for(const x of shortcuts){const title=String(x?.title||'').trim().slice(0,50),text=String(x?.text||'').trim().slice(0,500);if(!title&&!text)continue;if(!title||!text)return res.status(400).json({error:'كل اختصار يحتاج اسماً ونصاً'});cleanShortcuts.push({id:String(x.id||crypto.randomUUID()).slice(0,80),title,text});}const cleanSmileys=[];for(const x of smileys){const icon=String(x?.icon||'').trim().slice(0,12000),name=String(x?.name||'').trim().slice(0,40),shortcut=String(x?.shortcut||'').trim().slice(0,24);if(!icon&&!name)continue;if(!icon)return res.status(400).json({error:'رمز السميل مطلوب'});cleanSmileys.push({id:String(x.id||crypto.randomUUID()).slice(0,80),icon,name:name||'سميل',shortcut});}if((db.customSmileys||[]).length>0&&cleanSmileys.length===0&&req.body?.confirmEmptySmileyCatalog!==true)return res.status(409).json({error:'رفض حفظ كتالوج سميلات فارغ لحماية المكتبة الحالية. أرسل تأكيداً صريحاً فقط إذا كنت تقصد حذفها كلها.'});const oldS=db.chatShortcuts,oldM=db.customSmileys;db.chatShortcuts=cleanShortcuts;db.customSmileys=cleanSmileys;try{save()}catch(e){db.chatShortcuts=oldS;db.customSmileys=oldM;throw e;}for(const item of (oldM||[]))if(item?.icon?.startsWith('/uploads/'))removePublicUploadIfUnreferenced(item.icon);return res.json({ok:true,shortcuts:cleanShortcuts,smileys:cleanSmileys});}catch(e){console.error('chat-tools save failed:',e);return res.status(500).json({error:'تعذر حفظ الاختصارات والسميلات'});}});
 app.put('/api/admin/chat-filter',requireAdmin,(req,res)=>{try{const enabled=req.body?.enabled===true;const raw=Array.isArray(req.body?.words)?req.body.words:[];if(raw.length>200)return res.status(400).json({error:'الحد الأعلى 200 كلمة'});const words=[...new Set(raw.map(x=>String(x||'').trim().replace(/\s+/g,' ').slice(0,60)).filter(Boolean))];const old=db.chatFilter;db.chatFilter={enabled,words};try{save()}catch(e){db.chatFilter=old;throw e;}res.json({ok:true,chatFilter:db.chatFilter});}catch(e){console.error('chat filter save failed:',e);res.status(500).json({error:'تعذر حفظ إعدادات الفلتر'});}});
 app.get('/api/admin/audit-logs',requireAdmin,(req,res)=>{res.set('Cache-Control','no-store');res.json({items:(db.adminAuditLogs||[]).slice(0,500),total:(db.adminAuditLogs||[]).length});});
 // Stream a standards-compliant USTAR archive without loading uploads into RAM.
@@ -2430,6 +2444,24 @@ app.get('/api/admin/media-integrity',requireAdmin,(req,res)=>{
  }catch(error){
   console.error('Media integrity diagnostic failed:',error);
   return res.status(500).json({error:'تعذر فحص سلامة مراجع الوسائط'});
+ }
+});
+app.get('/api/admin/smiley-integrity',requireAdmin,(req,res)=>{
+ if(!isOwner(req.user)&&!hasPermission(req.user,'site_admin')&&!hasPermission(req.user,'health_view')&&!hasPermission(req.user,'smileys_manage'))return res.status(403).json({error:'ما عندك صلاحية فحص سلامة السميلات'});
+ try{
+  const report=inspectSmileyCatalog({
+   smileys:db.customSmileys,
+   builtinDirectory:BUILTIN_ASSET_DIRS.smileys,
+   uploadDirectory:UP_DIR,
+   builtinFiles:BUILTIN_SMILEY_FILE_SET,
+   aliases:SMILEY_FILE_ALIASES,
+   maxResults:100
+  });
+  res.set('Cache-Control','no-store');
+  return res.json({ok:report.counts.missing===0&&report.counts.invalid===0&&report.counts.unsupported===0,report});
+ }catch(error){
+  console.error('Smiley catalogue diagnostic failed:',error);
+  return res.status(500).json({error:'تعذر فحص قائمة السميلات'});
  }
 });
 app.get('/api/admin/backup/database',requireAdmin,(req,res)=>{

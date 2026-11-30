@@ -11,6 +11,8 @@ const { readJsonFile, validateJsonFile } = require('./lib/json-reader');
 const { inspectDatabaseRestoreFile } = require('./lib/restore-inspector');
 const { createBackupMediaSnapshot, collectReferencedUploadReferences, auditReferencedUploads } = require('./lib/backup-media-snapshot');
 const { createMemorySampler } = require('./lib/memory-sampler');
+const { inspectSmileyCatalog, imageSignature } = require('./lib/smiley-integrity');
+const { reconcileSmileyCatalog } = require('./lib/smiley-catalogue-seed');
 const { normalizeTrustedProxyHeader, createTrustedProxyTrust, resolveClientIp } = require('./lib/client-ip');
 const { readCgroupMetrics } = require('./lib/cgroup-metrics');
 const { cleanupStaleBackupTemps } = require('./lib/backup-temp-cleanup');
@@ -3908,6 +3910,100 @@ try {
     fs.rmSync(temp, { recursive: true, force: true });
   }
 } catch (error) { fail('media integrity audit regression', error.message); }
+
+// Every committed built-in smiley must have a file signature matching its extension.
+try {
+  const directory=path.join(root,'public','smileys');
+  const files=fs.readdirSync(directory).filter(name=>/^smiley-\d+\.(?:gif|png|jpe?g|webp)$/i.test(name));
+  assert.ok(files.length>0,'built-in smiley asset directory is empty');
+  const mismatches=[];
+  for(const name of files){
+    const bytes=fs.readFileSync(path.join(directory,name));
+    const actual=imageSignature(bytes);
+    const extension=path.extname(name).toLowerCase();
+    const expected=extension==='.jpeg'?'jpg':extension.slice(1);
+    if(!actual||actual!==expected)mismatches.push({name,expected,actual});
+  }
+  assert.deepEqual(mismatches,[]);
+  pass(`all ${files.length} committed built-in smiley assets have valid matching image signatures`);
+} catch(error) { fail('built-in smiley asset signature audit',error.message); }
+
+// Smiley catalogue diagnostics validate stored image references without changing them.
+try {
+  const temp=fs.mkdtempSync(path.join(os.tmpdir(),'rimaz-smiley-integrity-'));
+  const builtin=path.join(temp,'smileys'),uploads=path.join(temp,'uploads');
+  fs.mkdirSync(builtin);fs.mkdirSync(uploads);
+  const gif=Buffer.from('GIF89a\x01\x00\x01\x00\x80\x00\x00\x00\x00\x00\xff\xff\xff!\xf9\x04\x01\x00\x00\x00\x00,\x00\x00\x00\x00\x01\x00\x01\x00\x00\x02\x02D\x01\x00;','binary');
+  const png=Buffer.from([137,80,78,71,13,10,26,10,0,0,0,0]);
+  fs.writeFileSync(path.join(builtin,'smiley-001.gif'),gif);
+  fs.writeFileSync(path.join(builtin,'smiley-002.png'),gif);
+  fs.writeFileSync(path.join(uploads,'custom.gif'),gif);
+  try {
+    assert.equal(imageSignature(gif),'gif');
+    const smileys=[
+      {id:'builtin',name:'Built in',icon:'/smileys/smiley-001.gif'},
+      {id:'legacy',name:'Legacy',icon:'/classic-smileys/smiley-old.gif'},
+      {id:'upload',name:'Upload',icon:'/uploads/custom.gif'},
+      {id:'missing',name:'Missing',icon:'/uploads/lost.gif'},
+      {id:'bad',name:'Bad signature',icon:'/smileys/smiley-002.png'},
+      {id:'external',name:'Remote',icon:'https://cdn.example.test/smiley.gif'},
+      {id:'emoji',name:'Emoji',icon:'😂'}
+    ];
+    const report=inspectSmileyCatalog({
+      smileys,builtinDirectory:builtin,uploadDirectory:uploads,
+      builtinFiles:new Set(['smiley-001.gif','smiley-002.png']),
+      aliases:{'smiley-old.gif':'smiley-001.gif'},maxResults:10
+    });
+    assert.equal(report.counts.total,7);
+    assert.equal(report.counts.healthyBuiltin,2);
+    assert.equal(report.counts.healthyUpload,1);
+    assert.equal(report.counts.externalUrl,1);
+    assert.equal(report.counts.textEmoji,1);
+    assert.equal(report.counts.missing,1);
+    assert.equal(report.counts.invalid,1);
+    assert.equal(report.imageReferences.length,5);
+    assert.ok(report.imageReferences.some(item=>item.id==='bad'&&item.reference==='/smileys/smiley-002.png'));
+    assert.ok(report.imageReferences.some(item=>item.id==='missing'&&item.reference==='/uploads/lost.gif'));
+    assert.equal(report.imageReferencesTruncated,false);
+    assert.deepEqual(report.issues.map(item=>item.id).sort(),['bad','missing']);
+    assert.equal(report.issues.find(item=>item.id==='missing').reference,'/uploads/lost.gif');
+    assert.equal(report.issues.find(item=>item.id==='bad').reference,'/smileys/smiley-002.png');
+    assert.ok(!JSON.stringify(report).includes('private file bytes'));
+    const src=fs.readFileSync(server,'utf8');
+    const html=fs.readFileSync(path.join(root,'public','index.html'),'utf8');
+    assert.ok(src.includes("app.get('/api/admin/smiley-integrity',requireAdmin,"));
+    assert.ok(src.includes("hasPermission(req.user,'smileys_manage')"));
+    assert.ok(html.includes('function runSmileyIntegrityCheck()'));
+    assert.ok(html.includes('img.decode()'));
+    assert.ok(html.includes('report.imageReferences'));
+    assert.ok(html.includes('function isSmileyImageIcon(value)'));
+    assert.ok(html.includes('isSmileyImageIcon(icon)'));
+    assert.equal(fs.readFileSync(path.join(root,'index.html'),'utf8'),html);
+    pass('smiley audit distinguishes healthy built-ins/uploads, legacy aliases, missing files, bad signatures, external URLs and text emoji');
+    pass('chat picker, message rendering and composer share one image-reference classifier; root/public pages remain identical');
+  } finally { fs.rmSync(temp,{recursive:true,force:true}); }
+} catch(error) { fail('smiley catalogue integrity regression',error.message); }
+
+// Smiley seed reconciliation restores missing built-ins but never replaces member entries.
+try {
+  const defaults=[{id:'builtin-1',icon:'/smileys/a.gif'},{id:'emoji-1',icon:'😂'}];
+  const custom={id:'member-1',icon:'/uploads/member.gif',name:'عضو'};
+  const partial={id:'builtin-1',icon:'/smileys/a.gif',name:'اسم معدل'};
+  const repaired=reconcileSmileyCatalog([custom,partial],[...defaults,{id:'builtin-2',icon:'/smileys/b.gif'}]);
+  assert.equal(repaired.restoredCount,2);
+  assert.deepEqual(repaired.smileys.map(x=>x.id),['emoji-1','builtin-2','member-1','builtin-1']);
+  assert.equal(repaired.smileys.find(x=>x.id==='member-1'),custom);
+  assert.equal(repaired.smileys.find(x=>x.id==='builtin-1'),partial);
+  const empty=reconcileSmileyCatalog([],[...defaults]);
+  assert.deepEqual(empty.smileys,defaults);
+  assert.equal(empty.restoredCount,2);
+  const source=fs.readFileSync(path.join(root,'server.js'),'utf8');
+  assert.ok(source.includes('reconcileSmileyCatalog(db.customSmileys,[...artwork,...mobile])'));
+  assert.ok(source.includes("db.smileysSeedVersion=10"));
+  assert.ok(source.includes('confirmEmptySmileyCatalog!==true'));
+  pass('smiley catalogue v10 restores an empty/partial default set and preserves existing member entries');
+  pass('chat-tools API rejects accidental empty-catalogue replacement unless explicitly confirmed');
+} catch(error) { fail('non-destructive smiley catalogue recovery',error.message); }
 
 // Upload cleanup must never unlink a public file that remains referenced by committed database state.
 try {
