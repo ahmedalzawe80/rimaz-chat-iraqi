@@ -4353,7 +4353,7 @@ try {
   context.window.chatToolsLoaded=false;context.window.chatSmileyCache=null;context.chatToolsLoadPromise=null;
   context.response=new Promise(resolve=>{resolveOld=resolve;});
   const staleCaller=context.load();
-  context.chatToolsLoadGeneration++;context.chatToolsLoadPromise=null;context.window.chatToolsLoaded=false;context.window.chatSmileyCache=null;
+  vm.runInContext('chatToolsLoadGeneration++;chatToolsLoadPromise=null;window.chatToolsLoaded=false;window.chatSmileyCache=null;',context);
   context.response=new Promise(resolve=>{resolveNew=resolve;});
   const freshCaller=context.load();
   resolveOld({shortcuts:[],smileys:[{id:'stale',icon:'/classic-smileys/old.gif'}],gifts:[],vipGifts:[]});
