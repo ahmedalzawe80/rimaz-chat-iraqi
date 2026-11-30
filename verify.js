@@ -3981,6 +3981,9 @@ try {
     assert.ok(html.includes("status:'cache-bypass-loaded'"));
     assert.ok(html.includes("status='non-image-response'"));
     assert.ok(html.includes("status='browser-image-rejected'"));
+    assert.ok(html.includes('const grouped=failed.reduce'));
+    assert.ok(html.includes('<details><summary>'));
+    assert.ok(html.includes('items.slice(0,12)'));
     assert.ok(html.includes('report.imageReferences'));
     assert.ok(html.includes('function isSmileyImageIcon(value)'));
     assert.ok(html.includes('isSmileyImageIcon(icon)'));
