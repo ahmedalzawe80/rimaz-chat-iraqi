@@ -7,6 +7,8 @@ concurrency:
 on:
   push:
     branches:
+      - main
+      - safety/validate-and-backup-before-sync
       - fix/bound-private-media-ticket-cache
       - fix/persistent-data-symlink-boundary
       - review/rimaz-clean-integration-2026-11-27
