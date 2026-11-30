@@ -1982,8 +1982,10 @@ app.post('/api/admin/broadcast',requireAdmin,(req,res)=>{
 app.delete('/api/admin/announcement/:id',requireAdmin,(req,res)=>{const id=String(req.params.id);const existed=(db.announcements||[]).some(x=>String(x.id)===id);let removed;try{removed=removeAnnouncement(id);}catch(error){console.error('Announcement deletion transaction failed:',error.message);return res.status(500).json({error:'تعذر حفظ حذف الإعلان'});}res.json({ok:true,removedMessages:removed.length,existed});});
 app.delete('/api/admin/message/:id',requireAdmin,(req,res)=>{
   const id=req.params.id,previousMessages=db.messages;
-  db.messages=(db.messages||[]).filter(x=>x.id!==id);
+  const removed=(db.messages||[]).filter(message=>String(message.id)===String(id));
+  db.messages=(db.messages||[]).filter(message=>String(message.id)!==String(id));
   try{save();}catch(error){db.messages=previousMessages;console.error('Admin message deletion save failed:',error.message);return res.status(500).json({error:'تعذر حفظ حذف الرسالة'});}
+  for(const message of removed)if(message?.media?.url)removePublicUploadIfUnreferenced(message.media.url);
   io.emit('message-deleted',{id});res.json({ok:true});
 });
 app.patch('/api/admin/profile/:name',requireAdmin,(req,res)=>{
