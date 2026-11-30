@@ -36,7 +36,7 @@ Thumbs.db
 !.npmrc.example
 
 # Generated release packages (CI publishes these as workflow artifacts)
-/rimaz-final-deep-audit-46.93.72.zip
+/rimaz-final-deep-audit-46.93.73.zip
 
 # Local database exports, credentials, and backups
 *.sqlite
