@@ -3974,7 +3974,8 @@ try {
     assert.ok(src.includes("app.get('/api/admin/smiley-integrity',requireAdmin,"));
     assert.ok(src.includes("hasPermission(req.user,'smileys_manage')"));
     assert.ok(html.includes('function runSmileyIntegrityCheck()'));
-    assert.ok(html.includes('img.decode()'));
+    assert.ok(html.includes('img.onload=()=>finish(img.naturalWidth>0&&img.naturalHeight>0)'));
+    assert.ok(!html.includes('img.decode()'));
     assert.ok(html.includes('report.imageReferences'));
     assert.ok(html.includes('function isSmileyImageIcon(value)'));
     assert.ok(html.includes('isSmileyImageIcon(icon)'));
