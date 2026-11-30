@@ -1215,14 +1215,14 @@ function emitChatMessageWithAck(event,payload,input,text,target){
 async function sendPublic(){
  const input=document.getElementById('msgInput');if(!input||input.dataset.sending==='1')return;
  input.dataset.sending='1';
+ const composerSnapshot=readComposer(input).trim();
  try{
-  await ensureChatToolsLoaded().catch(error=>{console.warn('smiley catalogue unavailable before send',error);return null});
-  await expandChatShortcut(input,true);
-  const text=readComposer(input).trim();if(!text)return;
+  if(!composerSnapshot)return;
+  const text=await resolveChatTextForSend(input,composerSnapshot);
   const response=await emitChatMessageWithAck('send-message',{room:currentRoom},input,text,currentRoom);
   if(!response?.ok){clearChatRequest(input);toast(response?.error||'تعذر قبول الرسالة؛ بقي النص في مربع الكتابة');return;}
   clearChatRequest(input);
-  if(readComposer(input).trim()===text)input.innerHTML='';
+  if(readComposer(input).trim()===composerSnapshot)input.innerHTML='';
  }catch(error){toast(error.message||'لم يصل تأكيد الخادم؛ احتفظنا برسالتك ويمكنك إعادة المحاولة');}
  finally{input.dataset.sending='0';}
 }
@@ -1366,13 +1366,14 @@ let privateTypingActive=false;function setPrivateTyping(active){const target=Str
 async function sendPrivate(){
  const input=document.getElementById('privateText');if(!input||input.dataset.sending==='1')return;
  input.dataset.sending='1';
+ const composerSnapshot=readComposer(input).trim(),recipient=String(privateTo||'');
  try{
-  stopPrivateTyping();await expandChatShortcut(input,true);
-  const text=readComposer(input).trim(),recipient=String(privateTo||'');if(!text||!recipient)return;
+  stopPrivateTyping();if(!composerSnapshot||!recipient)return;
+  const text=await resolveChatTextForSend(input,composerSnapshot);
   const response=await emitChatMessageWithAck('private-message',{to:recipient},input,text,recipient);
   if(!response?.ok){clearChatRequest(input);toast(response?.error||'تعذر قبول الرسالة الخاصة؛ بقي النص في مربع الكتابة');return;}
   clearChatRequest(input);
-  if(privateOpen&&key(privateTo)===key(recipient)&&readComposer(input).trim()===text)input.innerHTML='';
+  if(privateOpen&&key(privateTo)===key(recipient)&&readComposer(input).trim()===composerSnapshot)input.innerHTML='';
  }catch(error){toast(error.message||'لم يصل تأكيد الخادم؛ احتفظنا برسالتك الخاصة ويمكنك إعادة المحاولة');}
  finally{input.dataset.sending='0';}
 }
@@ -1655,22 +1656,22 @@ function filterSmileyGrid(){const q=(document.getElementById('smileyGridSearch')
 async function uploadSmiley(){if(!canUseChatPermission('smileys_manage'))return toast('ما عندك صلاحية إدارة السميلات');const file=document.getElementById('smileyFile')?.files?.[0],name=document.getElementById('smileyName')?.value.trim(),shortcut=document.getElementById('smileyShortcut')?.value.trim();if(!file)return toast('اختر صورة السميل أولاً');if(!shortcut)return toast('اكتب اختصاراً مثل ض1');const fd=new FormData();fd.append('file',file);fd.append('name',name||'سميل');fd.append('shortcut',shortcut);try{const r=await api('/api/admin/chat-tools/smiley-upload',{method:'POST',body:fd});if(!r?.ok)throw new Error(r?.error||'تعذر رفع السميل');chatToolsLoadGeneration++;chatToolsLoadPromise=null;window.chatShortcutCache=null;window.chatSmileyCache=null;window.chatToolsLoaded=false;toast('تم رفع السميل وحفظ اختصاره');adminTab('smileys')}catch(e){toast(e.message)}}
 async function deleteChatTool(type,id){if(!confirm('حذف هذا العنصر من القائمة؟'))return;try{const d=window.adminCachedData||{};const shortcuts=(d.chatShortcuts||[]).filter(x=>!(type==='shortcut'&&String(x.id)===String(id))),smileys=(d.customSmileys||[]).filter(x=>!(type==='smiley'&&String(x.id)===String(id)));await saveChatTools(shortcuts,smileys);toast('تم الحذف');adminTab(type==='shortcut'?'shortcuts':'smileys')}catch(e){toast(e.message)}}
 window.chatShortcutCache=window.chatShortcutCache||null;
-async function expandChatShortcut(input,force=false){
- // Keep shortcut tokens visible while composing; expand only at the send action.
- if(!force||!input||!canUseChatPermission('shortcuts_manage'))return;
+function expandChatShortcut(){/* Shortcuts are resolved from an immutable send snapshot, never by editing the composer. */}
+async function resolveChatTextForSend(input,sourceText){
+ const original=String(sourceText??readComposer(input)).trim();
+ if(!original||!canUseChatPermission('shortcuts_manage'))return original;
+ const match=original.match(/(?:^|\\s)([^\\s]+)$/);
+ if(!match)return original;
+ const token=match[1],normalized=normalizeSmileyShortcut(token);
  try{
-  if(!window.chatShortcutCache||!window.chatSmileyCache){const d=await ensureChatToolsLoaded();window.chatShortcutCache=Array.isArray(d.shortcuts)?d.shortcuts:[];window.chatSmileyCache=Array.isArray(d.smileys)?d.smileys:[];}
-  if(input.isContentEditable){
-   const walker=document.createTreeWalker(input,NodeFilter.SHOW_TEXT);let lastText=null,node;while((node=walker.nextNode()))lastText=node;
-   if(!lastText)return;const value=lastText.nodeValue||'',match=value.match(/(^|\s)([^\s]+)\s*$/);if(!match)return;
-   const token=match[2],norm=normalizeSmileyShortcut(token),item=(window.chatShortcutCache||[]).find(x=>normalizeSmileyShortcut(x.title)===norm),smiley=(window.chatSmileyCache||[]).find(x=>normalizeSmileyShortcut(x.shortcut)===norm);if(!item&&!smiley)return;
-   const before=value.slice(0,match.index)+match[1];lastText.nodeValue=before;
-   if(smiley){const icon=String(smiley.icon||'');if(isSmileyImageIcon(icon)){const img=document.createElement('img');img.src=icon;img.alt=smiley.name||'سميل';img.dataset.smileyId=String(smiley.id);img.className='composerSmiley';lastText.parentNode.insertBefore(img,lastText.nextSibling);const spacer=document.createTextNode('');img.parentNode.insertBefore(spacer,img.nextSibling);const range=document.createRange();range.setStart(spacer,0);range.collapse(true);const sel=window.getSelection();sel.removeAllRanges();sel.addRange(range);}else{const text=document.createTextNode(icon);lastText.parentNode.insertBefore(text,lastText.nextSibling);const range=document.createRange();range.setStartAfter(text);range.collapse(true);const sel=window.getSelection();sel.removeAllRanges();sel.addRange(range);}}
-   else{const text=document.createTextNode(normalizeShortcutText(item.text));lastText.parentNode.insertBefore(text,lastText.nextSibling);const range=document.createRange();range.setStartAfter(text);range.collapse(true);const sel=window.getSelection();sel.removeAllRanges();sel.addRange(range);}
-   return;
-  }
-  const value=String(input.value||''),trimmed=value.trimEnd(),match=trimmed.match(/(?:^|\s)([^\s]+)$/);if(!match)return;const token=match[1],norm=normalizeSmileyShortcut(token),item=(window.chatShortcutCache||[]).find(x=>normalizeSmileyShortcut(x.title)===norm),smiley=(window.chatSmileyCache||[]).find(x=>normalizeSmileyShortcut(x.shortcut)===norm);if(!item&&!smiley)return;const start=trimmed.length-token.length;const icon=String(smiley?.icon||'');input.value=value.slice(0,start)+(smiley?((isSmileyImageIcon(icon))?'[[smiley:'+smiley.id+']]':icon):normalizeShortcutText(item.text))+value.slice(trimmed.length);try{input.setSelectionRange(input.value.length,input.value.length)}catch{}
- }catch(e){console.warn('shortcut expansion failed',e)}
+  if(!Array.isArray(window.chatShortcutCache)||!Array.isArray(window.chatSmileyCache))await ensureChatToolsLoaded();
+ }catch(error){console.warn('chat shortcut catalogue unavailable during send:',error.message);return original;}
+ const shortcut=(window.chatShortcutCache||[]).find(item=>normalizeSmileyShortcut(item.title)===normalized);
+ const smiley=(window.chatSmileyCache||[]).find(item=>normalizeSmileyShortcut(item.shortcut)===normalized);
+ if(!shortcut&&!smiley)return original;
+ const replacement=smiley?(()=>{const icon=String(smiley.icon||'');return isSmileyImageIcon(icon)?'[[smiley:'+smiley.id+']]':icon})():normalizeShortcutText(shortcut.text);
+ const start=match.index+match[0].length-token.length;
+ return original.slice(0,start)+replacement+original.slice(start+token.length);
 }
 function showMoveMemberRoom(){const s=document.getElementById('moveMemberTarget'),o=s?.selectedOptions?.[0],id=document.getElementById('moveMemberCurrentRoom');if(id)id.textContent='الغرفة الحالية: '+(o?.dataset?.room||'غير متصل أو غير محددة')}
 async function moveMemberToRoom(name){const rooms=window.adminCachedData?.rooms||[];if(!rooms.length)return toast('تعذر تحميل قائمة الغرف');const user=(window.adminCachedUsers||[]).find(u=>key(u.name)===key(name));const current=user?.room||'غير متصل أو غير محددة';const opts=rooms.map((r,i)=>`${i+1} - ${r.name}${r.id===current?' (الحالية)':''}`).join('\n');const answer=prompt('العضو: '+name+'\nغرفته الحالية: '+(rooms.find(r=>r.id===current)?.name||current)+'\n\nاختر رقم الغرفة الجديدة:\n'+opts,'1');if(answer===null)return;const room=rooms[Number(answer)-1];if(!room)return toast('اختيار الغرفة غير صحيح');if(room.id===current)return toast('العضو موجود بالفعل في هذه الغرفة');if(!confirm('نقل '+name+' من '+(rooms.find(r=>r.id===current)?.name||current)+' إلى '+room.name+'؟'))return;try{const r=await api('/api/admin/move-member',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name,to:room.id})});toast(r.moved?'تم إرسال طلب النقل إلى '+r.room:'العضو غير متصل حالياً؛ يمكن نقل المتصلين فقط');adminTab('users')}catch(e){toast(e.message)}}
