@@ -122,13 +122,14 @@ const HTTP_JSON_BODY_LIMIT = '512kb';
 app.use(express.json({ limit: HTTP_JSON_BODY_LIMIT }));
 app.use(express.urlencoded({ extended: true, limit: '64kb', parameterLimit: 100 }));
 app.use('/uploads', express.static(UP_DIR, { maxAge: '7d' }));
-app.get('/smileys/:file', (req,res)=>{const target=SMILEY_FILE_ALIASES[String(req.params.file||'')];if(target)return res.redirect(301,'/smileys/'+target);return res.sendStatus(404);});
-// Serve bundled image directories directly from disk; Express streams the files
-// without keeping all gift/smiley bytes resident in the Node process heap.
+// Serve existing bundled media before handling legacy filename aliases.
+// Express static falls through for missing files, allowing only the known historical
+// smiley extension mismatches below to redirect without shadowing real smiley assets.
 for (const [url, directory] of Object.entries(BUILTIN_ASSET_DIRS)) {
   const mount = url === 'vipGifts' ? '/vip-gifts' : '/' + url;
   app.use(mount, express.static(directory, { maxAge: '1y', immutable: true, fallthrough: true }));
 }
+app.get('/smileys/:file', (req,res)=>{const target=SMILEY_FILE_ALIASES[String(req.params.file||'')];if(target)return res.redirect(301,'/smileys/'+target);return res.sendStatus(404);});
 // Keep crawler directives and the sitemap on the same authoritative origin as
 // the canonical URL. API, socket transport and private media are intentionally
 // excluded; the public homepage and public uploads remain crawlable.

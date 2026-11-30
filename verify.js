@@ -539,6 +539,11 @@ try {
   });
   if (valid) pass('all 238 smileys are disk assets with valid image signatures');
   else fail('smiley asset integrity or image signature');
+  const smileyStaticMount = source.indexOf("app.use(mount, express.static(directory, { maxAge: '1y', immutable: true, fallthrough: true }));");
+  const legacySmileyAlias = source.indexOf("app.get('/smileys/:file'");
+  const publicStaticRoot = source.indexOf("app.use(express.static(path.join(ROOT, 'public'), { index: false }));");
+  if (smileyStaticMount >= 0 && legacySmileyAlias > smileyStaticMount && publicStaticRoot > legacySmileyAlias) pass('existing smiley files are served before legacy extension redirects');
+  else fail('smiley static middleware must precede legacy extension redirects');
 } catch (error) { fail('startup and smiley-pack regression checks', error.message); }
 
 const mainPath = path.join(root, 'index.html');
