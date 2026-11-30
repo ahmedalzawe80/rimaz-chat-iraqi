@@ -2147,7 +2147,7 @@ try {
   const htmlText = fs.readFileSync(mainPath, 'utf8');
   const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
   const checks = [
-    ['v46.93.72 package version is current', pkg.version === '46.93.72'],
+    ['v46.93.72 package version is current', pkg.version === '46.93.73'],
     ['no dangling async-only lines remain in the browser entry script', !/^\s*async\s*$/m.test(html)],
     ['v46.93.23 name background is applied only to intrinsic name text, not the full message header', html.includes('background:transparent;--rimaz-name-highlight:') && html.includes('#msgs .msg .msghead .rimazIdentityName{display:inline-block!important;flex:0 0 auto!important;width:max-content!important') && html.includes('background:var(--rimaz-name-highlight,transparent)!important')],
     ['site module defaults preserve all existing features as enabled', serverText.includes("DEFAULT_SITE_MODULES={wall:true,privateChat:true,voiceRooms:true,videoCalls:true,gifts:true}") && serverText.includes('db.siteSettings.modules[key]=db.siteSettings.modules[key]!==false')],
@@ -2505,7 +2505,7 @@ try {
   ['both browser entry files are identical',fs.readFileSync(mainPath,'utf8')===fs.readFileSync(path.join(root,'index.html'),'utf8')],
   ['v46.76.1 Arabic welcome editor has add/delete/enable/save controls and uses existing permission-gated API',html.includes('async function welcomeMessagesEditor()')&&html.includes('function addWelcomeMessageRow()')&&html.includes('function removeWelcomeMessageRow(')&&html.includes('async function saveWelcomeMessages()')&&html.includes("else if(t==='welcome'){b.innerHTML=await welcomeMessagesEditor()}")&&src.includes("app.put('/api/admin/welcome-messages',requireAdmin,(req,res)=>{if(!hasPermission(req.user,'welcome_manage'))")],
   ['both browser entry files are identical',fs.readFileSync(mainPath,'utf8')===fs.readFileSync(path.join(root,'public','index.html'),'utf8')],
-  ['v46.93.72 package version',pkgNow.version==='46.93.72'],
+  ['v46.93.72 package version',pkgNow.version==='46.93.73'],
   ['hero image uses the public static root without a broken /public fallback',!html.includes("this.src='/public/rimaz-hero.jpg") && html.includes('src=\"rimaz-hero.jpg?v=3\"')],
   ['v46.82 standard gift catalogue keeps the generic unnumbered label',src.includes("name:'هدية'")],
   ['v46.84 VIP catalogue is reset with a new migration version and the supplied asset',src.includes('vipGiftCatalogV7Initialized')&&src.includes("image:'/vip-gifts/vip-special.gif'")],
@@ -2748,7 +2748,7 @@ try {
   const html=fs.readFileSync(mainPath,'utf8');
   const pkgNow=JSON.parse(fs.readFileSync(path.join(root,'package.json'),'utf8'));
   const checks=[
-    ['v46.93.72 package version is current',pkgNow.version==='46.93.72'],
+    ['v46.93.72 package version is current',pkgNow.version==='46.93.73'],
   ['private text is nested under sender identity, not avatar row',html.includes('pmsgTitle') && html.includes('pmsgIdentity') && /<div class=\"pmsgIdentity\"><div class=\"pmsgTitle\"[\s\S]*?<div class=\"pmsgText\">/.test(html)],
   ['wall post shortcut resolver does not mutate composer and postWall does not call expansion mutator',html.includes('async function wallTextForSend(input)') && /async function postWall\(\)\{[^}]*wallTextForSend\(input\)[^}]*\}/.test(html) && !/async function postWall\(\)\{[^}]*expandChatShortcut\(input,true\)[^}]*\}/.test(html)],
     ['private video obtains a short-lived authorized stream URL instead of buffering the full file into a Blob',html.includes("fetch('/api/private/media-ticket'")&&html.includes("if(type==='video')")&&html.includes('src=\"${esc(streamUrl)}\"')],
@@ -2801,7 +2801,7 @@ try {
   const pkgNow=JSON.parse(fs.readFileSync(path.join(root,'package.json'),'utf8'));
   const route=source.slice(source.indexOf("app.post('/api/media'"),source.indexOf('function normalizeChatFilterText'));
   const checks=[
-    ['v46.93.72 package version is current (private-media regression suite)',pkgNow.version==='46.93.72'],
+    ['v46.93.72 package version is current (private-media regression suite)',pkgNow.version==='46.93.73'],
     ['private media verifies an active recipient account and fans out to all its active sessions',route.includes('hasConnectedSessionForUser(to)')&&route.includes("emitToUser(to,'private-media',m)")&&!route.includes('targetSocket[0]')],
     ['private media fan-out uses the same account-wide helper as private text delivery',source.includes('function emitToUser(name,event,payload)')&&source.includes("emitToUser(to,'private-message',message)")&&source.includes("emitToUser(to,'private-media',m)")],
     ['private media upload enforces the private-chat module switch and removes rejected uploads',route.includes("if(scope==='private'&&!siteModuleEnabled('privateChat')){removeUploadedFile(req.file);return res.status(403)")&&route.indexOf("if(scope==='private'&&!siteModuleEnabled('privateChat'))")<route.indexOf("db.privateMessages=[...")],
@@ -3446,13 +3446,13 @@ try {
     ['the incomplete nested project duplicate is removed', !fs.existsSync(nestedLegacy)],
     ['the obsolete write-enabled ZIP self-sync workflow is removed', !fs.existsSync(path.join(root, '.github', 'workflows', 'unzip-upload.yml'))],
     ['the standalone tracked archive-audit workflow is removed after its checks moved into the artifact job', !fs.existsSync(path.join(root, '.github', 'workflows', 'audit-rootfix-archive.yml'))],
-    ['release archive is not tracked in Git and is ignored locally', !fs.existsSync(path.join(root, 'rimaz-final-deep-audit-46.93.72.zip')) && ignore.includes('/rimaz-final-deep-audit-46.93.72.zip')],
+    ['release archive is not tracked in Git and is ignored locally', !fs.existsSync(path.join(root, 'rimaz-final-deep-audit-46.93.73.zip')) && ignore.includes('/rimaz-final-deep-audit-46.93.73.zip')],
     ['Docker build exclusions no longer reference the deleted nested project', !dockerIgnore.includes('rimaz-chat-iraqi-main/')],
     ['committed npm lockfile v3 matches package identity and dependency declarations', lockManifest.lockfileVersion === 3 && !!lockManifest.packages?.[''] && lockManifest.packages[''].name === packageManifest.name && lockManifest.packages[''].version === packageManifest.version && sortedDependencies(lockManifest.packages[''].dependencies) === sortedDependencies(packageManifest.dependencies) && sortedDependencies(lockManifest.packages[''].devDependencies) === sortedDependencies(packageManifest.devDependencies)],
     ['production Docker image installs only the locked production dependency graph', dockerfile.includes('RUN npm ci --omit=dev') && !dockerfile.includes('npm install --omit=dev')],
     ['permanent CI requires npm ci and verifies the dependency tree', validateWorkflow.includes('npm ci --no-audit --no-fund') && validateWorkflow.includes('npm ls --depth=0')],
     ['release archive artifact is built only after validation on explicit dispatch for approved branches', (() => { const gate = validateWorkflow.match(/^\s*if:\s*(.+)$/m)?.[1] || ''; const allowed = [...gate.matchAll(/github\.ref == 'refs\/heads\/([^']+)'/g)].map(([, branch]) => branch); const required = ['main', 'safety/validate-and-backup-before-sync', 'review/rimaz-clean-integration-2026-11-27', 'fix/bound-private-media-ticket-cache', 'fix/persistent-data-symlink-boundary']; return validateWorkflow.includes('build-release-archive:') && validateWorkflow.includes('needs: validate') && gate.includes("github.event_name == 'workflow_dispatch'") && required.every(branch => allowed.includes(branch)); })()],
-    ['release artifact upload is read-only and does not create bot commits', validateWorkflow.includes('actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9') && validateWorkflow.includes('retention-days: 30') && validateWorkflow.includes('contents: read') && !validateWorkflow.includes('contents: write') && !validateWorkflow.includes('git push') && !validateWorkflow.includes('git add rimaz-final-deep-audit-46.93.72.zip')],
+    ['release artifact upload is read-only and does not create bot commits', validateWorkflow.includes('actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9') && validateWorkflow.includes('retention-days: 30') && validateWorkflow.includes('contents: read') && !validateWorkflow.includes('contents: write') && !validateWorkflow.includes('git push') && !validateWorkflow.includes('git add rimaz-final-deep-audit-46.93.73.zip')],
     ['release artifact is extracted and independently tested before upload', validateWorkflow.includes('Extract and test release archive') && validateWorkflow.includes('npm ci --no-audit --no-fund') && validateWorkflow.includes('npm test') && validateWorkflow.includes('docker build --pull -t rimaz-chat-iraqi:release-archive .')],
     ['release archive builder checks exact tracked-file parity, safe paths, symlinks, CRC and expanded size', validateWorkflow.includes("git','ls-files','-z") && validateWorkflow.includes('z.testzip()') && validateWorkflow.includes('actual!=set(paths)') && validateWorkflow.includes('stat.S_IFLNK') && validateWorkflow.includes('Unsafe path:') && validateWorkflow.includes('total>500*1024*1024')],
     ['pull-request validation runs for repository configuration and documentation changes', validateWorkflow.includes("'lib/**'") && validateWorkflow.includes("'scripts/**'") && validateWorkflow.includes("'*.md'") && validateWorkflow.includes("'docs/**/*.md'") && validateWorkflow.includes("'.gitignore'") && validateWorkflow.includes("'.editorconfig'") && validateWorkflow.includes("'.gitattributes'") && validateWorkflow.includes("'.nvmrc'") && validateWorkflow.includes('node-version-file: .nvmrc') && validateWorkflow.includes('cancel-in-progress: true') && validateWorkflow.includes("'.github/**'")],
