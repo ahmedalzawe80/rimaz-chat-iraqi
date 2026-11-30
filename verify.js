@@ -2905,7 +2905,7 @@ try {
   const sessionDisconnectTimers=new Map([['pending',{}]]);
   const callbacks=[],cleared=[];
   let saves=0,emits=0;
-  const context={db,sessions,socketUsers,sessionDisconnectTimers,SESSION_DISCONNECT_GRACE_MS:5*60*1000;,
+  const context={db,sessions,socketUsers,sessionDisconnectTimers,SESSION_DISCONNECT_GRACE_MS:5*60*1000,
     hasConnectedSessionForUser:name=>[...socketUsers.values()].some(x=>x.name===name),
     save:()=>{saves++;},clearSessionTransientState:sid=>cleared.push(sid),emitState:()=>{emits++;},
     keyName:x=>String(x||'').toLowerCase(),console:{log(){},error(){}},
@@ -2924,7 +2924,7 @@ try {
 try {
   const source=fs.readFileSync(server,'utf8');
   const start=source.indexOf('function cancelSessionDisconnectCleanup(sid){');
-  const end=source.indexOf('\\nconst startupSessionDatabase=db;',start);
+  const end=source.indexOf('\nconst startupSessionDatabase=db;',start);
   if(start<0||end<0)throw new Error('session disconnect cleanup helpers were not found');
   const block=source.slice(start,end);
   const callbacks=[],cleared=[];
@@ -2958,7 +2958,7 @@ try {
   const sessions=new Map([['reconnected-sid',user]]);
   const db={sessions:{'reconnected-sid':user}};
   const callbacks=[];
-  const context={db,sessions,socketUsers:new Map([['reconnected-sid',{name:'reconnected'}]]),sessionDisconnectTimers:new Map(),SESSION_DISCONNECT_GRACE_MS:5*60*1000;,
+  const context={db,sessions,socketUsers:new Map([['reconnected-sid',{name:'reconnected'}]]),sessionDisconnectTimers:new Map(),SESSION_DISCONNECT_GRACE_MS:5*60*1000,
     hasConnectedSessionForUser:()=>true,save:()=>{},clearSessionTransientState:()=>{},emitState:()=>{},keyName:x=>String(x||'').toLowerCase(),
     console:{log(){},error(){}},setTimeout:(fn,ms)=>{callbacks.push({fn,ms});return {unref(){}};}
   };
@@ -2969,7 +2969,7 @@ try {
 
   const replacedUser={name:'replaced-db-session',type:'member'};
   const replacedSessions=new Map([['old-sid',replacedUser]]);
-  const replacedContext={db:{sessions:{'old-sid':replacedUser}},sessions:replacedSessions,socketUsers:new Map(),sessionDisconnectTimers:new Map(),SESSION_DISCONNECT_GRACE_MS:5*60*1000;,
+  const replacedContext={db:{sessions:{'old-sid':replacedUser}},sessions:replacedSessions,socketUsers:new Map(),sessionDisconnectTimers:new Map(),SESSION_DISCONNECT_GRACE_MS:5*60*1000,
     hasConnectedSessionForUser:()=>false,save:()=>{},clearSessionTransientState:()=>{},emitState:()=>{},keyName:x=>String(x||'').toLowerCase(),
     console:{log(){},error(){}},setTimeout:(fn,ms)=>({unref(){}})};
   vm.createContext(replacedContext);
@@ -2991,7 +2991,7 @@ try {
   const sessions=new Map([['guest-session',guest]]);
   const db={sessions:{'guest-session':guest},guests:{'rollback-guest':{name:'rollback-guest'}},profiles:{'rollback-guest':{status:'guest'}},wallReadAt:{'rollback-guest':3}};
   const callbacks=[];
-  const context={db,sessions,socketUsers:new Map(),sessionDisconnectTimers:new Map(),SESSION_DISCONNECT_GRACE_MS:5*60*1000;,
+  const context={db,sessions,socketUsers:new Map(),sessionDisconnectTimers:new Map(),SESSION_DISCONNECT_GRACE_MS:5*60*1000,
     hasConnectedSessionForUser:()=>false,save:()=>{throw new Error('simulated disk failure');},
     clearSessionTransientState:()=>{},emitState:()=>{},keyName:x=>String(x||'').toLowerCase(),
     console:{log(){},error(){}},setTimeout:(fn,ms)=>{callbacks.push({fn,ms});return {unref(){}};}
