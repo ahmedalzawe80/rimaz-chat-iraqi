@@ -2751,6 +2751,22 @@ try {
     ['v46.93.72 package version is current',pkgNow.version==='46.93.73'],
   ['private text is nested under sender identity, not avatar row',html.includes('pmsgTitle') && html.includes('pmsgIdentity') && /<div class=\"pmsgIdentity\"><div class=\"pmsgTitle\"[\s\S]*?<div class=\"pmsgText\">/.test(html)],
   ['wall post shortcut resolver does not mutate composer and postWall does not call expansion mutator',html.includes('async function wallTextForSend(input)') && /async function postWall\(\)\{[^}]*wallTextForSend\(input\)[^}]*\}/.test(html) && !/async function postWall\(\)\{[^}]*expandChatShortcut\(input,true\)[^}]*\}/.test(html)],
+    ['public and private chat resolve shortcuts from a send snapshot without mutating the composer',html.includes('async function resolveChatTextForSend(input,sourceText)')&&html.includes('const composerSnapshot=readComposer(input).trim()')&&html.includes('await resolveChatTextForSend(input,composerSnapshot)')&&!html.includes('expandChatShortcut(input,true)')],
+    ['shortcut expansion preserves the visible composer contents and only transforms the outgoing final token',(()=>{
+      const start=html.indexOf('async function resolveChatTextForSend(input,sourceText){');
+      const end=html.indexOf('\\nfunction showMoveMemberRoom',start);
+      if(start<0||end<0)return false;
+      const fn=html.slice(start,end);
+      const context={window:{chatShortcutCache:[{title:'س١',text:'سلام عليكم'}],chatSmileyCache:[{shortcut:'ض١',id:'sm-1',icon:'/smileys/test.gif'},{shortcut:'ضحك',id:'sm-2',icon:'😂'}]},canUseChatPermission:()=>true,readComposer:()=>'',normalizeSmileyShortcut:x=>String(x).replace(/[٠-٩]/g,d=>String('٠١٢٣٤٥٦٧٨٩'.indexOf(d))).replace(/[۰-۹]/g,d=>String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d))).toLowerCase(),normalizeShortcutText:x=>String(x).replace(/[\\r\\n\\u2028\\u2029]+/g,' ').replace(/[\\t\\u00a0 ]+/g,' ').trim(),isSmileyImageIcon:x=>String(x).startsWith('/smileys/'),ensureChatToolsLoaded:async()=>({})};
+      vm.createContext(context);vm.runInContext(fn,context);
+      return Promise.all([
+        context.resolveChatTextForSend({},'مرحبا س١').then(x=>x==='مرحبا سلام عليكم'),
+        context.resolveChatTextForSend({},'مرحبا ض١').then(x=>x==='مرحبا [[smiley:sm-1]]'),
+        context.resolveChatTextForSend({},'مرحبا ضحك').then(x=>x==='مرحبا 😂'),
+        context.resolveChatTextForSend({},'مرحبا عادي').then(x=>x==='مرحبا عادي')
+      ]).then(results=>results.every(Boolean));
+    })()],
+    ['public and private send clear the composer only when it still matches the exact pre-send snapshot',html.includes('readComposer(input).trim()===composerSnapshot')&&html.includes('privateOpen&&key(privateTo)===key(recipient)&&readComposer(input).trim()===composerSnapshot')],
     ['private video obtains a short-lived authorized stream URL instead of buffering the full file into a Blob',html.includes("fetch('/api/private/media-ticket'")&&html.includes("if(type==='video')")&&html.includes('src=\"${esc(streamUrl)}\"')],
     ['private playback tickets are random, expire, and are bound to the requesting account and exact filename',source.includes('privateMediaPlaybackTickets = new Map()')&&source.includes('crypto.randomBytes(32).toString(\'hex\')')&&source.includes('expiresAt:now+15*60*1000')&&source.includes('createPrivateMediaPlaybackTicket(filename,keyName(req.user.name),now)')&&source.includes('MAX_PRIVATE_MEDIA_TICKETS=4096')&&source.includes('MAX_PRIVATE_MEDIA_TICKETS_PER_ACCOUNT=32')],
     ['stream endpoint rechecks participant authorization and serves byte ranges without exposing the private media directory',source.includes("app.get('/api/private/media-stream/:filename'")&&source.includes("'Accept-Ranges':'bytes'")&&source.includes('keyName(message.from)===ticket.account||keyName(message.to)===ticket.account')],
