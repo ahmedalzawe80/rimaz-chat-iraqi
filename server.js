@@ -3067,11 +3067,15 @@ async function persistPendingMessagesDuringShutdown(maxAttempts=8,retryDelayMs=2
   for(let attempt=1;pendingMessageWrites.length&&attempt<=maxAttempts;attempt++){
     const batch=pendingMessageWrites.slice();
     const previousMessages=db.messages;
-    db.messages=[...previousMessages,...batch.map(entry=>entry.message)].slice(-1000);
+    const nextMessages=[...previousMessages,...batch.map(entry=>entry.message)];
+    const evictedMessages=nextMessages.slice(0,Math.max(0,nextMessages.length-1000));
+    db.messages=nextMessages.slice(-1000);
     try{
       save();
       pendingMessageWrites.splice(0,batch.length);
       messageSaveAttempts=0;
+      // Retire evicted media only after the retained message snapshot is durable.
+      for(const evicted of evictedMessages)if(evicted?.media?.url)removePublicUploadIfUnreferenced(evicted.media.url);
       for(const entry of batch)entry.resolve();
     }catch(error){
       db.messages=previousMessages;
