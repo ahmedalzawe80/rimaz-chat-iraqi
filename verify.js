@@ -9,7 +9,8 @@ const { spawnSync } = require('node:child_process');
 const { writeJsonSync } = require('./lib/json-writer');
 const { readJsonFile, validateJsonFile } = require('./lib/json-reader');
 const { inspectDatabaseRestoreFile } = require('./lib/restore-inspector');
-const { createBackupMediaSnapshot } = require('./lib/backup-media-snapshot');
+const { createBackupMediaSnapshot, collectReferencedUploadReferences, auditReferencedUploads } = require('./lib/backup-media-snapshot');
+const { createMemorySampler } = require('./lib/memory-sampler');
 const { normalizeTrustedProxyHeader, createTrustedProxyTrust, resolveClientIp } = require('./lib/client-ip');
 const { readCgroupMetrics } = require('./lib/cgroup-metrics');
 const { cleanupStaleBackupTemps } = require('./lib/backup-temp-cleanup');
@@ -20,6 +21,28 @@ const root = __dirname;
 const failures = [];
 const pass = (label) => console.log(`✓ ${label}`);
 const fail = (label, detail) => { failures.push(label); console.error(`✗ ${label}${detail ? `: ${detail}` : ''}`); };
+
+
+// Memory diagnostics keep a bounded in-process history and never retain runtime objects.
+try {
+  let time = 1000, sequence = 0;
+  const sampler = createMemorySampler({
+    capacity: 3,
+    now: () => time,
+    memoryUsage: () => ({ rss: ++sequence * 100, heapUsed: sequence * 20, heapTotal: sequence * 40, external: sequence * 5, arrayBuffers: sequence }),
+    cgroupMetrics: () => ({ memory: { currentBytes: sequence * 110, peakBytes: sequence * 120, oomEvents: 0, oomKillEvents: 0 } })
+  });
+  for (let index = 0; index < 5; index++) { time += 30000; sampler.capture(); }
+  const samples = sampler.snapshot();
+  assert.equal(samples.length, 3);
+  assert.equal(samples[0].rssBytes, 300);
+  assert.equal(samples[2].rssBytes, 500);
+  assert.equal(samples[2].cgroupPeakBytes, 600);
+  samples[0].rssBytes = -1;
+  assert.equal(sampler.snapshot()[0].rssBytes, 300);
+  assert.throws(() => createMemorySampler({ capacity: 0 }), /capacity/);
+  pass('memory diagnostics retain a bounded immutable history with RSS, heap, external, buffers and cgroup OOM counters');
+} catch (error) { fail('bounded memory sampler regression', error.message); }
 
 // Public uploads must be flushed to disk before their URLs can be committed.
 try {
@@ -978,7 +1001,7 @@ try {
     ['rank artwork writes and chat-banner routes use their exact audited permissions',mapping.includes("if(p.startsWith('/api/admin/rank-art/'))return 'rank_art_manage'")&&mapping.includes("if(p.startsWith('/api/admin/chat-banners'))return 'chat_banners_manage'")&&source.includes("app.post('/api/admin/rank-art/upload',requireAdmin,")&&source.includes("app.put('/api/admin/rank-art/assign',requireAdmin,")&&source.includes("app.delete('/api/admin/rank-art/:id',requireAdmin,")&&source.includes("app.get('/api/admin/chat-banners',requireAdmin,")&&source.includes("app.post('/api/admin/chat-banners/:rank',requireAdmin,")&&source.includes("app.delete('/api/admin/chat-banners/:rank',requireAdmin,")],
     ['member decoration and bot settings use their exact audited permissions',mapping.includes("if(p==='/api/admin/member-decoration')return 'member_decoration_manage'")&&mapping.includes("if(p.startsWith('/api/admin/bots'))return 'bots_manage'")&&source.includes("app.put('/api/admin/member-decoration',requireAdmin,")&&source.includes("app.get('/api/admin/bots',requireAdmin,")&&source.includes("app.put('/api/admin/bots',requireAdmin,")],
     ['account permissions and site security settings use audited exact permission guards',mapping.includes("if(p.startsWith('/api/admin/account-permissions/'))return 'permission_manage'")&&mapping.includes("if(p==='/api/admin/site-settings'||p==='/api/admin/login-history')return 'site_admin'")&&source.includes("app.get('/api/admin/account-permissions/:name',requireAdmin,")&&source.includes("app.put('/api/admin/account-permissions/:name',requireAdmin,")&&source.includes("app.get('/api/admin/site-settings',requireAdmin,")&&source.includes("app.put('/api/admin/site-settings',requireAdmin,")&&source.includes("app.get('/api/admin/login-history',requireAdmin,")],
-    ['health, backup and restore routes use audited single/alternative site permissions',mapping.includes("if(p==='/api/admin/health')return ['health_view','site_admin']")&&mapping.includes("if(p.startsWith('/api/admin/backup/'))return 'site_admin'")&&mapping.includes("if(p.startsWith('/api/admin/restore/database/'))return 'site_admin'")&&source.includes("app.get('/api/admin/health',requireAdmin,")&&source.includes("app.get('/api/admin/backup/database',requireAdmin,")&&source.includes("app.get('/api/admin/backup/full',requireAdmin,")&&source.includes("app.post('/api/admin/restore/database/preview',requireAdmin,")&&source.includes("app.post('/api/admin/restore/database/confirm',requireAdmin,")],
+    ['health, backup and restore routes use audited single/alternative site permissions',mapping.includes("if(p==='/api/admin/health'||p==='/api/admin/media-integrity')return ['health_view','site_admin']")&&mapping.includes("if(p.startsWith('/api/admin/backup/'))return 'site_admin'")&&mapping.includes("if(p.startsWith('/api/admin/restore/database/'))return 'site_admin'")&&source.includes("app.get('/api/admin/health',requireAdmin,")&&source.includes("app.get('/api/admin/media-integrity',requireAdmin,")&&source.includes('memoryHistory:memorySampler.snapshot(60)')&&source.includes("app.get('/api/admin/backup/database',requireAdmin,")&&source.includes("app.get('/api/admin/backup/full',requireAdmin,")&&source.includes("app.post('/api/admin/restore/database/preview',requireAdmin,")&&source.includes("app.post('/api/admin/restore/database/confirm',requireAdmin,")],
     ['gift deletion and catalogue upload/deletion use audited gifts permissions',mapping.includes("if(p==='/api/admin/gift/delete')return 'gifts'")&&mapping.includes("if(p.startsWith('/api/admin/gifts/catalog/'))return 'gift_catalog_manage'")&&source.includes("app.post('/api/admin/gift/delete',requireAdmin,")&&source.includes("app.post('/api/admin/gifts/catalog/upload',requireAdmin,")&&source.includes("app.post('/api/admin/gifts/catalog/delete',requireAdmin,")],
     ['chat tools require either management permission centrally while retaining per-section change checks',mapping.includes("if(p==='/api/admin/chat-tools')return req.method==='GET'?'shortcuts_manage':['shortcuts_manage','smileys_manage']")&&source.includes("app.put('/api/admin/chat-tools',requireAdmin,")&&source.includes("!same(shortcuts,db.chatShortcuts||[])&&!hasPermission(req.user,'shortcuts_manage')")&&source.includes("!same(smileys,db.customSmileys||[])&&!hasPermission(req.user,'smileys_manage')")],
     ['admin data read uses the same any-permission rule as its payload filter',mapping.includes("if(p==='/api/admin/data')return ALL_PERMISSION_KEYS")&&source.includes("app.get('/api/admin/data',requireAdmin,")&&source.includes('Object.keys(PERMISSION_CATALOG).some(p=>hasPermission(req.user,p))')],
@@ -3813,6 +3836,39 @@ try {
   else fail('backup media snapshot cleanup');
   fs.rmSync(temp,{recursive:true,force:true});
 } catch(error) { fail('backup media snapshot regression checks',error.message); }
+
+
+// Media integrity diagnostics identify missing references without exposing account-map keys or file contents.
+try {
+  const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'rimaz-media-integrity-'));
+  const uploads = path.join(temp, 'uploads');
+  fs.mkdirSync(uploads);
+  fs.writeFileSync(path.join(uploads, 'present.jpg'), 'private file bytes must not be returned');
+  fs.symlinkSync(path.join(uploads, 'present.jpg'), path.join(uploads, 'linked.jpg'));
+  const database = {
+    messages: [{ media: { url: '/uploads/missing.jpg' } }],
+    users: { 'sensitive-member-name': { profile: { avatar: '/uploads/linked.jpg' } } },
+    wall: [{ media: { url: '/uploads/present.jpg' } }]
+  };
+  try {
+    const refs = collectReferencedUploadReferences(database);
+    const missingRef = refs.find(item => item.filename === 'missing.jpg');
+    assert.equal(missingRef.referenceCount, 1);
+    assert.deepEqual(missingRef.locations, ['$.messages[*].media.url']);
+    const report = auditReferencedUploads({ database, uploadDirectory: uploads });
+    assert.equal(report.referencedFileCount, 3);
+    assert.equal(report.healthyFileCount, 1);
+    assert.equal(report.missingCount, 1);
+    assert.equal(report.invalidCount, 1);
+    assert.equal(report.unreadableCount, 0);
+    assert.equal(report.missing[0].filename, 'missing.jpg');
+    assert.ok(!JSON.stringify(report).includes('sensitive-member-name'));
+    assert.ok(!JSON.stringify(report).includes('private file bytes'));
+    pass('media integrity audit distinguishes healthy, missing and non-regular uploads and reports privacy-safe structural locations');
+  } finally {
+    fs.rmSync(temp, { recursive: true, force: true });
+  }
+} catch (error) { fail('media integrity audit regression', error.message); }
 
 // Upload cleanup must never unlink a public file that remains referenced by committed database state.
 try {

@@ -11,6 +11,8 @@ const { inspectDatabaseRestoreFile } = require('./lib/restore-inspector');
 const { createBackupMediaSnapshot } = require('./lib/backup-media-snapshot');
 const { normalizeIp, normalizeTrustedProxyHeader, createTrustedProxyTrust, resolveClientIp } = require('./lib/client-ip');
 const { readCgroupMetrics } = require('./lib/cgroup-metrics');
+const { createMemorySampler } = require('./lib/memory-sampler');
+const { auditReferencedUploads } = require('./lib/backup-media-snapshot');
 const { cleanupStaleBackupTemps } = require('./lib/backup-temp-cleanup');
 const { syncFileAndDirectory, syncDirectory } = require('./lib/durable-file');
 const bcrypt = require('bcryptjs');
@@ -50,6 +52,14 @@ const ALL_MOBILE_EMOJIS = [
 ];
 
 const PORT = Number(process.env.PORT || 3000);
+const MEMORY_SAMPLE_INTERVAL_MS = 30 * 1000;
+const memorySampler = createMemorySampler({ capacity: 120, cgroupMetrics: readCgroupMetrics });
+try { memorySampler.capture(); } catch (error) { console.warn('Initial memory diagnostic sample failed:', error.message); }
+const memorySamplerTimer = setInterval(() => {
+  try { memorySampler.capture(); }
+  catch (error) { console.warn('Memory diagnostic sample failed:', error.message); }
+}, MEMORY_SAMPLE_INTERVAL_MS);
+memorySamplerTimer.unref?.();
 const ROOT = __dirname;
 const INDEX_CANDIDATES = [path.join(ROOT, 'index.html'), path.join(ROOT, 'public', 'index.html')];
 const INDEX_FILE = INDEX_CANDIDATES.find(file => fs.existsSync(file));
@@ -1269,7 +1279,7 @@ function permissionForAdminPath(req){
  if(p.startsWith('/api/admin/bots'))return 'bots_manage';
  if(p.startsWith('/api/admin/account-permissions/'))return 'permission_manage';
  if(p==='/api/admin/site-settings'||p==='/api/admin/login-history')return 'site_admin';
- if(p==='/api/admin/health')return ['health_view','site_admin'];
+ if(p==='/api/admin/health'||p==='/api/admin/media-integrity')return ['health_view','site_admin'];
  if(p.startsWith('/api/admin/backup/'))return 'site_admin';
  if(p.startsWith('/api/admin/restore/database/'))return 'site_admin';
  if(p==='/api/admin/grant-like')return 'grant_likes';
@@ -2410,7 +2420,18 @@ app.get('/api/public/settings',(req,res)=>{const s=db.siteSettings||{};res.set('
 app.get('/api/admin/site-settings',requireAdmin,(req,res)=>{if(!isOwner(req.user)&&!hasPermission(req.user,'site_admin'))return res.status(403).json({error:'ما عندك صلاحية إدارة الموقع'});res.set('Cache-Control','no-store');res.json({settings:db.siteSettings||{}});});
 app.put('/api/admin/site-settings',requireAdmin,(req,res)=>{if(!isOwner(req.user)&&!hasPermission(req.user,'site_admin'))return res.status(403).json({error:'ما عندك صلاحية إدارة الموقع'});const b=req.body||{};const modules={...(db.siteSettings?.modules||DEFAULT_SITE_MODULES)};for(const key of Object.keys(DEFAULT_SITE_MODULES))if(Object.prototype.hasOwnProperty.call(b.modules||{},key))modules[key]=b.modules[key]===true;const next={siteName:String(b.siteName||'').trim().slice(0,60),tagline:String(b.tagline||'').trim().slice(0,300),notice:String(b.notice||'').trim().slice(0,300),allowRegistration:b.allowRegistration!==false,allowGuests:b.allowGuests!==false,modules};if(!next.siteName)return res.status(400).json({error:'اسم الموقع مطلوب'});const old=db.siteSettings,oldAudit=Array.isArray(db.adminAuditLogs)?db.adminAuditLogs.slice():db.adminAuditLogs;db.siteSettings=next;db.adminAuditLogs=db.adminAuditLogs||[];db.adminAuditLogs.unshift({id:crypto.randomUUID(),at:Date.now(),actor:String(req.user.name||'المالك').slice(0,32),method:'PUT',path:'/api/admin/site-settings',status:200});db.adminAuditLogs=db.adminAuditLogs.slice(0,500);try{save()}catch(e){if(old===undefined)delete db.siteSettings;else db.siteSettings=old;if(oldAudit===undefined)delete db.adminAuditLogs;else db.adminAuditLogs=oldAudit;return res.status(500).json({error:'تعذر حفظ إعدادات الموقع'});}io.emit('site-settings-changed',{siteName:next.siteName,tagline:next.tagline,notice:next.notice,modules:next.modules});res.json({ok:true,settings:next});});
 app.get('/api/admin/login-history',requireAdmin,(req,res)=>{if(!isOwner(req.user)&&!hasPermission(req.user,'site_admin'))return res.status(403).json({error:'ما عندك صلاحية عرض سجل الدخول'});res.set('Cache-Control','no-store');res.json({items:(db.loginHistory||[]).slice(0,500),total:(db.loginHistory||[]).length});});
-app.get('/api/admin/health',requireAdmin,(req,res)=>{if(!isOwner(req.user)&&!hasPermission(req.user,'health_view')&&!hasPermission(req.user,'site_admin'))return res.status(403).json({error:'ما عندك صلاحية فحص النظام'});const walk=(dir)=>{let files=0,bytes=0;try{for(const entry of fs.readdirSync(dir,{withFileTypes:true})){const full=path.join(dir,entry.name);if(entry.isDirectory()){const child=walk(full);files+=child.files;bytes+=child.bytes;}else if(entry.isFile()){const st=fs.statSync(full);files++;bytes+=st.size;}}}catch{}return {files,bytes};};let dbBytes=0;try{dbBytes=fs.statSync(DB_FILE).size}catch{}const uploads=walk(UP_DIR),memory=process.memoryUsage(),cgroup=readCgroupMetrics();const runtimeCounts={activeSockets:io.sockets.sockets.size,sessions:sessions.size,roomSocketGroups:roomSockets.size,roomSocketMemberships:[...roomSockets.values()].reduce((total,members)=>total+members.size,0),socketRequestCache:socketMessageRequestCache.size,pendingMessageWrites:pendingMessageWrites.length,privateMessages:(db.privateMessages||[]).length,activePrivateCalls:activeCallPairs.size,activeVoicePairs:activeVoicePairs.size,privateMediaTickets:privateMediaPlaybackTickets.size,sessionDisconnectTimers:sessionDisconnectTimers.size,privateDisconnectTimers:privateDisconnectTimers.size,restorePreviews:pendingDatabaseRestores.size,wallPosts:(db.wall||[]).length,wallMediaPosts:(db.wall||[]).filter(post=>!!post?.media?.url).length,adCampaigns:(db.adCampaigns||[]).length,subscriptions:(db.subscriptions||[]).length,subscriptionPlans:(db.subscriptionPlans||[]).length,announcements:(db.announcements||[]).length,permanentAnnouncementTimers:permanentAnnouncementTimers.size,announcementExpiryTimers:announcementExpiryTimers.size,botMessageWindows:botMessageWindows.size,privateMessageWindows:privateMessageWindows.size,callSignalWindows:callSignalWindows.size,voiceSignalWindows:voiceSignalWindows.size,welcomeSentSessions:welcomeSentSessions.size,adminBackupDownloadTickets:adminBackupDownloadTickets.size};res.set('Cache-Control','no-store');res.json({appVersion:require('./package.json').version||'unknown',node:process.version,uptimeSeconds:Math.floor(process.uptime()),dbBytes,uploads,heapUsed:memory.heapUsed,heapTotal:memory.heapTotal,external:memory.external,arrayBuffers:memory.arrayBuffers||0,rss:memory.rss,cgroup,runtimeCounts,ipAttribution:{trustedProxyConfigured:!!process.env.TRUSTED_PROXY_CIDRS&&!!trustedProxyHeader,trustedProxyRangesCount:String(process.env.TRUSTED_PROXY_CIDRS||'').split(',').map(x=>x.trim()).filter(Boolean).length,trustedProxyHeader:trustedProxyHeader||null},online:getOnlineUsers(req.user).length,rooms:(db.rooms||[]).length,modules:{...DEFAULT_SITE_MODULES,...(db.siteSettings?.modules||{})}});});
+app.get('/api/admin/health',requireAdmin,(req,res)=>{if(!isOwner(req.user)&&!hasPermission(req.user,'health_view')&&!hasPermission(req.user,'site_admin'))return res.status(403).json({error:'ما عندك صلاحية فحص النظام'});const walk=(dir)=>{let files=0,bytes=0;try{for(const entry of fs.readdirSync(dir,{withFileTypes:true})){const full=path.join(dir,entry.name);if(entry.isDirectory()){const child=walk(full);files+=child.files;bytes+=child.bytes;}else if(entry.isFile()){const st=fs.statSync(full);files++;bytes+=st.size;}}}catch{}return {files,bytes};};let dbBytes=0;try{dbBytes=fs.statSync(DB_FILE).size}catch{}const uploads=walk(UP_DIR),memory=process.memoryUsage(),cgroup=readCgroupMetrics();const runtimeCounts={activeSockets:io.sockets.sockets.size,sessions:sessions.size,roomSocketGroups:roomSockets.size,roomSocketMemberships:[...roomSockets.values()].reduce((total,members)=>total+members.size,0),socketRequestCache:socketMessageRequestCache.size,pendingMessageWrites:pendingMessageWrites.length,privateMessages:(db.privateMessages||[]).length,activePrivateCalls:activeCallPairs.size,activeVoicePairs:activeVoicePairs.size,privateMediaTickets:privateMediaPlaybackTickets.size,sessionDisconnectTimers:sessionDisconnectTimers.size,privateDisconnectTimers:privateDisconnectTimers.size,restorePreviews:pendingDatabaseRestores.size,wallPosts:(db.wall||[]).length,wallMediaPosts:(db.wall||[]).filter(post=>!!post?.media?.url).length,adCampaigns:(db.adCampaigns||[]).length,subscriptions:(db.subscriptions||[]).length,subscriptionPlans:(db.subscriptionPlans||[]).length,announcements:(db.announcements||[]).length,permanentAnnouncementTimers:permanentAnnouncementTimers.size,announcementExpiryTimers:announcementExpiryTimers.size,botMessageWindows:botMessageWindows.size,privateMessageWindows:privateMessageWindows.size,callSignalWindows:callSignalWindows.size,voiceSignalWindows:voiceSignalWindows.size,welcomeSentSessions:welcomeSentSessions.size,adminBackupDownloadTickets:adminBackupDownloadTickets.size};res.set('Cache-Control','no-store');res.json({appVersion:require('./package.json').version||'unknown',node:process.version,uptimeSeconds:Math.floor(process.uptime()),dbBytes,uploads,heapUsed:memory.heapUsed,heapTotal:memory.heapTotal,external:memory.external,arrayBuffers:memory.arrayBuffers||0,rss:memory.rss,cgroup,memorySampleIntervalSeconds:30,memoryHistory:memorySampler.snapshot(60),runtimeCounts,ipAttribution:{trustedProxyConfigured:!!process.env.TRUSTED_PROXY_CIDRS&&!!trustedProxyHeader,trustedProxyRangesCount:String(process.env.TRUSTED_PROXY_CIDRS||'').split(',').map(x=>x.trim()).filter(Boolean).length,trustedProxyHeader:trustedProxyHeader||null},online:getOnlineUsers(req.user).length,rooms:(db.rooms||[]).length,modules:{...DEFAULT_SITE_MODULES,...(db.siteSettings?.modules||{})}});});
+app.get('/api/admin/media-integrity',requireAdmin,(req,res)=>{
+ if(!isOwner(req.user)&&!hasPermission(req.user,'site_admin')&&!hasPermission(req.user,'health_view'))return res.status(403).json({error:'ما عندك صلاحية فحص سلامة الوسائط'});
+ try{
+  const report=auditReferencedUploads({database:db,uploadDirectory:UP_DIR,maxResults:100,maxLocationsPerFile:8});
+  res.set('Cache-Control','no-store');
+  return res.json({ok:report.missingCount===0&&report.invalidCount===0&&report.unreadableCount===0,report});
+ }catch(error){
+  console.error('Media integrity diagnostic failed:',error);
+  return res.status(500).json({error:'تعذر فحص سلامة مراجع الوسائط'});
+ }
+});
 app.get('/api/admin/backup/database',requireAdmin,(req,res)=>{
  if(!isOwner(req.user)&&!hasPermission(req.user,'site_admin'))return res.status(403).json({error:'ما عندك صلاحية النسخ الاحتياطي'});
  let backupFile='';
@@ -3101,6 +3122,7 @@ async function persistPendingMessagesDuringShutdown(maxAttempts=8,retryDelayMs=2
 }
 function gracefulShutdown(signal){
   if(shutdownStarted)return;
+  clearInterval(memorySamplerTimer);
   console.warn(`Rimaz graceful shutdown requested: signal=${signal}; ${processLifecycleMemorySummary()}`);
   shutdownStarted=true;
   if(messageSaveTimer){clearTimeout(messageSaveTimer);messageSaveTimer=null;}
