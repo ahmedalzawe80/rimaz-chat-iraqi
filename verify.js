@@ -4350,6 +4350,8 @@ try {
   if(context.window.chatSmileyCache?.[0]?.id!=='fresh'||context.window.chatToolsLoaded!==true)throw new Error('fresh catalogue was not committed after the forced refresh');
   if(!loader.includes('generation===chatToolsLoadGeneration')||!html.includes("chatToolsLoadGeneration++;chatToolsLoadPromise=null;window.chatShortcutCache=null;window.chatSmileyCache=null;window.chatToolsLoaded=false"))throw new Error('catalogue invalidation does not fence stale requests');
   pass('chat-tools loader shares pending refreshes, fences stale responses, and refreshes after catalogue invalidation');
+  const auditStart=html.indexOf('async function runSmileyIntegrityCheck()');const auditEnd=html.indexOf('\n',auditStart);const audit=html.slice(auditStart,auditEnd);if(!audit.includes('img.onload=()=>finish(img.naturalWidth>0&&img.naturalHeight>0)')||audit.includes('img.decode()'))throw new Error('browser image audit still treats decode() rejection as a failed image load');
+  pass('smiley browser audit trusts successful load and intrinsic dimensions instead of decode() rejection');
 } catch(error) { fail('chat-tools catalogue refresh concurrency regression',error.message); }
 
 })().catch(error=>{console.error('chat-tools catalogue refresh concurrency regression failed:',error.message);process.exitCode=1;});
