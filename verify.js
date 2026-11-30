@@ -3974,7 +3974,8 @@ try {
     assert.ok(src.includes("app.get('/api/admin/smiley-integrity',requireAdmin,"));
     assert.ok(src.includes("hasPermission(req.user,'smileys_manage')"));
     assert.ok(html.includes('function runSmileyIntegrityCheck()'));
-    assert.ok(html.includes('img.decode()'));
+    assert.ok(html.includes('img.onload=()=>finish(img.naturalWidth>0&&img.naturalHeight>0)'));
+    assert.ok(!html.includes('img.decode()'));
     assert.ok(html.includes('report.imageReferences'));
     assert.ok(html.includes('function isSmileyImageIcon(value)'));
     assert.ok(html.includes('isSmileyImageIcon(icon)'));
@@ -4327,3 +4328,43 @@ try {
   ];
   for(const [label,ok] of checks)ok?pass(label):fail(label);
 } catch(error) { fail('private-media retention cleanup regression checks',error.message); }
+
+
+(async()=>{
+// Chat-tools catalogue loading must not bypass a pending forced refresh or accept stale completions.
+try {
+  const html=fs.readFileSync(path.join(root,'public','index.html'),'utf8');
+  const start=html.indexOf('let chatToolsLoadPromise=null;');
+  const end=html.indexOf('\nasync function connect()',start);
+  if(start<0||end<0)throw new Error('chat-tools loader boundaries not found');
+  const loader=html.slice(start,end);
+  const context={window:{chatToolsLoaded:true,chatShortcutCache:[{id:'old'}],chatSmileyCache:[{id:'old'}]},giftCatalogAll:x=>x,api:()=>{context.calls++;return context.response;},calls:0,response:null,Promise,Array};
+  let resolveFetch;
+  context.response=new Promise(resolve=>{resolveFetch=resolve;});
+  vm.createContext(context);
+  vm.runInContext(loader+';globalThis.load=ensureChatToolsLoaded;',context);
+  const first=context.load(true);
+  const second=context.load(false);
+  if(context.calls!==1)throw new Error('a non-forced caller bypassed or duplicated the in-flight forced refresh');
+  resolveFetch({shortcuts:[],smileys:[{id:'fresh',icon:'/smileys/fresh.gif'}],gifts:[],vipGifts:[]});
+  await Promise.all([first,second]);
+  if(context.window.chatSmileyCache?.[0]?.id!=='fresh'||context.window.chatToolsLoaded!==true)throw new Error('fresh catalogue was not committed after the forced refresh');
+  let resolveOld,resolveNew;
+  context.window.chatToolsLoaded=false;context.window.chatSmileyCache=null;context.chatToolsLoadPromise=null;
+  context.response=new Promise(resolve=>{resolveOld=resolve;});
+  const staleCaller=context.load();
+  vm.runInContext('chatToolsLoadGeneration++;chatToolsLoadPromise=null;window.chatToolsLoaded=false;window.chatSmileyCache=null;',context);
+  context.response=new Promise(resolve=>{resolveNew=resolve;});
+  const freshCaller=context.load();
+  resolveOld({shortcuts:[],smileys:[{id:'stale',icon:'/classic-smileys/old.gif'}],gifts:[],vipGifts:[]});
+  await Promise.resolve();
+  resolveNew({shortcuts:[],smileys:[{id:'current',icon:'/smileys/current.gif'}],gifts:[],vipGifts:[]});
+  const [staleResult,freshResult]=await Promise.all([staleCaller,freshCaller]);
+  if(staleResult.smileys?.[0]?.id!=='current'||freshResult.smileys?.[0]?.id!=='current'||context.window.chatSmileyCache?.[0]?.id!=='current')throw new Error('a stale in-flight catalogue response escaped after invalidation');
+  if(!loader.includes('generation!==chatToolsLoadGeneration')||!html.includes("chatToolsLoadGeneration++;chatToolsLoadPromise=null;window.chatShortcutCache=null;window.chatSmileyCache=null;window.chatToolsLoaded=false"))throw new Error('catalogue invalidation does not fence stale requests');
+  pass('chat-tools loader shares pending refreshes, fences stale responses, and refreshes after catalogue invalidation');
+  const auditStart=html.indexOf('async function runSmileyIntegrityCheck()');const auditEnd=html.indexOf('\n',auditStart);const audit=html.slice(auditStart,auditEnd);if(!audit.includes('img.onload=()=>finish(img.naturalWidth>0&&img.naturalHeight>0)')||audit.includes('img.decode()'))throw new Error('browser image audit still treats decode() rejection as a failed image load');
+  pass('smiley browser audit trusts successful load and intrinsic dimensions instead of decode() rejection');
+} catch(error) { fail('chat-tools catalogue refresh concurrency regression',error.message); }
+
+})().catch(error=>{console.error('chat-tools catalogue refresh concurrency regression failed:',error.message);process.exitCode=1;});
