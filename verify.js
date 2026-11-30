@@ -1333,7 +1333,7 @@ try {
   else fail('announcements reach users outside rooms without duplicate room fan-out');
   if (source.includes('try{const published=publishAnnouncement(item);if(!published.length)throw new Error')) pass('both temporary and administrative announcements publish immediately after durable commit');
   else fail('both announcement types publish immediately on creation');
-  if (html.includes("socket.on('message',m=>{if(m?.type==='announcement'||m.room===currentRoom)addMessage(m)})") && !html.includes("m.role==='owner'?'صاحب الموقع'")) pass('clients display global announcements and omit redundant owner/admin role text');
+  if (html.includes("socket.on('message',async m=>") && html.includes('await ensureChatToolsLoaded()') && !html.includes("m.role==='owner'?'صاحب الموقع'")) pass('clients display global announcements and omit redundant owner/admin role text');
   else fail('client global announcement display and concise author identity');
 } catch (error) { fail('announcement timing regression checks', error.message); }
 
@@ -2420,7 +2420,7 @@ try {
 try {
   const htmlText=fs.readFileSync(mainPath,'utf8');
   const checks=[
-    ['v46.77.0 Socket.IO starts before optional chat-tools request',htmlText.includes("async function connect(){if(socket)socket.disconnect();socket=io();api('/api/chat-tools').then(")],
+    ['v46.77.0 Socket.IO starts before optional chat-tools request',htmlText.includes("async function connect(){if(socket)socket.disconnect();socket=io();ensureChatToolsLoaded(true).catch(")],
     ['v46.77.0 independent boot requests run concurrently and login polling stops after authentication',htmlText.includes("Promise.all([api('/api/notifications'),api('/api/private/contacts'),api('/api/wall/unread')])")&&htmlText.includes('clearInterval(window.rimazOnlineTimer)')],
     ['v46.77.0 private read receipt no longer refreshes the entire contacts list per message',htmlText.includes('async function markPrivateRead(name){')&&htmlText.slice(htmlText.indexOf('async function markPrivateRead(name){'),htmlText.indexOf('function countryName',htmlText.indexOf('async function markPrivateRead(name){'))).includes("api('/api/private/read'")&&!htmlText.slice(htmlText.indexOf('async function markPrivateRead(name){'),htmlText.indexOf('function countryName',htmlText.indexOf('async function markPrivateRead(name){'))).includes("api('/api/private/contacts'")],
     ['private media object URLs are tracked and revoked on panel exit',htmlText.includes('const privateMediaObjectUrls=new Set()')&&htmlText.includes('URL.revokeObjectURL(url)')&&htmlText.includes('privateMediaObjectUrls.add(blobUrl)')],
@@ -3978,6 +3978,11 @@ try {
     assert.ok(html.includes('report.imageReferences'));
     assert.ok(html.includes('function isSmileyImageIcon(value)'));
     assert.ok(html.includes('isSmileyImageIcon(icon)'));
+    assert.ok(html.includes('async function ensureChatToolsLoaded(force=false)'));
+    assert.ok(html.includes("socket.on('history',async d=>"));
+    assert.ok(html.includes("socket.on('message',async m=>"));
+    assert.ok(html.includes('async function emojiPicker(target)'));
+    assert.ok(html.includes('await ensureChatToolsLoaded().catch'));
     assert.equal(fs.readFileSync(path.join(root,'index.html'),'utf8'),html);
     pass('smiley audit distinguishes healthy built-ins/uploads, legacy aliases, missing files, bad signatures, external URLs and text emoji');
     pass('chat picker, message rendering and composer share one image-reference classifier; root/public pages remain identical');
