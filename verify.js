@@ -3316,7 +3316,7 @@ try {
     const runShutdown=async failSave=>{
       const events=[];
       const context={
-        shutdownStarted:false,messageSaveTimer:null,pendingMessageWrites:[],messageSaveAttempts:0,db:{messages:[]},
+        shutdownStarted:false,memorySamplerTimer:null,messageSaveTimer:null,pendingMessageWrites:[],messageSaveAttempts:0,db:{messages:[]},
         processLifecycleMemorySummary:()=> 'test-uptime=0s',
         clearInterval:()=>{},clearTimeout:()=>{},setTimeout:()=>({}),
         save(){if(failSave)throw new Error('simulated final save failure');},
@@ -3343,7 +3343,7 @@ try {
         reject(){events.push('request-rejected');if(closeCallback)closeCallback();}
       };
       const context={
-        shutdownStarted:false,messageSaveTimer:null,pendingMessageWrites:[pendingEntry],messageSaveAttempts:0,db:{messages:[]},
+        shutdownStarted:false,memorySamplerTimer:null,messageSaveTimer:null,pendingMessageWrites:[pendingEntry],messageSaveAttempts:0,db:{messages:[]},
         processLifecycleMemorySummary:()=> 'test-uptime=0s',
         clearInterval:()=>{},clearTimeout, setTimeout:(fn,delay)=>setTimeout(fn,delay===10000?10000:0),
         save(){events.push('save-attempt');if(failSave)throw new Error('simulated persistent disk failure');},
