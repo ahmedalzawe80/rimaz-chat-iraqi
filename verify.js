@@ -13,6 +13,7 @@ const { createBackupMediaSnapshot, collectReferencedUploadReferences, auditRefer
 const { createMemorySampler } = require('./lib/memory-sampler');
 const { inspectSmileyCatalog, imageSignature } = require('./lib/smiley-integrity');
 const { reconcileSmileyCatalog } = require('./lib/smiley-catalogue-seed');
+const { versionBuiltinSmileyUrl } = require('./lib/smiley-asset-urls');
 const { normalizeTrustedProxyHeader, createTrustedProxyTrust, resolveClientIp } = require('./lib/client-ip');
 const { readCgroupMetrics } = require('./lib/cgroup-metrics');
 const { cleanupStaleBackupTemps } = require('./lib/backup-temp-cleanup');
@@ -23,6 +24,17 @@ const root = __dirname;
 const failures = [];
 const pass = (label) => console.log(`✓ ${label}`);
 const fail = (label, detail) => { failures.push(label); console.error(`✗ ${label}${detail ? `: ${detail}` : ''}`); };
+// Built-in smiley catalogue URLs are migrated to canonical, revisioned paths.
+try {
+  const files=new Set(['smiley-001.gif','smiley-125.gif','smiley-190.jpg']);
+  const aliases={'smiley-125.png':'smiley-125.gif','smiley-190.jpeg':'smiley-190.jpg'};
+  assert.equal(versionBuiltinSmileyUrl('/smileys/smiley-001.gif',{files,aliases,revision:'46.93.73'}),'/smileys/smiley-001.gif?v=46.93.73');
+  assert.equal(versionBuiltinSmileyUrl('/smileys/smiley-125.png',{files,aliases,revision:'46.93.73'}),'/smileys/smiley-125.gif?v=46.93.73');
+  assert.equal(versionBuiltinSmileyUrl('/classic-smileys/smiley-190.jpeg?old=1',{files,aliases,revision:'46.93.73'}),'/smileys/smiley-190.jpg?v=46.93.73');
+  assert.equal(versionBuiltinSmileyUrl('/uploads/member.gif',{files,aliases,revision:'46.93.73'}),'/uploads/member.gif');
+  pass('built-in smiley catalogue URLs normalize aliases and rotate to a new cache key');
+} catch(error) { fail('built-in smiley URL revision migration',error.message); }
+
 // Regression: smiley URLs must revalidate instead of being marked immutable for a year.
 try {
   const staticServerSource = fs.readFileSync(path.join(root, 'server.js'), 'utf8');
@@ -612,7 +624,7 @@ try {
     ['hidden presence is visible only to staff and self', source.includes("if(target.hidden)return !!viewer&&(isOwner(viewer)||hasPermission(viewer,'presence_hidden_view'))")],
     ['live presence state is emitted individually per viewer', source.includes("const context=buildPresenceContext()") && source.includes("so.emit('live-state',{online:getOnlineUsers(viewer,context),rooms:visibleRooms(viewer,context)})")],
     ['built-in media are served as disk files without Base64 packs loaded into memory', source.includes("express.static(directory, { maxAge: '1y', immutable: true, fallthrough: true })") && !source.includes('decodePackedAssets') && !source.includes('SMILEY_PACK') && !source.includes('GIFT_PACK')],
-    ['legacy smiley URLs redirect after correcting asset file extensions', source.includes('SMILEY_FILE_ALIASES') && source.includes("res.redirect(301,'/smileys/'+target)")],
+    ['legacy smiley URLs redirect after correcting asset file extensions', source.includes('SMILEY_FILE_ALIASES') && source.includes("res.set('Cache-Control','no-store').redirect(302,'/smileys/'+target)")],
     ['unhandled errors log the HTTP method, safe request path, and stack trace', source.includes('Unhandled request error on ${req.method} ${req.path}:') && source.includes('err.stack ? err.stack : err')],
     ['presence broadcasts reuse indexed session and socket lookups', source.includes('function buildPresenceContext()') && source.includes('sessionsBySid') && source.includes('sessionsByAccount') && source.includes('socketsBySid')],
     ['member directory omits accounts hidden from the current viewer', source.includes('if(hasInvisibleActiveSession(name,req.user,presence))continue')],
