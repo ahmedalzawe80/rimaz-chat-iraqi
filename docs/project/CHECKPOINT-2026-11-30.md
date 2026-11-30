@@ -47,3 +47,11 @@
 - No production database, uploads, private media, backups, hosting configuration, or live service was changed.
 - CI container memory readings must not be presented as proof of live-host OOM resolution.
 - Keep PR #9 draft and unmerged until release gates are satisfied and the user explicitly approves promotion.
+
+
+## Diagnostic continuation candidate — 2026-11-30
+
+- A separate review branch `review/media-integrity-and-memory-diagnostics-2026-11-30` was created from production `main` at `b305cb9a4ca700b9e1a5e9453a2df245256e3c9b`.
+- The candidate adds a read-only, permission-gated media-reference integrity report and a bounded 30-second memory sample history for the existing health page.
+- These are evidence-gathering changes only. They do not repair, delete, recreate, or alter production media or database records.
+- Full regression, syntax, Docker, and constrained smoke validation is pending. Keep the branch unmerged and do not deploy or modify the live volume under this checkpoint.
