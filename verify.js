@@ -3962,10 +3962,14 @@ try {
     assert.equal(report.counts.missing,1);
     assert.equal(report.counts.invalid,1);
     assert.deepEqual(report.issues.map(item=>item.id).sort(),['bad','missing']);
+    assert.equal(report.issues.find(item=>item.id==='missing').reference,'/uploads/lost.gif');
+    assert.equal(report.issues.find(item=>item.id==='bad').reference,'/smileys/smiley-002.png');
     assert.ok(!JSON.stringify(report).includes('private file bytes'));
     const src=fs.readFileSync(server,'utf8');
     const html=fs.readFileSync(path.join(root,'public','index.html'),'utf8');
     assert.ok(src.includes("app.get('/api/admin/smiley-integrity',requireAdmin,"));
+    assert.ok(src.includes("hasPermission(req.user,'smileys_manage')"));
+    assert.ok(html.includes('function runSmileyIntegrityCheck()'));
     assert.ok(html.includes('function isSmileyImageIcon(value)'));
     assert.ok(html.includes('isSmileyImageIcon(icon)'));
     assert.equal(fs.readFileSync(path.join(root,'index.html'),'utf8'),html);
