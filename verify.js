@@ -12,6 +12,7 @@ const { inspectDatabaseRestoreFile } = require('./lib/restore-inspector');
 const { createBackupMediaSnapshot, collectReferencedUploadReferences, auditReferencedUploads } = require('./lib/backup-media-snapshot');
 const { createMemorySampler } = require('./lib/memory-sampler');
 const { inspectSmileyCatalog, imageSignature } = require('./lib/smiley-integrity');
+const { reconcileSmileyCatalog } = require('./lib/smiley-catalogue-seed');
 const { normalizeTrustedProxyHeader, createTrustedProxyTrust, resolveClientIp } = require('./lib/client-ip');
 const { readCgroupMetrics } = require('./lib/cgroup-metrics');
 const { cleanupStaleBackupTemps } = require('./lib/backup-temp-cleanup');
@@ -3955,6 +3956,27 @@ try {
     pass('chat picker, message rendering and composer share one image-reference classifier; root/public pages remain identical');
   } finally { fs.rmSync(temp,{recursive:true,force:true}); }
 } catch(error) { fail('smiley catalogue integrity regression',error.message); }
+
+// Smiley seed reconciliation restores missing built-ins but never replaces member entries.
+try {
+  const defaults=[{id:'builtin-1',icon:'/smileys/a.gif'},{id:'emoji-1',icon:'😂'}];
+  const custom={id:'member-1',icon:'/uploads/member.gif',name:'عضو'};
+  const partial={id:'builtin-1',icon:'/smileys/a.gif',name:'اسم معدل'};
+  const repaired=reconcileSmileyCatalog([custom,partial],[...defaults,{id:'builtin-2',icon:'/smileys/b.gif'}]);
+  assert.equal(repaired.restoredCount,2);
+  assert.deepEqual(repaired.smileys.map(x=>x.id),['emoji-1','builtin-2','member-1','builtin-1']);
+  assert.equal(repaired.smileys.find(x=>x.id==='member-1'),custom);
+  assert.equal(repaired.smileys.find(x=>x.id==='builtin-1'),partial);
+  const empty=reconcileSmileyCatalog([],[...defaults]);
+  assert.deepEqual(empty.smileys,defaults);
+  assert.equal(empty.restoredCount,2);
+  const source=fs.readFileSync(path.join(root,'server.js'),'utf8');
+  assert.ok(source.includes('reconcileSmileyCatalog(db.customSmileys,[...artwork,...mobile])'));
+  assert.ok(source.includes("db.smileysSeedVersion=10"));
+  assert.ok(source.includes('confirmEmptySmileyCatalog!==true'));
+  pass('smiley catalogue v10 restores an empty/partial default set and preserves existing member entries');
+  pass('chat-tools API rejects accidental empty-catalogue replacement unless explicitly confirmed');
+} catch(error) { fail('non-destructive smiley catalogue recovery',error.message); }
 
 // Upload cleanup must never unlink a public file that remains referenced by committed database state.
 try {
