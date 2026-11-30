@@ -261,7 +261,9 @@ try{
   const checks=[
     ['database candidate JSON is validated before atomic promotion',saveBody.includes('validateJsonFile(tempFile)')&&saveBody.indexOf('validateJsonFile(tempFile)')<saveBody.indexOf('fs.renameSync(tempFile, DB_FILE)')],
     ['database save preserves the previous verified generation before replacing the live file',saveBody.includes('refreshLastKnownGoodDatabase()')&&saveBody.indexOf('refreshLastKnownGoodDatabase()')<saveBody.indexOf('fs.renameSync(tempFile, DB_FILE)')],
-    ['invalid startup database never auto-applies an older recovery candidate',startupHasCandidate]
+    ['invalid startup database never auto-applies an older recovery candidate',startupHasCandidate],
+    ['database save records bounded phase timings without changing its synchronous durable commit contract',saveBody.includes('recordDatabaseSaveDiagnostic(startedAt,phases,bytes,error)')&&saveBody.includes('phases.serializeAndWriteMs')&&saveBody.includes('phases.fileSyncMs')&&saveBody.includes('phases.validationMs')&&saveBody.includes('phases.backupMs')&&saveBody.includes('phases.renameAndDirectorySyncMs')&&saveBody.includes('fs.fsyncSync(fd)')&&saveBody.includes('fs.renameSync(tempFile, DB_FILE)')],
+    ['admin health exposes database save phase timings and event-loop delay percentiles',source.includes('databaseSaveDiagnostics:{...databaseSaveDiagnostics}')&&source.includes('eventLoopDelayMs:{mean:')&&source.includes('eventLoopDelayMonitor.percentile(95)')&&source.includes("const { monitorEventLoopDelay } = require('perf_hooks')")]
   ];
   for(const [label,ok] of checks)ok?pass(label):fail(label);
 }catch(error){fail('database integrity/recovery guard checks',error.message);}
