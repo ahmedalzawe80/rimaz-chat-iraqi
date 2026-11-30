@@ -725,7 +725,7 @@ function appendWallPost(post){
     if(previousWallLikes===undefined)delete db.wallLikes;else db.wallLikes=previousWallLikes;
     if(previousWallComments===undefined)delete db.wallComments;else db.wallComments=previousWallComments;
     throw error;
-  }finally{recordChatPathLatency('wallSave',Date.now()-wallSaveStartedAt);}
+  }finally{if(typeof recordChatPathLatency==='function')recordChatPathLatency('wallSave',Date.now()-wallSaveStartedAt);}
   // Files and client state are changed only after the bounded wall snapshot is durable.
   for(const item of removed)if(item?.media?.url)removePublicUploadIfUnreferenced(item.media.url);
   return removed;
@@ -1548,7 +1548,7 @@ function flushMessageWrites(){
   const nextMessages=[...previousMessages,...batch.map(entry=>entry.message)];
   const evictedMessages=nextMessages.slice(0,Math.max(0,nextMessages.length-1000));
   db.messages=nextMessages.slice(-1000);
-  for(const entry of batch)recordChatPathLatency('publicQueueWait',Date.now()-(entry.enqueuedAt||Date.now()));
+  for(const entry of batch)if(typeof recordChatPathLatency==='function')recordChatPathLatency('publicQueueWait',Date.now()-(entry.enqueuedAt||Date.now()));
   const commitStartedAt=Date.now();
   try{
     save();
@@ -1567,7 +1567,7 @@ function flushMessageWrites(){
     console.error(`Batched chat-message save failed (attempt ${messageSaveAttempts}); retaining ${pendingMessageWrites.length} pending message(s) and retrying in ${retryDelay}ms:`,error.message);
     scheduleMessageSave(retryDelay);
     return false;
-  }finally{recordChatPathLatency('publicCommit',Date.now()-commitStartedAt);}
+  }finally{if(typeof recordChatPathLatency==='function')recordChatPathLatency('publicCommit',Date.now()-commitStartedAt);}
 }
 function addMessage(m){
   return new Promise((resolve,reject)=>{
@@ -2926,7 +2926,7 @@ async function executeSocketMessageRequest(sid,requestId,scope,task,payloadFinge
     return Promise.resolve().then(task).catch(error=>{
       console.error('Socket message request failed:',error.message);
       return {ok:false,error:'تعذر إرسال الرسالة، حاول مرة أخرى'};
-    }).finally(()=>{if(scope==='public'||scope==='private')recordChatPathLatency(scope,Date.now()-startedAt);});
+    }).finally(()=>{if((scope==='public'||scope==='private')&&typeof recordChatPathLatency==='function')recordChatPathLatency(scope,Date.now()-startedAt);});
   };
   const id=String(requestId||'');
   if(!sid||!/^[A-Za-z0-9_-]{8,80}$/.test(id))return run();
