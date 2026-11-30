@@ -616,7 +616,7 @@ try {
     ['shortcut editor has one canonical full-width grid and multiline RTL textarea', html.includes('.shortcutEditorGrid{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;width:100%;min-width:0;box-sizing:border-box}') && html.includes('.shortcutEditorGrid>*{grid-column:1;display:block;width:100%;min-width:0;max-width:100%;box-sizing:border-box}') && html.includes('direction:rtl;text-align:right;unicode-bidi:plaintext') && html.includes('.shortcutSavedRow{grid-template-columns:minmax(0,1fr) auto;') && html.includes('shortcutSavedText')],
     ['admin three-column grid excludes shortcut editor instead of overriding it', html.includes('.adminPanel .adminGrid:not(.shortcutEditorGrid){grid-template-columns:repeat(3,minmax(0,1fr))}') && !html.includes('rimaz-shortcut-editor-and-arabic-message-fix')],
     ['shortcut editor height is fixed and independent of mobile viewport or keyboard resizing', html.includes('height:160px;min-height:160px;max-height:160px') && !html.includes('window.innerHeight||600)*0.52')],
-    ['shortcut text is normalized to one logical line before persistence and insertion', html.includes('function normalizeShortcutText(value)') && html.includes('text=normalizeShortcutText(document.getElementById(\'shortcutText\')?.value||\'\')') && html.includes('createTextNode(normalizeShortcutText(item.text))')],
+    ['shortcut text is normalized to one logical line before persistence and insertion', html.includes('function normalizeShortcutText(value)') && html.includes('text=normalizeShortcutText(document.getElementById(\'shortcutText\')?.value||\'\')') && html.includes('normalizeShortcutText(shortcut.text)')],
     ['public Arabic shortcut messages stay on one RTL line with horizontal access and no forced wrap', html.includes('.msgtext{display:block;min-width:0;max-width:100%;direction:ltr;text-align:left;unicode-bidi:plaintext;white-space:nowrap;overflow-x:auto;overflow-y:hidden;word-break:normal;scrollbar-width:none;}') && !html.includes('.msg .msgtext{display:block!important;clear:both!important;white-space:pre!important;')],
     ['ghost login is restricted to owner or explicitly authorized admin', privileged && privileged[0].includes("mode==='ghost'&&!isOwner(account)&&!hasPermission(account,'ghost_login')")],
     ['hidden login remains restricted to staff or panel-authorized rank', privileged && privileged[0].includes("mode==='hidden'&&!isOwner(account)&&!hasPermission(account,'hidden_login')")],
@@ -4014,7 +4014,7 @@ try {
     assert.ok(html.includes("socket.on('history',async d=>"));
     assert.ok(html.includes("socket.on('message',async m=>"));
     assert.ok(html.includes('async function emojiPicker(target)'));
-    assert.ok(html.includes('await ensureChatToolsLoaded().catch'));
+    assert.ok(html.includes('if(!Array.isArray(window.chatShortcutCache)||!Array.isArray(window.chatSmileyCache))await ensureChatToolsLoaded();'));
     assert.equal(fs.readFileSync(path.join(root,'index.html'),'utf8'),html);
     pass('smiley audit distinguishes healthy built-ins/uploads, legacy aliases, missing files, bad signatures, external URLs and text emoji');
     pass('chat picker, message rendering and composer share one image-reference classifier; root/public pages remain identical');
