@@ -3978,7 +3978,7 @@ try {
     assert.ok(!html.includes('img.decode()'));
     assert.ok(html.includes("fetch(url,{method:'HEAD',credentials:'same-origin',cache:'no-store'"));
     assert.ok(html.includes("retryUrl.searchParams.set('_rimaz_audit'"));
-    assert.ok(html.includes("status='cache-bypass-loaded'"));
+    assert.ok(html.includes("status:'cache-bypass-loaded'"));
     assert.ok(html.includes("status='non-image-response'"));
     assert.ok(html.includes("status='browser-image-rejected'"));
     assert.ok(html.includes('report.imageReferences'));
@@ -4368,7 +4368,7 @@ try {
   if(staleResult.smileys?.[0]?.id!=='current'||freshResult.smileys?.[0]?.id!=='current'||context.window.chatSmileyCache?.[0]?.id!=='current')throw new Error('a stale in-flight catalogue response escaped after invalidation');
   if(!loader.includes('generation!==chatToolsLoadGeneration')||!html.includes("chatToolsLoadGeneration++;chatToolsLoadPromise=null;window.chatShortcutCache=null;window.chatSmileyCache=null;window.chatToolsLoaded=false"))throw new Error('catalogue invalidation does not fence stale requests');
   pass('chat-tools loader shares pending refreshes, fences stale responses, and refreshes after catalogue invalidation');
-  const auditStart=html.indexOf('async function runSmileyIntegrityCheck()');const auditEnd=html.indexOf('async function saveChatTools',auditStart);const audit=html.slice(auditStart,auditEnd);if(!audit.includes("method:'HEAD'")||!audit.includes("status='cache-bypass-loaded'")||!audit.includes("status='browser-image-rejected'")||audit.includes('img.decode()'))throw new Error('browser image audit does not distinguish cache, HTTP and browser image failures');
+  const auditStart=html.indexOf('async function runSmileyIntegrityCheck()');const auditEnd=html.indexOf('async function saveChatTools',auditStart);const audit=html.slice(auditStart,auditEnd);if(!audit.includes("method:'HEAD'")||!audit.includes("status:'cache-bypass-loaded'")||!audit.includes("status='browser-image-rejected'")||audit.includes('img.decode()'))throw new Error('browser image audit does not distinguish cache, HTTP and browser image failures');
   pass('smiley browser audit separates cache-bypass, HTTP response and browser image failures');
 } catch(error) { fail('chat-tools catalogue refresh concurrency regression',error.message); }
 
