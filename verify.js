@@ -4327,3 +4327,26 @@ try {
   ];
   for(const [label,ok] of checks)ok?pass(label):fail(label);
 } catch(error) { fail('private-media retention cleanup regression checks',error.message); }
+
+
+// Chat-tools catalogue loading must not bypass a pending forced refresh or accept stale completions.
+try {
+  const html=fs.readFileSync(path.join(root,'public','index.html'),'utf8');
+  const start=html.indexOf('let chatToolsLoadPromise=null;');
+  const end=html.indexOf('\nasync function connect()',start);
+  if(start<0||end<0)throw new Error('chat-tools loader boundaries not found');
+  const loader=html.slice(start,end);
+  const context={window:{chatToolsLoaded:true,chatShortcutCache:[{id:'old'}],chatSmileyCache:[{id:'old'}]},giftCatalogAll:x=>x,api:()=>{context.calls++;return context.response;},calls:0,response:null,Promise,Array};
+  let resolveFetch;
+  context.response=new Promise(resolve=>{resolveFetch=resolve;});
+  vm.createContext(context);
+  vm.runInContext(loader+';globalThis.load=ensureChatToolsLoaded;',context);
+  const first=context.load(true);
+  const second=context.load(false);
+  if(context.calls!==1)throw new Error('a non-forced caller bypassed or duplicated the in-flight forced refresh');
+  resolveFetch({shortcuts:[],smileys:[{id:'fresh',icon:'/smileys/fresh.gif'}],gifts:[],vipGifts:[]});
+  await Promise.all([first,second]);
+  if(context.window.chatSmileyCache?.[0]?.id!=='fresh'||context.window.chatToolsLoaded!==true)throw new Error('fresh catalogue was not committed after the forced refresh');
+  if(!loader.includes('generation===chatToolsLoadGeneration')||!html.includes("chatToolsLoadGeneration++;chatToolsLoadPromise=null;window.chatToolsLoaded=false"))throw new Error('catalogue invalidation does not fence stale requests');
+  pass('chat-tools loader shares pending refreshes, fences stale responses, and refreshes after catalogue invalidation');
+} catch(error) { fail('chat-tools catalogue refresh concurrency regression',error.message); }
