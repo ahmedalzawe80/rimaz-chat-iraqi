@@ -4349,6 +4349,18 @@ try {
   resolveFetch({shortcuts:[],smileys:[{id:'fresh',icon:'/smileys/fresh.gif'}],gifts:[],vipGifts:[]});
   await Promise.all([first,second]);
   if(context.window.chatSmileyCache?.[0]?.id!=='fresh'||context.window.chatToolsLoaded!==true)throw new Error('fresh catalogue was not committed after the forced refresh');
+  let resolveOld,resolveNew;
+  context.window.chatToolsLoaded=false;context.window.chatSmileyCache=null;context.chatToolsLoadPromise=null;
+  context.response=new Promise(resolve=>{resolveOld=resolve;});
+  const staleCaller=context.load();
+  context.chatToolsLoadGeneration++;context.chatToolsLoadPromise=null;context.window.chatToolsLoaded=false;context.window.chatSmileyCache=null;
+  context.response=new Promise(resolve=>{resolveNew=resolve;});
+  const freshCaller=context.load();
+  resolveOld({shortcuts:[],smileys:[{id:'stale',icon:'/classic-smileys/old.gif'}],gifts:[],vipGifts:[]});
+  await Promise.resolve();
+  resolveNew({shortcuts:[],smileys:[{id:'current',icon:'/smileys/current.gif'}],gifts:[],vipGifts:[]});
+  const [staleResult,freshResult]=await Promise.all([staleCaller,freshCaller]);
+  if(staleResult.smileys?.[0]?.id!=='current'||freshResult.smileys?.[0]?.id!=='current'||context.window.chatSmileyCache?.[0]?.id!=='current')throw new Error('a stale in-flight catalogue response escaped after invalidation');
   if(!loader.includes('generation===chatToolsLoadGeneration')||!html.includes("chatToolsLoadGeneration++;chatToolsLoadPromise=null;window.chatShortcutCache=null;window.chatSmileyCache=null;window.chatToolsLoaded=false"))throw new Error('catalogue invalidation does not fence stale requests');
   pass('chat-tools loader shares pending refreshes, fences stale responses, and refreshes after catalogue invalidation');
   const auditStart=html.indexOf('async function runSmileyIntegrityCheck()');const auditEnd=html.indexOf('\n',auditStart);const audit=html.slice(auditStart,auditEnd);if(!audit.includes('img.onload=()=>finish(img.naturalWidth>0&&img.naturalHeight>0)')||audit.includes('img.decode()'))throw new Error('browser image audit still treats decode() rejection as a failed image load');
