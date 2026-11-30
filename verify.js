@@ -3914,7 +3914,7 @@ try {
 // Every committed built-in smiley must have a file signature matching its extension.
 try {
   const directory=path.join(root,'public','smileys');
-  const files=fs.readdirSync(directory).filter(name=>/^smiley-\\d+\\.(?:gif|png|jpe?g|webp)$/i.test(name));
+  const files=fs.readdirSync(directory).filter(name=>/^smiley-\d+\.(?:gif|png|jpe?g|webp)$/i.test(name));
   assert.ok(files.length>0,'built-in smiley asset directory is empty');
   const mismatches=[];
   for(const name of files){
