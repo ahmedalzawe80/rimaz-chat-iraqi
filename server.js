@@ -46,6 +46,9 @@ const BUILTIN_VIP_GIFT_FILES = listBuiltinAssets(BUILTIN_ASSET_DIRS.vipGifts, /^
 const BUILTIN_SMILEYS = Object.fromEntries(BUILTIN_SMILEY_FILES.map(file => [file, '/smileys/' + file]));
 // Redirect historical filenames whose extension did not match the actual image signature.
 const SMILEY_FILE_ALIASES = Object.freeze({'smiley-125.png':'smiley-125.gif','smiley-190.jpeg':'smiley-190.jpg','smiley-230.jpeg':'smiley-230.jpg','smiley-218.jpeg':'smiley-218.jpg','smiley-236.jpeg':'smiley-236.jpg'});
+const BUILTIN_SMILEY_FILE_SET = new Set(BUILTIN_SMILEY_FILES);
+// Older persisted catalogues may still point at the former classic-smileys URL namespace.
+const LEGACY_CLASSIC_SMILEY_PATH = /^\/classic-smileys(?:-[^/]+)?\/([^/]+)$/;
 // The exact mobile emoji set requested for the refreshed gallery.
 const ALL_MOBILE_EMOJIS = [
   "😂","🫦","👄","🖕","🤝","👌","🫵","🤌","😠","😡","☹️","😓","😲","😮","😳","🥺","🥹","😢","🫣","🥶","🥰","🤧","🤮","😮‍💨","☺️","😁","😭","😆","🤐","🙄","🤤","🙊","🙉","🙈"
@@ -129,6 +132,7 @@ for (const [url, directory] of Object.entries(BUILTIN_ASSET_DIRS)) {
   const mount = url === 'vipGifts' ? '/vip-gifts' : '/' + url;
   app.use(mount, express.static(directory, { maxAge: '1y', immutable: true, fallthrough: true }));
 }
+app.get(LEGACY_CLASSIC_SMILEY_PATH,(req,res,next)=>{const file=String(req.params[0]||''),target=SMILEY_FILE_ALIASES[file]||file;if(!BUILTIN_SMILEY_FILE_SET.has(target))return next();return res.redirect(301,'/smileys/'+encodeURIComponent(target));});
 app.get('/smileys/:file', (req,res)=>{const target=SMILEY_FILE_ALIASES[String(req.params.file||'')];if(target)return res.redirect(301,'/smileys/'+target);return res.sendStatus(404);});
 // Keep crawler directives and the sitemap on the same authoritative origin as
 // the canonical URL. API, socket transport and private media are intentionally
