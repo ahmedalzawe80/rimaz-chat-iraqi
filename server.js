@@ -2447,7 +2447,7 @@ app.get('/api/admin/media-integrity',requireAdmin,(req,res)=>{
  }
 });
 app.get('/api/admin/smiley-integrity',requireAdmin,(req,res)=>{
- if(!isOwner(req.user)&&!hasPermission(req.user,'site_admin')&&!hasPermission(req.user,'health_view'))return res.status(403).json({error:'ما عندك صلاحية فحص سلامة السميلات'});
+ if(!isOwner(req.user)&&!hasPermission(req.user,'site_admin')&&!hasPermission(req.user,'health_view')&&!hasPermission(req.user,'smileys_manage'))return res.status(403).json({error:'ما عندك صلاحية فحص سلامة السميلات'});
  try{
   const report=inspectSmileyCatalog({
    smileys:db.customSmileys,
