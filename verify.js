@@ -2792,7 +2792,7 @@ try {
   const checks=[
     ['presence only counts the socket that currently owns a login session',source.includes('function isCurrentSessionSocket(socket)')&&source.includes('active?.socketId===socket.id')&&source.includes('if(!sid||!active||active.socketId!==socket.id)return;')],
     ['late disconnect events cannot remove a newer socket for the same session',source.includes('A late disconnect from a superseded socket must never evict the new live session')&&source.includes('active.socketId!==socket.id)return;')],
-    ['disconnected login sessions and transient private chats use a bounded 60-second reconnect grace period with rollback-safe cleanup',source.includes('SESSION_DISCONNECT_GRACE_MS=60000')&&source.includes('PRIVATE_DISCONNECT_GRACE_MS=60000')&&source.includes('scheduleSessionDisconnectCleanup(sid,u)')&&source.includes('cancelSessionDisconnectCleanup(sid)')&&source.includes('previousGuestWallReadAt')],
+    ['disconnected login sessions use a five-minute reconnect grace while transient private chats retain their separate bounded 60-second cleanup with rollback-safe behavior',source.includes('SESSION_DISCONNECT_GRACE_MS=5*60*1000')&&source.includes('PRIVATE_DISCONNECT_GRACE_MS=60000')&&source.includes('scheduleSessionDisconnectCleanup(sid,u)')&&source.includes('cancelSessionDisconnectCleanup(sid)')&&source.includes('previousGuestWallReadAt')],
     ['online projection ignores disconnected or superseded sockets',source.includes('if (!so?.connected || so.data?.sid !== sid || !user || so.id !== active.socketId) continue;')],
     ['online count and per-room count deduplicate multiple sessions before building the public projection',source.includes('const arr=[],seen=new Set();')&&source.includes('for(const [sid,u] of context.activeEntries)')&&source.includes('const seen=new Set();')&&source.includes('return seen.size;')],
     ['room capacity is enforced server-side using distinct accounts',source.includes('const roomAccounts=new Set(')&&source.includes('roomAccounts.size>=capacity')],
@@ -2905,7 +2905,7 @@ try {
   const sessionDisconnectTimers=new Map([['pending',{}]]);
   const callbacks=[],cleared=[];
   let saves=0,emits=0;
-  const context={db,sessions,socketUsers,sessionDisconnectTimers,SESSION_DISCONNECT_GRACE_MS:60000,
+  const context={db,sessions,socketUsers,sessionDisconnectTimers,SESSION_DISCONNECT_GRACE_MS:5*60*1000,
     hasConnectedSessionForUser:name=>[...socketUsers.values()].some(x=>x.name===name),
     save:()=>{saves++;},clearSessionTransientState:sid=>cleared.push(sid),emitState:()=>{emits++;},
     keyName:x=>String(x||'').toLowerCase(),console:{log(){},error(){}},
@@ -2913,12 +2913,40 @@ try {
   };
   vm.createContext(context);
   vm.runInContext(block+';globalThis.runStartupCleanup=cleanupOrphanedStartupSessions;',context);
-  const grace=callbacks[0]?.ms===60000;
+  const grace=callbacks[0]?.ms===5*60*1000;
   callbacks[0]?.fn();
   const ok=grace&&!sessions.has('stale')&&sessions.has('active')&&sessions.has('pending')&&!Object.hasOwn(db.sessions,'stale')&&Object.hasOwn(db.sessions,'active')&&Object.hasOwn(db.sessions,'pending')&&!db.guests['stale-guest']&&!db.profiles['stale-guest']&&!Object.hasOwn(db.wallReadAt,'stale-guest')&&saves===1&&emits===1&&cleared.length===1&&cleared[0]==='stale'&&vm.runInContext('startupSessionEntries.length',context)===0;
-  if(ok)pass('startup removes orphaned persisted sessions after 60s in one save while preserving reconnected and already-disconnecting sessions');
+  if(ok)pass('startup removes orphaned persisted sessions after the five-minute reconnect grace in one save while preserving reconnected and already-disconnecting sessions');
   else fail('startup orphaned-session cleanup',JSON.stringify({grace,sessionKeys:[...sessions.keys()],dbSessionKeys:Object.keys(db.sessions),guest:!!db.guests['stale-guest'],wallReadAt:db.wallReadAt,saves,emits,cleared}));
 } catch(error) { fail('startup orphaned-session cleanup',error.message); }
+
+// Disconnected sessions retain their identity for five minutes, and reconnecting cancels cleanup.
+try {
+  const source=fs.readFileSync(server,'utf8');
+  const start=source.indexOf('function cancelSessionDisconnectCleanup(sid){');
+  const end=source.indexOf('\nconst startupSessionDatabase=db;',start);
+  if(start<0||end<0)throw new Error('session disconnect cleanup helpers were not found');
+  const block=source.slice(start,end);
+  const callbacks=[],cleared=[];
+  const sid='grace-session',user={name:'grace-member',type:'member'};
+  const sessionDisconnectTimers=new Map(),sessions=new Map([[sid,user]]);
+  const context={sessionDisconnectTimers,sessions,socketUsers:new Map(),welcomeSentSessions:new Set(),
+    db:{sessions:{[sid]:user}},SESSION_DISCONNECT_GRACE_MS:5*60*1000,
+    setTimeout:(fn,ms)=>{const timer={fn,ms,unref(){}};callbacks.push(timer);return timer;},
+    clearTimeout:timer=>cleared.push(timer),console:{error(){}},save:()=>{},clearSessionTransientState:()=>{},emitState:()=>{},keyName:x=>String(x||'').toLowerCase()
+  };
+  vm.createContext(context);
+  vm.runInContext(block+';globalThis.schedule=scheduleSessionDisconnectCleanup;globalThis.cancel=cancelSessionDisconnectCleanup;',context);
+  context.schedule(sid,user);
+  const first=callbacks[0];
+  context.schedule(sid,user);
+  const second=callbacks[1];
+  const rescheduled=first?.ms===300000&&second?.ms===300000&&cleared.includes(first)&&sessionDisconnectTimers.get(sid)===second;
+  context.cancel(sid);
+  const canceled=!sessionDisconnectTimers.has(sid)&&cleared.includes(second);
+  if(rescheduled&&canceled)pass('session disconnect grace is five minutes and reconnect/reschedule cancels the prior cleanup timer');
+  else fail('five-minute session disconnect grace',JSON.stringify({callbacks:callbacks.map(x=>x.ms),cleared:cleared.length,remaining:sessionDisconnectTimers.size}));
+} catch(error) { fail('five-minute session disconnect grace',error.message); }
 
 // Startup snapshot references are released even when every session reconnects or restore replaces the database.
 try {
@@ -2930,7 +2958,7 @@ try {
   const sessions=new Map([['reconnected-sid',user]]);
   const db={sessions:{'reconnected-sid':user}};
   const callbacks=[];
-  const context={db,sessions,socketUsers:new Map([['reconnected-sid',{name:'reconnected'}]]),sessionDisconnectTimers:new Map(),SESSION_DISCONNECT_GRACE_MS:60000,
+  const context={db,sessions,socketUsers:new Map([['reconnected-sid',{name:'reconnected'}]]),sessionDisconnectTimers:new Map(),SESSION_DISCONNECT_GRACE_MS:5*60*1000,
     hasConnectedSessionForUser:()=>true,save:()=>{},clearSessionTransientState:()=>{},emitState:()=>{},keyName:x=>String(x||'').toLowerCase(),
     console:{log(){},error(){}},setTimeout:(fn,ms)=>{callbacks.push({fn,ms});return {unref(){}};}
   };
@@ -2941,7 +2969,7 @@ try {
 
   const replacedUser={name:'replaced-db-session',type:'member'};
   const replacedSessions=new Map([['old-sid',replacedUser]]);
-  const replacedContext={db:{sessions:{'old-sid':replacedUser}},sessions:replacedSessions,socketUsers:new Map(),sessionDisconnectTimers:new Map(),SESSION_DISCONNECT_GRACE_MS:60000,
+  const replacedContext={db:{sessions:{'old-sid':replacedUser}},sessions:replacedSessions,socketUsers:new Map(),sessionDisconnectTimers:new Map(),SESSION_DISCONNECT_GRACE_MS:5*60*1000,
     hasConnectedSessionForUser:()=>false,save:()=>{},clearSessionTransientState:()=>{},emitState:()=>{},keyName:x=>String(x||'').toLowerCase(),
     console:{log(){},error(){}},setTimeout:(fn,ms)=>({unref(){}})};
   vm.createContext(replacedContext);
@@ -2963,7 +2991,7 @@ try {
   const sessions=new Map([['guest-session',guest]]);
   const db={sessions:{'guest-session':guest},guests:{'rollback-guest':{name:'rollback-guest'}},profiles:{'rollback-guest':{status:'guest'}},wallReadAt:{'rollback-guest':3}};
   const callbacks=[];
-  const context={db,sessions,socketUsers:new Map(),sessionDisconnectTimers:new Map(),SESSION_DISCONNECT_GRACE_MS:60000,
+  const context={db,sessions,socketUsers:new Map(),sessionDisconnectTimers:new Map(),SESSION_DISCONNECT_GRACE_MS:5*60*1000,
     hasConnectedSessionForUser:()=>false,save:()=>{throw new Error('simulated disk failure');},
     clearSessionTransientState:()=>{},emitState:()=>{},keyName:x=>String(x||'').toLowerCase(),
     console:{log(){},error(){}},setTimeout:(fn,ms)=>{callbacks.push({fn,ms});return {unref(){}};}
@@ -4067,6 +4095,7 @@ try {
   ['private Socket.IO acknowledgement follows accepted message delivery',/socket\.on\('private-message',async\(d,acknowledge\)=>[\s\S]*?socket\.emit\('private-message',message\)[\s\S]*?return \{ok:true,messageId:message\.id\}/.test(source)],
   ['public and private requests use separate bounded idempotency scopes',source.includes("d?.requestId,'public'")&&source.includes("d?.requestId,'private'")&&source.includes('socketMessageRequestCache')],
   ['idempotency cache hard-caps pending entries and refuses admission when no settled entry can be evicted',/if\(socketMessageRequestCache\.size>=SOCKET_MESSAGE_REQUEST_LIMIT\)[\s\S]*?if\(evictableKey===null\)return Promise\.resolve\(\{ok:false,error:[^}]+\}\)[\s\S]*?socketMessageRequestCache\.delete\(evictableKey\)[\s\S]*?socketMessageRequestCache\.set\(cacheKey,entry\)/.test(source)&&!source.includes('while(socketMessageRequestCache.size>SOCKET_MESSAGE_REQUEST_LIMIT)')],
+  ['shared public/private Socket.IO emitter forwards the composed message text with its idempotency key',client.includes('socket.timeout(15000).emit(event,{...payload,text,requestId},')&&client.includes("emitChatMessageWithAck('send-message',{room:currentRoom},input,text,currentRoom)")&&client.includes("emitChatMessageWithAck('private-message',{to:recipient},input,text,recipient)")],
   ['composers wait for acknowledgements and preserve drafts on timeout',client.includes('socket.timeout(15000).emit(event')&&client.includes('احتفظنا برسالتك')&&client.includes('احتفظنا برسالتك الخاصة')],
   ['private history merges live messages and rejects stale async results',client.includes('renderMergedPrivateHistory')&&client.includes('privateMessageBuffer.values()')&&client.includes('historyGeneration!==privateHistoryLoadGeneration')],
   ['locked-room password stays in page memory and is reused on reconnect',client.includes('currentRoomPassword')&&client.includes('joinRoom(currentRoom,currentRoomPassword)')],
