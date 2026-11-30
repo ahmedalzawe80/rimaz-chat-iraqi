@@ -3974,8 +3974,13 @@ try {
     assert.ok(src.includes("app.get('/api/admin/smiley-integrity',requireAdmin,"));
     assert.ok(src.includes("hasPermission(req.user,'smileys_manage')"));
     assert.ok(html.includes('function runSmileyIntegrityCheck()'));
-    assert.ok(html.includes('img.onload=()=>finish(img.naturalWidth>0&&img.naturalHeight>0)'));
+    assert.ok(html.includes("img.onload=()=>finish({status:img.naturalWidth>0&&img.naturalHeight>0?'loaded':'zero-dimensions'"));
     assert.ok(!html.includes('img.decode()'));
+    assert.ok(html.includes("fetch(url,{method:'HEAD',credentials:'same-origin',cache:'no-store'"));
+    assert.ok(html.includes("retryUrl.searchParams.set('_rimaz_audit'"));
+    assert.ok(html.includes("status='cache-bypass-loaded'"));
+    assert.ok(html.includes("status='non-image-response'"));
+    assert.ok(html.includes("status='browser-image-rejected'"));
     assert.ok(html.includes('report.imageReferences'));
     assert.ok(html.includes('function isSmileyImageIcon(value)'));
     assert.ok(html.includes('isSmileyImageIcon(icon)'));
