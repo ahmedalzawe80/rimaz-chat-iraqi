@@ -3311,13 +3311,16 @@ app.post('/api/admin/restore/database/preview',requireAdmin,restoreUploadGate,(r
   }catch(e){removeRestoreStagedFile(uploadedFile.path);res.status(400).json({error:e.message||'ملف النسخة غير صالح'});}
  });
 });
-app.post('/api/admin/restore/database/confirm',requireAdmin,(req,res)=>{
+app.post('/api/admin/restore/database/confirm',requireAdmin,async(req,res)=>{
  if(!isOwner(req.user)&&!hasPermission(req.user,'site_admin'))return res.status(403).json({error:'ما عندك صلاحية استعادة النسخة'});
  purgeExpiredDatabaseRestores();
  const token=String(req.body?.token||''),confirmation=String(req.body?.confirmation||'');
  const pending=pendingDatabaseRestores.get(token);
  if(!pending||pending.owner!==keyName(req.user.name))return res.status(400).json({error:'انتهت صلاحية المعاينة؛ ارفع الملف مرة ثانية'});
  if(confirmation!=='استعادة ريماز')return res.status(400).json({error:'اكتب عبارة استعادة ريماز للتأكيد'});
+ await withChatPersistenceTransaction(async()=>{
+  // Wait for earlier durable writes, then commit the latest pre-restore state before taking its recovery copy.
+  await databaseAsyncSaveQueue;
  let previous=db;
  let previousPrivateMessages=null;
  let databaseReleased=false;
@@ -3328,7 +3331,7 @@ app.post('/api/admin/restore/database/confirm',requireAdmin,(req,res)=>{
  try{
   if(hadDatabaseFile){
    // Flush the current in-memory snapshot before making the rollback copy.
-   save();
+   if(await saveAsync()===false)throw new Error('Current database snapshot was superseded before restore');
    recoveryFile=DB_FILE+'.pre-restore-'+Date.now()+'.json';
    // Copy disk-to-disk so the live database is never duplicated into a full RAM Buffer.
    try{
@@ -3353,7 +3356,7 @@ app.post('/api/admin/restore/database/confirm',requireAdmin,(req,res)=>{
   db.adminAuditLogs=Array.isArray(db.adminAuditLogs)?db.adminAuditLogs:[];
   db.adminAuditLogs.unshift({id:crypto.randomUUID(),at:Date.now(),actor:String(req.user.name||'المالك').slice(0,32),method:'POST',path:'/api/admin/restore/database/confirm',status:200});
   db.adminAuditLogs=db.adminAuditLogs.slice(0,500);
-  save();
+  if(await saveAsync()===false)throw new Error('Restored database snapshot was superseded before commit');
   databasePersisted=true;
   discardDatabaseRestorePreview(token,pending);
   // A restored database has a different announcement schedule; discard every old timer and rebuild from committed data.
@@ -3392,6 +3395,7 @@ app.post('/api/admin/restore/database/confirm',requireAdmin,(req,res)=>{
   }
   res.status(500).json({error:'فشلت الاستعادة وتمت محاولة الرجوع للبيانات السابقة. احتفظ بنسخة الاسترداد قبل أي محاولة أخرى.'});
  }
+ });
 });
 app.get('/api/admin/data',requireAdmin,(req,res)=>{
  const allowed=Object.keys(PERMISSION_CATALOG).some(p=>hasPermission(req.user,p));
