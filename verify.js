@@ -3507,6 +3507,34 @@ try {
   finally{fs.rmSync(tempDir,{recursive:true,force:true});}
 })();
 
+// Chat persistence transactions must serialize mutations and preserve special account keys in snapshots.
+;(async()=>{
+ try{
+  const source=fs.readFileSync(server,'utf8');
+  const queueFn=source.match(/function withChatPersistenceTransaction\(work\)\{[\s\S]*?\n\}/)?.[0];
+  const cloneFn=source.match(/function cloneDatabaseSnapshot\(value,seen=new WeakMap\(\)\)\{[\s\S]*?\n\}/)?.[0];
+  if(!queueFn||!cloneFn)throw new Error('chat transaction/snapshot helpers were not found');
+  const events=[];
+  const context={chatPersistenceQueue:Promise.resolve(),Buffer,Date,WeakMap,Object,Array};
+  vm.createContext(context);
+  vm.runInContext(queueFn+';'+cloneFn+';globalThis.enqueue=withChatPersistenceTransaction;globalThis.clone=cloneDatabaseSnapshot;',context);
+  let releaseFirst;
+  const first=context.enqueue(async()=>{events.push('first-start');await new Promise(resolve=>{releaseFirst=resolve;});events.push('first-end');});
+  const second=context.enqueue(async()=>{events.push('second-start');events.push('second-end');});
+  await Promise.resolve();await Promise.resolve();
+  const stayedSerialized=events.join(',')==='first-start';
+  releaseFirst();
+  await Promise.all([first,second]);
+  const sourceObject=Object.create(null);
+  Object.defineProperty(sourceObject,'__proto__',{value:{role:'owner'},enumerable:true});
+  const snapshot=context.clone(sourceObject);
+  const safeSpecialKey=Object.hasOwn(snapshot,'__proto__')&&snapshot.__proto__.role==='owner'&&Object.getPrototypeOf(snapshot)===null;
+  if(stayedSerialized&&events.join(',')==='first-start,first-end,second-start,second-end'&&safeSpecialKey)
+    pass('chat mutations are serialized and database snapshots preserve special keys without prototype mutation');
+  else fail('chat transaction serialization and snapshot safety',JSON.stringify({events,stayedSerialized,safeSpecialKey}));
+ }catch(error){fail('chat transaction serialization and snapshot safety',error.stack||error.message);process.exitCode=1;}
+})();
+
 // Shutdown must retry a previously failed batch and must not exit successfully with queued messages.
 (async()=>{
   try{
