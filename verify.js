@@ -3592,7 +3592,7 @@ try {
       &&inFlightFailed.includes('request-rejected')&&inFlightFailed.includes('transport-closed');
     if(savedExit&&failedInFlightExit)pass('shutdown drains an in-flight HTTP chat request before waiting for transport close, and releases it with nonzero exit when persistence remains unavailable');
     else fail('shutdown in-flight HTTP message deadlock regression',JSON.stringify({inFlightSaved,inFlightFailed}));
-  }catch(error){fail('shutdown persistence regression checks',error.message);}
+  }catch(error){fail('shutdown persistence regression checks',error.stack||error.message);process.exitCode=1;}
 })();
  
 // Repository hygiene and release-artifact regression checks.
