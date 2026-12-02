@@ -19,6 +19,7 @@ This document records the current application boundaries and the rules for conti
 |---|---|---|
 | `lib/auth/entry-routes.js` | Registration, guest entry, normal login, and privileged login HTTP handlers | Receives the application services it needs through an explicit dependency object; does not import the server entry point |
 | `lib/admin/ad-campaign-routes.js` | Campaign listing, uploads, scheduling, updates, and public feed | Receives upload middleware, audit and persistence services; preserves `ads_manage`, rollback, schedule filtering, and reference-aware cleanup after commit |
+| `lib/admin/control-center-routes.js` | Permission-gated control-center reads and module-switch updates | Receives the module allowlist, audit writer, persistence transaction, and Socket.IO emitter; preserves boolean normalization, rollback, and post-save notifications |
 | `lib/admin/bot-routes.js` | Read and update built-in bot settings | Receives authorization, persistence, normalization, and Socket.IO dependencies; preserves rollback and event behavior |
 | `lib/admin/welcome-message-routes.js` | Read and update the configurable welcome-message list | Receives the exact permission guard, ID generator, and persistence services; preserves validation and rollback |
 | `lib/admin/subscription-routes.js` | Subscription plans, member grants/renewals, and cancellation | Receives account, profile, permission, audit, and persistence services; preserves VIP linkage, exact-record cancellation, audit rollback, and transaction behavior |
