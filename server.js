@@ -1255,15 +1255,38 @@ function vipActive(name){
   return hasActiveVipSubscription(name,p,now);
 }
 function defaultStatus(name){ return getGuest(name) ? '(غير مسجل)' : '(عضو جديد)'; }
+let deferredMaintenanceSaveTimer=null;
+let deferredMaintenanceSavePending=false;
+let deferredMaintenanceSaveAttempts=0;
+function scheduleDeferredMaintenanceSave(reason='expired metadata'){
+  deferredMaintenanceSavePending=true;
+  if(deferredMaintenanceSaveTimer)return;
+  const delay=deferredMaintenanceSaveAttempts?Math.min(30000,1000*2**Math.min(deferredMaintenanceSaveAttempts-1,5)):250;
+  deferredMaintenanceSaveTimer=setTimeout(async()=>{
+    deferredMaintenanceSaveTimer=null;
+    if(!deferredMaintenanceSavePending)return;
+    deferredMaintenanceSavePending=false;
+    try{
+      await saveAsync();
+      deferredMaintenanceSaveAttempts=0;
+    }catch(error){
+      deferredMaintenanceSavePending=true;
+      deferredMaintenanceSaveAttempts=Math.min(deferredMaintenanceSaveAttempts+1,32);
+      console.error(`Deferred ${reason} persistence failed (attempt ${deferredMaintenanceSaveAttempts}); retrying:`,error.message);
+      scheduleDeferredMaintenanceSave(reason);
+    }
+  },delay);
+  deferredMaintenanceSaveTimer.unref?.();
+}
+
 function profile(name){
   if (!db.profiles[name]) db.profiles[name]={displayName:cleanName(name),avatar:'',status:defaultStatus(name),bio:'عضو في دردشة ريماز عراقية',nameColor:'#222222',fontColor:'#222222',bgColor:'#ffffff',privateOpen:true,notificationsOpen:true};
   const p=db.profiles[name];
   if(!p.displayName) p.displayName=cleanName(name);
-  // Expire temporary visual ranks before projecting their assigned rank artwork/banner.
+  // Expiry is a read-side projection; persist its cleanup through one deferred batch, never inside a chat request.
   if(p.rankUntil && Number(p.rankUntil)<=Date.now()) {
-    const previous={rank:p.rank,rankUntil:p.rankUntil,rankPreviousRole:p.rankPreviousRole,rankDurationDays:p.rankDurationDays};
     p.rank='none';delete p.rankUntil;delete p.rankPreviousRole;delete p.rankDurationDays;
-    try{save();}catch(error){for(const key of ['rank','rankUntil','rankPreviousRole','rankDurationDays'])if(previous[key]!==undefined)p[key]=previous[key];else delete p[key];console.error('Expired rank cleanup save failed:',error.message);}
+    scheduleDeferredMaintenanceSave('expired profile rank');
   }
   const visualRank=rankDefinition(p.rank);
   p.rankArt=visualRank?.artUrl||'';
@@ -1665,7 +1688,7 @@ function roomBanned(name,room){
   const list=Array.isArray(db.roomBans[room])?db.roomBans[room]:[];
   const n=keyName(name),now=Date.now();let changed=false;
   const active=list.filter(item=>{if(typeof item==='string')return keyName(item)===n;if(item&&item.name){if(item.until&&Number(item.until)<=now){changed=true;return false;}return keyName(item.name)===n;}return false;});
-  if(changed){const previous=db.roomBans[room];db.roomBans[room]=list.filter(item=>!(item&&item.until&&Number(item.until)<=now));try{save();}catch(error){db.roomBans[room]=previous;console.error('Expired room-ban cleanup save failed:',error.message);}}
+  if(changed){db.roomBans[room]=list.filter(item=>!(item&&item.until&&Number(item.until)<=now));scheduleDeferredMaintenanceSave('expired room bans');}
   return active.some(item=>typeof item==='string'?keyName(item)===n:(item&&keyName(item.name)===n));
 }
 function roomMuted(name,room){ return Array.isArray(db.roomMutes[room]) && db.roomMutes[room].includes(keyName(name)); }
@@ -1686,7 +1709,7 @@ function globalBanStatus(name,ip,now=Date.now()){
   if(nameBan){const expiry=Number(nameBan.until)||0;if(expiry>now)until=Math.max(until,expiry);else{expiredNames.push([n,nameBan]);delete db.globalBans[n];changed=true;}}
   const ipKey=normalizeIp(ip),ipBan=ipKey?(db.globalIpBans||{})[ipKey]:null;
   if(ipBan){const expiry=Number(ipBan.until)||0;if(expiry>now)until=Math.max(until,expiry);else{expiredIps.push([ipKey,ipBan]);delete db.globalIpBans[ipKey];changed=true;}}
-  if(changed){try{save();}catch(error){for(const [key,value] of expiredNames)db.globalBans[key]=value;for(const [key,value] of expiredIps)db.globalIpBans[key]=value;console.error('Expired global-ban cleanup save failed:',error.message);}}
+  if(changed)scheduleDeferredMaintenanceSave('expired global bans');
   if(!until)return null;
   const remainingMs=Math.max(0,until-now),totalSeconds=Math.ceil(remainingMs/1000),minutes=Math.floor(totalSeconds/60),seconds=totalSeconds%60;
   const remainingText=minutes?`${minutes} دقيقة و${seconds} ثانية`:`${seconds} ثانية`;
@@ -3400,6 +3423,7 @@ function gracefulShutdown(signal){
   console.warn(`Rimaz graceful shutdown requested: signal=${signal}; ${processLifecycleMemorySummary()}`);
   shutdownStarted=true;
   if(messageSaveTimer){clearTimeout(messageSaveTimer);messageSaveTimer=null;}
+  if(deferredMaintenanceSaveTimer){clearTimeout(deferredMaintenanceSaveTimer);deferredMaintenanceSaveTimer=null;}
   const forceExit=setTimeout(()=>process.exit(1),10000);
   let transportsClosed=false,messagesSaved=null,finished=false;
   const finishShutdown=()=>{
