@@ -276,19 +276,30 @@ try{
   const end=source.indexOf("const findGuestKey=installAccountKeyIndex('guests');",start);
   assert(start>=0&&end>start,'account index helpers are present');
   const helpers=source.slice(start,end+"const findGuestKey=installAccountKeyIndex('guests');".length);
+  const ownerStart=source.indexOf('function isOwnerName(name){',end);
+  const ownerEnd=source.indexOf('\\nfunction roleOf',ownerStart);
+  assert(ownerStart>=0&&ownerEnd>ownerStart,'indexed owner lookup is present');
+  const ownerLookup=source.slice(ownerStart,ownerEnd);
   const context={
-    db:{users:{Ahmed:{role:'owner'},Other:{role:'member'}},guests:{Visitor:{role:'member'}}},
+    db:{users:{Ahmed:{role:'owner'},AHMED:{role:'member'},Other:{role:'member'}},guests:{Visitor:{role:'member'}}},
+    process:{env:{}},
     cleanName:value=>String(value||'').trim().replace(/\s+/g,' ').slice(0,32),
     keyName:value=>String(value||'').trim().replace(/\s+/g,' ').slice(0,32).toLowerCase()
   };
   vm.createContext(context);
-  vm.runInContext(helpers+';globalThis.userKey=findUserKey;globalThis.guestKey=findGuestKey;',context);
-  assert.equal(context.userKey('AHMED'),'Ahmed');
+  vm.runInContext(helpers+';'+ownerLookup+';globalThis.userKey=findUserKey;globalThis.guestKey=findGuestKey;globalThis.isOwnerName=isOwnerName;',context);
+  assert.equal(context.userKey('ahmed'),'Ahmed');
+  assert.equal(context.isOwnerName('Ahmed'),true);
+  context.db.users.Ahmed.role='member';
+  assert.equal(context.isOwnerName('Ahmed'),false);
+  context.db.users.Ahmed.role='owner';
   assert.equal(context.guestKey('visitor'),'Visitor');
   context.db.users.NewMember={role:'member'};
   assert.equal(context.userKey('newmember'),'NewMember');
   delete context.db.users.Other;
   assert.equal(context.userKey('other'),undefined);
+  delete context.db.users.Ahmed;
+  assert.equal(context.userKey('AHMED'),'AHMED');
   context.db.guests={RestoredGuest:{role:'member'}};
   assert.equal(context.guestKey('RESTOREDGUEST'),'RestoredGuest');
   assert.equal(context.guestKey('visitor'),undefined);
