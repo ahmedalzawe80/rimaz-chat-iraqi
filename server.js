@@ -2696,9 +2696,9 @@ app.post('/api/admin/chat-tools/smiley-upload',requireAdmin,uploadSmallImage.sin
 });
 app.put('/api/admin/chat-tools',requireAdmin,async(req,res)=>{
   try{
-    const shortcuts=Array.isArray(req.body?.shortcuts)?req.body.shortcuts:[],smileys=Array.isArray(req.body?.smileys)?req.body.smileys:[];
-    if(!hasPermission(req.user,'shortcuts_manage')&&!JSON.stringify(shortcuts||[]).includes(JSON.stringify(db.chatShortcuts||[])))return res.status(403).json({error:'ما عندك صلاحية إدارة الاختصارات'});
-    if(!hasPermission(req.user,'smileys_manage')&&!JSON.stringify(smileys||[]).includes(JSON.stringify(db.customSmileys||[])))return res.status(403).json({error:'ما عندك صلاحية إدارة السميلات'});
+    const shortcuts=Array.isArray(req.body?.shortcuts)?req.body.shortcuts:[],smileys=Array.isArray(req.body?.smileys)?req.body.smileys:[],same=(a,b)=>JSON.stringify(a||[])===JSON.stringify(b||[]);
+    if(!same(shortcuts,db.chatShortcuts||[])&&!hasPermission(req.user,'shortcuts_manage'))return res.status(403).json({error:'ما عندك صلاحية إدارة الاختصارات'});
+    if(!same(smileys,db.customSmileys||[])&&!hasPermission(req.user,'smileys_manage'))return res.status(403).json({error:'ما عندك صلاحية إدارة السميلات'});
     if(shortcuts.length>100)return res.status(400).json({error:'الحد الأعلى 100 اختصار'});
     if(smileys.length>450)return res.status(400).json({error:'الحد الأعلى 450 سميل'});
     const cleanShortcuts=[];for(const x of shortcuts){const title=String(x?.title||'').trim().slice(0,50),text=String(x?.text||'').trim().slice(0,500);if(!title&&!text)continue;if(!title||!text)return res.status(400).json({error:'كل اختصار يحتاج اسماً ونصاً'});cleanShortcuts.push({id:String(x.id||crypto.randomUUID()).slice(0,80),title,text});}
