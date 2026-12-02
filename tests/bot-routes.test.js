@@ -63,7 +63,7 @@ test('bot settings writes normalize values, persist, and emit an update event', 
     body: { bots: { welcome: { enabled: true, text: '  أهلاً  ' }, games: { enabled: true }, antiSpam: { enabled: false } } }
   });
   assert.equal(result.statusCode, 200);
-  assert.equal(result.body.bots.welcome.text, '  أهلاً  ');
+  assert.equal(result.body.bots.welcome.text, 'أهلاً');
   assert.equal(result.body.bots.games.enabled, true);
   assert.equal(result.body.bots.antiSpam.enabled, false);
   assert.equal(h.state.saves, 1);
