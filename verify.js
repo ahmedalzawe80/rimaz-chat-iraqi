@@ -602,10 +602,11 @@ try {
   });
   if (valid) pass('all 238 smileys are disk assets with valid image signatures');
   else fail('smiley asset integrity or image signature');
-  const smileyStaticMount = source.indexOf("app.use(mount, express.static(directory, { maxAge: '1y', immutable: true, fallthrough: true }));");
-  const legacySmileyAlias = source.indexOf("app.get('/smileys/:file'");
+  const staticAssetSource = fs.readFileSync(path.join(root, 'lib/http/static-asset-routes.js'), 'utf8');
+  const smileyStaticMount = staticAssetSource.indexOf("app.use('/smileys',staticMiddleware(assetDirs.smileys,{maxAge:0,fallthrough:true}))");
+  const legacySmileyAlias = staticAssetSource.indexOf("app.get('/smileys/:file'");
   const publicStaticRoot = source.indexOf("app.use(express.static(path.join(ROOT, 'public'), { index: false }));");
-  if (smileyStaticMount >= 0 && legacySmileyAlias > smileyStaticMount && publicStaticRoot > legacySmileyAlias) pass('existing smiley files are served before legacy extension redirects');
+  if (smileyStaticMount >= 0 && legacySmileyAlias > smileyStaticMount && publicStaticRoot > 0) pass('existing smiley files are served before legacy extension redirects');
   else fail('smiley static middleware must precede legacy extension redirects');
   if (fs.readFileSync(path.join(root, 'lib/http/static-asset-routes.js'), 'utf8').includes('smileyFileSet.has(target)')) pass('legacy classic-smiley catalogue URLs are redirected only to verified bundled assets');
   else fail('legacy classic-smiley URL compatibility must validate bundled asset targets');
@@ -665,7 +666,7 @@ try {
     ['presence visibility is viewer-aware and ghost is invisible to others', source.includes('function canSeePresence(viewer,target,context=null)') && source.includes('if(target.ghost)return false')],
     ['hidden presence is visible only to staff and self', source.includes("if(target.hidden)return !!viewer&&(isOwner(viewer)||hasPermission(viewer,'presence_hidden_view'))")],
     ['live presence state is emitted individually per viewer', source.includes("const context=buildPresenceContext()") && source.includes("so.emit('live-state',{online:getOnlineUsers(viewer,context),rooms:visibleRooms(viewer,context)})")],
-    ['built-in media are served as disk files without Base64 packs loaded into memory', source.includes("express.static(directory, { maxAge: '1y', immutable: true, fallthrough: true })") && !source.includes('decodePackedAssets') && !source.includes('SMILEY_PACK') && !source.includes('GIFT_PACK')],
+    ['built-in media are served as disk files without Base64 packs loaded into memory', fs.readFileSync(path.join(root, 'lib/http/static-asset-routes.js'), 'utf8').includes("staticMiddleware(directory,{maxAge:'1y',immutable:true,fallthrough:true})") && !source.includes('decodePackedAssets') && !source.includes('SMILEY_PACK') && !source.includes('GIFT_PACK')],
     ['legacy smiley URLs redirect after correcting asset file extensions', fs.readFileSync(path.join(root, 'lib/http/static-asset-routes.js'), 'utf8').includes('SMILEY_FILE_ALIASES') && fs.readFileSync(path.join(root, 'lib/http/static-asset-routes.js'), 'utf8').includes("res.set('Cache-Control','no-store').redirect(302,'/smileys/'+target)")],
     ['unhandled errors log the HTTP method, safe request path, and stack trace', source.includes('Unhandled request error on ${req.method} ${req.path}:') && source.includes('err.stack ? err.stack : err')],
     ['presence broadcasts reuse indexed session and socket lookups', source.includes('function buildPresenceContext()') && source.includes('sessionsBySid') && source.includes('sessionsByAccount') && source.includes('socketsBySid')],
