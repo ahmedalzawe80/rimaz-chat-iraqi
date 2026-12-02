@@ -1368,6 +1368,11 @@ try {
   };
   const success=makeContext(false);await success.context.publish(success.item);
   const publishOk=success.events[0]?.[0]==='save'&&success.events[1]?.[0]==='emit'&&success.db.messages.length===2;
+  const registered=makeContext(false);registered.db.announcements=[];await registered.context.publish(registered.item,{register:true});
+  const registerAtomic=registered.db.announcements.length===1&&registered.db.announcements[0]===registered.item&&registered.events[0]?.[0]==='save';
+  const registerFailed=makeContext(true);registerFailed.db.announcements=[];let registerThrew=false;
+  try{await registerFailed.context.publish(registerFailed.item,{register:true});}catch{registerThrew=true;}
+  const registerRollback=registerThrew&&registerFailed.db.announcements.length===0&&registerFailed.db.messages.length===1&&registerFailed.events.every(x=>x[0]!=='emit');
   const failed=makeContext(true),oldMessages=failed.db.messages;
   let publishThrew=false;try{await failed.context.publish(failed.item);}catch{publishThrew=true;}
   const publishRollback=publishThrew&&failed.db.messages===oldMessages&&failed.item.lastPublishedAt===undefined&&failed.events.every(x=>x[0]!=='emit');
@@ -1385,8 +1390,8 @@ try {
   const delFail=makeContext(true),delMessages=delFail.db.messages,delAnnouncements=delFail.db.announcements;
   let deleteThrew=false;try{await delFail.context.remove('a1');}catch{deleteThrew=true;}
   const deleteRollback=deleteThrew&&delFail.db.messages===delMessages&&delFail.db.announcements===delAnnouncements&&delFail.events.every(x=>x[0]!=='emit'&&x[0]!=='unlink');
-  if(publishOk&&publishRollback&&cleanupAfterCommit&&failedOverflowSafe&&deleteOk&&deleteRollback)pass('announcement publish/delete save before socket events, clean evicted media only after commit, and restore memory on persistence failure');
-  else fail('announcement publish/delete transaction safety',JSON.stringify({publishOk,publishRollback,cleanupAfterCommit,failedOverflowSafe,deleteOk,deleteRollback}));
+  if(publishOk&&publishRollback&&registerAtomic&&registerRollback&&cleanupAfterCommit&&failedOverflowSafe&&deleteOk&&deleteRollback)pass('announcement record and publication commit atomically before socket events, clean evicted media only after commit, and restore memory on persistence failure');
+  else fail('announcement publish/delete transaction safety',JSON.stringify({publishOk,publishRollback,registerAtomic,registerRollback,cleanupAfterCommit,failedOverflowSafe,deleteOk,deleteRollback}));
 } catch(error) { fail('announcement publish/delete transaction safety',error.message); }
 
 // Timed announcement expiry retries after a failed save rather than silently losing its only timer.
@@ -1426,7 +1431,7 @@ try {
   const publish = source.match(/async function publishAnnouncement\([\s\S]*?\n}/);
   if (publish && source.includes("room:'__broadcast__'") && publish[0].includes("io.emit('message',message)") && !publish[0].includes('io.to(')) pass('announcements are broadcast once to all connected users regardless of room');
   else fail('announcements reach users outside rooms without duplicate room fan-out');
-  if (source.includes('try{const published=await publishAnnouncement(item);if(!published.length)throw new Error')) pass('both temporary and administrative announcements publish immediately after durable commit');
+  if (source.includes('try{const published=await publishAnnouncement(item,{register:true});if(!published.length)throw new Error')) pass('both temporary and administrative announcements publish immediately after durable commit');
   else fail('both announcement types publish immediately on creation');
   if (html.includes("socket.on('message',async m=>") && html.includes('await ensureChatToolsLoaded()') && !html.includes("m.role==='owner'?'صاحب الموقع'")) pass('clients display global announcements and omit redundant owner/admin role text');
   else fail('client global announcement display and concise author identity');
