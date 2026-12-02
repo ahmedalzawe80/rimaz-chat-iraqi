@@ -1716,26 +1716,26 @@ try {
   }catch(error){fail('chat queue runtime retry and admission behavior',error.message);}
 })();
 
-// Public room and wall content have a 24-hour retention policy with media cleanup.
+// Public room and wall content have a 12-hour retention policy with media cleanup.
 try {
   const source = fs.readFileSync(server, 'utf8');
-  const ok = source.includes('const PUBLIC_RETENTION_MS=24*60*60*1000')
+  const ok = source.includes('const PUBLIC_RETENTION_MS=12*60*60*1000')
     && source.includes('function cleanupExpiredPublicContent(now=Date.now())')
     && source.includes("message?.room==='public'")
     && source.includes('const expiredWallIds=new Set()')
     && source.includes('removePublicUploadIfUnreferenced(url)')
-    && source.includes('setInterval(()=>cleanupExpiredPublicContent(),5*60*1000)');
-  if (ok) pass('public room messages and wall posts expire after 24 hours with orphan media cleanup');
-  else fail('24-hour public and wall retention policy');
-} catch (error) { fail('24-hour retention checks', error.message); }
+    && source.includes('setInterval(()=>cleanupExpiredPublicContent(),60*1000)');
+  if (ok) pass('public room messages and wall posts expire after 12 hours with orphan media cleanup and a one-minute sweep');
+  else fail('12-hour public and wall retention policy');
+} catch (error) { fail('12-hour retention checks', error.message); }
 
 // Exercise the actual retention functions with old/new public, wall, room, and avatar data.
 try {
   const source = fs.readFileSync(server, 'utf8');
-  const block = source.match(/const PUBLIC_RETENTION_MS=24\*60\*60\*1000;[\s\S]*?(?=\ncleanupExpiredPublicContent\(\);)/);
+  const block = source.match(/const PUBLIC_RETENTION_MS=12\*60\*60\*1000;[\s\S]*?(?=\ncleanupExpiredPublicContent\(\);)/);
   if (!block) throw new Error('retention functions not found');
   const now = 2_000_000_000_000, removedFiles = [], events = [];
-  const old = now - 24*60*60*1000 - 1000, fresh = now - 60_000;
+  const old = now - 12*60*60*1000 - 1000, fresh = now - 60_000;
   const oldMedia = '/uploads/old-wall.jpg';
   const context = {
     Date, Set, path,
@@ -3204,7 +3204,7 @@ try {
   const recentPost={id:'recent-post',at:100000000-1000};
   const db={messages:[oldMessage,announcement,recentMessage,oldPrivate],wall:[oldPost,recentPost],wallLikes:{'old-post':['x'],'recent-post':['y']},wallComments:{'old-post':['z']}};
   const events=[];
-  const context={db,PUBLIC_RETENTION_MS:86400000,io:{emit:(name,payload)=>events.push(['emit',name,payload])},
+  const context={db,PUBLIC_RETENTION_MS:43200000,io:{emit:(name,payload)=>events.push(['emit',name,payload])},
     removePublicUploadIfUnreferenced:url=>events.push(['unlink',url]),
     save:()=>{events.push(['save',db.messages.map(x=>x.id),db.wall.map(x=>x.id)]);},
     console:{log:()=>events.push(['log']),error:()=>{}},Date,Set};
@@ -3231,7 +3231,7 @@ try {
   const messages=[oldMessage],wall=[oldPost],wallLikes={'old-post':['x']},wallComments={'old-post':['y']};
   const db={messages,wall,wallLikes,wallComments};
   const events=[];
-  const context={db,PUBLIC_RETENTION_MS:86400000,io:{emit:(name,payload)=>events.push(['emit',name,payload])},
+  const context={db,PUBLIC_RETENTION_MS:43200000,io:{emit:(name,payload)=>events.push(['emit',name,payload])},
     removePublicUploadIfUnreferenced:url=>events.push(['unlink',url]),
     save:()=>{throw new Error('simulated disk failure');},
     console:{log:()=>{},error:()=>events.push(['error'])},Date,Set};
