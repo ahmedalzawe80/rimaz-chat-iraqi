@@ -644,7 +644,7 @@ try {
 // Privileged login and role-aware presence visibility are enforced server-side.
 try {
   const source = fs.readFileSync(server, 'utf8');
-  const authSource = fs.readFileSync(path.join(root, 'lib/auth/login-routes.js'), 'utf8');
+  const authSource = fs.readFileSync(path.join(root, 'lib/auth/entry-routes.js'), 'utf8');
   const privileged = authSource.slice(authSource.indexOf("app.post('/api/login-privileged'"));
   const html = fs.readFileSync(mainPath, 'utf8');
   const checks = [
@@ -726,7 +726,7 @@ try {
 // Entry identity and five-minute global-ban feedback must be enforced consistently.
 try {
   const source = fs.readFileSync(server, 'utf8');
-  const authSource = fs.readFileSync(path.join(root, 'lib/auth/login-routes.js'), 'utf8');
+  const authSource = fs.readFileSync(path.join(root, 'lib/auth/entry-routes.js'), 'utf8');
   const html = fs.readFileSync(mainPath, 'utf8');
   const routes = ['/api/register','/api/login','/api/login-privileged','/api/guest'];
   const checks = [
@@ -2053,7 +2053,7 @@ try {
 // v46.69 administration tools: persistent login history, owner-only settings and safe DB backup.
 try {
   const src=fs.readFileSync(server,'utf8');
-  const authSrc=fs.readFileSync(path.join(root,'lib/auth/login-routes.js'),'utf8');
+  const authSrc=fs.readFileSync(path.join(root,'lib/auth/entry-routes.js'),'utf8');
   const html=fs.readFileSync(mainPath,'utf8');
   const checks=[
     ['v46.69 stores bounded login history without raw full IP addresses',src.includes('db.loginHistory=[{id:crypto.randomUUID()')&&src.includes('].slice(0,1000)')&&src.includes("split('.').slice(0,3).join('.')+'.0'")&&authSrc.includes("recordLoginEvent(req, realName, 'member', 'normal')")],
@@ -4750,7 +4750,7 @@ try {
 // Authentication lifecycle persistence must not synchronously block the Node event loop.
 try {
   const source=fs.readFileSync(server,'utf8');
-  const authSource=fs.readFileSync(path.join(root,'lib/auth/login-routes.js'),'utf8');
+  const authSource=fs.readFileSync(path.join(root,'lib/auth/entry-routes.js'),'utf8');
   const session=source.match(/async function makeSession\(name,type,visibility=\{\}\)\{[\s\S]*?\n\}/)?.[0]||'';
   const loginHistory=source.match(/async function recordLoginEvent\(req,name,type,mode='normal'\)\{[\s\S]*?\n\}/)?.[0]||'';
   assert.ok(session,'async makeSession is present');
