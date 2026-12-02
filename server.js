@@ -842,6 +842,10 @@ function allowCallSignal(sid){return voiceSignalSecurity.allowCallSignal(sid);}
 function allowVoiceSignal(sid){return voiceSignalSecurity.allowVoiceSignal(sid);}
 function validSessionDescription(value,type){return voiceSignalSecurity.validSessionDescription(value,type);}
 function validIceCandidate(value){return voiceSignalSecurity.validIceCandidate(value);}
+// Send configured welcome cards only once per authenticated session, not on every room change.
+const welcomeSentSessions = new Set();
+// Per-room raised-mic state (not shared across rooms).
+const voiceSpeakers = new Map();
 const roomRuntime=createRoomRuntime({
   roomSockets,
   socketUsers,
