@@ -1704,11 +1704,10 @@ function recordLoginEvent(req,name,type,mode='normal'){
 function socketClientIp(socket){ const h=socket.handshake?.headers||{}; const remote=socket.handshake?.address||socket.conn?.remoteAddress||socket.request?.socket?.remoteAddress||''; return resolveClientIp(h,remote,trustProxyForClientIp,trustedProxyHeader); }
 function globalBanStatus(name,ip,now=Date.now()){
   const n=keyName(name);let until=0,changed=false;
-  const expiredNames=[],expiredIps=[];
   const nameBan=(db.globalBans||{})[n];
-  if(nameBan){const expiry=Number(nameBan.until)||0;if(expiry>now)until=Math.max(until,expiry);else{expiredNames.push([n,nameBan]);delete db.globalBans[n];changed=true;}}
+  if(nameBan){const expiry=Number(nameBan.until)||0;if(expiry>now)until=Math.max(until,expiry);else{delete db.globalBans[n];changed=true;}}
   const ipKey=normalizeIp(ip),ipBan=ipKey?(db.globalIpBans||{})[ipKey]:null;
-  if(ipBan){const expiry=Number(ipBan.until)||0;if(expiry>now)until=Math.max(until,expiry);else{expiredIps.push([ipKey,ipBan]);delete db.globalIpBans[ipKey];changed=true;}}
+  if(ipBan){const expiry=Number(ipBan.until)||0;if(expiry>now)until=Math.max(until,expiry);else{delete db.globalIpBans[ipKey];changed=true;}}
   if(changed)scheduleDeferredMaintenanceSave('expired global bans');
   if(!until)return null;
   const remainingMs=Math.max(0,until-now),totalSeconds=Math.ceil(remainingMs/1000),minutes=Math.floor(totalSeconds/60),seconds=totalSeconds%60;
