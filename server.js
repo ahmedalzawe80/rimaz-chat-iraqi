@@ -28,6 +28,7 @@ const { registerSiteSettingsRoutes } = require('./lib/admin/site-settings-routes
 const { registerWallRoutes } = require('./lib/chat/wall-routes');
 const { registerSubscriptionRoutes } = require('./lib/admin/subscription-routes');
 const { registerAdCampaignRoutes } = require('./lib/admin/ad-campaign-routes');
+const { registerControlCenterRoutes } = require('./lib/admin/control-center-routes');
 const loginAttemptLimiter = createLoginAttemptLimiter();
 const multer = require('multer');
 const { Server } = require('socket.io');
@@ -2772,21 +2773,9 @@ registerAdCampaignRoutes(app, {
   crypto, withChatPersistenceTransaction, saveAsync, subscriptionAudit, logger: console
 });
 
-// Granular control center is separate from site identity/security and is permission-gated.
-app.get('/api/admin/control-center',requireAdmin,(req,res)=>{requireAuth(req,res,()=>{if(!isOwner(req.user)&&!hasPermission(req.user,'control_center_manage'))return res.status(403).json({error:'ما عندك صلاحية مركز التحكم'});res.set('Cache-Control','no-store');res.json({settings:db.siteSettings||{},modules:{...DEFAULT_SITE_MODULES,...(db.siteSettings?.modules||{})}});});});
-app.put('/api/admin/control-center',requireAdmin,requireAuth,async(req,res)=>{
-  if(!isOwner(req.user)&&!hasPermission(req.user,'control_center_manage'))return res.status(403).json({error:'ما عندك صلاحية مركز التحكم'});
-  const allowed=Object.keys(DEFAULT_SITE_MODULES);
-  const result=await withChatPersistenceTransaction(async()=>{
-    const next={...(db.siteSettings?.modules||DEFAULT_SITE_MODULES)},previousSettings=db.siteSettings,previousAudit=db.adminAuditLogs;
-    for(const key of allowed)if(Object.prototype.hasOwnProperty.call(req.body?.modules||{},key))next[key]=req.body.modules[key]===true;
-    db.siteSettings={...(db.siteSettings||{}),modules:next};
-    subscriptionAudit(req.user,'تغيير وحدات مركز التحكم','',Object.entries(next).map(([k,v])=>k+':'+(v?'on':'off')).join(', '),'/api/admin/control-center');
-    try{await saveAsync();return {modules:next};}
-    catch(error){if(previousSettings===undefined)delete db.siteSettings;else db.siteSettings=previousSettings;if(previousAudit===undefined)delete db.adminAuditLogs;else db.adminAuditLogs=previousAudit;console.error('Control center save failed:',error.message);return {error};}
-  });
-  if(result.error)return res.status(500).json({error:'تعذر حفظ مركز التحكم'});
-  io.emit('site-settings-changed',{modules:result.modules});return res.json({ok:true,modules:result.modules});
+registerControlCenterRoutes(app, {
+  requireAdmin, requireAuth, isOwner, hasPermission, db, DEFAULT_SITE_MODULES,
+  withChatPersistenceTransaction, subscriptionAudit, saveAsync, io, logger: console
 });
 // Existing site settings, login history and backup endpoints.
 registerSiteSettingsRoutes(app, { requireAdmin, isOwner, hasPermission, db, DEFAULT_SITE_MODULES, withChatPersistenceTransaction, crypto, saveAsync, io, logger: console });
