@@ -3398,9 +3398,57 @@ app.delete('/api/admin/room/:id/lock',requireAdmin,async(req,res)=>{
   if(result.error)return res.status(500).json({error:'تعذر حفظ إزالة قفل الغرفة'});
   emitState();return res.json({ok:true,locked:false});
 });
-app.post('/api/admin/room/:id/image',requireAdmin,uploadImage.single('file'),validateUploadedContent('image'),(req,res)=>{const r=db.rooms.find(x=>x.id===req.params.id);if(!r){removeUploadedFile(req.file);return res.status(404).json({error:'الغرفة غير موجودة'});}if(!req.file||!req.file.mimetype.startsWith('image/')){removeUploadedFile(req.file);return res.status(400).json({error:'اختر صورة للغرفة'});}const previous=r.image;r.image='/uploads/'+req.file.filename;try{save()}catch(e){r.image=previous;removeUploadedFile(req.file);console.error('Admin room image save failed:',e.message);return res.status(500).json({error:'تعذر حفظ صورة الغرفة'});}if(previous&&previous.startsWith('/uploads/'))removePublicUploadIfUnreferenced(previous);emitState();res.json({ok:true,image:r.image,room:r});});
-app.post('/api/rooms/:id/image',(req,res,next)=>requireAuth(req,res,()=>{const room=db.rooms.find(x=>x.id===req.params.id);if(!room)return res.status(404).json({error:'الغرفة غير موجودة'});const owner=keyName(room.owner||'')===keyName(req.user.name||'');if(!owner&&!isOwner(req.user)&&!hasPermission(req.user,'room_image_manage'))return res.status(403).json({error:'صورة الغرفة يگدر يغيرها منشئ الغرفة أو من يملك صلاحية إدارة صور الغرف'});return next();}),uploadImage.single('file'),validateUploadedContent('image'),(req,res)=>{const r=db.rooms.find(x=>x.id===req.params.id);if(!r){removeUploadedFile(req.file);return res.status(404).json({error:'الغرفة غير موجودة'});}const owner=keyName(r.owner||'')===keyName(req.user.name||'');if(!owner&&!isOwner(req.user)&&!hasPermission(req.user,'room_image_manage')){removeUploadedFile(req.file);return res.status(403).json({error:'صورة الغرفة يگدر يغيرها منشئ الغرفة أو من يملك صلاحية إدارة صور الغرف'});}if(!req.file||!req.file.mimetype.startsWith('image/')){removeUploadedFile(req.file);return res.status(400).json({error:'اختار ملف صورة صالح للغرفة'});}const previous=r.image; r.image='/uploads/'+req.file.filename;try{save()}catch(err){r.image=previous;removeUploadedFile(req.file);console.error('Public room image save failed:',err);return res.status(500).json({error:'تعذر حفظ صورة الغرفة على السيرفر'})}if(previous&&previous.startsWith('/uploads/'))removePublicUploadIfUnreferenced(previous);emitState();return res.json({ok:true,image:r.image,room:r});});
-function clearRoomImage(req,res){const r=db.rooms.find(x=>x.id===req.params.id);if(!r)return res.status(404).json({error:'الغرفة غير موجودة'});const oldImage=String(r.image||'');delete r.image;try{save()}catch(e){r.image=oldImage;console.error('Room image reset save failed:',e);return res.status(500).json({error:'تعذر حفظ حذف الصورة؛ تحقق من صلاحية التخزين'})}if(oldImage.startsWith('/uploads/'))removePublicUploadIfUnreferenced(oldImage);emitState();return res.json({ok:true,image:null,room:r});}
+app.post('/api/admin/room/:id/image',requireAdmin,uploadImage.single('file'),validateUploadedContent('image'),async(req,res)=>{
+  const roomId=req.params.id,room=db.rooms.find(x=>x.id===roomId);
+  if(!room){removeUploadedFile(req.file);return res.status(404).json({error:'الغرفة غير موجودة'});}
+  if(!req.file||!req.file.mimetype.startsWith('image/')){removeUploadedFile(req.file);return res.status(400).json({error:'اختر صورة للغرفة'});}
+  const result=await withChatPersistenceTransaction(async()=>{
+    const current=db.rooms.find(x=>x.id===roomId);if(!current)return {missing:true};
+    const previous=current.image;current.image='/uploads/'+req.file.filename;
+    try{await saveAsync();return {previous,room:current};}
+    catch(error){current.image=previous;console.error('Admin room image save failed:',error.message);return {error};}
+  });
+  if(result.missing){removeUploadedFile(req.file);return res.status(404).json({error:'الغرفة غير موجودة'});}
+  if(result.error){removeUploadedFile(req.file);return res.status(500).json({error:'تعذر حفظ صورة الغرفة'});}
+  if(result.previous?.startsWith('/uploads/'))removePublicUploadIfUnreferenced(result.previous);
+  emitState();return res.json({ok:true,image:result.room.image,room:result.room});
+});
+app.post('/api/rooms/:id/image',requireAuth,(req,res,next)=>{
+  const room=db.rooms.find(x=>x.id===req.params.id);if(!room)return res.status(404).json({error:'الغرفة غير موجودة'});
+  const owner=keyName(room.owner||'')===keyName(req.user.name||'');
+  if(!owner&&!isOwner(req.user)&&!hasPermission(req.user,'room_image_manage'))return res.status(403).json({error:'صورة الغرفة يگدر يغيرها منشئ الغرفة أو من يملك صلاحية إدارة صور الغرف'});
+  return next();
+},uploadImage.single('file'),validateUploadedContent('image'),async(req,res)=>{
+  const roomId=req.params.id,initial=db.rooms.find(x=>x.id===roomId);
+  if(!initial){removeUploadedFile(req.file);return res.status(404).json({error:'الغرفة غير موجودة'});}
+  const allowed=keyName(initial.owner||'')===keyName(req.user.name||'')||isOwner(req.user)||hasPermission(req.user,'room_image_manage');
+  if(!allowed){removeUploadedFile(req.file);return res.status(403).json({error:'صورة الغرفة يگدر يغيرها منشئ الغرفة أو من يملك صلاحية إدارة صور الغرف'});}
+  if(!req.file||!req.file.mimetype.startsWith('image/')){removeUploadedFile(req.file);return res.status(400).json({error:'اختار ملف صورة صالح للغرفة'});}
+  const result=await withChatPersistenceTransaction(async()=>{
+    const room=db.rooms.find(x=>x.id===roomId);if(!room)return {missing:true};
+    const owner=keyName(room.owner||'')===keyName(req.user.name||'');
+    if(!owner&&!isOwner(req.user)&&!hasPermission(req.user,'room_image_manage'))return {forbidden:true};
+    const previous=room.image;room.image='/uploads/'+req.file.filename;
+    try{await saveAsync();return {previous,room};}
+    catch(error){room.image=previous;console.error('Public room image save failed:',error.message);return {error};}
+  });
+  if(result.missing||result.forbidden){removeUploadedFile(req.file);return res.status(result.missing?404:403).json({error:result.missing?'الغرفة غير موجودة':'صورة الغرفة يگدر يغيرها منشئ الغرفة أو من يملك صلاحية إدارة صور الغرف'});}
+  if(result.error){removeUploadedFile(req.file);return res.status(500).json({error:'تعذر حفظ صورة الغرفة على السيرفر'});}
+  if(result.previous?.startsWith('/uploads/'))removePublicUploadIfUnreferenced(result.previous);
+  emitState();return res.json({ok:true,image:result.room.image,room:result.room});
+});
+async function clearRoomImage(req,res){
+  const result=await withChatPersistenceTransaction(async()=>{
+    const room=db.rooms.find(x=>x.id===req.params.id);if(!room)return {missing:true};
+    const oldImage=String(room.image||'');delete room.image;
+    try{await saveAsync();return {oldImage,room};}
+    catch(error){room.image=oldImage;console.error('Room image reset save failed:',error);return {error};}
+  });
+  if(result.missing)return res.status(404).json({error:'الغرفة غير موجودة'});
+  if(result.error)return res.status(500).json({error:'تعذر حفظ حذف الصورة؛ تحقق من صلاحية التخزين'});
+  if(result.oldImage.startsWith('/uploads/'))removePublicUploadIfUnreferenced(result.oldImage);
+  emitState();return res.json({ok:true,image:null,room:result.room});
+}
 app.delete('/api/admin/room/:id/image',requireAdmin,clearRoomImage);
 // POST fallback for hosting/proxies that block DELETE requests.
 app.post('/api/admin/room/:id/image/delete',requireAdmin,clearRoomImage);
@@ -3476,12 +3524,56 @@ app.post('/api/profile',requireAuth,async(req,res)=>{
   if(!committed)return res.status(500).json({error:'تعذر حفظ الملف الشخصي'});
   io.emit('profile-changed',{name:u.name,profile:p,displayName:p.displayName||cleanName(u.name)});emitState();res.json({ok:true,profile:p,displayName:p.displayName||cleanName(u.name)});
 });
-app.post('/api/profile/avatar',(req,res,next)=>requireAuth(req,res,()=>{if(!isOwner(req.user)&&Number(getUser(req.user.name)?.likes??getGuest(req.user.name)?.likes??0)<10)return res.status(403).json({error:'تغيير الصورة يفتح عند 10 إعجابات'});return next();}),uploadImage.single('file'),validateUploadedContent('image'),(req,res)=>{if(!isOwner(req.user)&&Number(getUser(req.user.name)?.likes??getGuest(req.user.name)?.likes??0)<10){removeUploadedFile(req.file);return res.status(403).json({error:'تغيير الصورة يفتح عند 10 إعجابات'});}if(!req.file||!req.file.mimetype.startsWith('image/')){removeUploadedFile(req.file);return res.status(400).json({error:'اختر صورة'});}const p=profile(req.user.name),previous=p.avatar;p.avatar='/uploads/'+req.file.filename;try{save()}catch(e){p.avatar=previous;removeUploadedFile(req.file);console.error('Avatar save failed:',e.message);return res.status(500).json({error:'تعذر حفظ الصورة'});}if(previous&&previous.startsWith('/uploads/'))removePublicUploadIfUnreferenced(previous);res.json({ok:true,avatar:p.avatar});});
-app.delete('/api/profile/avatar',requireAuth,(req,res)=>{if(isOwner(req.user))return res.status(403).json({error:'حذف صورة صاحب الموقع محمي'});const p=profile(req.user.name),previous=p.avatar;p.avatar='';try{save()}catch(e){p.avatar=previous;return res.status(500).json({error:'تعذر حفظ حذف الصورة'});}if(previous&&previous.startsWith('/uploads/'))removePublicUploadIfUnreferenced(previous);res.json({ok:true,avatar:''});});
+app.post('/api/profile/avatar',requireAuth,(req,res,next)=>{if(!isOwner(req.user)&&Number(getUser(req.user.name)?.likes??getGuest(req.user.name)?.likes??0)<10)return res.status(403).json({error:'تغيير الصورة يفتح عند 10 إعجابات'});return next();},uploadImage.single('file'),validateUploadedContent('image'),async(req,res)=>{
+  if(!isOwner(req.user)&&Number(getUser(req.user.name)?.likes??getGuest(req.user.name)?.likes??0)<10){removeUploadedFile(req.file);return res.status(403).json({error:'تغيير الصورة يفتح عند 10 إعجابات'});}
+  if(!req.file||!req.file.mimetype.startsWith('image/')){removeUploadedFile(req.file);return res.status(400).json({error:'اختر صورة'});}
+  const result=await withChatPersistenceTransaction(async()=>{
+    const hadProfile=Object.prototype.hasOwnProperty.call(db.profiles,req.user.name),p=profile(req.user.name),previous=p.avatar;p.avatar='/uploads/'+req.file.filename;
+    try{await saveAsync();return {previous,avatar:p.avatar};}
+    catch(error){p.avatar=previous;if(!hadProfile)delete db.profiles[req.user.name];console.error('Avatar save failed:',error.message);return {error};}
+  });
+  if(result.error){removeUploadedFile(req.file);return res.status(500).json({error:'تعذر حفظ الصورة'});}
+  if(result.previous?.startsWith('/uploads/'))removePublicUploadIfUnreferenced(result.previous);
+  return res.json({ok:true,avatar:result.avatar});
+});
+app.delete('/api/profile/avatar',requireAuth,async(req,res)=>{
+  if(isOwner(req.user))return res.status(403).json({error:'حذف صورة صاحب الموقع محمي'});
+  const result=await withChatPersistenceTransaction(async()=>{
+    const hadProfile=Object.prototype.hasOwnProperty.call(db.profiles,req.user.name),p=profile(req.user.name),previous=p.avatar;p.avatar='';
+    try{await saveAsync();return {previous};}
+    catch(error){p.avatar=previous;if(!hadProfile)delete db.profiles[req.user.name];console.error('Avatar deletion save failed:',error.message);return {error};}
+  });
+  if(result.error)return res.status(500).json({error:'تعذر حفظ حذف الصورة'});
+  if(result.previous?.startsWith('/uploads/'))removePublicUploadIfUnreferenced(result.previous);
+  return res.json({ok:true,avatar:''});
+});
 // Personal banners are intentionally separate from rank artwork and member decorations.
-app.post('/api/profile/banner',requireAuth,(req,res,next)=>{if(!hasPermission(req.user,'personal_banner'))return res.status(403).json({error:'ما عندك صلاحية رفع البنر'});next();},uploadImage.single('file'),validateUploadedContent('image'),(req,res)=>{if(!req.file){return res.status(400).json({error:'اختر صورة للبنر'});}const p=profile(req.user.name),previous=p.banner;p.banner='/uploads/'+req.file.filename;try{save()}catch(e){p.banner=previous;removeUploadedFile(req.file);return res.status(500).json({error:'تعذر حفظ البنر'});}if(previous&&previous.startsWith('/uploads/'))removePublicUploadIfUnreferenced(previous);io.emit('profile-changed',{name:req.user.name,profile:p,displayName:p.displayName||cleanName(req.user.name)});emitState();res.json({ok:true,banner:p.banner});});
-app.delete('/api/profile/banner',requireAuth,(req,res)=>{if(!hasPermission(req.user,'personal_banner'))return res.status(403).json({error:'ما عندك صلاحية حذف البنر'});const p=profile(req.user.name),previous=p.banner;p.banner='';try{save()}catch(e){p.banner=previous;return res.status(500).json({error:'تعذر حذف البنر'});}if(previous&&previous.startsWith('/uploads/'))removePublicUploadIfUnreferenced(previous);io.emit('profile-changed',{name:req.user.name,profile:p,displayName:p.displayName||cleanName(req.user.name)});emitState();res.json({ok:true,banner:''});});
+app.post('/api/profile/banner',requireAuth,(req,res,next)=>{if(!hasPermission(req.user,'personal_banner'))return res.status(403).json({error:'ما عندك صلاحية رفع البنر'});next();},uploadImage.single('file'),validateUploadedContent('image'),async(req,res)=>{
+  if(!req.file)return res.status(400).json({error:'اختر صورة للبنر'});
+  const result=await withChatPersistenceTransaction(async()=>{
+    const hadProfile=Object.prototype.hasOwnProperty.call(db.profiles,req.user.name),p=profile(req.user.name),previous=p.banner;p.banner='/uploads/'+req.file.filename;
+    try{await saveAsync();return {previous,profile:p};}
+    catch(error){p.banner=previous;if(!hadProfile)delete db.profiles[req.user.name];console.error('Profile banner save failed:',error.message);return {error};}
+  });
+  if(result.error){removeUploadedFile(req.file);return res.status(500).json({error:'تعذر حفظ البنر'});}
+  if(result.previous?.startsWith('/uploads/'))removePublicUploadIfUnreferenced(result.previous);
+  io.emit('profile-changed',{name:req.user.name,profile:result.profile,displayName:result.profile.displayName||cleanName(req.user.name)});emitState();
+  return res.json({ok:true,banner:result.profile.banner});
+});
+app.delete('/api/profile/banner',requireAuth,async(req,res)=>{
+  if(!hasPermission(req.user,'personal_banner'))return res.status(403).json({error:'ما عندك صلاحية حذف البنر'});
+  const result=await withChatPersistenceTransaction(async()=>{
+    const hadProfile=Object.prototype.hasOwnProperty.call(db.profiles,req.user.name),p=profile(req.user.name),previous=p.banner;p.banner='';
+    try{await saveAsync();return {previous,profile:p};}
+    catch(error){p.banner=previous;if(!hadProfile)delete db.profiles[req.user.name];console.error('Profile banner deletion failed:',error.message);return {error};}
+  });
+  if(result.error)return res.status(500).json({error:'تعذر حذف البنر'});
+  if(result.previous?.startsWith('/uploads/'))removePublicUploadIfUnreferenced(result.previous);
+  io.emit('profile-changed',{name:req.user.name,profile:result.profile,displayName:result.profile.displayName||cleanName(req.user.name)});emitState();
+  return res.json({ok:true,banner:''});
+});
 
+app.post('/api/media'
 app.post('/api/media',requireAuth,upload.single('file'),validateUploadedContent('media'),async(req,res)=>{
   const u=req.user, to=cleanName(req.body.to||''), scope=String(req.body.scope||'private');
   if(!req.file)return res.status(400).json({error:'لم يتم اختيار ملف'});
