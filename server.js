@@ -1076,75 +1076,84 @@ function cleanupOrphanedStartupSessions(){
 const startupSessionCleanupTimer=setTimeout(cleanupOrphanedStartupSessions,SESSION_DISCONNECT_GRACE_MS);
 startupSessionCleanupTimer.unref?.();
 
-function clearPrivateConversationForUser(name){
-  const userKey=keyName(name);
-  if(!userKey||hasConnectedSessionForUser(name))return true;
-  const messages=Array.isArray(db.privateMessages)?db.privateMessages:[];
-  const peers=new Set();
-  for(const message of messages){
-    const from=keyName(message?.from),to=keyName(message?.to);
-    if(from===userKey&&to&&to!==userKey)peers.add(to);
-    else if(to===userKey&&from&&from!==userKey)peers.add(from);
-  }
-  // Retain each pair while either participant is online. The other participant's
-  // own five-minute disconnect timer will retry eligibility when they leave.
-  const eligiblePeers=new Set([...peers].filter(peer=>!hasConnectedSessionForUser(peer)));
-  if(!eligiblePeers.size)return true;
-  const pairKey=(left,right)=>[left,right].sort().join('\\u0000');
-  const eligiblePairs=new Set([...eligiblePeers].map(peer=>pairKey(userKey,peer)));
-  const removed=messages.filter(message=>eligiblePairs.has(pairKey(keyName(message?.from),keyName(message?.to))));
-  if(!removed.length)return true;
-  const previousMessages=db.privateMessages,previousRead=db.privateRead,previousHidden=db.privateHidden,previousNotifications=db.notifications;
-  const nextMessages=messages.filter(message=>!eligiblePairs.has(pairKey(keyName(message?.from),keyName(message?.to))));
-  const readRoot={...(db.privateRead||{})},hiddenRoot={...(db.privateHidden||{})},notificationRoot={...(db.notifications||{})};
-  for(const peer of eligiblePeers){
-    if(readRoot[userKey]){
-      readRoot[userKey]={...readRoot[userKey]};
-      delete readRoot[userKey][peer];
-      if(Object.keys(readRoot[userKey]).length===0)delete readRoot[userKey];
+async function clearPrivateConversationForUser(name){
+  return withChatPersistenceTransaction(async()=>{
+  
+      const userKey=keyName(name);
+      if(!userKey||hasConnectedSessionForUser(name))return true;
+    const messages=Array.isArray(db.privateMessages)?db.privateMessages:[];
+    const peers=new Set();
+    for(const message of messages){
+      const from=keyName(message?.from),to=keyName(message?.to);
+      if(from===userKey&&to&&to!==userKey)peers.add(to);
+      else if(to===userKey&&from&&from!==userKey)peers.add(from);
     }
-    if(readRoot[peer]){
-      readRoot[peer]={...readRoot[peer]};
-      delete readRoot[peer][userKey];
-      if(Object.keys(readRoot[peer]).length===0)delete readRoot[peer];
+    // Retain each pair while either participant is online. The other participant's
+    // own five-minute disconnect timer will retry eligibility when they leave.
+    const eligiblePeers=new Set([...peers].filter(peer=>!hasConnectedSessionForUser(peer)));
+    if(!eligiblePeers.size)return true;
+    const pairKey=(left,right)=>[left,right].sort().join('\\u0000');
+    const eligiblePairs=new Set([...eligiblePeers].map(peer=>pairKey(userKey,peer)));
+    const removed=messages.filter(message=>eligiblePairs.has(pairKey(keyName(message?.from),keyName(message?.to))));
+    if(!removed.length)return true;
+    const previousMessages=db.privateMessages,previousRead=db.privateRead,previousHidden=db.privateHidden,previousNotifications=db.notifications;
+    const nextMessages=messages.filter(message=>!eligiblePairs.has(pairKey(keyName(message?.from),keyName(message?.to))));
+    const readRoot={...(db.privateRead||{})},hiddenRoot={...(db.privateHidden||{})},notificationRoot={...(db.notifications||{})};
+    for(const peer of eligiblePeers){
+      if(readRoot[userKey]){
+        readRoot[userKey]={...readRoot[userKey]};
+        delete readRoot[userKey][peer];
+        if(Object.keys(readRoot[userKey]).length===0)delete readRoot[userKey];
+      }
+      if(readRoot[peer]){
+        readRoot[peer]={...readRoot[peer]};
+        delete readRoot[peer][userKey];
+        if(Object.keys(readRoot[peer]).length===0)delete readRoot[peer];
+      }
+      if(Array.isArray(hiddenRoot[userKey])){
+        hiddenRoot[userKey]=hiddenRoot[userKey].filter(item=>keyName(item)!==peer);
+        if(hiddenRoot[userKey].length===0)delete hiddenRoot[userKey];
+      }
+      if(Array.isArray(hiddenRoot[peer])){
+        hiddenRoot[peer]=hiddenRoot[peer].filter(item=>keyName(item)!==userKey);
+        if(hiddenRoot[peer].length===0)delete hiddenRoot[peer];
+      }
     }
-    if(Array.isArray(hiddenRoot[userKey])){
-      hiddenRoot[userKey]=hiddenRoot[userKey].filter(item=>keyName(item)!==peer);
-      if(hiddenRoot[userKey].length===0)delete hiddenRoot[userKey];
+    for(const [owner,items] of Object.entries(notificationRoot)){
+      if(!Array.isArray(items))continue;
+      notificationRoot[owner]=items.filter(item=>!String(item?.type||'').startsWith('private')||
+        !eligiblePairs.has(pairKey(keyName(owner),keyName(item?.from))));
     }
-    if(Array.isArray(hiddenRoot[peer])){
-      hiddenRoot[peer]=hiddenRoot[peer].filter(item=>keyName(item)!==userKey);
-      if(hiddenRoot[peer].length===0)delete hiddenRoot[peer];
+    db.privateMessages=nextMessages;
+    db.privateRead=readRoot;
+    db.privateHidden=hiddenRoot;
+    db.notifications=notificationRoot;
+    try{await saveAsync();}catch(error){
+      if(previousMessages===undefined)delete db.privateMessages;else db.privateMessages=previousMessages;
+      if(previousRead===undefined)delete db.privateRead;else db.privateRead=previousRead;
+      if(previousHidden===undefined)delete db.privateHidden;else db.privateHidden=previousHidden;
+      if(previousNotifications===undefined)delete db.notifications;else db.notifications=previousNotifications;
+      console.error('Transient private conversation cleanup save failed; retrying:',error.message);
+      return false;
     }
-  }
-  for(const [owner,items] of Object.entries(notificationRoot)){
-    if(!Array.isArray(items))continue;
-    notificationRoot[owner]=items.filter(item=>!String(item?.type||'').startsWith('private')||
-      !eligiblePairs.has(pairKey(keyName(owner),keyName(item?.from))));
-  }
-  db.privateMessages=nextMessages;
-  db.privateRead=readRoot;
-  db.privateHidden=hiddenRoot;
-  db.notifications=notificationRoot;
-  try{save();}catch(error){
-    if(previousMessages===undefined)delete db.privateMessages;else db.privateMessages=previousMessages;
-    if(previousRead===undefined)delete db.privateRead;else db.privateRead=previousRead;
-    if(previousHidden===undefined)delete db.privateHidden;else db.privateHidden=previousHidden;
-    if(previousNotifications===undefined)delete db.notifications;else db.notifications=previousNotifications;
-    console.error('Transient private conversation cleanup save failed; retrying:',error.message);
-    return false;
-  }
-  for(const message of removed)removePrivateMediaIfUnreferenced(message?.media?.url);
-  for(const peer of eligiblePeers)emitToUser(peer,'private-conversation-ended',{with:name});
-  return true;
+    for(const message of removed)removePrivateMediaIfUnreferenced(message?.media?.url);
+    for(const peer of eligiblePeers)emitToUser(peer,'private-conversation-ended',{with:name});
+    return true;
+  
+  });
 }
 function schedulePrivateConversationCleanup(name,delay=PRIVATE_DISCONNECT_GRACE_MS){
   const key=keyName(name);if(!key||hasConnectedSessionForUser(name))return;
   const old=privateDisconnectTimers.get(key);if(old)clearTimeout(old);
-  const timer=setTimeout(()=>{
+  const timer=setTimeout(async()=>{
     privateDisconnectTimers.delete(key);
-    if(!clearPrivateConversationForUser(name)&&!hasConnectedSessionForUser(name))
-      schedulePrivateConversationCleanup(name,PRIVATE_DISCONNECT_GRACE_MS);
+    try{
+      if(!await clearPrivateConversationForUser(name)&&!hasConnectedSessionForUser(name))
+        schedulePrivateConversationCleanup(name,PRIVATE_DISCONNECT_GRACE_MS);
+    }catch(error){
+      console.error('Transient private conversation cleanup failed; retrying:',error.message);
+      if(!hasConnectedSessionForUser(name))schedulePrivateConversationCleanup(name,PRIVATE_DISCONNECT_GRACE_MS);
+    }
   },delay);
   timer.unref?.();privateDisconnectTimers.set(key,timer);
 }
