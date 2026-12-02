@@ -24,6 +24,9 @@ const { Server } = require('socket.io');
 // Initialized before startup migrations, which may call save().
 const databaseSaveDiagnostics={count:0,failures:0,lastDurationMs:0,maxDurationMs:0,lastBytes:0,lastPhasesMs:{},lastError:''};
 const chatPathDiagnostics={public:{count:0,lastMs:0,maxMs:0,totalMs:0},private:{count:0,lastMs:0,maxMs:0,totalMs:0},wallSave:{count:0,lastMs:0,maxMs:0,totalMs:0},publicQueueWait:{count:0,lastMs:0,maxMs:0,totalMs:0},publicCommit:{count:0,lastMs:0,maxMs:0,totalMs:0}};
+// Initialized before any startup migration can invoke the durable save path.
+let databaseSyncSaveGeneration=0;
+let databaseAsyncSaveQueue=Promise.resolve();
 function recordChatPathLatency(name,durationMs){
   const metric=chatPathDiagnostics[name];
   if(!metric)return;
@@ -399,9 +402,6 @@ function refreshLastKnownGoodDatabase(){
   }
 }
 
-
-let databaseSyncSaveGeneration=0;
-let databaseAsyncSaveQueue=Promise.resolve();
 
 function cloneDatabaseSnapshot(value,seen=new WeakMap()){
   if(value===null||typeof value!=='object')return value;
