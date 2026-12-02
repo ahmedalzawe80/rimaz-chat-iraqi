@@ -1139,7 +1139,7 @@ try {
     ['subscription grant preparation copies only the target history and preserves unrelated records',subscriptionRoutes.includes('subscription = { ...existing, history: Array.isArray(existing.history) ? existing.history.slice() : [] }')&&subscriptionRoutes.includes('const subscriptions = Array.isArray(records) ? records.slice() : []')],
     ['subscription grant preparation selects the latest prior cancelled or expired record when no active term exists',subscriptionRoutes.includes('let newestAt = -Infinity;')&&subscriptionRoutes.includes('if (updatedAt >= newestAt) { newestAt = updatedAt; index = i; }')],
     ['subscription cancellation clones only the target history rather than every account history',cancel.includes('index === selection.index ? { ...x, history: Array.isArray(x.history) ? x.history.slice() : [] } : x')&&!cancel.includes('.map(x => ({ ...x, history: Array.isArray(x.history) ? x.history.slice() : [] }))')],
-    ['ad create/update/delete restore campaign and audit state on failed save',adsCreate.includes('previousCampaigns=db.adCampaigns,previousAudit=db.adminAuditLogs')&&adsCreate.includes('db.adCampaigns=previousCampaigns')&&adsPatch.includes('db.adCampaigns=previousCampaigns')&&adsDelete.includes('db.adCampaigns=previousCampaigns')&&adsDelete.includes('db.adminAuditLogs=previousAudit')&&adsCreate.includes('withChatPersistenceTransaction(async()=>')&&adsCreate.includes('await saveAsync()')&&adsPatch.includes('withChatPersistenceTransaction(async()=>')&&adsPatch.includes('await saveAsync()')&&adsDelete.includes('withChatPersistenceTransaction(async()=>')&&adsDelete.includes('await saveAsync()')],
+    ['ad create/update/delete restore campaign and audit state on failed save',adsCreate.includes('previousCampaigns = db.adCampaigns, previousAudit = db.adminAuditLogs')&&adsCreate.includes('db.adCampaigns = previousCampaigns')&&adsPatch.includes('db.adCampaigns = previousCampaigns')&&adsDelete.includes('db.adCampaigns = previousCampaigns')&&adsDelete.includes('db.adminAuditLogs = previousAudit')&&adsCreate.includes('withChatPersistenceTransaction(async () =>')&&adsCreate.includes('await saveAsync()')&&adsPatch.includes('withChatPersistenceTransaction(async () =>')&&adsPatch.includes('await saveAsync()')&&adsDelete.includes('withChatPersistenceTransaction(async () =>')&&adsDelete.includes('await saveAsync()')],
     ['control-center module changes restore the previous settings and audit state on failed save',control.includes('previousSettings=db.siteSettings,previousAudit=db.adminAuditLogs')&&control.includes('db.siteSettings=previousSettings')&&control.includes('db.adminAuditLogs=previousAudit')&&control.includes('withChatPersistenceTransaction(async()=>')&&control.includes('await saveAsync()')]
   ];
   for(const [label,ok] of checks)ok?pass(label):fail(label);
@@ -1155,8 +1155,8 @@ try {
   const deleteStart=adRoutes.indexOf("app.delete('/api/admin/ads/:id'");
   const publicStart=adRoutes.indexOf("app.get('/api/public/ads'");
   const extract=(start,end)=>{
-    const route=adRoutes.slice(start,end),marker=/async\\s*\\(req,\\s*res\\)\\s*=>\\s*\\{/;
-    const match=route.match(marker),ends=[...route.matchAll(/\\n\\s*\\}\\);/g)];
+    const route=adRoutes.slice(start,end),marker=/async\s*\(req,\s*res\)\s*=>\s*\{/;
+    const match=route.match(marker),ends=[...route.matchAll(/\n\s*\}\);/g)];
     const handlerStart=match?match.index+match[0].length:-1,handlerEnd=ends.length?ends[ends.length-1].index:-1;
     if(start<0||end<=start||handlerStart<0||handlerEnd<=handlerStart)throw new Error('ad route handler boundaries were not found');
     return route.slice(handlerStart,handlerEnd);
