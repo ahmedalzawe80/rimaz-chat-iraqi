@@ -60,7 +60,9 @@ test('failed durable save restores prior roots and emits no deletion or media si
 
 test('no-op cleanup does not save, emit or remove media', async () => {
   const state = fixture();
-  await state.service.cleanup(100_000_000 + 43_200_000);
+  for (const message of state.db.messages) message.at = 100_000_000;
+  for (const post of state.db.wall) post.at = 100_000_000;
+  await state.service.cleanup(143_200_000);
   assert.deepEqual(state.events, []);
 });
 
