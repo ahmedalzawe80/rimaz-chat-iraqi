@@ -6,12 +6,14 @@ const { createSocketMessageRequestCache } = require('../lib/chat/socket-message-
 
 function makeCache(options = {}) {
   const sessions = new Map([['session-a', {}], ['session-b', {}]]);
-  return createSocketMessageRequestCache({
+  const requests = createSocketMessageRequestCache({
     sessions,
     hashPayload: value => 'hash:' + value,
     logger: { error() {} },
     ...options
   });
+  requests.sessions = sessions;
+  return requests;
 }
 
 test('same request and payload share one in-flight task; a conflicting payload is rejected', async () => {
@@ -78,6 +80,7 @@ test('expiry, session cleanup and in-flight protection retain the intended lifec
   let finish;
   const pending = requests.execute('session-b', 'request_006', 'public', () => new Promise(resolve => { finish = resolve; }));
   await Promise.resolve();
+  requests.sessions.delete('session-b');
   requests.clearCompleted('session-b');
   const pendingKey = [...requests.cache.keys()][0];
   assert.equal(requests.cache.get(pendingKey).pending, true);
