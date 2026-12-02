@@ -50,8 +50,8 @@ This guide explains why each top-level area exists and which files must remain i
 │   ├── seo-routes.test.js
 │   ├── site-settings-routes.test.js
 │   ├── static-asset-routes.test.js
-│   ├── wall-routes.test.js
 │   ├── subscription-routes.test.js
+│   ├── wall-routes.test.js
 │   └── welcome-message-routes.test.js
 ├── public/
 │   ├── gifts/
@@ -96,7 +96,7 @@ The repository root currently has 16 tracked files. Each has an identified runti
 | `package-lock.json` | `npm ci` and the production Docker build use this exact dependency graph |
 | `index.html` | Main browser entry file; SEO metadata is applied by `lib/http/seo-routes.js` |
 | `Dockerfile` | Hosting and CI build from the repository root |
-| `verify.js` | Current npm test script runs this file |
+| `verify.js` | Legacy broad regression suite; `npm test` runs it before the focused `node --test` suite |
 | `data.json` | Tracked warning placeholder retained for repository/workflow compatibility; it is not production data |
 | `google1a84d9d1dec7b85d.html` | Domain verification endpoint; keep it byte-identical to the copy under `public/` |
 
@@ -188,11 +188,3 @@ The `build-release-archive` job runs only after an explicit `workflow_dispatch` 
 
 The historical archive and inventory notes were refreshed on exact head `e752b8755b2d3411d7b635ab2db6ede62ac7b243`. Actions run [#45950194769](https://github.com/ahmedalzawe80/rimaz-chat-iraqi/actions/runs/45950194769) passed. A fresh local-link scan across all 17 Markdown files returned zero broken links; no escaped newline formatting remains. Tree counts are unchanged at 413 entries, 401 tracked files, 12 directories, 16 root files, and 360 public assets.
 
-
-- `lib/admin/rank-permission-routes.js`: isolated seven-rank and per-account permission routes with unchanged authorization and rollback semantics.
-
-- `lib/chat/wall-routes.js` owns the existing wall API handlers with injected persistence, authorization, and Socket.IO dependencies.
-
-- `tests/ad-campaign-routes.test.js` covers campaign permissions, schedule filtering, persistence rollback, and post-commit media cleanup.
-- `tests/control-center-routes.test.js` covers permission-gated reads, module allowlisting, boolean normalization, audit rollback, and update events.
-- `tests/subscription-routes.test.js` covers subscription administration authorization, plans, renewal, VIP entitlement, and cancellation.
