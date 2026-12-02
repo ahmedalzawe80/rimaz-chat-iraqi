@@ -1,3 +1,9 @@
+## Chat shortcut availability fix — 2026-12-02 (v46.93.74)
+
+- Removed the administrative `shortcuts_manage` permission from the message-expansion decision. Authenticated users can use saved text and smiley shortcuts; management remains protected by the existing admin API permission checks.
+- Consolidated public/private and wall shortcut expansion around one canonical resolver so all send surfaces apply the same token matching, Arabic-digit normalization, and replacement rules.
+- Added regression coverage for Arabic and Latin digits, text shortcuts, emoji and image-smiley shortcuts, ordinary text, role-independent use, and the unchanged administration boundary.
+
 ## Subscription lifecycle and constrained-runtime validation — 2026-11-28 (no application version change)
 
 - Reuse the latest prior subscription record when an account is reactivated after cancellation or expiry, instead of creating a new database row on every lifecycle; preserve the existing per-record history and its 100-event limit.
