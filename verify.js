@@ -1353,6 +1353,7 @@ try {
     const events=[],item={id:'a1',duration:'15m',at:1,text:'hello'};
     const db={announcements:[item],messages:[{id:'a1-message',announcementId:'a1',media:{url:'/uploads/announcement-media.jpg'}}]};
     const context={db,Date,Set,Map,Object,Number,String,Math,ANNOUNCEMENT_INTERVAL_MS:900000,
+      announcementExpiryTimers:new Map(),permanentAnnouncementTimers:new Map(),
       announcementMessage:(x,at,id)=>({id,announcementId:x.id,type:'announcement',at,text:x.text}),
       io:{emit:(...args)=>events.push(['emit',...args])},
       removePublicUploadIfUnreferenced:url=>events.push(['unlink',url]),
