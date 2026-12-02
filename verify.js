@@ -3467,7 +3467,7 @@ try {
     try{await validateJsonFileAsync(corrupt);}catch(error){rejected=true;}
     if(!rejected)throw new Error('async validator accepted truncated JSON');
     pass('asynchronous streaming JSON writer and validator preserve exact bytes and reject truncated candidates');
-  }catch(error){fail('asynchronous JSON persistence helpers',error.message);}
+  }catch(error){fail('asynchronous JSON persistence helpers',error.message);process.exitCode=1;}
   finally{fs.rmSync(tempDir,{recursive:true,force:true});}
 })();
 
