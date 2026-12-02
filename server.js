@@ -665,7 +665,7 @@ function scheduleAllAnnouncements(){
 }
 scheduleAllAnnouncements();
 
-const PUBLIC_RETENTION_MS=24*60*60*1000;
+const PUBLIC_RETENTION_MS=12*60*60*1000;
 function containsStoredUrl(value,url,seen=new Set()){
   if(value===url)return true;
   if(!value||typeof value!=='object'||seen.has(value))return false;
@@ -763,17 +763,17 @@ function cleanupExpiredPublicContent(now=Date.now()){
       if(previousWallValue===undefined)delete db.wall;else db.wall=previousWallValue;
       if(previousWallLikesValue===undefined)delete db.wallLikes;else db.wallLikes=previousWallLikesSnapshot;
       if(previousWallCommentsValue===undefined)delete db.wallComments;else db.wallComments=previousWallCommentsSnapshot;
-      console.error('24-hour public retention save failed:',error.message);
+      console.error('12-hour public retention save failed:',error.message);
       return;
     }
     for(const id of expiredMessageIds)io.emit('message-deleted',{id});
     io.emit('wall-retention-cleaned',{ids:[...expiredWallIds]});
     for(const url of new Set(expiredMedia))removePublicUploadIfUnreferenced(url);
-    console.log(`24-hour cleanup removed ${expiredMessageIds.length} public message(s), ${expiredWallIds.size} wall post(s).`);
+    console.log(`12-hour cleanup removed ${expiredMessageIds.length} public message(s), ${expiredWallIds.size} wall post(s).`);
   }
 }
 cleanupExpiredPublicContent();
-const publicRetentionTimer=setInterval(()=>cleanupExpiredPublicContent(),5*60*1000);
+const publicRetentionTimer=setInterval(()=>cleanupExpiredPublicContent(),60*1000);
 publicRetentionTimer.unref?.();
 
 const sessions = new Map(); // sid -> {name,type,created}
