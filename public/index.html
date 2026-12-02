@@ -1648,7 +1648,7 @@ function expandChatShortcut(){/* Shortcuts are resolved from an immutable send s
 function resolveChatShortcutText(sourceText,shortcuts,smileys){
  const original=String(sourceText??'').trim();
  if(!original)return original;
- const match=original.match(/(?:^|\\s)([^\\s]+)$/);
+ const match=original.match(/(?:^|\s)([^\s]+)$/);
  if(!match)return original;
  const token=match[1],normalized=normalizeSmileyShortcut(token);
  const shortcut=(Array.isArray(shortcuts)?shortcuts:[]).find(item=>normalizeSmileyShortcut(item.title)===normalized);
