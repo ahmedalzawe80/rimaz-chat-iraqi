@@ -165,3 +165,6 @@ The `build-release-archive` job runs only after an explicit `workflow_dispatch` 
 ### Documentation follow-up verification — 2026-11-27
 
 The historical archive and inventory notes were refreshed on exact head `e752b8755b2d3411d7b635ab2db6ede62ac7b243`. Actions run [#45950194769](https://github.com/ahmedalzawe80/rimaz-chat-iraqi/actions/runs/45950194769) passed. A fresh local-link scan across all 17 Markdown files returned zero broken links; no escaped newline formatting remains. Tree counts are unchanged at 413 entries, 401 tracked files, 12 directories, 16 root files, and 360 public assets.
+
+
+- `lib/admin/rank-permission-routes.js`: isolated seven-rank and per-account permission routes with unchanged authorization and rollback semantics.
