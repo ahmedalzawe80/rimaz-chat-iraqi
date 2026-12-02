@@ -3686,7 +3686,7 @@ try {
     const shutdownStart=source.indexOf('function gracefulShutdown(signal){');
     const shutdownEnd=source.indexOf("\nprocess.once('SIGTERM'",shutdownStart);
     const shutdown=source.slice(shutdownStart,shutdownEnd);
-    if(shutdown.includes('shutdownStarted=true')&&shutdown.indexOf('io.close(')<shutdown.indexOf('persistPendingMessagesDuringShutdown')&&shutdown.includes('await withChatPersistenceTransaction(()=>saveAsync())')&&!/\\bsave\\s*\\(/.test(shutdown)&&shutdown.includes('pendingMessageWrites.length===0?0:1'))pass('graceful shutdown stops new writes, closes transports, drains queued messages, and exits nonzero if any remain');
+    if(shutdown.includes('shutdownStarted=true')&&shutdown.indexOf('io.close(')<shutdown.indexOf('persistPendingMessagesDuringShutdown')&&shutdown.includes('await withChatPersistenceTransaction(()=>saveAsync())')&&!/\bsave\s*\(/.test(shutdown)&&shutdown.includes('pendingMessageWrites.length===0?0:1'))pass('graceful shutdown stops new writes, closes transports, drains queued messages, and exits nonzero if any remain');
     else fail('graceful shutdown lifecycle ordering');
     const runShutdown=async failSave=>{
       const events=[];
