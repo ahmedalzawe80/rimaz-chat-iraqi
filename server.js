@@ -20,6 +20,7 @@ const { cleanupStaleBackupTemps } = require('./lib/backup-temp-cleanup');
 const { syncFileAndDirectory, syncDirectory } = require('./lib/durable-file');
 const bcrypt = require('bcryptjs');
 const { createLoginAttemptLimiter } = require('./lib/login-attempt-limiter');
+const { registerLoginRoutes } = require('./lib/auth/login-routes');
 const loginAttemptLimiter = createLoginAttemptLimiter();
 const multer = require('multer');
 const { Server } = require('socket.io');
@@ -2099,37 +2100,19 @@ app.post('/api/register',async(req,res)=>{
     return res.status(500).json({error:'تعذر إنشاء الحساب وحفظه'});
   }
 });
-function loginAttemptGuard(req,res,next){
-  const key=requestClientIp(req);
-  const remaining=loginAttemptLimiter.getRemainingMs(key);
-  if(remaining>0){
-    res.setHeader('Retry-After',String(Math.ceil(remaining/1000)));
-    return res.status(429).json({error:'محاولات تسجيل الدخول كثيرة. حاول مرة أخرى بعد انتهاء المهلة.'});
-  }
-  req.loginAttemptKey=key;
-  next();
-}
-app.post('/api/login',loginAttemptGuard,async(req,res)=>{
-  const n=cleanName(req.body.name), p=String(req.body.password||'');
-  if(n && globalBanResponse(res,n,requestClientIp(req)))return;
-  const memberKey=findUserKey(n),u=memberKey?db.users[memberKey]:null;
-  if(!u || !(await bcrypt.compare(p,u.hash))){loginAttemptLimiter.recordFailure(req.loginAttemptKey);return res.status(401).json({error:'الاسم أو الباسورد غير صحيح'});}
-  const real=memberKey||n; const sid=await makeSession(real,'member'); loginAttemptLimiter.reset(req.loginAttemptKey); await recordLoginEvent(req,real,'member','normal'); res.json({sid,user:sessionUser(sid)});
-});
-app.post('/api/login-privileged',loginAttemptGuard,async(req,res)=>{
-  const n=cleanName(req.body.name),p=String(req.body.password||''),mode=String(req.body.mode||'');
-  if(!['hidden','ghost'].includes(mode))return res.status(400).json({error:'نوع الدخول غير صحيح'});
-  if(n&&globalBanResponse(res,n,requestClientIp(req)))return;
-  const memberKey=findUserKey(n),u=memberKey?db.users[memberKey]:null;
-  if(!u||!(await bcrypt.compare(p,u.hash))){loginAttemptLimiter.recordFailure(req.loginAttemptKey);return res.status(401).json({error:'الاسم أو الباسورد غير صحيح'});}
-  const real=memberKey||n;
-  const account={...u,name:real};
-  if(mode==='ghost'&&!isOwner(account)&&!hasPermission(account,'ghost_login'))return res.status(403).json({error:'هذا الحساب لا يملك صلاحية دخول الشبح'});
-  if(mode==='hidden'&&!isOwner(account)&&!hasPermission(account,'hidden_login'))return res.status(403).json({error:'هذا الحساب لا يملك صلاحية الدخول المخفي'});
-  const sid=await makeSession(real,'member',{hidden:true,ghost:mode==='ghost'});
-  loginAttemptLimiter.reset(req.loginAttemptKey);
-  await recordLoginEvent(req,real,'member',mode);
-  return res.json({sid,user:sessionUser(sid)});
+registerLoginRoutes(app, {
+  cleanName,
+  globalBanResponse,
+  requestClientIp,
+  findUserKey,
+  db,
+  bcrypt,
+  makeSession,
+  sessionUser,
+  recordLoginEvent,
+  isOwner,
+  hasPermission,
+  loginAttemptLimiter
 });
 app.post('/api/guest',async(req,res)=>{
   if(db.siteSettings?.allowGuests===false)return res.status(403).json({error:'دخول الزوار متوقف مؤقتاً من إدارة الموقع'});
