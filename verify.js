@@ -1167,7 +1167,7 @@ try {
     const events=[];
     const db={adCampaigns:initial.campaigns,adminAuditLogs:initial.audit};
     const context={db,crypto,Date,Math,Number,String,Object,Array,console:{error(){}},
-      isOwner:()=>false,hasPermission:()=>true,
+      isOwner:()=>false,hasPermission:()=>true,canManage:()=>true,
       withChatPersistenceTransaction(work){const operation=queue.then(work);queue=operation.catch(()=>{});return operation;},
       subscriptionAudit(actor,action,target,details,route){const previous=db.adminAuditLogs;db.adminAuditLogs=[{id:action,action,target,details,route},...(Array.isArray(previous)?previous:[])].slice(0,500);},
       saveAsync:async()=>{const current=saveIndex++;await new Promise(resolve=>setTimeout(resolve,2));events.push('save-'+current);if(savePlan(current))throw new Error('simulated disk failure');return true;},
