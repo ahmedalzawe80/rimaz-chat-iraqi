@@ -3756,7 +3756,7 @@ try {
         clearTimeout(timer){if(activeTimer===timer)activeTimer=null;}
       };
       vm.createContext(context);
-      vm.runInContext(queue[0]+'\nglobalThis.enqueue=addMessage;globalThis.state=()=>({pending:pendingMessageWrites.length,attempts:messageSaveAttempts});',context);
+      vm.runInContext(queue[0]+'\nglobalThis.enqueue=addMessage;globalThis.flush=flushMessageWritesTransaction;globalThis.state=()=>({pending:pendingMessageWrites.length,attempts:messageSaveAttempts});',context);
       return {context,getTimer:()=>activeTimer,getSaved:()=>saved};
     };
     const ok=makeContext();
