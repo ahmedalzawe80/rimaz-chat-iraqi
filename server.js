@@ -2283,7 +2283,7 @@ app.post('/api/admin/gift',requireAdmin,async(req,res)=>{
     if(!catalogItem)return res.status(400).json({error:'الهدية غير موجودة في كتالوج '+(category==='vip'?'VIP':'الهدايا')+' الحالي'});
     const giftIcon=String(catalogItem.icon||'🎁').trim().slice(0,24)||'🎁',giftImage=String(catalogItem.image||'').startsWith('/')?String(catalogItem.image):'';
     const record={id:crypto.randomBytes(8).toString('hex'),gift,giftIcon,giftId,giftImage,category,from:req.user.name,at:Date.now()};
-    const nProfile=profile(n);if(denyBadgeForRank(n,nProfile,res))return;
+    const nProfile=db.profiles?.[n]||{};if(denyBadgeForRank(n,nProfile,res))return;
     const result=await withChatPersistenceTransaction(async()=>{
       const hadProfile=Object.prototype.hasOwnProperty.call(db.profiles,n),p=profile(n),previousGifts=p.gifts,previousVipUntil=p.vipManualUntil,hadVipUntil=Object.prototype.hasOwnProperty.call(p,'vipManualUntil');
       delete p.vipManualUntil;if(!p.vipSubscriptionId)delete p.vipUntil;p.gifts=[record];
@@ -2365,7 +2365,7 @@ app.post('/api/admin/gift-vip',requireAdmin,async(req,res)=>{
     const target=getUser(n)||getGuest(n);if(!target)return res.status(404).json({error:'المستخدم غير موجود'});
     if(isOwnerName(n)||isOwner({name:n,role:target.role}))return res.status(403).json({error:'حساب صاحب الموقع محمي'});
     const days=Number(req.body.durationDays??1);if(!Number.isInteger(days)||days<1||days>365)return res.status(400).json({error:'مدة VIP يجب أن تكون من يوم إلى 365 يوم'});
-    const currentProfile=profile(n);if(denyBadgeForRank(n,currentProfile,res))return;
+    const currentProfile=db.profiles?.[n]||{};if(denyBadgeForRank(n,currentProfile,res))return;
     const result=await withChatPersistenceTransaction(async()=>{
       const hadProfile=Object.prototype.hasOwnProperty.call(db.profiles,n),p=profile(n),previous={...p};
       p.vipGrantedAt=Date.now();p.vipGrantedBy=req.user.name;p.vipManualUntil=Date.now()+days*24*60*60*1000;p.gifts=[];
