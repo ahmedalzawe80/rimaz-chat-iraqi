@@ -19,6 +19,8 @@ const { versionBuiltinSmileyUrl } = require('./lib/smiley-asset-urls');
 const { cleanupStaleBackupTemps } = require('./lib/backup-temp-cleanup');
 const { syncFileAndDirectory, syncDirectory } = require('./lib/durable-file');
 const bcrypt = require('bcryptjs');
+const { createLoginAttemptLimiter } = require('./lib/login-attempt-limiter');
+const loginAttemptLimiter = createLoginAttemptLimiter();
 const multer = require('multer');
 const { Server } = require('socket.io');
 // Initialized before startup migrations, which may call save().
@@ -2084,7 +2086,7 @@ app.post('/api/register',async(req,res)=>{
   } else if(p.length<3) return res.status(400).json({error:'كلمة المرور 3 أحرف على الأقل'});
   if(nameTaken(n)&&!ownerRequested)return res.status(409).json({error:'هذا الاسم موجود'});
   const hadUser=Object.prototype.hasOwnProperty.call(db.users,n),previousUser=db.users[n],hadProfile=Object.prototype.hasOwnProperty.call(db.profiles||{},n),previousProfile=db.profiles?.[n],previousMemberNumbers=db.memberNumbers?{...db.memberNumbers}:undefined,previousNextMemberNumber=db.nextMemberNumber,hadOwnerSetup=Object.prototype.hasOwnProperty.call(db,'ownerSetupCompleted'),previousOwnerSetup=db.ownerSetupCompleted;
-  db.users[n]={hash:bcrypt.hashSync(p,12),likes:keyName(n)==='admin'?999999:0,created:Date.now()};allocateMemberNumber(n,'member',db.users[n]);
+  db.users[n]={hash:await bcrypt.hash(p,12),likes:keyName(n)==='admin'?999999:0,created:Date.now()};allocateMemberNumber(n,'member',db.users[n]);
   if(ownerRequested)db.ownerSetupCompleted=true;
   try{profile(n);const sid=await makeSession(n,'member');await recordLoginEvent(req,n,'member','register');return res.json({sid,user:sessionUser(sid)});}
   catch(error){
@@ -2097,24 +2099,35 @@ app.post('/api/register',async(req,res)=>{
     return res.status(500).json({error:'تعذر إنشاء الحساب وحفظه'});
   }
 });
-app.post('/api/login',async(req,res)=>{
+function loginAttemptGuard(req,res,next){
+  const key=requestClientIp(req);
+  const remaining=loginAttemptLimiter.getRemainingMs(key);
+  if(remaining>0){
+    res.setHeader('Retry-After',String(Math.ceil(remaining/1000)));
+    return res.status(429).json({error:'محاولات تسجيل الدخول كثيرة. حاول مرة أخرى بعد انتهاء المهلة.'});
+  }
+  req.loginAttemptKey=key;
+  next();
+}
+app.post('/api/login',loginAttemptGuard,async(req,res)=>{
   const n=cleanName(req.body.name), p=String(req.body.password||'');
   if(n && globalBanResponse(res,n,requestClientIp(req)))return;
   const memberKey=findUserKey(n),u=memberKey?db.users[memberKey]:null;
-  if(!u || !bcrypt.compareSync(p,u.hash))return res.status(401).json({error:'الاسم أو الباسورد غير صحيح'});
-  const real=memberKey||n; const sid=await makeSession(real,'member'); await recordLoginEvent(req,real,'member','normal'); res.json({sid,user:sessionUser(sid)});
+  if(!u || !(await bcrypt.compare(p,u.hash))){loginAttemptLimiter.recordFailure(req.loginAttemptKey);return res.status(401).json({error:'الاسم أو الباسورد غير صحيح'});}
+  const real=memberKey||n; const sid=await makeSession(real,'member'); loginAttemptLimiter.reset(req.loginAttemptKey); await recordLoginEvent(req,real,'member','normal'); res.json({sid,user:sessionUser(sid)});
 });
-app.post('/api/login-privileged',async(req,res)=>{
+app.post('/api/login-privileged',loginAttemptGuard,async(req,res)=>{
   const n=cleanName(req.body.name),p=String(req.body.password||''),mode=String(req.body.mode||'');
   if(!['hidden','ghost'].includes(mode))return res.status(400).json({error:'نوع الدخول غير صحيح'});
   if(n&&globalBanResponse(res,n,requestClientIp(req)))return;
   const memberKey=findUserKey(n),u=memberKey?db.users[memberKey]:null;
-  if(!u||!bcrypt.compareSync(p,u.hash))return res.status(401).json({error:'الاسم أو الباسورد غير صحيح'});
+  if(!u||!(await bcrypt.compare(p,u.hash))){loginAttemptLimiter.recordFailure(req.loginAttemptKey);return res.status(401).json({error:'الاسم أو الباسورد غير صحيح'});}
   const real=memberKey||n;
   const account={...u,name:real};
   if(mode==='ghost'&&!isOwner(account)&&!hasPermission(account,'ghost_login'))return res.status(403).json({error:'هذا الحساب لا يملك صلاحية دخول الشبح'});
   if(mode==='hidden'&&!isOwner(account)&&!hasPermission(account,'hidden_login'))return res.status(403).json({error:'هذا الحساب لا يملك صلاحية الدخول المخفي'});
   const sid=await makeSession(real,'member',{hidden:true,ghost:mode==='ghost'});
+  loginAttemptLimiter.reset(req.loginAttemptKey);
   await recordLoginEvent(req,real,'member',mode);
   return res.json({sid,user:sessionUser(sid)});
 });
