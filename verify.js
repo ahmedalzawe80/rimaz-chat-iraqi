@@ -1802,6 +1802,7 @@ try {
    Date,Set,path,
    fs:{unlinkSync:file=>removedFiles.push(file)},
    UP_DIR:'/data/uploads',
+   withChatPersistenceTransaction:work=>Promise.resolve().then(work),
    db:{
     messages:[
      {id:'old-public',room:'public',at:old,text:'expired'},
