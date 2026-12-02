@@ -686,15 +686,17 @@ function roomHistoryWithAnnouncements(roomId,viewer,createdAt=0){
   });
   return currentItems.sort((a,b)=>Number(a.at||0)-Number(b.at||0)).slice(-200);
 }
-async function publishAnnouncement(item){
+async function publishAnnouncement(item,{register=false}={}){
   if(!item||!item.id)return [];
   return withChatPersistenceTransaction(async()=>{
     const at=Date.now();
+    const previousAnnouncements=db.announcements;
     const previousMessages=db.messages;
     const previousLastPublishedAt=item.lastPublishedAt;
     const hadLastPublishedAt=Object.prototype.hasOwnProperty.call(item,'lastPublishedAt');
     const previousNextScheduledAt=item.nextScheduledAt;
     const hadNextScheduledAt=Object.prototype.hasOwnProperty.call(item,'nextScheduledAt');
+    if(register)db.announcements=[...(db.announcements||[]),item].slice(-100).reverse();
     if(item.duration==='permanent'){item.lastPublishedAt=at;delete item.nextScheduledAt;}
     const message=announcementMessage(item,at,String(at));
     const nextMessages=[...(db.messages||[]),message];
@@ -702,6 +704,7 @@ async function publishAnnouncement(item){
     db.messages=nextMessages.slice(-1000);
     try{await saveAsync();}
     catch(error){
+      if(register){if(previousAnnouncements===undefined)delete db.announcements;else db.announcements=previousAnnouncements;}
       if(previousMessages===undefined)delete db.messages;else db.messages=previousMessages;
       if(hadLastPublishedAt)item.lastPublishedAt=previousLastPublishedAt;else delete item.lastPublishedAt;
       if(hadNextScheduledAt)item.nextScheduledAt=previousNextScheduledAt;else delete item.nextScheduledAt;
@@ -2510,13 +2513,9 @@ app.post('/api/admin/broadcast',requireAdmin,async(req,res)=>{
   const item=temporary
     ?{id:crypto.randomUUID(),text:text.slice(0,2000),from:req.user.name,displayName:displayName(req.user.name),role:roleOf(req.user),at:Date.now(),duration,profile:profile(req.user.name)}
     :{id:crypto.randomUUID(),title,text:text.slice(0,2000),from:'الإدارة',displayName:'الإدارة',role:'member',at:Date.now(),duration,profile:{}};
-  const previousAnnouncements=db.announcements,previousMessages=db.messages;
-  db.announcements=[...(db.announcements||[]),item].slice(-100).reverse();
-  // Commit the announcement record, publication message, and repeat timestamp together.
-  try{const published=await publishAnnouncement(item);if(!published.length)throw new Error('Announcement was not published');}
+  // Commit the announcement record, publication message, and repeat timestamp in one queued transaction.
+  try{const published=await publishAnnouncement(item,{register:true});if(!published.length)throw new Error('Announcement was not published');}
   catch(error){
-    if(previousAnnouncements===undefined)delete db.announcements;else db.announcements=previousAnnouncements;
-    if(previousMessages===undefined)delete db.messages;else db.messages=previousMessages;
     console.error('Announcement publication transaction failed:',error.message);
     return res.status(500).json({error:'تعذر حفظ الإعلان ونشره'});
   }
