@@ -1038,7 +1038,7 @@ function createAccountKeyIndex(source){
 }
 function installAccountKeyIndex(property){
   let index=createAccountKeyIndex(db[property]);
-  Object.defineProperty(db,property,{configurable:true,enumerable:true,get(){return index.accounts;},set(value){index=createAccountKeyIndex(value);}});
+  Object.defineProperty(db,property,{configurable:true,enumerable:true,get(){return index.accounts;},set(value){if(value===index.accounts)return;index=createAccountKeyIndex(value);}});
   return name=>index.findKey(name);
 }
 const findUserKey=installAccountKeyIndex('users');
