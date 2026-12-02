@@ -3290,7 +3290,7 @@ try {
 ;(async()=>{
  try{
   const source=fs.readFileSync(server,'utf8');
-  const start=source.indexOf('async function cleanupExpiredPublicContent(now=Date.now()){');
+  const start=source.indexOf('async function cleanupExpiredPublicContentTransaction(now=Date.now()){');
   const end=source.indexOf('const publicRetentionStartup=cleanupExpiredPublicContent();',start);
   const fn=source.slice(start,end);
   const oldMessage={id:'old-message',room:'public',at:1,type:'text',media:{url:'/uploads/old-message.mp4'}};
