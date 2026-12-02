@@ -730,12 +730,12 @@ try {
   const html = fs.readFileSync(mainPath, 'utf8');
   const routes = ['/api/register','/api/login','/api/login-privileged','/api/guest'];
   const checks = [
-    ['registration rejects names already held by registered members or guests', source.includes('function nameTaken(name)') && source.includes('!!findUserKey(n)||!!findGuestKey(n)') && source.includes('if(nameTaken(n)&&!ownerRequested)')],
-    ['guest entry rejects names already held by members or guests', source.includes("app.post('/api/guest'") && source.includes('if(nameTaken(n))return res.status(409)')],
-    ['all entry routes return remaining global-ban time', routes.every(route => { const routeSource=route.startsWith('/api/login')?authSource:source; const start=routeSource.indexOf("app.post('"+route+"',"), end=routeSource.indexOf('\n  });',start); const block=start>=0&&end>start?routeSource.slice(start,end):''; return !!block&&block.includes('globalBanResponse(res, name, requestClientIp(req))') || !!block&&block.includes('globalBanResponse(res,n,requestClientIp(req))'); })],
+    ['registration rejects names already held by registered members or guests', source.includes('function nameTaken(name)') && source.includes('!!findUserKey(n)||!!findGuestKey(n)') && authSource.includes('nameTaken(name) && !ownerRequested')],
+    ['guest entry rejects names already held by members or guests', authSource.includes("app.post('/api/guest'") && authSource.includes('if (nameTaken(name)) return res.status(409)')],
+    ['all entry routes return remaining global-ban time', routes.every(route => { const start=authSource.indexOf("app.post('"+route+"',"), end=authSource.indexOf('\n  });',start); const block=start>=0&&end>start?authSource.slice(start,end):''; return !!block&&block.includes('globalBanResponse(res, name, requestClientIp(req))'); })],
     ['global-ban response calculates remaining minutes and seconds from stored expiry', source.includes('function globalBanStatus(name,ip,now=Date.now())') && source.includes('remainingSeconds:totalSeconds') && source.includes('remainingText') && source.includes('GLOBAL_BAN_ACTIVE')],
     ['login forms show actionable errors without leaving the entry screen', html.includes('async function doRegister()') && html.includes('async function doLogin()') && html.includes('async function doGuest()') && html.includes("document.getElementById('ln')?.focus()") && html.includes('الوقت المتبقي|دقيقة|ثانية|الاسم موجود')],
-    ['duplicate-name response uses the requested exact Arabic message', source.includes("error:'هذا الاسم موجود'") && !source.includes('هذا الاسم موجود بالفعل، اختار اسماً آخر')],
+    ['duplicate-name response uses the requested exact Arabic message', authSource.includes("error: 'هذا الاسم موجود'") && !authSource.includes('هذا الاسم موجود بالفعل، اختار اسماً آخر')],
     ['forced global-ban return displays the remaining time on the entry page', source.includes("...(banned?(globalBanStatus(n,'')||{}):{})") && html.includes("d?.remainingText?' · الوقت المتبقي: '+d.remainingText:''") && html.includes('if(message)showLoginFeedback(message)')]
   ];
   for (const [label, ok] of checks) ok ? pass(label) : fail(label);
@@ -2057,7 +2057,7 @@ try {
   const html=fs.readFileSync(mainPath,'utf8');
   const checks=[
     ['v46.69 stores bounded login history without raw full IP addresses',src.includes('db.loginHistory=[{id:crypto.randomUUID()')&&src.includes('].slice(0,1000)')&&src.includes("split('.').slice(0,3).join('.')+'.0'")&&authSrc.includes("recordLoginEvent(req, realName, 'member', 'normal')")],
-    ['v46.69 site settings are owner/delegated-site-admin protected and registration/guest gates are server-enforced',src.includes("app.put('/api/admin/site-settings',requireAdmin")&&src.includes("hasPermission(req.user,'site_admin')")&&src.includes('db.siteSettings?.allowRegistration===false')&&src.includes('db.siteSettings?.allowGuests===false')],
+    ['v46.69 site settings are owner/delegated-site-admin protected and registration/guest gates are server-enforced',src.includes("app.put('/api/admin/site-settings',requireAdmin")&&src.includes("hasPermission(req.user,'site_admin')")&&authSrc.includes('db.siteSettings?.allowRegistration === false')&&authSrc.includes('db.siteSettings?.allowGuests === false')],
     ['v46.69 site-settings rollback restores audit-log root on persistence failure',src.includes('const old=db.siteSettings,oldAudit=db.adminAuditLogs')&&src.includes('else db.adminAuditLogs=oldAudit')&&src.includes("app.put('/api/admin/site-settings',requireAdmin,async(req,res)=>{")&&src.includes('withChatPersistenceTransaction(async()=>')&&src.includes('await saveAsync()')],
     ['v46.69 database backup is protected and excludes active sessions',src.includes("app.get('/api/admin/backup/database',requireAdmin")&&src.includes('database:{...db,sessions:{},privateMessages:[]}')&&src.includes("app.get('/api/admin/login-history',requireAdmin")],
     ['v46.69 delegated health diagnostics report database and uploads sizes without destructive actions',src.includes("app.get('/api/admin/health',requireAdmin")&&src.includes('const uploads=walk(UP_DIR)')&&src.includes('heapUsed:memory.heapUsed')],
@@ -3495,7 +3495,7 @@ try {
   const html=fs.readFileSync(mainPath,'utf8');
   const checks=[
     ['v46.93.55 permanent identity-number registry exists and persists guest identities after guest records are removed',source.includes('memberNumbers: {}, nextMemberNumber: 1')&&source.includes('function memberNumberIdentity(name,type)')&&source.includes('db.memberNumbers[identity]=value')&&source.includes('function allocateMemberNumber(name,type,account)')],
-    ['existing members and active visitors receive IDs on migration and IDs are attached to new accounts',source.includes('for(const [name,account] of Object.entries(db.users||{}))')&&source.includes('for(const [name,account] of Object.entries(db.guests||{}))')&&source.includes("allocateMemberNumber(n,'member',db.users[n])")&&source.includes("allocateMemberNumber(n,'guest',db.guests[n])")],
+    ['existing members and active visitors receive IDs on migration and IDs are attached to new accounts',source.includes('for(const [name,account] of Object.entries(db.users||{}))')&&source.includes('for(const [name,account] of Object.entries(db.guests||{}))')&&authSrc.includes("allocateMemberNumber(name, 'member', db.users[name])")&&authSrc.includes("allocateMemberNumber(name, 'guest', db.guests[name])")],
     ['online directory API exposes permanent member numbers for both member and guest entries',source.includes("memberNumber:getMemberNumber(name,'member')")&&source.includes("memberNumber:getMemberNumber(name,'guest')")&&source.includes('memberNumber:u.memberNumber')],
     ['member flag is raised and number is directly below it in a right-aligned compact column',html.includes('class=\"memberFlagIdentity\"')&&html.includes('class=\"memberNumber\"')&&html.includes('function formatMemberNumber(number)')&&html.includes('٠١٢٣٤٥٦٧٨٩')&&html.includes('align-items:flex-end!important;justify-content:flex-start!important')&&html.includes('margin-top:-2px!important')],
     ['member search supports Arabic and Persian digits and exact number matches before prefix fallback',html.includes('function normalizeMemberSearchNumber(value)')&&html.includes(/[٠-٩]/.source)&&html.includes(/[۰-۹]/.source)&&html.includes('const exact=rows.filter')&&html.includes('data-member-number=')],
@@ -4760,12 +4760,12 @@ try {
   assert.match(loginHistory,/await saveAsync\(\)/);
   assert.doesNotMatch(loginHistory,/\bsave\(\)/);
   for(const route of ['/api/register','/api/login','/api/login-privileged','/api/guest']){
-    const routeSource=route.startsWith('/api/login')?authSource:source;
+    const routeSource=authSource;
     const line=routeSource.split('\n').find(value=>value.includes("app.post('"+route+"'"))||'';
     assert.match(line,/async\s*\(/,route+' must be asynchronous');
   }
-  assert.match(source,/const sid=await makeSession/);
-  assert.match(source,/await recordLoginEvent/);
+  assert.match(authSource,/const sessionId = await makeSession/);
+  assert.match(authSource,/await recordLoginEvent/);
   const logoutStart=source.indexOf("app.post('/api/logout',requireAuth,async(req,res)=>{");
   const logoutEnd=source.indexOf("\n});",logoutStart);
   const logout=logoutStart>=0&&logoutEnd>logoutStart?source.slice(logoutStart,logoutEnd):'';
