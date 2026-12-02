@@ -2150,7 +2150,7 @@ try {
   const htmlText = fs.readFileSync(mainPath, 'utf8');
   const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
   const checks = [
-    ['v46.93.72 package version is current', pkg.version === '46.93.74'],
+    ['v46.93.72 package version is current', pkg.version === '46.93.75'],
     ['no dangling async-only lines remain in the browser entry script', !/^\s*async\s*$/m.test(html)],
     ['v46.93.23 name background is applied only to intrinsic name text, not the full message header', html.includes('background:transparent;--rimaz-name-highlight:') && html.includes('#msgs .msg .msghead .rimazIdentityName{display:inline-block!important;flex:0 0 auto!important;width:max-content!important') && html.includes('background:var(--rimaz-name-highlight,transparent)!important')],
     ['site module defaults preserve all existing features as enabled', serverText.includes("DEFAULT_SITE_MODULES={wall:true,privateChat:true,voiceRooms:true,videoCalls:true,gifts:true}") && serverText.includes('db.siteSettings.modules[key]=db.siteSettings.modules[key]!==false')],
@@ -2751,7 +2751,7 @@ try {
   const html=fs.readFileSync(mainPath,'utf8');
   const pkgNow=JSON.parse(fs.readFileSync(path.join(root,'package.json'),'utf8'));
   const checks=[
-    ['v46.93.72 package version is current',pkgNow.version==='46.93.74'],
+    ['v46.93.72 package version is current',pkgNow.version==='46.93.75'],
   ['private text is nested under sender identity, not avatar row',html.includes('pmsgTitle') && html.includes('pmsgIdentity') && /<div class=\"pmsgIdentity\"><div class=\"pmsgTitle\"[\s\S]*?<div class=\"pmsgText\">/.test(html)],
   ['wall post shortcut resolver does not mutate composer and postWall does not call expansion mutator',html.includes('async function wallTextForSend(input)') && /async function postWall\(\)\{[^}]*wallTextForSend\(input\)[^}]*\}/.test(html) && !/async function postWall\(\)\{[^}]*expandChatShortcut\(input,true\)[^}]*\}/.test(html)],
     ['public and private chat resolve shortcuts from a send snapshot without mutating the composer',html.includes('async function resolveChatTextForSend(input,sourceText)')&&html.includes('const composerSnapshot=readComposer(input).trim()')&&html.includes('await resolveChatTextForSend(input,composerSnapshot)')&&!html.includes('expandChatShortcut(input,true)')],
@@ -2807,7 +2807,7 @@ try {
   const pkgNow=JSON.parse(fs.readFileSync(path.join(root,'package.json'),'utf8'));
   const route=source.slice(source.indexOf("app.post('/api/media'"),source.indexOf('function normalizeChatFilterText'));
   const checks=[
-    ['v46.93.72 package version is current (private-media regression suite)',pkgNow.version==='46.93.74'],
+    ['v46.93.72 package version is current (private-media regression suite)',pkgNow.version==='46.93.75'],
     ['private media verifies an active recipient account and fans out to all its active sessions',route.includes('hasConnectedSessionForUser(to)')&&route.includes("emitToUser(to,'private-media',m)")&&!route.includes('targetSocket[0]')],
     ['private media fan-out uses the same account-wide helper as private text delivery',source.includes('function emitToUser(name,event,payload)')&&source.includes("emitToUser(to,'private-message',message)")&&source.includes("emitToUser(to,'private-media',m)")],
     ['private media upload enforces the private-chat module switch and removes rejected uploads',route.includes("if(scope==='private'&&!siteModuleEnabled('privateChat')){removeUploadedFile(req.file);return res.status(403)")&&route.indexOf("if(scope==='private'&&!siteModuleEnabled('privateChat'))")<route.indexOf("db.privateMessages=[...")],
@@ -2852,13 +2852,13 @@ try {
   vm.createContext(ctx);
   vm.runInContext(runtimeSource+';globalThis.cleanup=test=>clearPrivateConversationForUser(test);',ctx);
   assert.equal(ctx.cleanup('Alice'),true);
-  assert.deepEqual(db.privateMessages.map(item=>item.id),['ab-1']);
-  assert.deepEqual(db.privateRead.alice,{bob:10});
-  assert.deepEqual(db.privateRead.bob,{alice:11});
-  assert.deepEqual(db.privateHidden.alice,['Bob']);
-  assert.deepEqual(db.privateHidden.bob,['Alice']);
-  assert.deepEqual(db.notifications.alice.map(item=>item.from),['Bob']);
-  assert.deepEqual(db.notifications.bob.map(item=>item.from),['Alice']);
+  assert.equal(JSON.stringify(db.privateMessages.map(item=>item.id)),JSON.stringify(['ab-1']));
+  assert.equal(JSON.stringify(db.privateRead.alice),JSON.stringify({bob:10}));
+  assert.equal(JSON.stringify(db.privateRead.bob),JSON.stringify({alice:11}));
+  assert.equal(JSON.stringify(db.privateHidden.alice),JSON.stringify(['Bob']));
+  assert.equal(JSON.stringify(db.privateHidden.bob),JSON.stringify(['Alice']));
+  assert.equal(JSON.stringify(db.notifications.alice.map(item=>item.from)),JSON.stringify(['Bob']));
+  assert.equal(JSON.stringify(db.notifications.bob.map(item=>item.from)),JSON.stringify(['Alice']));
   assert.equal(db.notifications.eve.length,1);
   assert.deepEqual(removedMedia,['/api/private/media/cara.jpg']);
   assert.deepEqual(ended.map(item=>item.peer).sort(),['cara','dan']);
