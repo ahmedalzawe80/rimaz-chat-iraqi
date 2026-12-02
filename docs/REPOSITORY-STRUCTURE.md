@@ -219,3 +219,12 @@ The recursive Git tree for the reviewed candidate head `5fc9be581beb232e6a13cc3e
 The only identical-content groups are the intentional synchronized copies `index.html` / `public/index.html` and `google1a84d9d1dec7b85d.html` / `public/google1a84d9d1dec7b85d.html`, plus three media pairs with distinct logical filenames: `public/gifts/hadia-080.png` / `public/gifts/hadia-100.png`, `public/smileys/smiley-018.gif` / `public/smileys/smiley-019.gif`, and `public/smileys/smiley-027.gif` / `public/smileys/smiley-151.gif`. Keep these pairs unless catalog and persisted-reference migration proves deletion safe. The tracked root `data.json` remains the 138-byte warning placeholder, not production data.
 
 No nested duplicate project directory, committed ZIP release archive, symlink, or oversized dump was found. This is a source-tree inspection only; it does not inspect the live hosting volume or prove that runtime data is backed up. See [the exact final review](audits/REPOSITORY-FINAL-REVIEW-2026-12-03.md) for the PR and release-gate status.
+
+
+## Latest exact candidate tree after chat-service extraction — 2026-12-03
+
+At exact candidate head `1f0e6ed56aa4c5e0316aaa538589eadb6d658276`, the recursive tree is complete (not truncated): **467 entries = 448 files + 19 directories**. The root remains at **16 tracked files**, `public/` remains at **360 files**, and the documentation tree contains **23 Markdown files**. No tracked symlinks or files larger than 5 MiB were found.
+
+Five cohesive services were separated into `lib/` with matching focused tests: Arabic message policy, private-media ticket storage, Socket.IO message-request idempotency, public retention transactions, and FIFO persistence queueing. These are purpose-specific implementation/test pairs, not duplicate project copies or unused files. The root and public asset counts did not increase, and no existing runtime assets were removed.
+
+The exact-head validation is GitHub Actions run [#46981567116](https://github.com/ahmedalzawe80/rimaz-chat-iraqi/actions/runs/46981567116), which passed syntax checks, the complete regression suite, the production Docker build, and the constrained HTTP/Socket.IO smoke test. This still does not replace live-volume backup/restore and staging gates described in the final review.

@@ -4,15 +4,15 @@
 
 - Repository: `ahmedalzawe80/rimaz-chat-iraqi`
 - Branch: `refactor/professional-two-phase`
-- Exact head: `5fc9be581beb232e6a13cc3e38a0f838f1fb4739`
+- Exact head: `1f0e6ed56aa4c5e0316aaa538589eadb6d658276`
 - Pull request: [#27 — Two-phase modernization](https://github.com/ahmedalzawe80/rimaz-chat-iraqi/pull/27)
 - PR state at review: open, draft, unmerged; base `main`; GitHub reports mergeable and clean.
-- Comparison with `main`: 121 commits ahead, 0 behind. The PR changes 34 files (+2,847 / -663).
+- The PR remains based on the unchanged `main` commit `6f15bc5282e51427a34b05c2c571b96eb663d74c` and currently changes 45 files. The draft PR has not been merged.
 - Review discussion: no submitted reviews or issue comments were present at the time of inspection.
 
 ## Exact-head CI
 
-[GitHub Actions run #46976390375](https://github.com/ahmedalzawe80/rimaz-chat-iraqi/actions/runs/46976390375) completed successfully on the exact head above.
+[GitHub Actions run #46981567116](https://github.com/ahmedalzawe80/rimaz-chat-iraqi/actions/runs/46981567116) completed successfully on the exact head above.
 
 The `validate` job passed:
 - Locked dependency installation and top-level dependency-tree verification.
@@ -25,18 +25,18 @@ The optional `build-release-archive` job was **skipped**, not failed: the run wa
 
 ## Source and module review
 
-The candidate extracts authentication entry routes, selected admin route groups, wall routes, SEO and static-asset routes, login-attempt limiting, and voice-signaling validation behind explicit module boundaries. Focused tests were added for these modules while the legacy regression suite remains in place.
+The candidate extracts authentication entry routes, selected admin route groups, wall routes, SEO and static-asset routes, login-attempt limiting, voice-signaling validation, Arabic chat filtering/anti-spam, private-media ticket lifecycle, bounded Socket.IO request idempotency, public-content retention, and FIFO persistence transaction ordering behind explicit dependency-injected module boundaries. Each newly extracted service has a focused test file; the legacy regression suite remains in place. The pull-request workflow now also triggers when `tests/**` changes.
 
-`server.js` remains the composition root and is still approximately 3,765 lines. Most Socket.IO registration, persistence orchestration, and large browser/CSS areas have not been fully decomposed. The architecture guide correctly describes these as remaining modernization work; this PR must not be described as a complete rewrite of the whole application.
+`server.js` remains the composition root and is still 3,676 lines. The largest Socket.IO event-registration areas, session lifecycle, and large browser/CSS areas have not been fully decomposed. The architecture guide correctly describes these as remaining modernization work; this PR must not be described as a complete rewrite of the whole application.
 
 No application assets or runtime data were deleted during this final review. No candidate files were identified as safe to remove solely because their content appeared duplicated.
 
 ## Repository-tree inspection
 
 The recursive Git tree at the exact head was complete (not truncated):
-- 455 entries: 437 files and 18 directories.
+- 467 entries: 448 files and 19 directories.
 - 16 tracked files at the repository root.
-- 22 Markdown documentation files.
+- 23 Markdown documentation files.
 - 360 files under `public/`.
 - No tracked symlinks and no tracked files larger than 5 MiB.
 - No nested duplicate project directory or committed ZIP release archive.
@@ -58,8 +58,8 @@ The connected GitHub workflow cannot inspect or back up the live hosting volume,
 
 ## Final disposition
 
-- Exact-head source CI: **passed**.
-- Repository tree inspection: **completed**.
+- Exact-head source CI at run #1649: **passed** (locked install, syntax, full regression suite, Docker build, and constrained HTTP/Socket.IO smoke test).
+- Repository tree inspection at exact head `1f0e6ed56aa4c5e0316aaa538589eadb6d658276`: **completed**.
 - Safe duplicate cleanup: **no additional deletions justified**.
 - Pull request: **keep open and draft** pending the remaining modernization review and external release gates.
 - Production `main`: **unchanged**.
