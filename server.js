@@ -21,6 +21,7 @@ const { syncFileAndDirectory, syncDirectory } = require('./lib/durable-file');
 const bcrypt = require('bcryptjs');
 const { createLoginAttemptLimiter } = require('./lib/login-attempt-limiter');
 const { registerEntryRoutes } = require('./lib/auth/entry-routes');
+const { registerBotRoutes } = require('./lib/admin/bot-routes');
 const loginAttemptLimiter = createLoginAttemptLimiter();
 const multer = require('multer');
 const { Server } = require('socket.io');
@@ -2652,22 +2653,8 @@ app.put('/api/admin/member-decoration',requireAdmin,async(req,res)=>{
 // Built-in chat bots: durable settings, normalized defaults and permission-checked writes.
 const BOT_DEFAULTS=Object.freeze({welcome:{enabled:false,text:'أهلاً وسهلاً بك في دردشة رماز ❤️'},antiSpam:{enabled:true},games:{enabled:false},stats:{enabled:false},adminCommands:{enabled:false}});
 function normalizedBotSettings(value={}){const b=value&&typeof value==='object'?value:{};return {welcome:{enabled:b.welcome?.enabled===true,text:String(b.welcome?.text||BOT_DEFAULTS.welcome.text).trim().slice(0,240)||BOT_DEFAULTS.welcome.text},antiSpam:{enabled:b.antiSpam?.enabled!==false},games:{enabled:b.games?.enabled===true},stats:{enabled:b.stats?.enabled===true},adminCommands:{enabled:b.adminCommands?.enabled===true}};}
-app.get('/api/admin/bots',requireAdmin,(req,res)=>{
- if(!isOwner(req.user)&&!hasPermission(req.user,'bots_manage'))return res.status(403).json({error:'ما عندك صلاحية إدارة البوتات'});
- res.set('Cache-Control','no-store');res.json({ok:true,bots:normalizedBotSettings(db.botSettings)});
-});
-app.put('/api/admin/bots',requireAdmin,async(req,res)=>{
-  if(!isOwner(req.user)&&!hasPermission(req.user,'bots_manage'))return res.status(403).json({error:'ما عندك صلاحية إدارة البوتات'});
-  const b=req.body?.bots;if(!b||typeof b!=='object'||Array.isArray(b))return res.status(400).json({error:'إعدادات البوتات غير صالحة'});
-  const result=await withChatPersistenceTransaction(async()=>{
-    const previous=db.botSettings;db.botSettings=normalizedBotSettings(b);
-    try{await saveAsync();return {bots:db.botSettings};}
-    catch(error){db.botSettings=previous;console.error('Bot settings save failed:',error.message);return {error};}
-  });
-  if(result.error)return res.status(500).json({error:'تعذر حفظ إعدادات البوتات'});
-  io.emit('bots-settings-updated',{at:Date.now()});return res.json({ok:true,bots:result.bots});
-});
-// Rank definitions are editable independently from chat UI, buttons and colors.
+registerBotRoutes(app, { requireAdmin, isOwner, hasPermission, db, normalizedBotSettings, withChatPersistenceTransaction, saveAsync, io, logger: console });
+ // Rank definitions are editable independently from chat UI, buttons and colors.
 app.get('/api/admin/ranks' ,requireAdmin,(req,res)=>{const canAssign=isOwner(req.user)||hasPermission(req.user,'rank_assign');const canArt=canManageRankArt(req.user);if(!canAssign&&!canArt)return res.status(403).json({error:'ما عندك صلاحية عرض الرتب أو أشكالها'});const ranks=(db.rankDefinitions||[]).filter(r=>RANK_PERMISSION_PROFILES.includes(r.id)).slice().sort((a,b)=>Number(b.level)-Number(a.level)).map(r=>{const item={...r};if(!canAssign)delete item.permissions;return item;});res.json({appVersion:require('./package.json').version||'unknown',permissionSchemaVersion:10,permissionKeys:canAssign?ALL_PERMISSION_KEYS:[],ranks,catalog:canAssign?PERMISSION_CATALOG:{}});});
 // Rank definitions are fixed: only the seven built-in ranks can be assigned or permission-edited.
 app.get('/api/admin/permissions',requireAdmin,(req,res)=>{
