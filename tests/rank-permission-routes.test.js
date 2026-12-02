@@ -11,7 +11,7 @@ function harness(overrides = {}) {
     rankDefinitions: [{ id: 'admin-full', name: 'مدير', permissions: ['kick_room'] }],
     accountPermissions: {}
   };
-  const users = { member: { name: 'member' } };
+  const users = { member: { name: 'member' }, 'site-owner': { name: 'site-owner' } };
   const app = {
     get(path, ...handlers) { routes.set('GET ' + path, handlers); },
     put(path, ...handlers) { routes.set('PUT ' + path, handlers); }
