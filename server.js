@@ -52,27 +52,9 @@ const io = new Server(server, {
   perMessageDeflate: false
 });
 
-// Built-in media assets are individual files, not Base64 JSON packs.
-// This keeps startup from parsing/duplicating ~20 MB of image payloads in RAM.
-const BUILTIN_ASSET_DIRS = {
-  smileys: path.join(__dirname, 'public', 'smileys'),
-  gifts: path.join(__dirname, 'public', 'gifts'),
-  vipGifts: path.join(__dirname, 'public', 'vip-gifts')
-};
-function listBuiltinAssets(directory, pattern) {
-  try { return fs.readdirSync(directory).filter(file => pattern.test(file)).sort(); }
-  catch (error) { console.error(`Could not list built-in assets in ${directory}:`, error.message); return []; }
-}
-const BUILTIN_SMILEY_FILES = listBuiltinAssets(BUILTIN_ASSET_DIRS.smileys, /^smiley-\d+\.(?:gif|png|jpe?g|webp)$/i);
-const BUILTIN_GIFT_FILES = listBuiltinAssets(BUILTIN_ASSET_DIRS.gifts, /^[a-z0-9_-]+\.(?:gif|png|jpe?g|webp)$/i);
-const BUILTIN_VIP_GIFT_FILES = listBuiltinAssets(BUILTIN_ASSET_DIRS.vipGifts, /^vip-[a-z0-9_-]+\.gif$/i);
-const SMILEY_ASSET_REVISION = require('./package.json').version || '1';
-const BUILTIN_SMILEYS = Object.fromEntries(BUILTIN_SMILEY_FILES.map(file => [file, `/smileys/${file}?v=${encodeURIComponent(SMILEY_ASSET_REVISION)}`]));
-// Redirect historical filenames whose extension did not match the actual image signature.
-const SMILEY_FILE_ALIASES = Object.freeze({'smiley-125.png':'smiley-125.gif','smiley-190.jpeg':'smiley-190.jpg','smiley-230.jpeg':'smiley-230.jpg','smiley-218.jpeg':'smiley-218.jpg','smiley-236.jpeg':'smiley-236.jpg'});
-const BUILTIN_SMILEY_FILE_SET = new Set(BUILTIN_SMILEY_FILES);
-// Older persisted catalogues may still point at the former classic-smileys URL namespace.
-const LEGACY_CLASSIC_SMILEY_PATH = /^\/classic-smileys(?:-[^/]+)?\/([^/]+)$/;
+// Built-in asset discovery and compatibility metadata are owned by the HTTP asset module.
+const { createStaticAssetRoutes } = require('./lib/http/static-asset-routes');
+let BUILTIN_ASSET_DIRS, BUILTIN_SMILEY_FILES, BUILTIN_GIFT_FILES, BUILTIN_VIP_GIFT_FILES, SMILEY_ASSET_REVISION, BUILTIN_SMILEYS, SMILEY_FILE_ALIASES, BUILTIN_SMILEY_FILE_SET;
 // The exact mobile emoji set requested for the refreshed gallery.
 const ALL_MOBILE_EMOJIS = [
   "😂","🫦","👄","🖕","🤝","👌","🫵","🤌","😠","😡","☹️","😓","😲","😮","😳","🥺","🥹","😢","🫣","🥶","🥰","🤧","🤮","😮‍💨","☺️","😁","😭","😆","🤐","🙄","🤤","🙊","🙉","🙈"
@@ -141,20 +123,8 @@ app.use((req,res,next)=>{res.setHeader('X-Content-Type-Options','nosniff');res.s
 const HTTP_JSON_BODY_LIMIT = '512kb';
 app.use(express.json({ limit: HTTP_JSON_BODY_LIMIT }));
 app.use(express.urlencoded({ extended: true, limit: '64kb', parameterLimit: 100 }));
-app.use('/uploads', express.static(UP_DIR, { maxAge: '7d' }));
-// Serve existing bundled media before handling legacy filename aliases.
-// Express static falls through for missing files, allowing only the known historical
-// smiley extension mismatches below to redirect without shadowing real smiley assets.
-// Smiley catalog URLs are stable and historically cache-busted only at request time; avoid immutable year-long caching which can preserve broken/stale image responses.
-app.use('/smileys', express.static(BUILTIN_ASSET_DIRS.smileys, { maxAge: 0, fallthrough: true }));
-// Gifts use version-stable assets and retain their long-lived cache policy.
-for (const [url, directory] of Object.entries(BUILTIN_ASSET_DIRS)) {
-  if (url === 'smileys') continue;
-  const mount = url === 'vipGifts' ? '/vip-gifts' : '/' + url;
-  app.use(mount, express.static(directory, { maxAge: '1y', immutable: true, fallthrough: true }));
-}
-app.get(LEGACY_CLASSIC_SMILEY_PATH,(req,res,next)=>{const file=String(req.params[0]||''),target=SMILEY_FILE_ALIASES[file]||file;if(!BUILTIN_SMILEY_FILE_SET.has(target))return next();return res.set('Cache-Control','no-store').redirect(302,'/smileys/'+encodeURIComponent(target));});
-app.get('/smileys/:file', (req,res)=>{const target=SMILEY_FILE_ALIASES[String(req.params.file||'')];if(target)return res.set('Cache-Control','no-store').redirect(302,'/smileys/'+target);return res.sendStatus(404);});
+const staticAssets = createStaticAssetRoutes({ app, staticMiddleware: express.static, root: ROOT, uploadDir: UP_DIR, version: require('./package.json').version, fsImpl: fs, logger: console });
+({ assetDirs: BUILTIN_ASSET_DIRS, smileyFiles: BUILTIN_SMILEY_FILES, giftFiles: BUILTIN_GIFT_FILES, vipGiftFiles: BUILTIN_VIP_GIFT_FILES, assetRevision: SMILEY_ASSET_REVISION, smileys: BUILTIN_SMILEYS, smileyFileAliases: SMILEY_FILE_ALIASES, smileyFileSet: BUILTIN_SMILEY_FILE_SET } = staticAssets);
 // Keep crawler directives and the sitemap on the same authoritative origin.
 registerCrawlerRoutes(app, PUBLIC_SITE_URL);
 // Static assets must not serve index.html before the dynamic SEO-aware page handler.
