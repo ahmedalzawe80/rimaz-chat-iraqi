@@ -289,6 +289,15 @@ async function main() {
     const wrongFilename = await fetch(wrongFilenameUrl);
     assert.equal(wrongFilename.status, 401, 'playback ticket must be bound to its exact media filename');
 
+    const wallMarker='rimaz-ci-wall-'+Date.now();
+    const wallPost=await requestJson('/api/wall',{
+      method:'POST',
+      headers:{'Content-Type':'application/json','x-session':alpha.sid},
+      body:JSON.stringify({text:wallMarker})
+    });
+    assert.equal(wallPost.text,wallMarker,'wall post must be acknowledged only after its asynchronous durable commit');
+    assert.ok(wallPost.id,'wall post must include its committed ID');
+
     const emptyVoiceState = second.waitFor('voice-state', value => value?.room === 'voice' && value.count === 0);
     await Promise.all([joinRoom(first, alpha.sid, 'voice'), joinRoom(second, beta.sid, 'voice')]);
     await emptyVoiceState;
