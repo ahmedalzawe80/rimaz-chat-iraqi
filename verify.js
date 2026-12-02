@@ -1082,6 +1082,7 @@ try {
   const source=fs.readFileSync(server,'utf8');
   const permissionRoutes=fs.readFileSync(path.join(root,'lib/admin/rank-permission-routes.js'),'utf8');
   const subscriptionRoutes=fs.readFileSync(path.join(root,'lib/admin/subscription-routes.js'),'utf8');
+  const adRoutes=fs.readFileSync(path.join(root,'lib/admin/ad-campaign-routes.js'),'utf8');
   const mapping=source.match(/function permissionForAdminPath\(req\)\{[\s\S]*?\n\}/)?.[0]||'';
   const guard=source.match(/function requireAdmin\(req,res,next\)\{[\s\S]*?\n\}/)?.[0]||'';
   const checks=[
