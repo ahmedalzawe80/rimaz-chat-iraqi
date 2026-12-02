@@ -61,6 +61,21 @@ test('same-file reuse refreshes TTL before capacity checks and explicit cleanup 
   assert.equal(store.tickets.size, 0);
 });
 
+test('the injected clock controls default issue and expiry-prune timestamps', () => {
+  let now = 1000;
+  const store = createPrivateMediaTicketStore({
+    randomBytes: () => Buffer.alloc(32, 9),
+    now: () => now,
+    ttlMs: 50
+  });
+
+  const issued = store.issue('clip.mp4', 'alice');
+  assert.equal(issued.ticket.expiresAt, 1050);
+  now = 1051;
+  assert.equal(store.prune(), 1);
+  assert.equal(store.get(issued.token), undefined);
+});
+
 test('invalid ticket-store dependencies and limits fail closed', () => {
   assert.throws(() => createPrivateMediaTicketStore(), /randomBytes/);
   assert.throws(
