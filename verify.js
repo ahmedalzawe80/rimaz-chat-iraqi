@@ -921,7 +921,7 @@ try {
 // Room moderation, ignore lists, and notification-read state must roll back on failed persistence.
 try {
   const source=fs.readFileSync(server,'utf8');
-  const roomStart=source.indexOf('function roomAction(type,req,res){');
+  const roomStart=source.indexOf('async function roomAction(type,req,res){');
   const roomEnd=source.indexOf("\napp.post('/api/admin/kick'",roomStart);
   const room=source.slice(roomStart,roomEnd);
   const unmuteStart=source.indexOf("app.post('/api/admin/unmute'");
@@ -933,8 +933,8 @@ try {
   const notifyStart=source.indexOf("app.post('/api/notifications/read'");
   const notify=source.slice(notifyStart,source.indexOf("\n\napp.post('/api/message'",notifyStart));
   const checks=[
-    ['room mute/ban operations restore their original per-room lists if saving fails before disconnecting members',room.includes('previousRoom=Array.isArray(db[type][room])?db[type][room].slice():db[type][room]')&&room.includes('catch(error){if(hadRoom)db[type][room]=previousRoom;else delete db[type][room]')&&room.indexOf('try{save();}')<room.indexOf('for(const [sid,u] of socketUsers)')],
-    ['unmute and unban preserve the previous list when durable save fails',unmute.includes('catch(error){if(had)db.roomMutes[room]=previous')&&unban.includes('catch(error){if(had)db.roomBans[room]=previous')],
+    ['room mute/ban operations serialize durable commits, restore original lists on failure, and disconnect only after commit',room.includes('withChatPersistenceTransaction(async()=>')&&room.includes('previousRoom=Array.isArray(db[type][room])?db[type][room].slice():db[type][room]')&&room.includes('catch(error){if(hadRoom)db[type][room]=previousRoom;else delete db[type][room]')&&room.includes('await saveAsync()')&&room.indexOf('await saveAsync()')<room.indexOf('for(const [sid,u] of socketUsers)')],
+    ['unmute and unban serialize durable commits and preserve the previous list when saving fails',unmute.includes('withChatPersistenceTransaction(async()=>')&&unmute.includes('await saveAsync()')&&unmute.includes('if(had)db.roomMutes[room]=previous')&&unban.includes('withChatPersistenceTransaction(async()=>')&&unban.includes('await saveAsync()')&&unban.includes('if(had)db.roomBans[room]=previous')],
     ['ignore-list toggles replace a copied map and restore the original map on save failure',ignore.includes('previous=db.ignored,next={...(db.ignored||{})')&&ignore.includes('catch(error){if(previous===undefined)delete db.ignored;else db.ignored=previous')],
     ['notification read-all restores the previous unread list if save fails',notify.includes('had=Object.prototype.hasOwnProperty.call(db.notifications,key),previous=db.notifications[key]')&&notify.includes('catch(error){if(had)db.notifications[key]=previous;else delete db.notifications[key]')]
   ];
@@ -967,7 +967,7 @@ try {
     ['admin like grants persist asynchronously and restore the previous count on failure',grant.includes('withChatPersistenceTransaction(async()=>')&&grant.includes('await saveAsync()')&&grant.includes('target.likes=previous')],
     ['admin like resets restore the previous count when saving fails',reset.includes('catch(error){target.likes=previous')],
     ['sending and deleting gifts restore the prior gift/VIP state when saving fails',gift.includes('previousGifts=p.gifts')&&gift.includes("console.error('Admin gift send save failed:'")&&giftDelete.includes('catch(saveError){p.gifts=previousGifts')],
-    ['wall stop/restart/clear/delete restore previous state when saving fails',wall.includes('db.wallEnabled=previous')&&wall.includes('db.wall=previous')&&wall.includes('تعذر حفظ حالة الحائط')],
+    ['wall stop/restart/clear/delete serialize durable commits and restore previous state on failure',wall.includes('withChatPersistenceTransaction(async()=>')&&wall.includes('await saveAsync()')&&wall.includes('db.wallEnabled=previous')&&wall.includes('db.wall=previous')&&wall.includes('تعذر حفظ حالة الحائط')],
     ['member profile settings validate before mutation and restore the profile on save failure',profile.includes('const u=req.user,p=profile(u.name),updates={}')&&profile.indexOf('const previous={...p};Object.assign(p,updates)')>profile.indexOf('if(req.body.displayName!==undefined)')&&profile.includes('catch(error){for(const key of Object.keys(p))delete p[key];Object.assign(p,previous)')]
   ];
   for(const [label,ok] of checks)ok?pass(label):fail(label);
@@ -1698,7 +1698,7 @@ try {
     ['delegated permission editing is the only explicit higher-rank exception and cannot grant permissions the actor lacks', source.includes('permission_manage is an explicit delegated exception here') && source.includes('requested.some(p=>!own.has(p))')],
     ['rank guard returns the requested Arabic permission message', source.includes('صلاحية هذه الرتبة أعلى منك') && source.includes('HIGHER_RANK_PROTECTED')],
     ['central member actions enforce hierarchy before moderation and global bans', source.includes("app.post('/api/admin/member-action'") && source.includes('denyHigherRankTarget(actor,n,res)')],
-    ['room ban/mute helper enforces hierarchy server-side', source.includes('function roomAction(type,req,res)') && source.includes('denyHigherRankTarget(req.user,name,res)')],
+    ['room ban/mute helper enforces hierarchy server-side and commits asynchronously', source.includes('async function roomAction(type,req,res)') && source.includes('denyHigherRankTarget(req.user,name,res)') && source.includes('await saveAsync()')],
     ['profile name/color edits and avatar deletion enforce hierarchy after owner-protection handling', source.includes("app.patch('/api/admin/profile/:name',requireAdmin,(req,res)=>{") && source.includes("app.delete('/api/admin/avatar/:name',requireAdmin,(req,res)=>{") && source.includes('notifyOwnerProtectedAttempt(req.user,action)') && source.includes('if(denyHigherRankTarget(req.user,n,res))return')],
     ['direct rank assignment enforces hierarchy and generic role route is retired', source.includes("app.post('/api/admin/rank'") && source.includes('if(denyHigherRankTarget(actor,n,res))return') && !source.includes("app.post('/api/admin/role'") && !source.includes('role_assign')],
     ['additional member edits and removals enforce hierarchy', source.includes("app.patch('/api/admin/member-stats/:name',requireAdmin,(req,res)=>{") && source.includes("app.put('/api/admin/account-permissions/:name'") && source.includes("if(action==='delete-user')") && source.includes("app.post('/api/admin/unban'") && source.includes('if(denyHigherRankTarget(req.user,n,res))return')],
@@ -1883,9 +1883,9 @@ try {
   const remove = source.match(/app\.delete\('\/api\/admin\/room\/:id',[\s\S]*?\n\}\);/);
   if (create && create[0].includes('Admin room creation save failed:') && create[0].includes("db.rooms=db.rooms.filter(item=>item.id!==id)")) pass('admin room creation rolls back if durable save fails');
   else fail('admin room creation rollback on persistence failure');
-  if (lock && lock[0].includes('Room lock save failed:') && lock[0].includes('r.passwordHash=previous')) pass('room password changes roll back if persistence fails');
+  if (lock && lock[0].includes('Room lock save failed:') && lock[0].includes('withChatPersistenceTransaction(async()=>') && lock[0].includes('await saveAsync()') && lock[0].includes('room.passwordHash=previous')) pass('room password changes commit asynchronously and roll back if persistence fails');
   else fail('room lock rollback on persistence failure');
-  if (unlock && unlock[0].includes('Room unlock save failed:') && unlock[0].includes('r.passwordHash=previous')) pass('room unlock rolls back if persistence fails');
+  if (unlock && unlock[0].includes('Room unlock save failed:') && unlock[0].includes('withChatPersistenceTransaction(async()=>') && unlock[0].includes('await saveAsync()') && unlock[0].includes('room.passwordHash=previous')) pass('room unlock commits asynchronously and rolls back if persistence fails');
   else fail('room unlock rollback on persistence failure');
   if (update && update[0].includes('Room update save failed:') && update[0].includes('Object.assign(r,previous)') && update[0].includes('item.id!==r.id')) pass('room edits validate unique names and restore previous settings on save failure');
   else fail('room update validation and rollback');
