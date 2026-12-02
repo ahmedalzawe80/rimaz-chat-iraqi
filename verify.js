@@ -470,6 +470,7 @@ try {
 try {
   const serverText = fs.readFileSync(server, 'utf8');
   const wallRoutes = fs.readFileSync(path.join(root, 'lib/chat/wall-routes.js'), 'utf8');
+  const voicePeerRoutes = fs.readFileSync(path.join(root, 'lib/chat/voice-peer-signaling.js'), 'utf8');
   const htmlText = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
   const start = htmlText.indexOf('async function downloadFullBackup(){');
   const end = htmlText.indexOf('function loadAdminMemberStatus(){', start);
@@ -714,10 +715,11 @@ try {
 try {
   const source = fs.readFileSync(server, 'utf8');
   const html = fs.readFileSync(mainPath, 'utf8');
+  const voicePeerSource=fs.readFileSync(path.join(root,'lib/chat/voice-peer-signaling.js'),'utf8');
   const checks = [
     ['voice room uses server-authorized mic seats and emits a peer roster', source.includes("socket.emit('voice-mic-granted'") && source.includes("socket.on('request-mic'") && source.includes('voice-peer-joined')],
-    ['voice WebRTC offers are speaker-authorized while answers/ICE include room listeners', source.includes("socket.on('voice-peer-offer'") && source.includes("socket.on('voice-peer-answer'") && source.includes("socket.on('voice-peer-ice'") && source.includes('speakers?.has(sid)') && source.includes('members?.has(d.to)') && source.includes('activeVoicePairs')],
-    ['room-mic signaling has a separate rate limit from private calls', source.includes('const voiceSignalWindows = new Map()') && source.includes('function allowVoiceSignal(sid)') && source.includes("socket.on('voice-peer-offer',d=>") && source.includes('allowVoiceSignal(sid)') && source.includes('voiceSignalWindows.delete(sid)')],
+    ['voice WebRTC offers are speaker-authorized while answers/ICE include room listeners', voicePeerSource.includes("socket.on('voice-peer-offer'") && voicePeerSource.includes("socket.on('voice-peer-answer'") && voicePeerSource.includes("socket.on('voice-peer-ice'") && voicePeerSource.includes('speakers?.has(sid)') && voicePeerSource.includes('members?.has(d.to)') && voicePeerSource.includes('activeVoicePairs')],
+    ['room-mic signaling has a separate rate limit from private calls', source.includes('const voiceSignalWindows = new Map()') && source.includes('function allowVoiceSignal(sid)') && voicePeerSource.includes("socket.on('voice-peer-offer',d=>") && voicePeerSource.includes('allowVoiceSignal(sid)') && source.includes('voiceSignalWindows.delete(sid)')],
     ['voice peers are removed on room leave and disconnect', fs.readFileSync(path.join(root,'lib/chat/room-runtime.js'),'utf8').includes("socketBySession(peerSessionId)?.emit('voice-peer-left'") && source.includes("socket.on('disconnect'")],
     ['client captures microphone audio and creates room peer connections', html.includes('navigator.mediaDevices.getUserMedia({audio:') && html.includes('new RTCPeerConnection') && html.includes("'voice-peer-offer'" )],
     ['lowering a room mic removes only the outgoing audio track and preserves listening peer connections', html.includes('function stopRoomMicrophone()') && html.includes('sender.replaceTrack(null)') && html.includes('voiceRequestPending=true') && html.includes('voiceMicRequestId') && html.includes("socket.on('voice-mic-lowered',()=>stopRoomMicrophone())") && !html.includes("socket.on('voice-mic-lowered',()=>{micRaised=false;closeVoiceAudio()})")],
@@ -2179,11 +2181,11 @@ try {
   for (const [label, ok] of callChecks) ok ? pass(label) : fail(label);
   const incomingHandler=html.match(/function handleOffer\(d\)\{[\s\S]*?\n/);
   const voiceOfferHandler=html.match(/async function receiveVoiceOffer\(d\)\{[\s\S]*?\n/);
-  const serverVoiceOffer=fs.readFileSync(server,'utf8').match(/socket\.on\('voice-peer-offer',d=>[^\n]*/);
+  const serverVoiceOffer=fs.readFileSync(path.join(root,'lib/chat/voice-peer-signaling.js'),'utf8');
   const extraChecks=[
     ['incoming-call offer handler does not request microphone/camera before acceptance',!!incomingHandler&&!incomingHandler[0].includes('getUserMedia')&&incomingHandler[0].includes('pendingIncomingCall=d')],
     ['room listeners can negotiate receive-only WebRTC without opening their microphone',!!voiceOfferHandler&&!voiceOfferHandler[0].includes('!voiceLocalStream')&&voiceOfferHandler[0].includes('voiceOfferSent.add(d.from)')&&html.includes('audio.play().catch')],
-    ['room voice signaling authorizes active speaker to send to any room member',!!serverVoiceOffer&&serverVoiceOffer[0].includes('speakers?.has(sid)')&&serverVoiceOffer[0].includes('members?.has(d.to)')],
+    ['room voice signaling authorizes active speaker to send to any room member',serverVoiceOffer.includes('speakers?.has(sid)')&&serverVoiceOffer.includes('members?.has(d.to)')],
     ['incoming call rejection and call termination are server-relayed',fs.readFileSync(server,'utf8').includes("socket.on('call-reject',d=>")&&fs.readFileSync(server,'utf8').includes("socket.on('call-end',d=>")],
     ['room audio output mute control is retained independently from microphone mute',html.includes('function toggleRoomSpeaker()')&&html.includes('function toggleVoiceMute()')&&html.includes('roomOutputMuted')],
     ['incoming call header places call type left and close control right',html.includes('direction:ltr;align-items:center;justify-content:space-between') && html.includes('.incomingCallTop{height:36px')],
@@ -2294,7 +2296,7 @@ try {
     ['site settings API is owner/delegated-site-admin protected and persists only known module switches', fs.readFileSync(path.join(root,'lib/admin/site-settings-routes.js'),'utf8').includes("!isOwner(req.user) && !hasPermission(req.user, 'site_admin')") && fs.readFileSync(path.join(root,'lib/admin/site-settings-routes.js'),'utf8').includes('Object.keys(DEFAULT_SITE_MODULES)') && fs.readFileSync(path.join(root,'lib/admin/site-settings-routes.js'),'utf8').includes('modules[key] = body.modules[key] === true')],
     ['wall module is enforced on read, write, and like endpoints', wallRoutes.includes("app.get('/api/wall',requireAuth,(req,res)=>{if(!siteModuleEnabled('wall'))") && wallRoutes.includes("app.post('/api/wall',requireAuth,async(req,res)=>{if(!siteModuleEnabled('wall'))") && wallRoutes.includes("if(!siteModuleEnabled('wall'))return res.status(403)")],
     ['private chat module is enforced on history, contacts, media, and Socket.IO send', serverText.includes("app.get('/api/private/history',requireAuth,(req,res)=>{if(!siteModuleEnabled('privateChat'))") && serverText.includes("app.get('/api/private/contacts',requireAuth,(req,res)=>{\n  if(!siteModuleEnabled('privateChat'))") && serverText.includes("socket.on('private-message',async(d,acknowledge)=>{") && serverText.includes("if(!siteModuleEnabled('privateChat'))")],
-    ['voice room module is enforced on join, mic requests, and peer signaling', serverText.includes("targetRoom.kind==='voice'&&!siteModuleEnabled('voiceRooms')") && serverText.includes("socket.on('request-mic',({room,raised,seatIndex}={})=>{\n    if(!isCurrentSessionSocket(socket))return;\n    if(!siteModuleEnabled('voiceRooms'))") && serverText.includes("socket.on('voice-peer-offer',d=>{if(!isCurrentSessionSocket(socket)||!siteModuleEnabled('voiceRooms'))")],
+    ['voice room module is enforced on join, mic requests, and peer signaling', serverText.includes("targetRoom.kind==='voice'&&!siteModuleEnabled('voiceRooms')") && serverText.includes("socket.on('request-mic',({room,raised,seatIndex}={})=>{\n    if(!isCurrentSessionSocket(socket))return;\n    if(!siteModuleEnabled('voiceRooms'))") && voicePeerRoutes.includes("socket.on('voice-peer-offer',d=>{\n    if(!isCurrentSessionSocket(socket)||!siteModuleEnabled('voiceRooms'))")],
     ['video-call module is enforced on call offer and answer', serverText.includes("socket.on('call-offer',d=>{if(!isCurrentSessionSocket(socket))return;if(!siteModuleEnabled('videoCalls'))") && serverText.includes("socket.on('call-answer',d=>{if(!isCurrentSessionSocket(socket))return;if(!siteModuleEnabled('videoCalls'))return")],
     ['gift module is enforced on send, upload, and catalogue deletion', serverText.includes("app.post('/api/admin/gift',requireAdmin,requireAuth,async(req,res)=>{") && serverText.includes("app.post('/api/admin/gifts/catalog/upload',requireAdmin,(req,res,next)=>requireAuth(req,res,()=>{if(!siteModuleEnabled('gifts'))") && serverText.includes("if(!hasPermission(req.user,'gift_catalog_manage'))return res.status(403)") && serverText.includes("}),uploadSmallImage.single('file'),validateUploadedContent('image')") && serverText.includes("app.post('/api/admin/gifts/catalog/delete',requireAdmin,async(req,res)=>{")],
     ['admin UI exposes all five module switches and saves them', ['moduleWall','modulePrivateChat','moduleVoiceRooms','moduleVideoCalls','moduleGifts'].every(id=>htmlText.includes(id)) && htmlText.includes('saveSiteSettings()') && htmlText.includes('إدارة الإضافات والوحدات المدمجة')],
@@ -3455,10 +3457,8 @@ try {
 // Room voice negotiation state must expire and remain bounded under abandoned peer negotiations.
 try {
   const source=fs.readFileSync(server,'utf8');
-  const offer=source.slice(source.indexOf("socket.on('voice-peer-offer'"),source.indexOf("socket.on('voice-peer-answer'"));
-  const answer=source.slice(source.indexOf("socket.on('voice-peer-answer'"),source.indexOf("socket.on('voice-peer-ice'"));
-  const ice=source.slice(source.indexOf("socket.on('voice-peer-ice'"),source.indexOf("socket.on('leave-room'"));
-  const ok=source.includes('const MAX_ACTIVE_VOICE_PAIRS=8192')&&source.includes('const VOICE_PAIR_TTL_MS=120000')&&source.includes('pruneActiveVoicePairs()')&&offer.includes('activeVoicePairs.size>=MAX_ACTIVE_VOICE_PAIRS')&&answer.includes('Date.now()-state.created>VOICE_PAIR_TTL_MS')&&ice.includes('Date.now()-state.created>VOICE_PAIR_TTL_MS')&&ice.includes('state.a!==sid&&state.b!==sid');
+  const voicePeerSource=fs.readFileSync(path.join(root,'lib/chat/voice-peer-signaling.js'),'utf8');
+  const ok=source.includes('const MAX_ACTIVE_VOICE_PAIRS=8192')&&source.includes('const VOICE_PAIR_TTL_MS=120000')&&source.includes('pruneActiveVoicePairs()')&&voicePeerSource.includes('activeVoicePairs.size>=maxActivePairs')&&voicePeerSource.includes('now()-state.created>pairTtlMs')&&voicePeerSource.includes('state.a!==sid&&state.b!==sid');
   if(ok)pass('voice negotiation pairs expire, are capacity-bounded, and ICE relays require the authorized pair');else fail('bounded voice negotiation lifecycle');
 } catch(error) { fail('bounded voice negotiation lifecycle',error.message); }
 
