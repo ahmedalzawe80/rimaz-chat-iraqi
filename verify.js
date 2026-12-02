@@ -925,7 +925,7 @@ try {
   const roomEnd=source.indexOf("\napp.post('/api/admin/kick'",roomStart);
   const room=source.slice(roomStart,roomEnd);
   const unmuteStart=source.indexOf("app.post('/api/admin/unmute'");
-  const unmute=source.slice(unmuteStart,source.indexOf("\nfunction roomAction",unmuteStart));
+  const unmute=source.slice(unmuteStart,source.indexOf("\nasync function roomAction",unmuteStart));
   const unbanStart=source.indexOf("app.post('/api/admin/unban'");
   const unban=source.slice(unbanStart,source.indexOf("\n\napp.post('/api/ignore'",unbanStart));
   const ignoreStart=source.indexOf("app.post('/api/ignore'");
@@ -1024,7 +1024,7 @@ try {
   const chatToolsStart=source.indexOf("app.put('/api/admin/chat-tools'");
   const chatToolsEnd=source.indexOf("\napp.put",chatToolsStart);
   const chatTools=source.slice(chatToolsStart,chatToolsEnd);
-  const ok=missing.length===0&&chatBannerDelete.includes('removePublicUploadIfUnreferenced(previous.url)')&&helper.includes("value.startsWith('/uploads/')")&&helper.includes('containsStoredUrl(db,value)')&&helper.includes('path.basename')&&wallControl.includes('removedPosts=previous.filter(post=>!db.wall.includes(post))')&&wallControl.indexOf('try{save();}')<wallControl.indexOf('removePublicUploadIfUnreferenced(post.media.url)')&&wallControl.split('removePublicUploadIfUnreferenced(post.media.url)').length===3&&chatTools.includes('for(const item of (oldM||[]))if(item?.icon?.startsWith(\'/uploads/\'))removePublicUploadIfUnreferenced(item.icon)')&&chatTools.indexOf('try{save()}catch(e)')<chatTools.indexOf('removePublicUploadIfUnreferenced(item.icon)');
+  const ok=missing.length===0&&chatBannerDelete.includes('removePublicUploadIfUnreferenced(previous.url)')&&helper.includes("value.startsWith('/uploads/')")&&helper.includes('containsStoredUrl(db,value)')&&helper.includes('path.basename')&&wallControl.includes('removedPosts=previous.filter(post=>!db.wall.includes(post))')&&wallControl.indexOf('await saveAsync()')<wallControl.indexOf('removePublicUploadIfUnreferenced(post.media.url)')&&wallControl.split('removePublicUploadIfUnreferenced(post.media.url)').length===3&&chatTools.includes('for(const item of (oldM||[]))if(item?.icon?.startsWith(\'/uploads/\'))removePublicUploadIfUnreferenced(item.icon)')&&chatTools.indexOf('try{save()}catch(e)')<chatTools.indexOf('removePublicUploadIfUnreferenced(item.icon)');
   if(ok)pass('media replacement/deletion uses reference-aware upload cleanup and protects shared files');
   else fail('reference-aware upload cleanup',JSON.stringify({missing,helper}));
 } catch(error) { fail('reference-aware upload cleanup checks',error.message); }
@@ -3219,7 +3219,7 @@ try {
   const checks=[
     ['global kick/ban clears room runtime state',source.includes("so.leave(oldRoom);removeSessionFromRoomRuntime(sid2,oldRoom)")],
     ['member-card kick/ban clears room runtime state',source.includes("so?.leave(room);removeSessionFromRoomRuntime(sid2,room)")],
-    ['room ban clears runtime state and active room metadata',source.includes("s?.leave(room); removeSessionFromRoomRuntime(sid,room);if(s?.data?.user)s.data.user.room='';")],
+    ['room ban clears runtime state and active room metadata',source.includes("s?.leave(room);removeSessionFromRoomRuntime(sid,room);if(s?.data?.user)s.data.user.room='';")],
     ['admin kick clears runtime state and active room metadata',source.includes("so?.leave(room);removeSessionFromRoomRuntime(sid2,room);if(so?.data?.user)so.data.user.room='';")],
     ['room move and replacement clear prior room runtime state',source.includes("removeSessionFromRoomRuntime(sid,previousRoom)")],
     ['explicit leave and disconnect clear room runtime state',source.includes("socket.leave(room);removeSessionFromRoomRuntime(sid,room)")&&source.includes("removeSessionFromRoomRuntime(sid,room);\n    }")],
