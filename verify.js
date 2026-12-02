@@ -840,8 +840,10 @@ try {
 
 try {
   const wallRoutes = fs.readFileSync(path.join(root, 'lib/chat/wall-routes.js'), 'utf8');
-  const wallLike = wallRoutes.match(/app\.post\('\/api\/wall\/like',[\s\S]*?\n  \}\);/);
-  if (wallLike && wallLike[0].includes('p.likedBy.some') && wallLike[0].includes('p.likedBy.push') && wallLike[0].includes('liked:false')) pass('wall likes are unique per account and repeat requests are idempotent');
+  const wallLikeStart = wallRoutes.indexOf("app.post('/api/wall/like'");
+  const wallLikeEnd = wallRoutes.indexOf("app.post('/api/admin/wall/control'", wallLikeStart);
+  const wallLike = wallRoutes.slice(wallLikeStart, wallLikeEnd);
+  if (wallLikeStart >= 0 && wallLike.includes('p.likedBy.some') && wallLike.includes('p.likedBy.push') && wallLike.includes('liked:false')) pass('wall likes are unique per account and repeat requests are idempotent');
   else fail('wall likes are unique per account');
 } catch (error) { fail('wall-like protection checks', error.message); }
 
@@ -2287,6 +2289,7 @@ try {
 // v46.70: owner-managed built-in modules are persisted and enforced server-side.
 try {
   const serverText = fs.readFileSync(server, 'utf8');
+  const wallRoutes = fs.readFileSync(path.join(root, 'lib/chat/wall-routes.js'), 'utf8');
   const htmlText = fs.readFileSync(mainPath, 'utf8');
   const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
   const checks = [
