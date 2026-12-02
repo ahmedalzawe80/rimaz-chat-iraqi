@@ -801,7 +801,7 @@ function removePublicUploadIfUnreferenced(url){
   catch(error){if(error.code!=='ENOENT')console.warn('Expired public media cleanup failed:',error.message);}
 }
 const MAX_WALL_POSTS=300;
-function appendWallPost(post){
+async function appendWallPost(post){
   const previousWall=db.wall;
   const previousWallLikes=db.wallLikes;
   const previousWallComments=db.wallComments;
@@ -822,7 +822,7 @@ function appendWallPost(post){
     db.wallComments=nextComments;
   }
   const wallSaveStartedAt=Date.now();
-  try{save();}
+  try{await saveAsync();}
   catch(error){
     if(previousWall===undefined)delete db.wall;else db.wall=previousWall;
     if(previousWallLikes===undefined)delete db.wallLikes;else db.wallLikes=previousWallLikes;
@@ -1698,10 +1698,10 @@ let messageSaveAttempts=0;
 const MAX_PENDING_MESSAGE_WRITES=1000;
 function scheduleMessageSave(delay=100){
   if(messageSaveTimer||shutdownStarted)return;
-  messageSaveTimer=setTimeout(()=>{messageSaveTimer=null;flushMessageWrites();},delay);
+  messageSaveTimer=setTimeout(()=>{messageSaveTimer=null;flushMessageWrites().catch(error=>console.error('Unexpected asynchronous public-message flush failure:',error.message));},delay);
   messageSaveTimer.unref?.();
 }
-function flushMessageWrites(){
+async function flushMessageWrites(){
   if(messageSaveTimer){clearTimeout(messageSaveTimer);messageSaveTimer=null;}
   if(!pendingMessageWrites.length)return true;
   const batch=pendingMessageWrites.slice();
@@ -1712,7 +1712,7 @@ function flushMessageWrites(){
   for(const entry of batch)if(typeof recordChatPathLatency==='function')recordChatPathLatency('publicQueueWait',Date.now()-(entry.enqueuedAt||Date.now()));
   const commitStartedAt=Date.now();
   try{
-    save();
+    await saveAsync();
     pendingMessageWrites.splice(0,batch.length);
     messageSaveAttempts=0;
     // Retention can orphan public media. Delete only after the reduced message
@@ -2081,7 +2081,7 @@ app.get('/api/wall/status',requireAuth,(req,res)=>{res.set('Cache-Control','no-s
 app.get('/api/wall/unread',requireAuth,(req,res)=>{const me=keyName(req.user.name),started=Number(req.user.created)||0,readAt=Number(db.wallReadAt?.[me]||0);const count=siteModuleEnabled('wall')?db.wall.filter(p=>Number(p.at||0)>=started&&Number(p.at||0)>readAt&&keyName(p.from)!==me).length:0;res.set('Cache-Control','no-store');res.json({count});});
 app.post('/api/wall/read',requireAuth,(req,res)=>{const me=keyName(req.user.name),requested=Number(req.body?.throughAt),throughAt=Number.isFinite(requested)?Math.min(Date.now(),Math.max(0,requested)):0;db.wallReadAt=db.wallReadAt||{};const previous=Number(db.wallReadAt[me]||0);if(throughAt>previous){db.wallReadAt[me]=throughAt;try{save();}catch(error){db.wallReadAt[me]=previous;return res.status(500).json({error:'تعذر تحديث قراءة الحائط'});}}const started=Number(req.user.created)||0,readAt=Number(db.wallReadAt[me]||0),count=siteModuleEnabled('wall')?db.wall.filter(p=>Number(p.at||0)>=started&&Number(p.at||0)>readAt&&keyName(p.from)!==me).length:0;res.json({ok:true,count,readAt});});
 app.get('/api/wall',requireAuth,(req,res)=>{if(!siteModuleEnabled('wall'))return res.status(403).json({error:'ميزة الحائط متوقفة من إدارة الموقع'});const started=Number(req.user.created)||0;res.set('Cache-Control','no-store');res.json(db.wall.filter(x=>Number(x.at||0)>=started).slice(-100).reverse());});
-app.post('/api/wall',requireAuth,(req,res)=>{if(!siteModuleEnabled('wall'))return res.status(403).json({error:'ميزة الحائط متوقفة من إدارة الموقع'});if(db.wallEnabled===false)return res.status(403).json({error:'الجدار متوقف مؤقتاً من الإدارة'});const text=String(req.body.text||'').trim();if(!text)return res.status(400).json({error:'اكتب منشورك'});const p={id:crypto.randomUUID(),from:req.user.name,text:text.slice(0,2000),media:null,at:Date.now(),likes:0};let removed;try{removed=appendWallPost(p)}catch(e){console.error('Wall post save failed:',e.message);return res.status(500).json({error:'تعذر حفظ المنشور'});}if(removed.length)io.emit('wall-retention-cleaned',{ids:removed.map(item=>String(item.id))});io.emit('wall-new',p);res.json(p);});
+app.post('/api/wall',requireAuth,async(req,res)=>{if(!siteModuleEnabled('wall'))return res.status(403).json({error:'ميزة الحائط متوقفة من إدارة الموقع'});if(db.wallEnabled===false)return res.status(403).json({error:'الجدار متوقف مؤقتاً من الإدارة'});const text=String(req.body.text||'').trim();if(!text)return res.status(400).json({error:'اكتب منشورك'});const p={id:crypto.randomUUID(),from:req.user.name,text:text.slice(0,2000),media:null,at:Date.now(),likes:0};let removed;try{removed=await appendWallPost(p)}catch(e){console.error('Wall post save failed:',e.message);return res.status(500).json({error:'تعذر حفظ المنشور'});}if(removed.length)io.emit('wall-retention-cleaned',{ids:removed.map(item=>String(item.id))});io.emit('wall-new',p);res.json(p);});
 app.post('/api/wall/like',requireAuth,(req,res)=>{
   if(!siteModuleEnabled('wall'))return res.status(403).json({error:'ميزة الحائط متوقفة من إدارة الموقع'});
   const p=db.wall.find(x=>x.id===req.body.id);
@@ -2945,7 +2945,7 @@ app.delete('/api/profile/avatar',requireAuth,(req,res)=>{if(isOwner(req.user))re
 app.post('/api/profile/banner',requireAuth,(req,res,next)=>{if(!hasPermission(req.user,'personal_banner'))return res.status(403).json({error:'ما عندك صلاحية رفع البنر'});next();},uploadImage.single('file'),validateUploadedContent('image'),(req,res)=>{if(!req.file){return res.status(400).json({error:'اختر صورة للبنر'});}const p=profile(req.user.name),previous=p.banner;p.banner='/uploads/'+req.file.filename;try{save()}catch(e){p.banner=previous;removeUploadedFile(req.file);return res.status(500).json({error:'تعذر حفظ البنر'});}if(previous&&previous.startsWith('/uploads/'))removePublicUploadIfUnreferenced(previous);io.emit('profile-changed',{name:req.user.name,profile:p,displayName:p.displayName||cleanName(req.user.name)});emitState();res.json({ok:true,banner:p.banner});});
 app.delete('/api/profile/banner',requireAuth,(req,res)=>{if(!hasPermission(req.user,'personal_banner'))return res.status(403).json({error:'ما عندك صلاحية حذف البنر'});const p=profile(req.user.name),previous=p.banner;p.banner='';try{save()}catch(e){p.banner=previous;return res.status(500).json({error:'تعذر حذف البنر'});}if(previous&&previous.startsWith('/uploads/'))removePublicUploadIfUnreferenced(previous);io.emit('profile-changed',{name:req.user.name,profile:p,displayName:p.displayName||cleanName(req.user.name)});emitState();res.json({ok:true,banner:''});});
 
-app.post('/api/media',requireAuth,upload.single('file'),validateUploadedContent('media'),(req,res)=>{
+app.post('/api/media',requireAuth,upload.single('file'),validateUploadedContent('media'),async(req,res)=>{
   const u=req.user, to=cleanName(req.body.to||''), scope=String(req.body.scope||'private');
   if(!req.file)return res.status(400).json({error:'لم يتم اختيار ملف'});
   if(scope==='private'&&!siteModuleEnabled('privateChat')){removeUploadedFile(req.file);return res.status(403).json({error:'المحادثات الخاصة متوقفة من إدارة الموقع'});}
@@ -2991,7 +2991,7 @@ app.post('/api/media',requireAuth,upload.single('file'),validateUploadedContent(
     emitToUser(to,'private-media',m); return res.json(m);
   }
   if(scope!=='wall'){removeUploadedFile(req.file);return res.status(400).json({error:'نوع إرسال الوسائط غير صحيح'});}
-  const post={id:crypto.randomUUID(),from:u.name,text:'',media,at:Date.now(),likes:0};let removed;try{removed=appendWallPost(post)}catch(e){removeUploadedFile(req.file);console.error('Wall media save failed:',e.message);return res.status(500).json({error:'تعذر حفظ الوسائط على الحائط'});}if(removed.length)io.emit('wall-retention-cleaned',{ids:removed.map(item=>String(item.id))});io.emit('wall-new',post);res.json(post);
+  const post={id:crypto.randomUUID(),from:u.name,text:'',media,at:Date.now(),likes:0};let removed;try{removed=await appendWallPost(post)}catch(e){removeUploadedFile(req.file);console.error('Wall media save failed:',e.message);return res.status(500).json({error:'تعذر حفظ الوسائط على الحائط'});}if(removed.length)io.emit('wall-retention-cleaned',{ids:removed.map(item=>String(item.id))});io.emit('wall-new',post);res.json(post);
 });
 
 function normalizeChatFilterText(value){return String(value||'').normalize('NFKC').toLocaleLowerCase('ar').replace(/[\u064B-\u065F\u0670\u0640\u200B-\u200F\uFEFF]/g,'').replace(/[أإآٱ]/g,'ا').replace(/ى/g,'ي').replace(/[\s\u00A0]+/g,' ').trim();}
@@ -3275,7 +3275,7 @@ io.on('connection',socket=>{
       }
       if(hiddenChanged){
         db.privateHidden=nextHidden;
-        try{save();}
+        try{await saveAsync();}
         catch(error){
           if(previousHidden===undefined)delete db.privateHidden;else db.privateHidden=previousHidden;
           console.error('Private conversation unhide save failed:',error.message);
@@ -3374,7 +3374,7 @@ async function persistPendingMessagesDuringShutdown(maxAttempts=8,retryDelayMs=2
     const evictedMessages=nextMessages.slice(0,Math.max(0,nextMessages.length-1000));
     db.messages=nextMessages.slice(-1000);
     try{
-      save();
+      await saveAsync();
       pendingMessageWrites.splice(0,batch.length);
       messageSaveAttempts=0;
       // Retire evicted media only after the retained message snapshot is durable.
