@@ -477,9 +477,12 @@ async function persistDatabaseSnapshotAsync(snapshot,syncGeneration,startedAt,ph
     phases.renameAndDirectorySyncMs=Date.now()-phaseAt;
     return true;
   }catch(caught){
-    error=caught;
     if(handle){try{await handle.close();}catch(_){}}
     try{await fs.promises.unlink(tempFile);}catch(_){}
+    // A later synchronous commit has already durably captured the current state;
+    // an older asynchronous attempt must not trigger rollback against that commit.
+    if(syncGeneration!==databaseSyncSaveGeneration)return false;
+    error=caught;
     throw caught;
   }finally{
     if(typeof recordDatabaseSaveDiagnostic==='function')recordDatabaseSaveDiagnostic(startedAt,phases,bytes,error);
