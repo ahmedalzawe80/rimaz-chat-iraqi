@@ -31,6 +31,8 @@ This guide explains why each top-level area exists and which files must remain i
 │   │   ├── private-media-tickets.js
 │   │   ├── voice-signal-security.js
 │   │   └── wall-routes.js
+│   ├── persistence/
+│   │   └── transaction-queue.js
 │   ├── http/
 │   │   ├── seo-routes.js
 │   │   └── static-asset-routes.js
@@ -51,6 +53,7 @@ This guide explains why each top-level area exists and which files must remain i
 │   ├── login-attempt-limiter.test.js
 │   ├── message-policy.test.js
 │   ├── private-media-tickets.test.js
+│   ├── transaction-queue.test.js
 │   ├── rank-permission-routes.test.js
 │   ├── seo-routes.test.js
 │   ├── site-settings-routes.test.js
@@ -125,6 +128,7 @@ The repository root currently has 16 tracked files. Each has an identified runti
 - `lib/login-attempt-limiter.js` provides a bounded, testable failed-login window; the current policy is ten failures per client IP per fifteen minutes in one process.
 - `lib/chat/message-policy.js` owns Arabic text normalization, blocked-term matching, public/private message rate limits, and reconnect-aware cleanup of per-session anti-spam windows.
 - `lib/chat/private-media-tickets.js` owns short-lived private-media ticket creation, same-file reuse, account binding, expiry, and global/per-account capacity limits; HTTP routes consume the store through a narrow interface.
+- `lib/persistence/transaction-queue.js` serializes ordered chat mutations and keeps a rejected transaction from poisoning later queued work; domain modules retain ownership of the actual database writes.
 - `lib/admin/ad-campaign-routes.js` owns permission-gated campaign listing, upload, scheduling, updates, public-feed filtering, audit rollback, and reference-aware media cleanup after durable deletion.
 - `lib/admin/control-center-routes.js` owns the owner/delegated-permission control-center read and module-switch update, including allowlisting, audit rollback, and post-save Socket.IO notification.
 - `lib/admin/bot-routes.js` owns permission-checked built-in bot settings reads and writes, including durable-save rollback and update events.

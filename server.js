@@ -23,6 +23,7 @@ const { createLoginAttemptLimiter } = require('./lib/login-attempt-limiter');
 const { createVoiceSignalSecurity } = require('./lib/chat/voice-signal-security');
 const { createChatMessagePolicy } = require('./lib/chat/message-policy');
 const { createPrivateMediaTicketStore } = require('./lib/chat/private-media-tickets');
+const { createTransactionQueue } = require('./lib/persistence/transaction-queue');
 const { registerEntryRoutes } = require('./lib/auth/entry-routes');
 const { registerBotRoutes } = require('./lib/admin/bot-routes');
 const { registerWelcomeMessageRoutes } = require('./lib/admin/welcome-message-routes');
@@ -41,7 +42,7 @@ const chatPathDiagnostics={public:{count:0,lastMs:0,maxMs:0,totalMs:0},private:{
 // Initialized before any startup migration can invoke the durable save path.
 let databaseSyncSaveGeneration=0;
 let databaseAsyncSaveQueue=Promise.resolve();
-let chatPersistenceQueue=Promise.resolve();
+const chatPersistenceQueue=createTransactionQueue();
 function recordChatPathLatency(name,durationMs){
   const metric=chatPathDiagnostics[name];
   if(!metric)return;
@@ -331,9 +332,7 @@ function refreshLastKnownGoodDatabase(){
 
 
 function withChatPersistenceTransaction(work){
-  const operation=chatPersistenceQueue.then(work);
-  chatPersistenceQueue=operation.catch(()=>{});
-  return operation;
+  return chatPersistenceQueue.run(work);
 }
 
 function cloneDatabaseSnapshot(value,seen=new WeakMap()){
