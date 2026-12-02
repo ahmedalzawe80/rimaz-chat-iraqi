@@ -1312,7 +1312,7 @@ try {
     ['private read-all persists a bounded 500-contact cursor map and rolls back on failure',readAll.includes('withChatPersistenceTransaction')&&readAll.includes('await saveAsync()')&&readAll.includes('Object.fromEntries(Object.entries(mine).sort')&&readAll.includes('.slice(0,500)')&&readAll.includes('catch(error){if(previous===undefined)delete db.privateRead;else db.privateRead=previous')],
     ['private hide clones nested state before mutation and restores whole roots if save fails',hide.includes('previousHidden=db.privateHidden,previousRead=db.privateRead')&&hide.includes('hiddenRoot[me]=hiddenList')&&hide.includes('if(previousHidden===undefined)delete db.privateHidden;else db.privateHidden=previousHidden')&&hide.includes('if(previousRead===undefined)delete db.privateRead;else db.privateRead=previousRead')],
     ['private hide caps stored contacts, persists before reference-aware media cleanup, and never unlinks media directly',hide.includes('withChatPersistenceTransaction')&&hide.includes('hiddenList.length>=500')&&hide.indexOf('try{await saveAsync();}')<hide.indexOf('removePrivateMediaIfUnreferenced(message?.media?.url)')&&hide.includes('removePrivateMediaIfUnreferenced(message?.media?.url)')&&!hide.includes('fs.unlinkSync(path.join(PRIVATE_MEDIA_DIR,filename))')],
-    ['disconnect cleanup uses shared reference-aware private media deletion after durable save',source.includes('for(const message of removed)removePrivateMediaIfUnreferenced(message?.media?.url);')&&source.includes("function clearPrivateConversationForUser(name){")&&!source.slice(source.indexOf('async function clearPrivateConversationForUser(name){'),source.indexOf('function schedulePrivateConversationCleanup',source.indexOf('function clearPrivateConversationForUser(name){'))).includes('fs.unlinkSync(path.join(PRIVATE_MEDIA_DIR,filename))')],
+    ['disconnect cleanup uses shared reference-aware private media deletion after durable save',source.includes('for(const message of removed)removePrivateMediaIfUnreferenced(message?.media?.url);')&&source.includes("async function clearPrivateConversationForUser(name){")&&!source.slice(source.indexOf('async async function clearPrivateConversationForUser(name){'),source.indexOf('function schedulePrivateConversationCleanup',source.indexOf('async function clearPrivateConversationForUser(name){'))).includes('fs.unlinkSync(path.join(PRIVATE_MEDIA_DIR,filename))')],
     ['rank assignment clones audit history before mutation and rank permission rollback restores updatedAt',source.includes('db.rankAudit=Array.isArray(db.rankAudit)?db.rankAudit.slice():[]')&&source.includes('if(hadUpdatedAt)definition.updatedAt=previousUpdatedAt;else delete definition.updatedAt')&&source.includes("app.post('/api/admin/rank',requireAdmin,async(req,res)=>{")&&source.includes('withChatPersistenceTransaction(async()=>')&&source.includes('await saveAsync()')]
   ];
   for(const [label,ok] of checks)ok?pass(label):fail(label);
@@ -2906,7 +2906,7 @@ try {
 ;(async()=>{
 try {
   const source=fs.readFileSync(server,'utf8');
-  const start=source.indexOf('function clearPrivateConversationForUser(name){');
+  const start=source.indexOf('async function clearPrivateConversationForUser(name){');
   const end=source.indexOf('\nfunction schedulePrivateConversationCleanup',start);
   if(start<0||end<0)throw new Error('private conversation cleanup function not found');
   const runtimeSource=source.slice(start,end);
@@ -3078,7 +3078,7 @@ try {
 try {
   const source=fs.readFileSync(server,'utf8');
   const start=source.indexOf('const startupSessionDatabase=db;');
-  const end=source.indexOf('function clearPrivateConversationForUser(name){',start);
+  const end=source.indexOf('async function clearPrivateConversationForUser(name){',start);
   if(start<0||end<0)throw new Error('startup session cleanup block was not found');
   const block=source.slice(start,end);
   const stale={name:'stale-guest',type:'guest'};
@@ -3137,7 +3137,7 @@ try {
 try {
   const source=fs.readFileSync(server,'utf8');
   const start=source.indexOf('const startupSessionDatabase=db;');
-  const end=source.indexOf('function clearPrivateConversationForUser(name){',start);
+  const end=source.indexOf('async function clearPrivateConversationForUser(name){',start);
   const block=source.slice(start,end);
   const user={name:'reconnected',type:'member'};
   const sessions=new Map([['reconnected-sid',user]]);
@@ -3170,7 +3170,7 @@ try {
 try {
   const source=fs.readFileSync(server,'utf8');
   const start=source.indexOf('const startupSessionDatabase=db;');
-  const end=source.indexOf('function clearPrivateConversationForUser(name){',start);
+  const end=source.indexOf('async function clearPrivateConversationForUser(name){',start);
   const block=source.slice(start,end);
   const guest={name:'rollback-guest',type:'guest'};
   const sessions=new Map([['guest-session',guest]]);
