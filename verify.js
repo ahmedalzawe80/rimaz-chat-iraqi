@@ -2508,7 +2508,7 @@ try {
   ['both browser entry files are identical',fs.readFileSync(mainPath,'utf8')===fs.readFileSync(path.join(root,'index.html'),'utf8')],
   ['v46.76.1 Arabic welcome editor has add/delete/enable/save controls and uses existing permission-gated API',html.includes('async function welcomeMessagesEditor()')&&html.includes('function addWelcomeMessageRow()')&&html.includes('function removeWelcomeMessageRow(')&&html.includes('async function saveWelcomeMessages()')&&html.includes("else if(t==='welcome'){b.innerHTML=await welcomeMessagesEditor()}")&&src.includes("app.put('/api/admin/welcome-messages',requireAdmin,(req,res)=>{if(!hasPermission(req.user,'welcome_manage'))")],
   ['both browser entry files are identical',fs.readFileSync(mainPath,'utf8')===fs.readFileSync(path.join(root,'public','index.html'),'utf8')],
-  ['v46.93.72 package version',pkgNow.version==='46.93.74'],
+  ['v46.93.72 package version',pkgNow.version==='46.93.75'],
   ['hero image uses the public static root without a broken /public fallback',!html.includes("this.src='/public/rimaz-hero.jpg") && html.includes('src=\"rimaz-hero.jpg?v=3\"')],
   ['v46.82 standard gift catalogue keeps the generic unnumbered label',src.includes("name:'هدية'")],
   ['v46.84 VIP catalogue is reset with a new migration version and the supplied asset',src.includes('vipGiftCatalogV7Initialized')&&src.includes("image:'/vip-gifts/vip-special.gif'")],
@@ -2819,6 +2819,71 @@ try {
   for(const [label,ok] of checks)ok?pass(label):fail(label);
 } catch(error) { fail('v46.93.38 media-delivery regression checks',error.message); }
 
+// Private conversation retention is pair-scoped: an online peer keeps the conversation alive.
+try {
+  const source=fs.readFileSync(server,'utf8');
+  const start=source.indexOf('function clearPrivateConversationForUser(name){');
+  const end=source.indexOf('\nfunction schedulePrivateConversationCleanup',start);
+  if(start<0||end<0)throw new Error('private conversation cleanup function not found');
+  const runtimeSource=source.slice(start,end);
+  const db={
+    privateMessages:[
+      {id:'ab-1',from:'Alice',to:'Bob',text:'keep'},
+      {id:'ac-1',from:'Alice',to:'Cara',text:'remove',media:{url:'/api/private/media/cara.jpg'}},
+      {id:'da-1',from:'Dan',to:'Alice',text:'remove'}
+    ],
+    privateRead:{alice:{bob:10,cara:20,dan:30},bob:{alice:11},cara:{alice:21},dan:{alice:31}},
+    privateHidden:{alice:['Bob','Cara','Dan'],bob:['Alice'],cara:['Alice'],dan:['Alice']},
+    notifications:{
+      alice:[{type:'private-message',from:'Bob'},{type:'private-message',from:'Cara'}],
+      bob:[{type:'private-message',from:'Alice'}],
+      cara:[{type:'private-message',from:'Alice'}],
+      dan:[{type:'private-message',from:'Alice'}],
+      eve:[{type:'private-message',from:'Cara'}]
+    }
+  };
+  const online=new Set(['bob']),removedMedia=[],ended=[],saves=[];
+  const ctx={db,keyName:value=>String(value||'').trim().toLowerCase(),
+    hasConnectedSessionForUser:name=>online.has(String(name||'').toLowerCase()),
+    save:()=>saves.push('save'),removePrivateMediaIfUnreferenced:url=>removedMedia.push(url),
+    emitToUser:(peer,event,payload)=>ended.push({peer,event,payload}),
+    console:{error:()=>{}}
+  };
+  vm.createContext(ctx);
+  vm.runInContext(runtimeSource+';globalThis.cleanup=test=>clearPrivateConversationForUser(test);',ctx);
+  assert.equal(ctx.cleanup('Alice'),true);
+  assert.deepEqual(db.privateMessages.map(item=>item.id),['ab-1']);
+  assert.deepEqual(db.privateRead.alice,{bob:10});
+  assert.deepEqual(db.privateRead.bob,{alice:11});
+  assert.deepEqual(db.privateHidden.alice,['Bob']);
+  assert.deepEqual(db.privateHidden.bob,['Alice']);
+  assert.deepEqual(db.notifications.alice.map(item=>item.from),['Bob']);
+  assert.deepEqual(db.notifications.bob.map(item=>item.from),['Alice']);
+  assert.equal(db.notifications.eve.length,1);
+  assert.deepEqual(removedMedia,['/api/private/media/cara.jpg']);
+  assert.deepEqual(ended.map(item=>item.peer).sort(),['cara','dan']);
+  assert.equal(saves.length,1);
+  online.clear();
+  assert.equal(ctx.cleanup('Alice'),true);
+  assert.equal(db.privateMessages.length,0);
+  assert.equal(Object.keys(db.privateRead).length,0);
+  assert.equal(Object.keys(db.privateHidden).length,0);
+  assert.equal(db.notifications.eve.length,1);
+  assert.equal(saves.length,2);
+  pass('private cleanup preserves conversations with online peers and removes only fully offline pairs');
+} catch(error) { fail('private conversation pair-retention regression',error.message); }
+
+// Private text and media share the existing hard 5,000-message RAM bound; uploads are disk-backed.
+try {
+  const source=fs.readFileSync(server,'utf8');
+  const checks=[
+    ['private text history remains globally capped at 5,000 messages',source.includes('previousPrivateMessages.length+1-5000')&&source.includes('db.privateMessages=[...previousPrivateMessages,message].slice(-5000)')],
+    ['private media history uses the same 5,000-message cap',source.includes('db.privateMessages=[...previousPrivateMessages,m].slice(-5000)')],
+    ['private uploads are disk-backed rather than Multer memory buffers',source.includes('const uploadStorage = multer.diskStorage')&&source.includes('storage:uploadStorage')&&!source.includes('multer.memoryStorage()')]
+  ];
+  for(const [label,ok] of checks)ok?pass(label):fail(label);
+} catch(error) { fail('private memory-bound regression checks',error.message); }
+
 // v46.93.37: authoritative presence ownership and reliable private/wall unread counters.
 try {
   const source=fs.readFileSync(server,'utf8');
@@ -2827,7 +2892,7 @@ try {
   const checks=[
     ['presence only counts the socket that currently owns a login session',source.includes('function isCurrentSessionSocket(socket)')&&source.includes('active?.socketId===socket.id')&&source.includes('if(!sid||!active||active.socketId!==socket.id)return;')],
     ['late disconnect events cannot remove a newer socket for the same session',source.includes('A late disconnect from a superseded socket must never evict the new live session')&&source.includes('active.socketId!==socket.id)return;')],
-    ['disconnected login sessions use a five-minute reconnect grace while transient private chats retain their separate bounded 60-second cleanup with rollback-safe behavior',source.includes('SESSION_DISCONNECT_GRACE_MS=5*60*1000')&&source.includes('PRIVATE_DISCONNECT_GRACE_MS=60000')&&source.includes('scheduleSessionDisconnectCleanup(sid,u)')&&source.includes('cancelSessionDisconnectCleanup(sid)')&&source.includes('previousGuestWallReadAt')],
+    ['session and private conversation cleanup both use a five-minute grace, and private cleanup waits for both participants to be offline',source.includes('SESSION_DISCONNECT_GRACE_MS=5*60*1000')&&source.includes('PRIVATE_DISCONNECT_GRACE_MS=5*60*1000')&&source.includes('eligiblePeers=new Set([...peers].filter(peer=>!hasConnectedSessionForUser(peer)))')&&source.includes('scheduleSessionDisconnectCleanup(sid,u)')&&source.includes('cancelSessionDisconnectCleanup(sid)')&&source.includes('previousGuestWallReadAt')],
     ['online projection ignores disconnected or superseded sockets',source.includes('if (!so?.connected || so.data?.sid !== sid || !user || so.id !== active.socketId) continue;')],
     ['online count and per-room count deduplicate multiple sessions before building the public projection',source.includes('const arr=[],seen=new Set();')&&source.includes('for(const [sid,u] of context.activeEntries)')&&source.includes('const seen=new Set();')&&source.includes('return seen.size;')],
     ['room capacity is enforced server-side using distinct accounts',source.includes('const roomAccounts=new Set(')&&source.includes('roomAccounts.size>=capacity')],
