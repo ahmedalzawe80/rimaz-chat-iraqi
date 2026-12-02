@@ -3498,7 +3498,7 @@ try {
         messageSaveAttempts:1,db:{messages:initialMessages},
         clearTimeout:()=>{},setTimeout:(fn)=>setTimeout(fn,1),
         removePublicUploadIfUnreferenced(url){if(!saved.length)throw new Error('media cleanup ran before durable save');removed.push(url);},
-        save(){if(left-->0)throw new Error('simulated transient disk failure');saved=context.db.messages.map(x=>x.id);},
+        saveAsync:async()=>{if(left-->0)throw new Error('simulated transient disk failure');saved=context.db.messages.map(x=>x.id);},
         console:{error(){}}
       };
       vm.createContext(context);
