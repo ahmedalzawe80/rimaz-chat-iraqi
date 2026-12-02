@@ -1169,7 +1169,7 @@ try {
     const context={db,crypto,Date,Math,Number,String,Object,Array,console:{error(){}},
       canManageAds:()=>true,
       withChatPersistenceTransaction(work){const operation=queue.then(work);queue=operation.catch(()=>{});return operation;},
-      subscriptionAudit(actor,action,target,details,route){const previous=db.adminAuditLogs;db.adminAuditLogs=[{id:action,target,details,route},...(Array.isArray(previous)?previous:[])].slice(0,500);},
+      subscriptionAudit(actor,action,target,details,route){const previous=db.adminAuditLogs;db.adminAuditLogs=[{id:action,action,target,details,route},...(Array.isArray(previous)?previous:[])].slice(0,500);},
       saveAsync:async()=>{const current=saveIndex++;await new Promise(resolve=>setTimeout(resolve,2));events.push('save-'+current);if(savePlan(current))throw new Error('simulated disk failure');return true;},
       removeUploadedFile(file){events.push('remove-upload:'+file.filename);},
       removePublicUploadIfUnreferenced(url){events.push('remove-public:'+url);}
@@ -1200,7 +1200,7 @@ try {
   const cleanupAfterCommit=deleteSuccessResponse.code===200&&delSuccess.events.indexOf('save-0')>=0&&delSuccess.events.indexOf('save-0')<delSuccess.events.indexOf('remove-public:/uploads/ad-1.png');
   if(concurrencySafe&&createRollback&&deleteRollback&&cleanupAfterCommit)
     pass('ad campaign writes serialize concurrent updates, roll back campaign/audit state on failed create/delete, and remove media only after a durable delete');
-  else fail('ad campaign runtime concurrency and rollback fixtures',JSON.stringify({concurrencySafe,createRollback,deleteRollback,cleanupAfterCommit,firstResponse,secondResponse,createResponse,deleteResponse,deleteSuccessResponse,concurrentCampaigns:concurrent.db.adCampaigns,concurrentAudit:concurrent.db.adminAuditLogs,events:{concurrent:concurrent.events,create:create.events,delete:del.events,deleteSuccess:delSuccess.events}}));
+  else {fail('ad campaign runtime concurrency and rollback fixtures',JSON.stringify({concurrencySafe,createRollback,deleteRollback,cleanupAfterCommit,firstResponse,secondResponse,createResponse,deleteResponse,deleteSuccessResponse,concurrentCampaigns:concurrent.db.adCampaigns,concurrentAudit:concurrent.db.adminAuditLogs,events:{concurrent:concurrent.events,create:create.events,delete:del.events,deleteSuccess:delSuccess.events}}));process.exitCode=1;}
  }catch(error){fail('ad campaign runtime concurrency and rollback fixtures',error.stack||error.message);process.exitCode=1;}
 })();
  
