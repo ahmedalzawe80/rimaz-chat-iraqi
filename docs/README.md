@@ -13,6 +13,7 @@ This directory contains the maintained project checkpoint, engineering audits, a
 - [Earlier checkpoint](project/CHECKPOINT-2026-11-25.md) — retained historical record.
 
 ## Engineering audits
+- [Repository final review — 2026-12-03](audits/REPOSITORY-FINAL-REVIEW-2026-12-03.md) — exact PR head, CI evidence, repository-tree inspection, and remaining production gates.
 - [Repository cleanup inventory](audits/REPOSITORY-CLEANUP-INVENTORY-2026-11-26.md) — tracked-file classification, exact duplicate findings, and evidence-based keep/delete decisions.
 - [Code audit](audits/CODE-AUDIT.md) — historical source review.
 - [Final deep audit](audits/FINAL-DEEP-AUDIT.md) — original v46.93.72 source snapshot.
