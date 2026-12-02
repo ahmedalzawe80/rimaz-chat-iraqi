@@ -19,6 +19,7 @@ This document records the current application boundaries and the rules for conti
 |---|---|---|
 | `lib/auth/entry-routes.js` | Registration, guest entry, normal login, and privileged login HTTP handlers | Receives the application services it needs through an explicit dependency object; does not import the server entry point |
 | `lib/admin/bot-routes.js` | Read and update built-in bot settings | Receives authorization, persistence, normalization, and Socket.IO dependencies; preserves rollback and event behavior |
+| `lib/admin/welcome-message-routes.js` | Read and update the configurable welcome-message list | Receives the exact permission guard, ID generator, and persistence services; preserves validation and rollback |
 | `lib/http/seo-routes.js` | Public origin validation, server-rendered homepage metadata, robots.txt, and sitemap.xml | Receives filesystem, site settings, and logger dependencies; does not import the server entry point |
 | `lib/http/static-asset-routes.js` | Built-in smiley, gift, VIP-gift, and upload static routes plus legacy smiley URL aliases | Receives Express middleware, filesystem, root, and upload directory dependencies; preserves cache policies and public URLs |
 | `lib/login-attempt-limiter.js` | Bounded failed-login windows | Pure in-memory policy with an injectable clock; no Express, filesystem, or database dependency |
