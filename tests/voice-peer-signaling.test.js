@@ -76,7 +76,13 @@ test('offer is rejected for listeners, cross-room peers, disabled module, and ra
 test('answer and ICE are relayed only for the unexpired authorized pair', () => {
   const state = fixture();
   state.handlers.get('voice-peer-offer')({ room: state.room, to: 'listener', offer: { type: 'offer' } });
+  // The answer originates from the listener socket, while the speaker remains
+  // the authorized microphone owner for the negotiation.
+  state.socket.data.sid = 'listener';
+  state.socket.data.user = { name: 'Listener', room: state.room };
   state.handlers.get('voice-peer-answer')({ room: state.room, to: 'speaker', answer: { type: 'answer' } });
+  state.socket.data.sid = 'speaker';
+  state.socket.data.user = { name: 'Speaker', room: state.room };
   state.handlers.get('voice-peer-ice')({ room: state.room, to: 'listener', candidate: { candidate: 'candidate:1' } });
   assert.deepEqual(state.events.map(item => item.event), ['voice-peer-offer', 'voice-peer-answer', 'voice-peer-ice']);
   state.setClock(1200);
