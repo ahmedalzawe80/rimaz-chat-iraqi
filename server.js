@@ -5,8 +5,8 @@ const fs = require('fs');
 const crypto = require('crypto');
 const zlib = require('zlib');
 const { Readable, pipeline } = require('stream');
-const { writeJsonSync } = require('./lib/json-writer');
-const { readJsonFile, validateJsonFile } = require('./lib/json-reader');
+const { writeJsonSync, writeJsonAsync } = require('./lib/json-writer');
+const { readJsonFile, validateJsonFile, validateJsonFileAsync } = require('./lib/json-reader');
 const { inspectDatabaseRestoreFile } = require('./lib/restore-inspector');
 const { createBackupMediaSnapshot } = require('./lib/backup-media-snapshot');
 const { normalizeIp, normalizeTrustedProxyHeader, createTrustedProxyTrust, resolveClientIp } = require('./lib/client-ip');
@@ -399,6 +399,107 @@ function refreshLastKnownGoodDatabase(){
   }
 }
 
+
+let databaseSyncSaveGeneration=0;
+let databaseAsyncSaveQueue=Promise.resolve();
+
+function cloneDatabaseSnapshot(value,seen=new WeakMap()){
+  if(value===null||typeof value!=='object')return value;
+  if(Buffer.isBuffer(value))return Buffer.from(value);
+  if(value instanceof Date)return new Date(value.getTime());
+  if(seen.has(value))return seen.get(value);
+  const copy=Array.isArray(value)?[]:{};
+  seen.set(value,copy);
+  for(const key of Object.keys(value))copy[key]=cloneDatabaseSnapshot(value[key],seen);
+  return copy;
+}
+
+async function refreshLastKnownGoodDatabaseAsync(syncGeneration){
+  try{await fs.promises.access(DB_FILE);}catch(error){if(error.code==='ENOENT')return;throw error;}
+  const now=Date.now();
+  if(now-lastKnownGoodDatabaseBackupAt<LAST_KNOWN_GOOD_INTERVAL_MS)return;
+  const tempFile=`${DB_FILE}.${process.pid}.database-backup.${crypto.randomBytes(8).toString('hex')}.tmp`;
+  let handle=null;
+  try{
+    await fs.promises.copyFile(DB_FILE,tempFile,fs.constants.COPYFILE_EXCL);
+    await fs.promises.chmod(tempFile,0o600);
+    handle=await fs.promises.open(tempFile,'r+');
+    await handle.sync();
+    await handle.close();handle=null;
+    await validateJsonFileAsync(tempFile);
+    if(syncGeneration!==databaseSyncSaveGeneration){await fs.promises.unlink(tempFile).catch(()=>{});return;}
+    // No await between the generation fence and rename: a synchronous save
+    // cannot interleave and replace the backup with an older generation.
+    fs.renameSync(tempFile,LAST_KNOWN_GOOD_FILE);
+    lastKnownGoodDatabaseBackupAt=now;
+    try{const dir=await fs.promises.open(DATA_DIR,'r');try{await dir.sync();}finally{await dir.close();}}
+    catch(syncError){console.error('Last-known-good database directory sync unavailable:',syncError.message);}
+  }catch(error){
+    if(handle){try{await handle.close();}catch(_){}}
+    try{await fs.promises.unlink(tempFile);}catch(_){}
+    throw new Error('Could not refresh the verified last-known-good database copy asynchronously: '+error.message);
+  }
+}
+
+async function persistDatabaseSnapshotAsync(snapshot,syncGeneration,startedAt,phases){
+  const tempFile=`${DB_FILE}.${process.pid}.${crypto.randomBytes(6).toString('hex')}.tmp`;
+  let handle=null,bytes=0,error=null;
+  try{
+    if(syncGeneration!==databaseSyncSaveGeneration)return false;
+    await fs.promises.mkdir(DATA_DIR,{recursive:true});
+    handle=await fs.promises.open(tempFile,'wx',0o600);
+    let phaseAt=Date.now();
+    bytes=await writeJsonAsync(handle,snapshot);
+    phases.serializeAndWriteMs=Date.now()-phaseAt;
+    phaseAt=Date.now();
+    await handle.sync();
+    phases.fileSyncMs=Date.now()-phaseAt;
+    await handle.close();handle=null;
+    phaseAt=Date.now();
+    await validateJsonFileAsync(tempFile);
+    phases.validationMs=Date.now()-phaseAt;
+    phaseAt=Date.now();
+    await refreshLastKnownGoodDatabaseAsync(syncGeneration);
+    phases.backupMs=Date.now()-phaseAt;
+    if(syncGeneration!==databaseSyncSaveGeneration){await fs.promises.unlink(tempFile).catch(()=>{});return false;}
+    phaseAt=Date.now();
+    // The generation check and atomic rename must stay in one event-loop turn.
+    fs.renameSync(tempFile,DB_FILE);
+    try{const dir=await fs.promises.open(DATA_DIR,'r');try{await dir.sync();}finally{await dir.close();}}
+    catch(syncError){console.error('Database directory sync unavailable after asynchronous atomic replacement:',syncError.message);}
+    phases.renameAndDirectorySyncMs=Date.now()-phaseAt;
+    return true;
+  }catch(caught){
+    error=caught;
+    if(handle){try{await handle.close();}catch(_){}}
+    try{await fs.promises.unlink(tempFile);}catch(_){}
+    throw caught;
+  }finally{
+    if(typeof recordDatabaseSaveDiagnostic==='function')recordDatabaseSaveDiagnostic(startedAt,phases,bytes,error);
+  }
+}
+
+function saveAsync(){
+  const startedAt=Date.now(),phases={};
+  let snapshot;
+  try{
+    const cloneStartedAt=Date.now();
+    snapshot=cloneDatabaseSnapshot({...db,privateMessages:[]});
+    phases.snapshotCloneMs=Date.now()-cloneStartedAt;
+  }catch(error){
+    recordDatabaseSaveDiagnostic(startedAt,phases,0,error);
+    return Promise.reject(error);
+  }
+  const syncGeneration=databaseSyncSaveGeneration;
+  const queuedAt=Date.now();
+  const operation=databaseAsyncSaveQueue.then(()=>{
+    phases.queueWaitMs=Date.now()-queuedAt;
+    return persistDatabaseSnapshotAsync(snapshot,syncGeneration,startedAt,phases);
+  });
+  databaseAsyncSaveQueue=operation.catch(()=>{});
+  return operation;
+}
+
 function recordDatabaseSaveDiagnostic(startedAt,phases,bytes,error){
   const duration=Math.max(0,Date.now()-startedAt);
   databaseSaveDiagnostics.count++;
@@ -410,7 +511,8 @@ function recordDatabaseSaveDiagnostic(startedAt,phases,bytes,error){
   databaseSaveDiagnostics.lastError=error?String(error.message||error).slice(0,240):'';
 }
 function save(){
-  // Keep the synchronous/atomic contract while measuring each durable phase.
+  // Startup migrations and legacy low-frequency paths retain the synchronous durable contract.
+  // Runtime chat writes use saveAsync() and are fenced against this commit generation.
   // Private messages are deliberately memory-only and are never written to disk.
   const startedAt=Date.now(),phases={};
   const snapshot = { ...db, privateMessages: [] };
@@ -438,6 +540,7 @@ function save(){
     try { const dirFd=fs.openSync(DATA_DIR,'r'); try { fs.fsyncSync(dirFd); } finally { fs.closeSync(dirFd); } }
     catch (syncError) { console.error('Database directory sync unavailable after atomic replacement:',syncError.message); }
     phases.renameAndDirectorySyncMs=Date.now()-phaseAt;
+    databaseSyncSaveGeneration++;
   } catch (caught) {
     error=caught;
     if (fd !== null) { try { fs.closeSync(fd); } catch (_) {} }
