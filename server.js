@@ -20,7 +20,7 @@ const { cleanupStaleBackupTemps } = require('./lib/backup-temp-cleanup');
 const { syncFileAndDirectory, syncDirectory } = require('./lib/durable-file');
 const bcrypt = require('bcryptjs');
 const { createLoginAttemptLimiter } = require('./lib/login-attempt-limiter');
-const { registerLoginRoutes } = require('./lib/auth/login-routes');
+const { registerEntryRoutes } = require('./lib/auth/entry-routes');
 const loginAttemptLimiter = createLoginAttemptLimiter();
 const multer = require('multer');
 const { Server } = require('socket.io');
@@ -2072,64 +2072,24 @@ function validateUploadedContent(category='any') {
   };
 }
 
-app.post('/api/register',async(req,res)=>{
-  if(db.siteSettings?.allowRegistration===false)return res.status(403).json({error:'تسجيل العضويات متوقف مؤقتاً من إدارة الموقع'});
-  const n=cleanName(req.body.name), p=String(req.body.password||'');
-  if(n && globalBanResponse(res,n,requestClientIp(req)))return;
-  if(!n||!p)return res.status(400).json({error:'الاسم وكلمة المرور مطلوبان'});
-  const ownerRequested = keyName(n)==='owner' || (!!process.env.OWNER_NAME && keyName(n)===keyName(process.env.OWNER_NAME));
-  if(ownerRequested){
-    const token=String(req.body.bootstrapToken||'');
-    const ownerExists=!!findUserKey('owner')||(!!process.env.OWNER_NAME&&!!findUserKey(process.env.OWNER_NAME));
-    if(ownerExists || db.ownerSetupCompleted)return res.status(409).json({error:'حساب المالك موجود مسبقاً'});
-    if(!process.env.OWNER_BOOTSTRAP_PASSWORD || token.length<24 || token!==process.env.OWNER_BOOTSTRAP_PASSWORD)return res.status(403).json({error:'رمز تهيئة المالك غير صحيح'});
-    if(p.length<12)return res.status(400).json({error:'كلمة مرور المالك يجب أن تكون 12 حرفاً على الأقل'});
-  } else if(p.length<3) return res.status(400).json({error:'كلمة المرور 3 أحرف على الأقل'});
-  if(nameTaken(n)&&!ownerRequested)return res.status(409).json({error:'هذا الاسم موجود'});
-  const hadUser=Object.prototype.hasOwnProperty.call(db.users,n),previousUser=db.users[n],hadProfile=Object.prototype.hasOwnProperty.call(db.profiles||{},n),previousProfile=db.profiles?.[n],previousMemberNumbers=db.memberNumbers?{...db.memberNumbers}:undefined,previousNextMemberNumber=db.nextMemberNumber,hadOwnerSetup=Object.prototype.hasOwnProperty.call(db,'ownerSetupCompleted'),previousOwnerSetup=db.ownerSetupCompleted;
-  db.users[n]={hash:await bcrypt.hash(p,12),likes:keyName(n)==='admin'?999999:0,created:Date.now()};allocateMemberNumber(n,'member',db.users[n]);
-  if(ownerRequested)db.ownerSetupCompleted=true;
-  try{profile(n);const sid=await makeSession(n,'member');await recordLoginEvent(req,n,'member','register');return res.json({sid,user:sessionUser(sid)});}
-  catch(error){
-    if(hadUser)db.users[n]=previousUser;else delete db.users[n];
-    if(hadProfile)db.profiles[n]=previousProfile;else if(db.profiles)delete db.profiles[n];
-    if(previousMemberNumbers===undefined)delete db.memberNumbers;else db.memberNumbers=previousMemberNumbers;
-    if(previousNextMemberNumber===undefined)delete db.nextMemberNumber;else db.nextMemberNumber=previousNextMemberNumber;
-    if(hadOwnerSetup)db.ownerSetupCompleted=previousOwnerSetup;else delete db.ownerSetupCompleted;
-    console.error('Registration transaction failed:',error.message);
-    return res.status(500).json({error:'تعذر إنشاء الحساب وحفظه'});
-  }
-});
-registerLoginRoutes(app, {
+registerEntryRoutes(app, {
   cleanName,
+  keyName,
   globalBanResponse,
   requestClientIp,
   findUserKey,
+  nameTaken,
   db,
+  env: process.env,
   bcrypt,
+  allocateMemberNumber,
+  profile,
   makeSession,
   sessionUser,
   recordLoginEvent,
   isOwner,
   hasPermission,
   loginAttemptLimiter
-});
-app.post('/api/guest',async(req,res)=>{
-  if(db.siteSettings?.allowGuests===false)return res.status(403).json({error:'دخول الزوار متوقف مؤقتاً من إدارة الموقع'});
-  const n=cleanName(req.body.name); if(!n)return res.status(400).json({error:'اكتب اسم الزائر'});
-  if(globalBanResponse(res,n,requestClientIp(req)))return;
-  if(nameTaken(n))return res.status(409).json({error:'هذا الاسم موجود'});
-  const hadGuest=Object.prototype.hasOwnProperty.call(db.guests,n),previousGuest=db.guests[n],hadProfile=Object.prototype.hasOwnProperty.call(db.profiles||{},n),previousProfile=db.profiles?.[n],previousMemberNumbers=db.memberNumbers?{...db.memberNumbers}:undefined,previousNextMemberNumber=db.nextMemberNumber;
-  db.guests[n]={likes:0,created:Date.now()};allocateMemberNumber(n,'guest',db.guests[n]);
-  try{const gp=profile(n);gp.status='(غير مسجل)';const sid=await makeSession(n,'guest');await recordLoginEvent(req,n,'guest','guest');return res.json({sid,user:sessionUser(sid)});}
-  catch(error){
-    if(hadGuest)db.guests[n]=previousGuest;else delete db.guests[n];
-    if(hadProfile)db.profiles[n]=previousProfile;else if(db.profiles)delete db.profiles[n];
-    if(previousMemberNumbers===undefined)delete db.memberNumbers;else db.memberNumbers=previousMemberNumbers;
-    if(previousNextMemberNumber===undefined)delete db.nextMemberNumber;else db.nextMemberNumber=previousNextMemberNumber;
-    console.error('Guest creation transaction failed:',error.message);
-    return res.status(500).json({error:'تعذر إنشاء دخول الزائر وحفظه'});
-  }
 });
 app.post('/api/logout',requireAuth,async(req,res)=>{
   const sid=req.get('x-session'),u=sessions.get(sid),name=u?.name||req.user?.name;
