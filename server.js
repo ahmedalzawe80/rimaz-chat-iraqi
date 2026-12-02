@@ -20,6 +20,7 @@ const { cleanupStaleBackupTemps } = require('./lib/backup-temp-cleanup');
 const { syncFileAndDirectory, syncDirectory } = require('./lib/durable-file');
 const bcrypt = require('bcryptjs');
 const { createLoginAttemptLimiter } = require('./lib/login-attempt-limiter');
+const { createVoiceSignalSecurity } = require('./lib/chat/voice-signal-security');
 const { registerEntryRoutes } = require('./lib/auth/entry-routes');
 const { registerBotRoutes } = require('./lib/admin/bot-routes');
 const { registerWelcomeMessageRoutes } = require('./lib/admin/welcome-message-routes');
@@ -876,11 +877,12 @@ function voiceRoomPairKey(room,a,b){return String(room)+'::'+callPairKey(a,b);}
 function clearVoicePairsForSession(room,sid){for(const [key,state] of activeVoicePairs){if(state.room===room&&(state.a===sid||state.b===sid))activeVoicePairs.delete(key);}}
 const callSignalWindows = new Map();
 const voiceSignalWindows = new Map(); // Separate signaling budget: room microphones never consume private-call quota.
-function callPairKey(a,b){return [String(a||''),String(b||'')].sort().join('::');}
-function allowCallSignal(sid){const now=Date.now(),entry=callSignalWindows.get(sid)||{start:now,count:0};if(now-entry.start>10000){entry.start=now;entry.count=0;}entry.count++;callSignalWindows.set(sid,entry);return entry.count<=35;}
-function allowVoiceSignal(sid){const now=Date.now(),entry=voiceSignalWindows.get(sid)||{start:now,count:0};if(now-entry.start>10000){entry.start=now;entry.count=0;}entry.count++;voiceSignalWindows.set(sid,entry);return entry.count<=500;}
-function validSessionDescription(value,type){return !!value&&typeof value==='object'&&value.type===type&&typeof value.sdp==='string'&&value.sdp.length>0&&value.sdp.length<=100000;}
-function validIceCandidate(value){if(!value||typeof value!=='object')return false;const candidate=String(value.candidate||'');return candidate.length>0&&candidate.length<=4096&&(!value.sdpMid||String(value.sdpMid).length<=128)&&(!value.usernameFragment||String(value.usernameFragment).length<=256);}
+const voiceSignalSecurity = createVoiceSignalSecurity({ callSignalWindows, voiceSignalWindows });
+function callPairKey(a,b){return voiceSignalSecurity.callPairKey(a,b);}
+function allowCallSignal(sid){return voiceSignalSecurity.allowCallSignal(sid);}
+function allowVoiceSignal(sid){return voiceSignalSecurity.allowVoiceSignal(sid);}
+function validSessionDescription(value,type){return voiceSignalSecurity.validSessionDescription(value,type);}
+function validIceCandidate(value){return voiceSignalSecurity.validIceCandidate(value);}
 // Send configured welcome cards only once per authenticated session, not on every room change.
 const welcomeSentSessions = new Set();
 // Per-room raised-mic state (not shared across rooms).
