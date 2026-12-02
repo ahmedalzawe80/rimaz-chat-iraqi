@@ -278,8 +278,8 @@ try{
   const helpers=source.slice(start,end+"const findGuestKey=installAccountKeyIndex('guests');".length);
   const context={
     db:{users:{Ahmed:{role:'owner'},Other:{role:'member'}},guests:{Visitor:{role:'member'}}},
-    cleanName:value=>String(value||'').trim().replace(/\\s+/g,' ').slice(0,32),
-    keyName:value=>String(value||'').trim().replace(/\\s+/g,' ').slice(0,32).toLowerCase()
+    cleanName:value=>String(value||'').trim().replace(/\s+/g,' ').slice(0,32),
+    keyName:value=>String(value||'').trim().replace(/\s+/g,' ').slice(0,32).toLowerCase()
   };
   vm.createContext(context);
   vm.runInContext(helpers+';globalThis.userKey=findUserKey;globalThis.guestKey=findGuestKey;',context);
