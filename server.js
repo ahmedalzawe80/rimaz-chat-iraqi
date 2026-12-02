@@ -2580,16 +2580,21 @@ app.delete('/api/admin/chat-banners/:rank',requireAdmin,(req,res)=>{
  io.emit('rank-banners-updated',{rank,bannerUrl:'',bannerName:'',ranks});emitState();res.json({ok:true,rank});
 });
 
-app.put('/api/admin/member-decoration',requireAdmin,(req,res)=>{
- if(!hasPermission(req.user,'member_decoration_manage'))return res.status(403).json({error:'ما عندك صلاحية تخصيص زخرفة الأعضاء'});
- const n=accountKey(cleanName(req.body?.name||''));if(!n)return res.status(400).json({error:'اختر عضواً صالحاً'});if(isOwnerName(n)||isOwner({name:n,role:(getUser(n)||getGuest(n)||{}).role})){if(!isOwner(req.user))notifyOwnerProtectedAttempt(req.user,'تغيير زخرفة/شعار حسابك');return res.status(400).json({error:'حساب صاحب الموقع محمي'});}
- const target=getUser(n)||getGuest(n);if(!target)return res.status(404).json({error:'العضو غير موجود'});if(denyHigherRankTarget(req.user,n,res))return;
- const p=profile(n),old={customDecorationId:p.customDecorationId,customDecorationImage:p.customDecorationImage,customDecorationName:p.customDecorationName},artId=String(req.body?.artId||'');if(!artId){delete p.customDecorationId;delete p.customDecorationImage;delete p.customDecorationName;}
- else{const item=rankArtItem(artId);if(!item)return res.status(404).json({error:'الزخرفة المحددة غير موجودة'});p.customDecorationId=item.id;p.customDecorationImage=item.image;p.customDecorationName=item.name;}
- try{save()}catch(error){for(const k of Object.keys(old))if(old[k]!==undefined)p[k]=old[k];else delete p[k];return res.status(500).json({error:'تعذر حفظ زخرفة العضو'});}
- io.emit('profile-changed',{name:n,profile:p});res.json({ok:true,name:n,decoration:p.customDecorationImage||'',decorationName:p.customDecorationName||''});
+app.put('/api/admin/member-decoration',requireAdmin,async(req,res)=>{
+  if(!hasPermission(req.user,'member_decoration_manage'))return res.status(403).json({error:'ما عندك صلاحية تخصيص زخرفة الأعضاء'});
+  const n=accountKey(cleanName(req.body?.name||''));if(!n)return res.status(400).json({error:'اختر عضواً صالحاً'});if(isOwnerName(n)||isOwner({name:n,role:(getUser(n)||getGuest(n)||{}).role})){if(!isOwner(req.user))notifyOwnerProtectedAttempt(req.user,'تغيير زخرفة/شعار حسابك');return res.status(400).json({error:'حساب صاحب الموقع محمي'});}
+  const target=getUser(n)||getGuest(n);if(!target)return res.status(404).json({error:'العضو غير موجود'});if(denyHigherRankTarget(req.user,n,res))return;
+  const artId=String(req.body?.artId||''),item=artId?rankArtItem(artId):null;if(artId&&!item)return res.status(404).json({error:'الزخرفة المحددة غير موجودة'});
+  const result=await withChatPersistenceTransaction(async()=>{
+    const p=profile(n),old={customDecorationId:p.customDecorationId,customDecorationImage:p.customDecorationImage,customDecorationName:p.customDecorationName};
+    if(!artId){delete p.customDecorationId;delete p.customDecorationImage;delete p.customDecorationName;}
+    else{p.customDecorationId=item.id;p.customDecorationImage=item.image;p.customDecorationName=item.name;}
+    try{await saveAsync();return {profile:p};}
+    catch(error){for(const k of Object.keys(old))if(old[k]!==undefined)p[k]=old[k];else delete p[k];console.error('Member decoration save failed:',error.message);return {error};}
+  });
+  if(result.error)return res.status(500).json({error:'تعذر حفظ زخرفة العضو'});
+  io.emit('profile-changed',{name:n,profile:result.profile});return res.json({ok:true,name:n,decoration:result.profile.customDecorationImage||'',decorationName:result.profile.customDecorationName||''});
 });
-
 // Built-in chat bots: durable settings, normalized defaults and permission-checked writes.
 const BOT_DEFAULTS=Object.freeze({welcome:{enabled:false,text:'أهلاً وسهلاً بك في دردشة رماز ❤️'},antiSpam:{enabled:true},games:{enabled:false},stats:{enabled:false},adminCommands:{enabled:false}});
 function normalizedBotSettings(value={}){const b=value&&typeof value==='object'?value:{};return {welcome:{enabled:b.welcome?.enabled===true,text:String(b.welcome?.text||BOT_DEFAULTS.welcome.text).trim().slice(0,240)||BOT_DEFAULTS.welcome.text},antiSpam:{enabled:b.antiSpam?.enabled!==false},games:{enabled:b.games?.enabled===true},stats:{enabled:b.stats?.enabled===true},adminCommands:{enabled:b.adminCommands?.enabled===true}};}
@@ -2597,14 +2602,17 @@ app.get('/api/admin/bots',requireAdmin,(req,res)=>{
  if(!isOwner(req.user)&&!hasPermission(req.user,'bots_manage'))return res.status(403).json({error:'ما عندك صلاحية إدارة البوتات'});
  res.set('Cache-Control','no-store');res.json({ok:true,bots:normalizedBotSettings(db.botSettings)});
 });
-app.put('/api/admin/bots',requireAdmin,(req,res)=>{
- if(!isOwner(req.user)&&!hasPermission(req.user,'bots_manage'))return res.status(403).json({error:'ما عندك صلاحية إدارة البوتات'});
- const b=req.body?.bots;if(!b||typeof b!=='object'||Array.isArray(b))return res.status(400).json({error:'إعدادات البوتات غير صالحة'});
- const previous=db.botSettings;db.botSettings=normalizedBotSettings(b);
- try{save()}catch(error){db.botSettings=previous;return res.status(500).json({error:'تعذر حفظ إعدادات البوتات'});}
- io.emit('bots-settings-updated',{at:Date.now()});res.json({ok:true,bots:db.botSettings});
+app.put('/api/admin/bots',requireAdmin,async(req,res)=>{
+  if(!isOwner(req.user)&&!hasPermission(req.user,'bots_manage'))return res.status(403).json({error:'ما عندك صلاحية إدارة البوتات'});
+  const b=req.body?.bots;if(!b||typeof b!=='object'||Array.isArray(b))return res.status(400).json({error:'إعدادات البوتات غير صالحة'});
+  const result=await withChatPersistenceTransaction(async()=>{
+    const previous=db.botSettings;db.botSettings=normalizedBotSettings(b);
+    try{await saveAsync();return {bots:db.botSettings};}
+    catch(error){db.botSettings=previous;console.error('Bot settings save failed:',error.message);return {error};}
+  });
+  if(result.error)return res.status(500).json({error:'تعذر حفظ إعدادات البوتات'});
+  io.emit('bots-settings-updated',{at:Date.now()});return res.json({ok:true,bots:result.bots});
 });
-
 // Rank definitions are editable independently from chat UI, buttons and colors.
 app.get('/api/admin/ranks' ,requireAdmin,(req,res)=>{const canAssign=isOwner(req.user)||hasPermission(req.user,'rank_assign');const canArt=canManageRankArt(req.user);if(!canAssign&&!canArt)return res.status(403).json({error:'ما عندك صلاحية عرض الرتب أو أشكالها'});const ranks=(db.rankDefinitions||[]).filter(r=>RANK_PERMISSION_PROFILES.includes(r.id)).slice().sort((a,b)=>Number(b.level)-Number(a.level)).map(r=>{const item={...r};if(!canAssign)delete item.permissions;return item;});res.json({appVersion:require('./package.json').version||'unknown',permissionSchemaVersion:10,permissionKeys:canAssign?ALL_PERMISSION_KEYS:[],ranks,catalog:canAssign?PERMISSION_CATALOG:{}});});
 // Rank definitions are fixed: only the seven built-in ranks can be assigned or permission-edited.
@@ -2613,15 +2621,20 @@ app.get('/api/admin/permissions',requireAdmin,(req,res)=>{
  const ranks=Object.fromEntries(RANK_PERMISSION_PROFILES.map(id=>[id,[...(rankDefinition(id)?.permissions||[])].filter(p=>Object.hasOwn(PERMISSION_CATALOG,p))]));
  res.json({appVersion:require('./package.json').version||'unknown',permissionSchemaVersion:10,permissionKeys:ALL_PERMISSION_KEYS,catalog:PERMISSION_CATALOG,defaults:DEFAULT_RANK_PERMISSIONS,ranks,rankIds:RANK_PERMISSION_PROFILES});
 });
-app.put('/api/admin/permissions',requireAdmin,(req,res)=>{
- if(!isOwner(req.user)&&!hasPermission(req.user,'permission_manage'))return res.status(403).json({error:'ما عندك صلاحية إدارة صلاحيات الرتب'});
- const rank=String(req.body.rank||'');if(!RANK_PERMISSION_PROFILES.includes(rank))return res.status(400).json({error:'اختر واحدة من الرتب السبع فقط'});
- const definition=rankDefinition(rank);if(!definition)return res.status(404).json({error:'تعريف الرتبة غير موجود'});
- const requested=Array.isArray(req.body.permissions)?req.body.permissions:[];if(requested.some(p=>!Object.hasOwn(PERMISSION_CATALOG,p)))return res.status(400).json({error:'توجد صلاحية غير معروفة'});
- if(!isOwner(req.user)){const own=effectivePermissionsForUser(req.user);if(requested.some(p=>!own.has(p)))return res.status(403).json({error:'لا يمكنك منح صلاحيات أعلى من صلاحياتك الحالية'});}
- const previous=[...(definition.permissions||[])],previousUpdatedAt=definition.updatedAt,hadUpdatedAt=Object.prototype.hasOwnProperty.call(definition,'updatedAt');definition.permissions=[...new Set(requested)];definition.updatedAt=Date.now();
- try{save()}catch(error){definition.permissions=previous;if(hadUpdatedAt)definition.updatedAt=previousUpdatedAt;else delete definition.updatedAt;console.error('Rank permission save failed:',error.message);return res.status(500).json({error:'تعذر حفظ صلاحيات الرتبة؛ لم يتم تطبيق التغيير'});}
- io.emit('permissions-updated',{rank});res.json({ok:true,rank,permissions:definition.permissions});
+app.put('/api/admin/permissions',requireAdmin,async(req,res)=>{
+  if(!isOwner(req.user)&&!hasPermission(req.user,'permission_manage'))return res.status(403).json({error:'ما عندك صلاحية إدارة صلاحيات الرتب'});
+  const rank=String(req.body.rank||'');if(!RANK_PERMISSION_PROFILES.includes(rank))return res.status(400).json({error:'اختر واحدة من الرتب السبع فقط'});
+  const definition=rankDefinition(rank);if(!definition)return res.status(404).json({error:'تعريف الرتبة غير موجود'});
+  const requested=Array.isArray(req.body.permissions)?req.body.permissions:[];if(requested.some(p=>!Object.hasOwn(PERMISSION_CATALOG,p)))return res.status(400).json({error:'توجد صلاحية غير معروفة'});
+  if(!isOwner(req.user)){const own=effectivePermissionsForUser(req.user);if(requested.some(p=>!own.has(p)))return res.status(403).json({error:'لا يمكنك منح صلاحيات أعلى من صلاحياتك الحالية'});}
+  const result=await withChatPersistenceTransaction(async()=>{
+    const previous=[...(definition.permissions||[])],previousUpdatedAt=definition.updatedAt,hadUpdatedAt=Object.prototype.hasOwnProperty.call(definition,'updatedAt');
+    definition.permissions=[...new Set(requested)];definition.updatedAt=Date.now();
+    try{await saveAsync();return {permissions:definition.permissions};}
+    catch(error){definition.permissions=previous;if(hadUpdatedAt)definition.updatedAt=previousUpdatedAt;else delete definition.updatedAt;console.error('Rank permission save failed:',error.message);return {error};}
+  });
+  if(result.error)return res.status(500).json({error:'تعذر حفظ صلاحيات الرتبة؛ لم يتم تطبيق التغيير'});
+  io.emit('permissions-updated',{rank});return res.json({ok:true,rank,permissions:result.permissions});
 });
 app.get('/api/admin/account-permissions/:name',requireAdmin,(req,res)=>{
  if(!isOwner(req.user)&&!hasPermission(req.user,'permission_manage'))return res.status(403).json({error:'ما عندك صلاحية إدارة صلاحيات الأعضاء'});
@@ -2631,36 +2644,85 @@ app.get('/api/admin/account-permissions/:name',requireAdmin,(req,res)=>{
  const permissions=custom?[...stored]:inherited;
  res.json({name:n,rank:inheritedRank||'none',customized:custom,permissions,inheritedPermissions:inherited,catalog:PERMISSION_CATALOG});
 });
-app.put('/api/admin/account-permissions/:name',requireAdmin,(req,res)=>{
- if(!isOwner(req.user)&&!hasPermission(req.user,'permission_manage'))return res.status(403).json({error:'ما عندك صلاحية إدارة صلاحيات الأعضاء'});
- const n=accountKey(req.params.name);/* permission_manage is an explicit delegated exception here; requested grants are still capped to the actor's own permissions. */const target=getUser(n);if(!target)return res.status(404).json({error:'الحساب المسجل غير موجود'});if(isOwnerName(n))return res.status(403).json({error:'حساب صاحب الموقع محمي'});
- const previousMap=db.accountPermissions,key=keyName(n),nextMap={...(db.accountPermissions||{})};
- if(req.body?.inherit===true){delete nextMap[key];db.accountPermissions=nextMap;try{save();}catch(error){if(previousMap===undefined)delete db.accountPermissions;else db.accountPermissions=previousMap;return res.status(500).json({error:'تعذر إرجاع صلاحيات الرتبة'});}io.emit('permissions-updated',{name:n});return res.json({ok:true,name:n,customized:false,permissions:[...(rankDefinition(profile(n).rank)?.permissions||[])]});}
- const requested=Array.isArray(req.body?.permissions)?req.body.permissions:[];if(requested.some(p=>!Object.hasOwn(PERMISSION_CATALOG,p)))return res.status(400).json({error:'توجد صلاحية غير معروفة'});
- if(!isOwner(req.user)){const own=effectivePermissionsForUser(req.user);if(requested.some(p=>!own.has(p)))return res.status(403).json({error:'لا يمكنك منح صلاحيات أعلى من صلاحياتك الحالية'});}
- nextMap[key]=[...new Set(requested)];db.accountPermissions=nextMap;
- try{save();}catch(error){if(previousMap===undefined)delete db.accountPermissions;else db.accountPermissions=previousMap;return res.status(500).json({error:'تعذر حفظ صلاحيات العضو'});}
- io.emit('permissions-updated',{name:n});res.json({ok:true,name:n,customized:true,permissions:db.accountPermissions[key]});
+app.put('/api/admin/account-permissions/:name',requireAdmin,async(req,res)=>{
+  if(!isOwner(req.user)&&!hasPermission(req.user,'permission_manage'))return res.status(403).json({error:'ما عندك صلاحية إدارة صلاحيات الأعضاء'});
+  const n=accountKey(req.params.name);/* permission_manage is an explicit delegated exception here; requested grants are still capped to the actor's own permissions. */const target=getUser(n);if(!target)return res.status(404).json({error:'الحساب المسجل غير موجود'});if(isOwnerName(n))return res.status(403).json({error:'حساب صاحب الموقع محمي'});
+  const key=keyName(n);
+  if(req.body?.inherit!==true){
+    const requested=Array.isArray(req.body?.permissions)?req.body.permissions:[];if(requested.some(p=>!Object.hasOwn(PERMISSION_CATALOG,p)))return res.status(400).json({error:'توجد صلاحية غير معروفة'});
+    if(!isOwner(req.user)){const own=effectivePermissionsForUser(req.user);if(requested.some(p=>!own.has(p)))return res.status(403).json({error:'لا يمكنك منح صلاحيات أعلى من صلاحياتك الحالية'});}
+  }
+  const result=await withChatPersistenceTransaction(async()=>{
+    const previousMap=db.accountPermissions,nextMap={...(db.accountPermissions||{})};
+    if(req.body?.inherit===true)delete nextMap[key];
+    else nextMap[key]=[...new Set(Array.isArray(req.body?.permissions)?req.body.permissions:[])];
+    db.accountPermissions=nextMap;
+    try{await saveAsync();return {customized:req.body?.inherit!==true,permissions:req.body?.inherit===true?[...(rankDefinition(profile(n).rank)?.permissions||[])]:nextMap[key]};}
+    catch(error){if(previousMap===undefined)delete db.accountPermissions;else db.accountPermissions=previousMap;console.error('Account permissions save failed:',error.message);return {error};}
+  });
+  if(result.error)return res.status(500).json({error:req.body?.inherit===true?'تعذر إرجاع صلاحيات الرتبة':'تعذر حفظ صلاحيات العضو'});
+  io.emit('permissions-updated',{name:n});return res.json({ok:true,name:n,customized:result.customized,permissions:result.permissions});
 });
 app.get('/api/admin/welcome-messages',requireAdmin,(req,res)=>{if(!hasPermission(req.user,'welcome_manage'))return res.status(403).json({error:'ما عندك صلاحية عرض أو تعديل رسائل الترحيب'});res.json({messages:db.welcomeMessages||[]});});
-app.put('/api/admin/welcome-messages',requireAdmin,(req,res)=>{if(!hasPermission(req.user,'welcome_manage'))return res.status(403).json({error:'ما عندك صلاحية تعديل رسائل الترحيب'});try{const raw=Array.isArray(req.body?.messages)?req.body.messages:[];if(raw.length>12)return res.status(400).json({error:'الحد الأعلى 12 رسالة ترحيب'});const messages=[];for(const item of raw){const title=String(item?.title||'').trim().slice(0,80),text=String(item?.text||'').trim().slice(0,1200);if(!title&&!text)continue;if(!text)return res.status(400).json({error:'اكتب نص كل رسالة قبل الحفظ'});messages.push({id:String(item?.id||crypto.randomUUID()).slice(0,80),title:title||'الترحيب',text,enabled:item?.enabled!==false});}const previous=db.welcomeMessages;db.welcomeMessages=messages;try{save()}catch(saveError){db.welcomeMessages=previous;console.error('Welcome messages save failed:',saveError);return res.status(500).json({error:'تعذر حفظ الرسائل على التخزين. تحقق من صلاحية ومسار /data ثم أعد المحاولة.'});}return res.json({ok:true,messages});}catch(error){console.error('Welcome messages update failed:',error);return res.status(500).json({error:'حدث خطأ أثناء معالجة رسائل الترحيب'});}});
+app.put('/api/admin/welcome-messages',requireAdmin,async(req,res)=>{
+  if(!hasPermission(req.user,'welcome_manage'))return res.status(403).json({error:'ما عندك صلاحية تعديل رسائل الترحيب'});
+  try{
+    const raw=Array.isArray(req.body?.messages)?req.body.messages:[];if(raw.length>12)return res.status(400).json({error:'الحد الأعلى 12 رسالة ترحيب'});
+    const messages=[];for(const item of raw){const title=String(item?.title||'').trim().slice(0,80),text=String(item?.text||'').trim().slice(0,1200);if(!title&&!text)continue;if(!text)return res.status(400).json({error:'اكتب نص كل رسالة قبل الحفظ'});messages.push({id:String(item?.id||crypto.randomUUID()).slice(0,80),title:title||'الترحيب',text,enabled:item?.enabled!==false});}
+    const result=await withChatPersistenceTransaction(async()=>{const previous=db.welcomeMessages;db.welcomeMessages=messages;try{await saveAsync();return {ok:true};}catch(saveError){db.welcomeMessages=previous;console.error('Welcome messages save failed:',saveError);return {error:saveError};}});
+    if(result.error)return res.status(500).json({error:'تعذر حفظ الرسائل على التخزين. تحقق من صلاحية ومسار /data ثم أعد المحاولة.'});
+    return res.json({ok:true,messages});
+  }catch(error){console.error('Welcome messages update failed:',error);return res.status(500).json({error:'حدث خطأ أثناء معالجة رسائل الترحيب'});}
+});
 app.get('/api/chat-tools',requireAuth,(req,res)=>res.json({shortcuts:(db.chatShortcuts||[]).map(x=>({id:x.id,title:x.title,text:x.text})),smileys:(db.customSmileys||[]).map(x=>({id:x.id,icon:x.icon,name:x.name,shortcut:x.shortcut||''})),gifts:hasPermission(req.user,'gifts')?(db.giftCatalog||[]):[],vipGifts:hasPermission(req.user,'gifts')?(db.vipGiftCatalog||[]):[]}));
-app.post('/api/admin/chat-tools/smiley-upload',requireAdmin,uploadSmallImage.single('file'),validateUploadedContent('image'),(req,res)=>{
+app.post('/api/admin/chat-tools/smiley-upload',requireAdmin,uploadSmallImage.single('file'),validateUploadedContent('image'),async(req,res)=>{
   try{
     if(!req.file||!/^image\/(gif|png|jpeg|webp)$/i.test(req.file.mimetype)){removeUploadedFile(req.file);return res.status(400).json({error:'ارفع صورة GIF أو PNG أو JPG أو WEBP'});}
-    if((db.customSmileys||[]).length>=450){removeUploadedFile(req.file);return res.status(400).json({error:'وصلت إلى الحد الأعلى 450 سميل'});}
-    const name=String(req.body.name||'').trim().slice(0,40)||'سميل جديد';
-    const shortcut=String(req.body.shortcut||'').trim().slice(0,24);
+    const name=String(req.body.name||'').trim().slice(0,40)||'سميل جديد',shortcut=String(req.body.shortcut||'').trim().slice(0,24);
     if(!shortcut){removeUploadedFile(req.file);return res.status(400).json({error:'اكتب اختصاراً لهذا السميل مثل ض1'});}
-    if((db.customSmileys||[]).some(x=>String(x.shortcut||'').toLowerCase()===shortcut.toLowerCase())){removeUploadedFile(req.file);return res.status(409).json({error:'هذا الاختصار مستخدم لسميل آخر'});}
     const item={id:crypto.randomUUID(),icon:'/uploads/'+req.file.filename,name,shortcut};
-    db.customSmileys.push(item);
-    try{save()}catch(e){db.customSmileys.pop();removeUploadedFile(req.file);throw e;}
-    res.json({ok:true,smiley:item});
-  }catch(e){console.error('smiley upload failed:',e);res.status(500).json({error:'تعذر حفظ السميل المرفوع'});}
+    const result=await withChatPersistenceTransaction(async()=>{
+      if((db.customSmileys||[]).length>=450)return {limit:true};
+      if((db.customSmileys||[]).some(x=>String(x.shortcut||'').toLowerCase()===shortcut.toLowerCase()))return {duplicate:true};
+      db.customSmileys.push(item);
+      try{await saveAsync();return {ok:true};}
+      catch(error){const index=db.customSmileys.findIndex(x=>x.id===item.id);if(index>=0)db.customSmileys.splice(index,1);console.error('smiley upload persistence failed:',error.message);return {error};}
+    });
+    if(result.limit){removeUploadedFile(req.file);return res.status(400).json({error:'وصلت إلى الحد الأعلى 450 سميل'});}
+    if(result.duplicate){removeUploadedFile(req.file);return res.status(409).json({error:'هذا الاختصار مستخدم لسميل آخر'});}
+    if(result.error){removeUploadedFile(req.file);return res.status(500).json({error:'تعذر حفظ السميل المرفوع'});}
+    return res.json({ok:true,smiley:item});
+  }catch(e){console.error('smiley upload failed:',e);removeUploadedFile(req.file);return res.status(500).json({error:'تعذر حفظ السميل المرفوع'});}
 });
-app.put('/api/admin/chat-tools',requireAdmin,(req,res)=>{try{const shortcuts=Array.isArray(req.body?.shortcuts)?req.body.shortcuts:[],smileys=Array.isArray(req.body?.smileys)?req.body.smileys:[];const same=(a,b)=>JSON.stringify(a||[])===JSON.stringify(b||[]);if(!same(shortcuts,db.chatShortcuts||[])&&!hasPermission(req.user,'shortcuts_manage'))return res.status(403).json({error:'ما عندك صلاحية إدارة الاختصارات'});if(!same(smileys,db.customSmileys||[])&&!hasPermission(req.user,'smileys_manage'))return res.status(403).json({error:'ما عندك صلاحية إدارة السميلات'});if(shortcuts.length>100)return res.status(400).json({error:'الحد الأعلى 100 اختصار'});if(smileys.length>450)return res.status(400).json({error:'الحد الأعلى 450 سميل'});const cleanShortcuts=[];for(const x of shortcuts){const title=String(x?.title||'').trim().slice(0,50),text=String(x?.text||'').trim().slice(0,500);if(!title&&!text)continue;if(!title||!text)return res.status(400).json({error:'كل اختصار يحتاج اسماً ونصاً'});cleanShortcuts.push({id:String(x.id||crypto.randomUUID()).slice(0,80),title,text});}const cleanSmileys=[];for(const x of smileys){const icon=String(x?.icon||'').trim().slice(0,12000),name=String(x?.name||'').trim().slice(0,40),shortcut=String(x?.shortcut||'').trim().slice(0,24);if(!icon&&!name)continue;if(!icon)return res.status(400).json({error:'رمز السميل مطلوب'});cleanSmileys.push({id:String(x.id||crypto.randomUUID()).slice(0,80),icon,name:name||'سميل',shortcut});}if((db.customSmileys||[]).length>0&&cleanSmileys.length===0&&req.body?.confirmEmptySmileyCatalog!==true)return res.status(409).json({error:'رفض حفظ كتالوج سميلات فارغ لحماية المكتبة الحالية. أرسل تأكيداً صريحاً فقط إذا كنت تقصد حذفها كلها.'});const oldS=db.chatShortcuts,oldM=db.customSmileys;db.chatShortcuts=cleanShortcuts;db.customSmileys=cleanSmileys;try{save()}catch(e){db.chatShortcuts=oldS;db.customSmileys=oldM;throw e;}for(const item of (oldM||[]))if(item?.icon?.startsWith('/uploads/'))removePublicUploadIfUnreferenced(item.icon);return res.json({ok:true,shortcuts:cleanShortcuts,smileys:cleanSmileys});}catch(e){console.error('chat-tools save failed:',e);return res.status(500).json({error:'تعذر حفظ الاختصارات والسميلات'});}});
-app.put('/api/admin/chat-filter',requireAdmin,(req,res)=>{try{const enabled=req.body?.enabled===true;const raw=Array.isArray(req.body?.words)?req.body.words:[];if(raw.length>200)return res.status(400).json({error:'الحد الأعلى 200 كلمة'});const words=[...new Set(raw.map(x=>String(x||'').trim().replace(/\s+/g,' ').slice(0,60)).filter(Boolean))];const old=db.chatFilter;db.chatFilter={enabled,words};try{save()}catch(e){db.chatFilter=old;throw e;}res.json({ok:true,chatFilter:db.chatFilter});}catch(e){console.error('chat filter save failed:',e);res.status(500).json({error:'تعذر حفظ إعدادات الفلتر'});}});
+app.put('/api/admin/chat-tools',requireAdmin,async(req,res)=>{
+  try{
+    const shortcuts=Array.isArray(req.body?.shortcuts)?req.body.shortcuts:[],smileys=Array.isArray(req.body?.smileys)?req.body.smileys:[];
+    if(!hasPermission(req.user,'shortcuts_manage')&&!JSON.stringify(shortcuts||[]).includes(JSON.stringify(db.chatShortcuts||[])))return res.status(403).json({error:'ما عندك صلاحية إدارة الاختصارات'});
+    if(!hasPermission(req.user,'smileys_manage')&&!JSON.stringify(smileys||[]).includes(JSON.stringify(db.customSmileys||[])))return res.status(403).json({error:'ما عندك صلاحية إدارة السميلات'});
+    if(shortcuts.length>100)return res.status(400).json({error:'الحد الأعلى 100 اختصار'});
+    if(smileys.length>450)return res.status(400).json({error:'الحد الأعلى 450 سميل'});
+    const cleanShortcuts=[];for(const x of shortcuts){const title=String(x?.title||'').trim().slice(0,50),text=String(x?.text||'').trim().slice(0,500);if(!title&&!text)continue;if(!title||!text)return res.status(400).json({error:'كل اختصار يحتاج اسماً ونصاً'});cleanShortcuts.push({id:String(x.id||crypto.randomUUID()).slice(0,80),title,text});}
+    const cleanSmileys=[];for(const x of smileys){const icon=String(x?.icon||'').trim().slice(0,12000),name=String(x?.name||'').trim().slice(0,40),shortcut=String(x?.shortcut||'').trim().slice(0,24);if(!icon&&!name)continue;if(!icon)return res.status(400).json({error:'رمز السميل مطلوب'});cleanSmileys.push({id:String(x.id||crypto.randomUUID()).slice(0,80),icon,name:name||'سميل',shortcut});}
+    const result=await withChatPersistenceTransaction(async()=>{
+      if((db.customSmileys||[]).length>0&&cleanSmileys.length===0&&req.body?.confirmEmptySmileyCatalog!==true)return {emptyCatalog:true};
+      const oldS=db.chatShortcuts,oldM=db.customSmileys;db.chatShortcuts=cleanShortcuts;db.customSmileys=cleanSmileys;
+      try{await saveAsync();return {oldM};}
+      catch(error){db.chatShortcuts=oldS;db.customSmileys=oldM;console.error('chat-tools save failed:',error);return {error};}
+    });
+    if(result.emptyCatalog)return res.status(409).json({error:'رفض حفظ كتالوج سميلات فارغ لحماية المكتبة الحالية. أرسل تأكيداً صريحاً فقط إذا كنت تقصد حذفها كلها.'});
+    if(result.error)return res.status(500).json({error:'تعذر حفظ الاختصارات والسميلات'});
+    for(const item of (result.oldM||[]))if(item?.icon?.startsWith('/uploads/'))removePublicUploadIfUnreferenced(item.icon);
+    return res.json({ok:true,shortcuts:cleanShortcuts,smileys:cleanSmileys});
+  }catch(e){console.error('chat-tools save failed:',e);return res.status(500).json({error:'تعذر حفظ الاختصارات والسميلات'});}
+});
+app.put('/api/admin/chat-filter',requireAdmin,async(req,res)=>{
+  const enabled=req.body?.enabled===true,raw=Array.isArray(req.body?.words)?req.body.words:[];
+  if(raw.length>200)return res.status(400).json({error:'الحد الأعلى 200 كلمة'});
+  const words=[...new Set(raw.map(x=>String(x||'').trim().replace(/\s+/g,' ').slice(0,60)).filter(Boolean))];
+  const result=await withChatPersistenceTransaction(async()=>{const old=db.chatFilter;db.chatFilter={enabled,words};try{await saveAsync();return {filter:db.chatFilter};}catch(error){db.chatFilter=old;console.error('chat filter save failed:',error);return {error};}});
+  if(result.error)return res.status(500).json({error:'تعذر حفظ إعدادات الفلتر'});
+  return res.json({ok:true,chatFilter:result.filter});
+});
 app.get('/api/admin/audit-logs',requireAdmin,(req,res)=>{res.set('Cache-Control','no-store');res.json({items:(db.adminAuditLogs||[]).slice(0,500),total:(db.adminAuditLogs||[]).length});});
 // Stream a standards-compliant USTAR archive without loading uploads into RAM.
 function tarOctal(value,length){return Buffer.from(Math.max(0,Number(value)||0).toString(8).padStart(length-1,'0')+'\0','ascii');}
