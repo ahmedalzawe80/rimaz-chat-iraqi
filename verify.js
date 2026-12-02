@@ -1167,7 +1167,7 @@ try {
     let queue=Promise.resolve(),saveIndex=0;
     const events=[];
     const db={adCampaigns:initial.campaigns,adminAuditLogs:initial.audit};
-    const context={db,crypto,Date,Math,Number,String,Object,Array,console:{error(){}},
+    const context={db,crypto,Date,Math,Number,String,Object,Array,console:{error(){}},logger:{error(){}},
       isOwner:()=>false,hasPermission:()=>true,canManage:()=>true,
       withChatPersistenceTransaction(work){const operation=queue.then(work);queue=operation.catch(()=>{});return operation;},
       subscriptionAudit(actor,action,target,details,route){const previous=db.adminAuditLogs;db.adminAuditLogs=[{id:action,action,target,details,route},...(Array.isArray(previous)?previous:[])].slice(0,500);},
