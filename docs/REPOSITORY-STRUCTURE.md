@@ -16,6 +16,8 @@ This guide explains why each top-level area exists and which files must remain i
 │   ├── operations/
 │   └── project/
 ├── lib/
+│   ├── auth/
+│   │   └── login-routes.js
 │   ├── backup-media-snapshot.js
 │   ├── backup-temp-cleanup.js
 │   ├── cgroup-metrics.js
@@ -23,7 +25,11 @@ This guide explains why each top-level area exists and which files must remain i
 │   ├── data-directory.js
 │   ├── json-reader.js
 │   ├── json-writer.js
+│   ├── login-attempt-limiter.js
 │   └── restore-inspector.js
+├── tests/
+│   ├── login-attempt-limiter.test.js
+│   └── login-routes.test.js
 ├── public/
 │   ├── gifts/
 │   ├── smileys/
@@ -87,6 +93,9 @@ The repository root currently has 16 tracked files. Each has an identified runti
 - `lib/backup-media-snapshot.js` snapshots only structured references to public uploads using hard links, and fails closed if a referenced file is missing or unsafe.
 - `lib/backup-temp-cleanup.js` removes only recognized backup temp artifacts older than seven days after an interrupted export; fresh and unrelated files are preserved.
 - `lib/client-ip.js` accepts forwarding headers only when the immediate peer matches explicitly configured trusted proxy CIDRs.
+- `lib/login-attempt-limiter.js` provides a bounded, testable failed-login window; the current policy is ten failures per client IP per fifteen minutes in one process.
+- `lib/auth/login-routes.js` owns normal and privileged login HTTP handlers and receives application services through dependency injection.
+- `tests/*.test.js` contains focused Node.js unit and route-behavior tests; `verify.js` remains the legacy broad regression suite while it is being decomposed.
 - `lib/cgroup-metrics.js` reads optional cgroup v2 memory/OOM/CPU counters for the owner health panel.
 - `scripts/chat-integration-smoke.js` runs authenticated server-side integration checks from CI against the constrained production container.
 - Keep persistence helpers separate from `server.js` so file-format and failure behavior can be regression-tested independently.
