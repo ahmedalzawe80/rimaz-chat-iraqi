@@ -3908,8 +3908,8 @@ try {
   const catchEnd=helper.indexOf('\n    }',catchStart);
   const failure=catchStart>=0&&catchEnd>catchStart?helper.slice(catchStart,catchEnd):'';
   const checks=[
-    ['disconnected-session cleanup restores the session after a failed durable save',failure.includes('sessions.set(sid,current);db.sessions[sid]=current;')],
-    ['failed disconnected-session cleanup schedules a fresh bounded reconnect-grace retry',failure.includes('scheduleSessionDisconnectCleanup(sid,current);')],
+    ['disconnected-session cleanup restores the session and exact persisted guest/session roots after a failed durable save',failure.includes('sessions.set(sid,current);')&&failure.includes('if(hadDbSession){db.sessions=db.sessions||{};db.sessions[sid]=previousDbSession;}')&&failure.includes('return {error,current};')],
+    ['failed disconnected-session cleanup schedules a fresh bounded reconnect-grace retry after leaving the persistence queue',helper.includes('if(result.error)')&&helper.includes('scheduleSessionDisconnectCleanup(sid,result.current);')],
     ['transient state is cleared only after the cleanup save succeeds',helper.indexOf('clearSessionTransientState(sid);')>catchEnd&&helper.indexOf('clearSessionTransientState(sid);')>helper.indexOf('try{await saveAsync();}')]
   ];
   for(const [label,ok] of checks)ok?pass(label):fail(label);
