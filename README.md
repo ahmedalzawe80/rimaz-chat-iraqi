@@ -59,7 +59,8 @@ The admin health panel reports process RSS/heap plus cgroup memory current/peak/
 - `public/index.html`: synchronized fallback copy; keep it byte-identical to the root entry file.
 - `public/gifts/`, `public/smileys/`, `public/vip-gifts/`: built-in media served from disk.
 - `verify.js`: regression checks.
-- `lib/`: isolated persistent-data path enforcement, streaming JSON read/write and restore inspection, backup snapshot/cleanup, trusted client-IP, and cgroup health helpers.
+- `lib/`: isolated persistence, backup, trusted client-IP, health, and authentication modules. Login route handlers are registered through dependency injection; the failed-login limiter is independently testable.
+- `tests/`: focused Node.js unit and route-behavior tests; the legacy full regression suite remains in `verify.js` during decomposition.
 - `scripts/chat-integration-smoke.js`: CI-only authenticated integration checks against the running container (public/private chat, private-media authorization/playback, voice and call signaling).
 - `.github/workflows/`: pull-request validation and controlled release-archive artifact generation.
 - `.github/dependabot.yml`: scheduled dependency update proposals for GitHub Actions and npm.
