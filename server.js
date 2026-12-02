@@ -2564,7 +2564,7 @@ app.delete('/api/admin/avatar/:name',requireAdmin,async(req,res)=>{
   if(result.previous.startsWith('/uploads/'))removePublicUploadIfUnreferenced(result.previous);
   io.emit('profile-changed',{name:n,profile:result.profile});return res.json({ok:true});
 });
-app.post('/api/admin/rank',requireAdmin,(req,res)=>{
+app.post('/api/admin/rank',requireAdmin,async(req,res)=>{
   const actor=req.user,n=accountKey(cleanName(req.body.name)),rank=String(req.body.rank||'');
   if(!hasPermission(actor,'rank_assign'))return res.status(403).json({error:'ما عندك صلاحية منح الرتب'});
   const user=getUser(n),guest=getGuest(n),target=user||guest;
@@ -2576,49 +2576,40 @@ app.post('/api/admin/rank',requireAdmin,(req,res)=>{
   const rawDays=req.body.durationDays,days=rawDays===undefined||rawDays===null||rawDays===''?0:Number(rawDays);
   if(!Number.isInteger(days)||days<0||days>36500)return res.status(400).json({error:'المدة يجب أن تكون 0 أو عدد أيام صحيح بين 1 و36500'});
   if(definition){
-    const actorCanGrantElevatedRank=isOwner(actor);
-    const actorPermissions=ALL_PERMISSION_KEYS.filter(k=>hasPermission(actor,k));
+    const actorCanGrantElevatedRank=isOwner(actor),actorPermissions=ALL_PERMISSION_KEYS.filter(k=>hasPermission(actor,k));
     if(!actorCanGrantElevatedRank&&definition.permissions.some(k=>!actorPermissions.includes(k)))return res.status(403).json({error:'لا يمكنك منح رتبة تحتوي صلاحيات أعلى من صلاحياتك'});
   }
-  const hadProfile=Object.prototype.hasOwnProperty.call(db.profiles||{},n),p=profile(n),previousProfile=JSON.parse(JSON.stringify(p));
-  const hadRankAudit=Object.prototype.hasOwnProperty.call(db,'rankAudit'),previousRankAudit=db.rankAudit;
-  const hadNotificationsRoot=Object.prototype.hasOwnProperty.call(db,'notifications'),hadMemberNotifications=Object.prototype.hasOwnProperty.call(db.notifications||{},n),previousNotifications=hadMemberNotifications?JSON.parse(JSON.stringify(db.notifications[n])):undefined;
-  db.rankAudit=Array.isArray(db.rankAudit)?db.rankAudit.slice():[];
-  const grantedAt=Date.now();
-  delete p.rankPreviousRole;
-  if(definition){p.gifts=[];delete p.vipManualUntil;if(!p.vipSubscriptionId)delete p.vipUntil;}
-  p.rank=rank;p.rankGrantedBy=cleanName(actor.name);p.rankGrantedAt=grantedAt;p.rankGrantedName=definition?.name||'بدون رتبة إضافية';
-  db.rankAudit=Array.isArray(db.rankAudit)?db.rankAudit:[];
-  const until=(definition&&days>0)?grantedAt+days*86400000:null;
-  db.rankAudit.unshift({id:crypto.randomUUID(),member:n,rank,rankName:definition?.name||'بدون رتبة إضافية',by:cleanName(actor.name),at:grantedAt,durationDays:days,until});
-  db.rankAudit=db.rankAudit.slice(0,1000);p.rankDurationDays=definition?days:0;
-  if(until)p.rankUntil=until;else delete p.rankUntil;
-
-  // Persist the rank and its inbox notification in ONE transaction-like save.
-  // Never broadcast the profile update before the durable write succeeds.
-  const durationText=!definition?'':days===0?'دائمة':'لمدة '+days+' يوم';
-  const noticeText='لقد منحك '+actor.name+' رتبة '+(definition?.name||'بدون رتبة إضافية')+(durationText?' · '+durationText:'');
-  const inboxItem={id:crypto.randomUUID(),type:'rank-granted',title:'🏅 تم منحك رتبة',from:actor.name,text:noticeText,rank,rankUntil:p.rankUntil||null,at:grantedAt};
-  db.notifications=db.notifications||{};
-  db.notifications[n]=[inboxItem,...(Array.isArray(db.notifications[n])?db.notifications[n]:[])].slice(0,100);
-  try{save();}
-  catch(error){
-    if(hadProfile)db.profiles[n]=previousProfile;else delete db.profiles[n];
-    if(hadRankAudit)db.rankAudit=previousRankAudit;else delete db.rankAudit;
-    if(hadNotificationsRoot){if(hadMemberNotifications)db.notifications[n]=previousNotifications;else delete db.notifications[n];}else delete db.notifications;
-    console.error('Rank assignment persistence failed:',error.message);
-    return res.status(500).json({error:'تعذر حفظ منح الرتبة وإشعارها؛ لم يتم تطبيق التغيير'});
-  }
-
-  io.emit('profile-changed',{name:n,profile:p});
-  // This is the same recipient-specific realtime path used by the working gift card.
-  if(definition)emitToUser(n,'rank-granted',{
-    id:inboxItem.id,name:n,rank,rankName:definition.name,durationText,
-    from:actor.name,fromDisplayName:displayName(actor.name),
-    fromProfile:{...profile(actor.name)},fromRole:roleOf(actor),
-    awardedAt:grantedAt
+  const result=await withChatPersistenceTransaction(async()=>{
+    const hadProfile=Object.prototype.hasOwnProperty.call(db.profiles||{},n),p=profile(n),previousProfile=JSON.parse(JSON.stringify(p));
+    const hadRankAudit=Object.prototype.hasOwnProperty.call(db,'rankAudit'),previousRankAudit=db.rankAudit;
+    const hadNotificationsRoot=Object.prototype.hasOwnProperty.call(db,'notifications'),hadMemberNotifications=Object.prototype.hasOwnProperty.call(db.notifications||{},n),previousNotifications=hadMemberNotifications?JSON.parse(JSON.stringify(db.notifications[n])):undefined;
+    db.rankAudit=Array.isArray(db.rankAudit)?db.rankAudit.slice():[];
+    const grantedAt=Date.now();delete p.rankPreviousRole;
+    if(definition){p.gifts=[];delete p.vipManualUntil;if(!p.vipSubscriptionId)delete p.vipUntil;}
+    p.rank=rank;p.rankGrantedBy=cleanName(actor.name);p.rankGrantedAt=grantedAt;p.rankGrantedName=definition?.name||'بدون رتبة إضافية';
+    const until=(definition&&days>0)?grantedAt+days*86400000:null;
+    db.rankAudit.unshift({id:crypto.randomUUID(),member:n,rank,rankName:definition?.name||'بدون رتبة إضافية',by:cleanName(actor.name),at:grantedAt,durationDays:days,until});
+    db.rankAudit=db.rankAudit.slice(0,1000);p.rankDurationDays=definition?days:0;
+    if(until)p.rankUntil=until;else delete p.rankUntil;
+    const durationText=!definition?'':days===0?'دائمة':'لمدة '+days+' يوم';
+    const noticeText='لقد منحك '+actor.name+' رتبة '+(definition?.name||'بدون رتبة إضافية')+(durationText?' · '+durationText:'');
+    const inboxItem={id:crypto.randomUUID(),type:'rank-granted',title:'🏅 تم منحك رتبة',from:actor.name,text:noticeText,rank,rankUntil:p.rankUntil||null,at:grantedAt};
+    db.notifications=db.notifications||{};db.notifications[n]=[inboxItem,...(Array.isArray(db.notifications[n])?db.notifications[n]:[])].slice(0,100);
+    try{await saveAsync();return {profile:p,inboxItem,until,durationText};}
+    catch(error){
+      if(hadProfile)db.profiles[n]=previousProfile;else delete db.profiles[n];
+      if(hadRankAudit)db.rankAudit=previousRankAudit;else delete db.rankAudit;
+      if(hadNotificationsRoot){if(hadMemberNotifications)db.notifications[n]=previousNotifications;else delete db.notifications[n];}else delete db.notifications;
+      console.error('Rank assignment persistence failed:',error.message);return {error};
+    }
   });
-  res.json({ok:true,rank,rankName:definition?.name||'بدون رتبة إضافية',rankUntil:p.rankUntil||null,name:n,type:guest?'guest':'member',cardQueued:!!definition,notificationId:inboxItem.id});
+  if(result.error)return res.status(500).json({error:'تعذر حفظ منح الرتبة وإشعارها؛ لم يتم تطبيق التغيير'});
+  io.emit('profile-changed',{name:n,profile:result.profile});
+  if(definition)emitToUser(n,'rank-granted',{
+    id:result.inboxItem.id,name:n,rank,rankName:definition.name,durationText:result.durationText,
+    from:actor.name,fromDisplayName:displayName(actor.name),fromProfile:{...profile(actor.name)},fromRole:roleOf(actor),awardedAt:result.inboxItem.at
+  });
+  return res.json({ok:true,rank,rankName:definition?.name||'بدون رتبة إضافية',rankUntil:result.profile.rankUntil||null,name:n,type:guest?'guest':'member',cardQueued:!!definition,notificationId:result.inboxItem.id});
 });
 app.get('/api/admin/member-ip/:name' ,requireAdmin,(req,res)=>{const n=keyName(req.params.name);if(isOwnerName(n))return res.status(403).json({error:'معلومات اتصال صاحب الموقع محمية'});if(denyHigherRankTarget(req.user,n,res))return;const matches=[];for(const so of io.sockets.sockets.values()){const sid2=so.data?.sid,u2=so.data?.user||socketUsers.get(sid2);if(u2&&keyName(u2.name)===n){matches.push({ip:socketClientIp(so),room:u2.room||'',connected:true});}}res.json({name:req.params.name,connections:matches});});
 // Rank artwork and per-member decoration are separate from rank permissions and rank assignment.
