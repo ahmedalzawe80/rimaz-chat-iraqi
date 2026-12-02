@@ -481,19 +481,24 @@ async function persistDatabaseSnapshotAsync(snapshot,syncGeneration,startedAt,ph
 
 function saveAsync(){
   const startedAt=Date.now(),phases={};
-  let snapshot;
-  try{
-    const cloneStartedAt=Date.now();
-    snapshot=cloneDatabaseSnapshot({...db,privateMessages:[]});
-    phases.snapshotCloneMs=Date.now()-cloneStartedAt;
-  }catch(error){
-    recordDatabaseSaveDiagnostic(startedAt,phases,0,error);
-    return Promise.reject(error);
-  }
   const syncGeneration=databaseSyncSaveGeneration;
   const queuedAt=Date.now();
   const operation=databaseAsyncSaveQueue.then(()=>{
     phases.queueWaitMs=Date.now()-queuedAt;
+    // A later synchronous commit already contains the current in-memory state.
+    if(syncGeneration!==databaseSyncSaveGeneration){
+      recordDatabaseSaveDiagnostic(startedAt,phases,0,null);
+      return false;
+    }
+    let snapshot;
+    try{
+      const cloneStartedAt=Date.now();
+      snapshot=cloneDatabaseSnapshot({...db,privateMessages:[]});
+      phases.snapshotCloneMs=Date.now()-cloneStartedAt;
+    }catch(error){
+      recordDatabaseSaveDiagnostic(startedAt,phases,0,error);
+      throw error;
+    }
     return persistDatabaseSnapshotAsync(snapshot,syncGeneration,startedAt,phases);
   });
   databaseAsyncSaveQueue=operation.catch(()=>{});
