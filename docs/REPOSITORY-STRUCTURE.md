@@ -19,6 +19,7 @@ This guide explains why each top-level area exists and which files must remain i
 │   ├── admin/
 │   │   ├── ad-campaign-routes.js
 │   │   ├── bot-routes.js
+│   │   ├── control-center-routes.js
 │   │   ├── rank-permission-routes.js
 │   │   ├── site-settings-routes.js
 │   │   ├── subscription-routes.js
@@ -42,6 +43,7 @@ This guide explains why each top-level area exists and which files must remain i
 ├── tests/
 │   ├── ad-campaign-routes.test.js
 │   ├── bot-routes.test.js
+│   ├── control-center-routes.test.js
 │   ├── entry-routes.test.js
 │   ├── login-attempt-limiter.test.js
 │   ├── rank-permission-routes.test.js
@@ -116,6 +118,7 @@ The repository root currently has 16 tracked files. Each has an identified runti
 - `lib/client-ip.js` accepts forwarding headers only when the immediate peer matches explicitly configured trusted proxy CIDRs.
 - `lib/login-attempt-limiter.js` provides a bounded, testable failed-login window; the current policy is ten failures per client IP per fifteen minutes in one process.
 - `lib/admin/ad-campaign-routes.js` owns permission-gated campaign listing, upload, scheduling, updates, public-feed filtering, audit rollback, and reference-aware media cleanup after durable deletion.
+- `lib/admin/control-center-routes.js` owns the owner/delegated-permission control-center read and module-switch update, including allowlisting, audit rollback, and post-save Socket.IO notification.
 - `lib/admin/bot-routes.js` owns permission-checked built-in bot settings reads and writes, including durable-save rollback and update events.\n- `lib/admin/welcome-message-routes.js` owns permission-checked welcome-message reads and writes, including bounded validation and durable-save rollback.\n- `lib/admin/subscription-routes.js` owns subscription plans, member grants/renewals, cancellation, duplicate-active diagnostics, and durable-save rollback; the shared audit writer remains in the composition root for other admin domains.
 - `lib/admin/site-settings-routes.js` owns public settings output and owner/delegated `site_admin` settings reads/writes, retaining module allowlisting, audit logging, rollback, and socket notification.\n- `lib/auth/entry-routes.js` owns registration, guest entry, and normal/privileged login HTTP handlers and receives application services through dependency injection.\n- `lib/http/seo-routes.js` owns public-origin validation, server-rendered homepage metadata, and crawler routes; it receives its filesystem, settings, and logging dependencies from the application composition root.
 - `lib/http/static-asset-routes.js` owns public upload, smiley, gift, and VIP-gift static mounts plus compatibility redirects for historical smiley URLs.
@@ -191,4 +194,5 @@ The historical archive and inventory notes were refreshed on exact head `e752b87
 - `lib/chat/wall-routes.js` owns the existing wall API handlers with injected persistence, authorization, and Socket.IO dependencies.
 
 - `tests/ad-campaign-routes.test.js` covers campaign permissions, schedule filtering, persistence rollback, and post-commit media cleanup.
+- `tests/control-center-routes.test.js` covers permission-gated reads, module allowlisting, boolean normalization, audit rollback, and update events.
 - `tests/subscription-routes.test.js` covers subscription administration authorization, plans, renewal, VIP entitlement, and cancellation.
