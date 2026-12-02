@@ -269,6 +269,32 @@ try{
   for(const [label,ok] of checks)ok?pass(label):fail(label);
 }catch(error){fail('database integrity/recovery guard checks',error.message);}
 
+// Account indexes must remain correct through direct mutations, deletes and restore replacement.
+try{
+  const source=fs.readFileSync(server,'utf8');
+  const start=source.indexOf('function createAccountKeyIndex(source){');
+  const end=source.indexOf("const findGuestKey=installAccountKeyIndex('guests');",start);
+  assert(start>=0&&end>start,'account index helpers are present');
+  const helpers=source.slice(start,end+"const findGuestKey=installAccountKeyIndex('guests');".length);
+  const context={
+    db:{users:{Ahmed:{role:'owner'},Other:{role:'member'}},guests:{Visitor:{role:'member'}}},
+    cleanName:value=>String(value||'').trim().replace(/\\s+/g,' ').slice(0,32),
+    keyName:value=>String(value||'').trim().replace(/\\s+/g,' ').slice(0,32).toLowerCase()
+  };
+  vm.createContext(context);
+  vm.runInContext(helpers+';globalThis.userKey=findUserKey;globalThis.guestKey=findGuestKey;',context);
+  assert.equal(context.userKey('AHMED'),'Ahmed');
+  assert.equal(context.guestKey('visitor'),'Visitor');
+  context.db.users.NewMember={role:'member'};
+  assert.equal(context.userKey('newmember'),'NewMember');
+  delete context.db.users.Other;
+  assert.equal(context.userKey('other'),undefined);
+  context.db.guests={RestoredGuest:{role:'member'}};
+  assert.equal(context.guestKey('RESTOREDGUEST'),'RestoredGuest');
+  assert.equal(context.guestKey('visitor'),undefined);
+  pass('case-insensitive account indexes track direct writes, deletes and whole-object restore replacement');
+}catch(error){fail('account index mutation and restore checks',error.message);}
+
 // Restore preview inspection must validate the complete file while retaining no database object graph.
 try {
   const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'rimaz-restore-inspector-'));
