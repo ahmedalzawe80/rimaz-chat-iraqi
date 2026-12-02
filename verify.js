@@ -4601,4 +4601,37 @@ try {
  } catch(error) { fail('role-independent chat shortcut resolution regression',error.message); }
 
 
+// Authentication lifecycle persistence must not synchronously block the Node event loop.
+try {
+  const source=fs.readFileSync(server,'utf8');
+  const session=source.match(/async function makeSession\(name,type,visibility=\{\}\)\{[\s\S]*?\n\}/)?.[0]||'';
+  const loginHistory=source.match(/async function recordLoginEvent\(req,name,type,mode='normal'\)\{[\s\S]*?\n\}/)?.[0]||'';
+  assert.ok(session,'async makeSession is present');
+  assert.match(session,/await saveAsync\(\)/);
+  assert.doesNotMatch(session,/\bsave\(\)/);
+  assert.ok(loginHistory,'async recordLoginEvent is present');
+  assert.match(loginHistory,/await saveAsync\(\)/);
+  assert.doesNotMatch(loginHistory,/\bsave\(\)/);
+  for(const route of ['/api/register','/api/login','/api/login-privileged','/api/guest']){
+    const line=source.split('\n').find(value=>value.includes("app.post('"+route+"'"))||'';
+    assert.match(line,/async\s*\(/,route+' must be asynchronous');
+  }
+  assert.match(source,/const sid=await makeSession/);
+  assert.match(source,/await recordLoginEvent/);
+  const logout=source.match(/app\.post\('\\/api\\/logout',requireAuth,async\(req,res\)=>\{[\s\S]*?\n\}\);/)?.[0]||'';
+  assert.match(logout,/await saveAsync\(\)/);
+  assert.doesNotMatch(logout,/\bsave\(\)/);
+  pass('register, member/privileged/guest login, login history and logout use awaited asynchronous durable persistence');
+} catch(error) { fail('non-blocking authentication persistence regression',error.message); }
+
+// Unknown API requests must return JSON 404 instead of the SEO homepage.
+try {
+  const source=fs.readFileSync(server,'utf8');
+  const apiFallback=source.indexOf("app.use('/api',(req,res)=>res.status(404).json({error:'المسار غير موجود'}));");
+  const seoFallback=source.indexOf("app.get(/.*/,(req,res)=>sendSeoIndex(req,res));");
+  assert.ok(apiFallback>=0&&seoFallback>apiFallback,'API 404 middleware must precede the SEO catch-all');
+  pass('unmatched API methods and paths terminate as JSON 404 before the SEO fallback');
+} catch(error) { fail('API fallback routing regression',error.message); }
+
+
 })().catch(error=>{console.error('chat-tools catalogue refresh concurrency regression failed:',error.message);process.exitCode=1;});
