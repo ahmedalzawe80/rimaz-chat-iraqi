@@ -892,11 +892,11 @@ async function cleanupExpiredPublicContentTransaction(now=Date.now()){
     console.log(`12-hour cleanup removed ${expiredMessageIds.length} public message(s), ${expiredWallIds.size} wall post(s).`);
   }
 }
+async function cleanupExpiredPublicContent(now=Date.now()){return withChatPersistenceTransaction(()=>cleanupExpiredPublicContentTransaction(now));}
+
 const publicRetentionStartup=cleanupExpiredPublicContent();
 const publicRetentionTimer=setInterval(()=>{cleanupExpiredPublicContent().catch(error=>console.error('Unexpected 12-hour public retention failure:',error.message));},60*1000);
 publicRetentionTimer.unref?.();
-
-async function cleanupExpiredPublicContent(now=Date.now()){return withChatPersistenceTransaction(()=>cleanupExpiredPublicContentTransaction(now));}
 
 const sessions = new Map(); // sid -> {name,type,created}
 const adminBackupDownloadTickets = new Map(); // bounded, short-lived, one-use browser download tickets
