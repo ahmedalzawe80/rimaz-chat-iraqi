@@ -18,7 +18,7 @@ function harness(overrides = {}) {
     hasPermission: (_user, permission) => permission === 'bots_manage' && state.allowed,
     db,
     normalizedBotSettings: value => ({
-      welcome: { enabled: value?.welcome?.enabled === true, text: String(value?.welcome?.text || 'welcome').slice(0, 240) },
+      welcome: { enabled: value?.welcome?.enabled === true, text: String(value?.welcome?.text || 'welcome').trim().slice(0, 240) },
       antiSpam: { enabled: value?.antiSpam?.enabled !== false },
       games: { enabled: value?.games?.enabled === true },
       stats: { enabled: value?.stats?.enabled === true },
