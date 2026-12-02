@@ -2954,7 +2954,22 @@ try {
   assert.equal(Object.keys(db.privateHidden).length,0);
   assert.equal(db.notifications.eve.length,1);
   assert.equal(saves.length,2);
+  const failureDb={privateMessages:[{id:'fail-1',from:'Alice',to:'Cara',text:'retain'}],privateRead:{alice:{cara:1}},privateHidden:{alice:['Cara']},notifications:{alice:[{type:'private-message',from:'Cara'}]}};
+  const previous={messages:failureDb.privateMessages,read:failureDb.privateRead,hidden:failureDb.privateHidden,notifications:failureDb.notifications};
+  const failureEvents=[];
+  const failureCtx={db:failureDb,keyName:value=>String(value||'').trim().toLowerCase(),hasConnectedSessionForUser:()=>false,
+    withChatPersistenceTransaction:work=>work(),saveAsync:async()=>{throw new Error('disk failure');},
+    removePrivateMediaIfUnreferenced:url=>failureEvents.push(['unlink',url]),emitToUser:(...args)=>failureEvents.push(['emit',...args]),console:{error:()=>{}}
+  };
+  vm.createContext(failureCtx);vm.runInContext(runtimeSource+';globalThis.cleanup=test=>clearPrivateConversationForUser(test);',failureCtx);
+  assert.equal(await failureCtx.cleanup('Alice'),false);
+  assert.equal(failureDb.privateMessages,previous.messages);
+  assert.equal(failureDb.privateRead,previous.read);
+  assert.equal(failureDb.privateHidden,previous.hidden);
+  assert.equal(failureDb.notifications,previous.notifications);
+  assert.equal(failureEvents.length,0);
   pass('private cleanup preserves conversations with online peers and removes only fully offline pairs');
+  pass('failed asynchronous private cleanup restores all memory roots and emits no deletion side effects');
 } catch(error) { fail('private conversation pair-retention regression',error.message); }
 })().catch(error=>{fail('async private conversation retention regression',error.message);process.exitCode=1;});
 
