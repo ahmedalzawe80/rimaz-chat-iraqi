@@ -1321,12 +1321,12 @@ for (const name of Object.keys(db.profiles||{})) {
 if(statusMigrated){try{save();}catch(error){for(const [p,previous] of migratedProfileStatuses){if(previous===undefined)delete p.status;else p.status=previous;}console.error('Profile status migration save failed:',error.message);}}
 function displayName(name){ return profile(name).displayName || cleanName(name); }
 function sessionUser(sid){ const s=sessions.get(sid); if(!s)return null; const role=roleOf(s); return {...s, memberNumber:getMemberNumber(s.name,s.type), role, owner:isOwner(s), admin:isAdmin(s), fullAdmin:isFullPermissionAdmin(s), staff:isStaff(s), myPermissions:Object.keys(PERMISSION_CATALOG).filter(permission=>hasPermission(s,permission)), panelAccess:isOwner(s)||hasPermission(s,'panel_access')||hasPermission(s,'health_view'), vip:vipActive(s.name), likes:isOwner(s)?999999:userLikes(s)}; }
-function makeSession(name,type,visibility={}){
+async function makeSession(name,type,visibility={}){
   cancelPrivateConversationCleanup(name);
   const sid=crypto.randomBytes(24).toString('hex');
   const s={name,type,memberNumber:getMemberNumber(name,type),created:Date.now(),hidden:!!visibility.hidden,ghost:!!visibility.ghost};
   sessions.set(sid,s);db.sessions[sid]=s;
-  try{save();}catch(error){sessions.delete(sid);delete db.sessions[sid];schedulePrivateConversationCleanup(name);console.error('Session creation save failed:',error.message);throw error;}
+  try{await saveAsync();}catch(error){sessions.delete(sid);delete db.sessions[sid];schedulePrivateConversationCleanup(name);console.error('Session creation save failed:',error.message);throw error;}
   return sid;
 }
 function requireAuth(req,res,next){
@@ -1709,10 +1709,10 @@ function roomMuted(name,room){ return Array.isArray(db.roomMutes[room]) && db.ro
 const trustProxyForClientIp=createTrustedProxyTrust(process.env.TRUSTED_PROXY_CIDRS||'');
 const trustedProxyHeader=normalizeTrustedProxyHeader(process.env.TRUSTED_PROXY_HEADER||'');
 function requestClientIp(req){ return resolveClientIp(req.headers,req.socket?.remoteAddress||req.connection?.remoteAddress||'',trustProxyForClientIp,trustedProxyHeader); }
-function recordLoginEvent(req,name,type,mode='normal'){
+async function recordLoginEvent(req,name,type,mode='normal'){
   const previous=db.loginHistory;
   try{const rawIp=requestClientIp(req);let ip=rawIp;if(/^\d{1,3}(?:\.\d{1,3}){3}$/.test(rawIp))ip=rawIp.split('.').slice(0,3).join('.')+'.0';else if(rawIp.includes(':'))ip=rawIp.split(':').slice(0,4).join(':')+'::';
-    db.loginHistory=[{id:crypto.randomUUID(),at:Date.now(),name:String(name||'').slice(0,32),type:String(type||'member'),mode:String(mode||'normal'),ip,agent:String(req.get('user-agent')||'').slice(0,180)},...(Array.isArray(previous)?previous:[])].slice(0,1000);save();
+    db.loginHistory=[{id:crypto.randomUUID(),at:Date.now(),name:String(name||'').slice(0,32),type:String(type||'member'),mode:String(mode||'normal'),ip,agent:String(req.get('user-agent')||'').slice(0,180)},...(Array.isArray(previous)?previous:[])].slice(0,1000);await saveAsync();
   }catch(error){if(previous===undefined)delete db.loginHistory;else db.loginHistory=previous;console.error('Login history save failed:',error.message);}
 }
 function socketClientIp(socket){ const h=socket.handshake?.headers||{}; const remote=socket.handshake?.address||socket.conn?.remoteAddress||socket.request?.socket?.remoteAddress||''; return resolveClientIp(h,remote,trustProxyForClientIp,trustedProxyHeader); }
@@ -2023,7 +2023,7 @@ function validateUploadedContent(category='any') {
   };
 }
 
-app.post('/api/register',(req,res)=>{
+app.post('/api/register',async(req,res)=>{
   if(db.siteSettings?.allowRegistration===false)return res.status(403).json({error:'تسجيل العضويات متوقف مؤقتاً من إدارة الموقع'});
   const n=cleanName(req.body.name), p=String(req.body.password||'');
   if(n && globalBanResponse(res,n,requestClientIp(req)))return;
@@ -2040,7 +2040,7 @@ app.post('/api/register',(req,res)=>{
   const hadUser=Object.prototype.hasOwnProperty.call(db.users,n),previousUser=db.users[n],hadProfile=Object.prototype.hasOwnProperty.call(db.profiles||{},n),previousProfile=db.profiles?.[n],previousMemberNumbers=db.memberNumbers?{...db.memberNumbers}:undefined,previousNextMemberNumber=db.nextMemberNumber,hadOwnerSetup=Object.prototype.hasOwnProperty.call(db,'ownerSetupCompleted'),previousOwnerSetup=db.ownerSetupCompleted;
   db.users[n]={hash:bcrypt.hashSync(p,12),likes:keyName(n)==='admin'?999999:0,created:Date.now()};allocateMemberNumber(n,'member',db.users[n]);
   if(ownerRequested)db.ownerSetupCompleted=true;
-  try{profile(n);const sid=makeSession(n,'member');recordLoginEvent(req,n,'member','register');return res.json({sid,user:sessionUser(sid)});}
+  try{profile(n);const sid=await makeSession(n,'member');await recordLoginEvent(req,n,'member','register');return res.json({sid,user:sessionUser(sid)});}
   catch(error){
     if(hadUser)db.users[n]=previousUser;else delete db.users[n];
     if(hadProfile)db.profiles[n]=previousProfile;else if(db.profiles)delete db.profiles[n];
@@ -2051,35 +2051,35 @@ app.post('/api/register',(req,res)=>{
     return res.status(500).json({error:'تعذر إنشاء الحساب وحفظه'});
   }
 });
-app.post('/api/login',(req,res)=>{
+app.post('/api/login',async(req,res)=>{
   const n=cleanName(req.body.name), p=String(req.body.password||'');
   if(n && globalBanResponse(res,n,requestClientIp(req)))return;
   const memberKey=findUserKey(n),u=memberKey?db.users[memberKey]:null;
   if(!u || !bcrypt.compareSync(p,u.hash))return res.status(401).json({error:'الاسم أو الباسورد غير صحيح'});
-  const real=findUserKey(n)||n; const sid=makeSession(real,'member'); recordLoginEvent(req,real,'member','normal'); res.json({sid,user:sessionUser(sid)});
+  const real=memberKey||n; const sid=await makeSession(real,'member'); await recordLoginEvent(req,real,'member','normal'); res.json({sid,user:sessionUser(sid)});
 });
-app.post('/api/login-privileged',(req,res)=>{
+app.post('/api/login-privileged',async(req,res)=>{
   const n=cleanName(req.body.name),p=String(req.body.password||''),mode=String(req.body.mode||'');
   if(!['hidden','ghost'].includes(mode))return res.status(400).json({error:'نوع الدخول غير صحيح'});
   if(n&&globalBanResponse(res,n,requestClientIp(req)))return;
   const memberKey=findUserKey(n),u=memberKey?db.users[memberKey]:null;
   if(!u||!bcrypt.compareSync(p,u.hash))return res.status(401).json({error:'الاسم أو الباسورد غير صحيح'});
-  const real=Object.keys(db.users).find(k=>keyName(k)===keyName(n))||n;
+  const real=memberKey||n;
   const account={...u,name:real};
   if(mode==='ghost'&&!isOwner(account)&&!hasPermission(account,'ghost_login'))return res.status(403).json({error:'هذا الحساب لا يملك صلاحية دخول الشبح'});
   if(mode==='hidden'&&!isOwner(account)&&!hasPermission(account,'hidden_login'))return res.status(403).json({error:'هذا الحساب لا يملك صلاحية الدخول المخفي'});
-  const sid=makeSession(real,'member',{hidden:true,ghost:mode==='ghost'});
-  recordLoginEvent(req,real,'member',mode);
+  const sid=await makeSession(real,'member',{hidden:true,ghost:mode==='ghost'});
+  await recordLoginEvent(req,real,'member',mode);
   return res.json({sid,user:sessionUser(sid)});
 });
-app.post('/api/guest',(req,res)=>{
+app.post('/api/guest',async(req,res)=>{
   if(db.siteSettings?.allowGuests===false)return res.status(403).json({error:'دخول الزوار متوقف مؤقتاً من إدارة الموقع'});
   const n=cleanName(req.body.name); if(!n)return res.status(400).json({error:'اكتب اسم الزائر'});
   if(globalBanResponse(res,n,requestClientIp(req)))return;
   if(nameTaken(n))return res.status(409).json({error:'هذا الاسم موجود'});
   const hadGuest=Object.prototype.hasOwnProperty.call(db.guests,n),previousGuest=db.guests[n],hadProfile=Object.prototype.hasOwnProperty.call(db.profiles||{},n),previousProfile=db.profiles?.[n],previousMemberNumbers=db.memberNumbers?{...db.memberNumbers}:undefined,previousNextMemberNumber=db.nextMemberNumber;
   db.guests[n]={likes:0,created:Date.now()};allocateMemberNumber(n,'guest',db.guests[n]);
-  try{const gp=profile(n);gp.status='(غير مسجل)';const sid=makeSession(n,'guest');recordLoginEvent(req,n,'guest','guest');return res.json({sid,user:sessionUser(sid)});}
+  try{const gp=profile(n);gp.status='(غير مسجل)';const sid=await makeSession(n,'guest');await recordLoginEvent(req,n,'guest','guest');return res.json({sid,user:sessionUser(sid)});}
   catch(error){
     if(hadGuest)db.guests[n]=previousGuest;else delete db.guests[n];
     if(hadProfile)db.profiles[n]=previousProfile;else if(db.profiles)delete db.profiles[n];
@@ -2089,7 +2089,7 @@ app.post('/api/guest',(req,res)=>{
     return res.status(500).json({error:'تعذر إنشاء دخول الزائر وحفظه'});
   }
 });
-app.post('/api/logout',requireAuth,(req,res)=>{
+app.post('/api/logout',requireAuth,async(req,res)=>{
   const sid=req.get('x-session'),u=sessions.get(sid),name=u?.name||req.user?.name;
   const previousMessages=db.messages;
   const previousGuest=u?.type==='guest'?db.guests[u.name]:undefined;
@@ -2100,7 +2100,7 @@ app.post('/api/logout',requireAuth,(req,res)=>{
   if(name)db.messages=(db.messages||[]).filter(m=>!(m?.type==='presence'&&keyName(m.from)===keyName(name)));
   if(u?.type==='guest'){delete db.guests[u.name];delete db.profiles[u.name];delete db.wallReadAt[guestWallReadKey];}
   sessions.delete(sid);welcomeSentSessions.delete(sid);delete db.sessions[sid];
-  try{save()}catch(e){if(previousMessages!==undefined)db.messages=previousMessages;if(u){sessions.set(sid,u);db.sessions[sid]=u;if(u.type==='guest'){if(previousGuest!==undefined)db.guests[u.name]=previousGuest;if(previousProfile!==undefined)db.profiles[u.name]=previousProfile;if(previousGuestWallReadAt!==undefined)db.wallReadAt[guestWallReadKey]=previousGuestWallReadAt;}if(hadWelcome)welcomeSentSessions.add(sid);}console.error('Logout persistence failed:',e.message);return res.status(500).json({error:'تعذر حفظ تسجيل الخروج، حاول مرة أخرى'});}
+  try{await saveAsync()}catch(e){if(previousMessages!==undefined)db.messages=previousMessages;if(u){sessions.set(sid,u);db.sessions[sid]=u;if(u.type==='guest'){if(previousGuest!==undefined)db.guests[u.name]=previousGuest;if(previousProfile!==undefined)db.profiles[u.name]=previousProfile;if(previousGuestWallReadAt!==undefined)db.wallReadAt[guestWallReadKey]=previousGuestWallReadAt;}if(hadWelcome)welcomeSentSessions.add(sid);}console.error('Logout persistence failed:',e.message);return res.status(500).json({error:'تعذر حفظ تسجيل الخروج، حاول مرة أخرى'});}
   cancelSessionDisconnectCleanup(sid);
   clearSessionTransientState(sid);
   for(const so of [...io.sockets.sockets.values()])if(so.data?.sid===sid)so.disconnect(true);
@@ -3384,6 +3384,8 @@ app.use((err,req,res,next)=>{
   console.error(`Unhandled request error on ${req.method} ${req.path}:`, err && err.stack ? err.stack : err);
   return res.status(500).json({error:'حدث خطأ غير متوقع في الخادم'});
 });
+// Unknown API routes must stay JSON 404s; never fall through to the SEO HTML page.
+app.use('/api',(req,res)=>res.status(404).json({error:'المسار غير موجود'}));
 app.get(/.*/,(req,res)=>sendSeoIndex(req,res));
 const processBootId=crypto.randomUUID();
 function processLifecycleMemorySummary(){
