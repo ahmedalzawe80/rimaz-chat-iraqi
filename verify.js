@@ -3492,6 +3492,7 @@ try {
 // v46.93.55: permanent member/visitor numbers and number-first online-member search.
 try {
   const source=fs.readFileSync(server,'utf8');
+  const authSrc=fs.readFileSync(path.join(root,'lib/auth/entry-routes.js'),'utf8');
   const html=fs.readFileSync(mainPath,'utf8');
   const checks=[
     ['v46.93.55 permanent identity-number registry exists and persists guest identities after guest records are removed',source.includes('memberNumbers: {}, nextMemberNumber: 1')&&source.includes('function memberNumberIdentity(name,type)')&&source.includes('db.memberNumbers[identity]=value')&&source.includes('function allocateMemberNumber(name,type,account)')],
