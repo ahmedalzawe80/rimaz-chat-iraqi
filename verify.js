@@ -3116,7 +3116,7 @@ try {
   const first=store.issue('a.mp4','alice',1000);
   const limited=store.issue('b.mp4','alice',1000);
   const global=store.issue('c.mp4','bob',1000);
-  if(first.token&&limited.error==='account-limit'&&global.error==='undefined')pass('private playback ticket store enforces per-account and global bounds');
+  if(first.token&&limited.error==='account-limit'&&!global.error)pass('private playback ticket store enforces per-account and global bounds');
   else fail('private playback ticket cache bounds',JSON.stringify({first:!!first.token,limited:limited.error,global:global.error}));
 } catch(error) { fail('private playback ticket cache bounds',error.message); }
 
