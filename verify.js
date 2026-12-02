@@ -791,7 +791,7 @@ try {
   enabled=false;
   if(firstSeven&&eighth&&repeats&&reset&&policy.roomMessageRateLimitError('session-c','disabled',8000)==='')pass('shared room anti-spam policy enforces burst/repeat limits and resets its five-second window');
   else fail('shared room anti-spam runtime fixture',JSON.stringify({firstSeven,eighth,repeats,reset}));
-}
+} catch (error) { fail('shared room anti-spam runtime fixture', error.message); }
 
 // Upload hardening: whitelist client MIME values, derive safe stored extensions,
 // apply smaller image limits, and clean files rejected by post-upload policy checks.
@@ -2533,7 +2533,7 @@ try {
     policy.clearSession('grace');
     transientRuntime=pruned&&!policy.windows.bot.has('grace')&&!policy.windows.private.has('grace')&&policy.windows.bot.has('live');
   }catch(_){transientRuntime=false;}
-  transientRuntime?pass('session message-policy cleanup preserves live/reconnect-grace sessions and removes expired state'):fail('session message-policy cleanup runtime fixture');  transientRuntime?pass('session transient cleanup runtime fixture preserves live/grace sessions and removes expired/orphaned state'):fail('session transient cleanup runtime fixture');
+  transientRuntime?pass('session message-policy cleanup preserves live/reconnect-grace sessions and removes expired state'):fail('session message-policy cleanup runtime fixture');
 } catch (error) { fail('v46.93.72 resource lifecycle checks', error.message); }
 
 
