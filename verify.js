@@ -1415,7 +1415,7 @@ try {
 // Scheduled announcements must not replay alongside welcome cards on room entry.
 try {
   const source = fs.readFileSync(server, 'utf8');
-  const historyFn = source.match(/function roomHistoryWithAnnouncements\([\s\S]*?\n}\nfunction publishAnnouncement/);
+  const historyFn = source.match(/function roomHistoryWithAnnouncements\([\s\S]*?\n}\nasync function publishAnnouncement/);
   const scheduler = source.match(/function schedulePermanentAnnouncement\([\s\S]*?\n}\nfunction scheduleAllPermanentAnnouncements\([\s\S]*?\n}/);
   if (historyFn && historyFn[0].includes("m.type==='presence'") && !historyFn[0].includes('db.announcements')) pass('room entry history excludes scheduled announcements and keeps presence notices');
   else fail('room entry does not replay announcements with welcome cards');
