@@ -26,6 +26,7 @@ const { createPrivateMediaTicketStore } = require('./lib/chat/private-media-tick
 const { createTransactionQueue } = require('./lib/persistence/transaction-queue');
 const { createSocketMessageRequestCache } = require('./lib/chat/socket-message-request-cache');
 const { createPublicRetentionService } = require('./lib/chat/public-retention');
+const { createRoomRuntime } = require('./lib/chat/room-runtime');
 const { registerEntryRoutes } = require('./lib/auth/entry-routes');
 const { registerBotRoutes } = require('./lib/admin/bot-routes');
 const { registerWelcomeMessageRoutes } = require('./lib/admin/welcome-message-routes');
@@ -833,51 +834,18 @@ function pruneActiveVoicePairs(now=Date.now()){for(const [key,state] of activeVo
 const activeVoicePairCleanup=setInterval(()=>pruneActiveVoicePairs(),30000);
 activeVoicePairCleanup.unref?.();
 function voiceRoomPairKey(room,a,b){return String(room)+'::'+callPairKey(a,b);}
-function clearVoicePairsForSession(room,sid){for(const [key,state] of activeVoicePairs){if(state.room===room&&(state.a===sid||state.b===sid))activeVoicePairs.delete(key);}}
-const callSignalWindows = new Map();
-const voiceSignalWindows = new Map(); // Separate signaling budget: room microphones never consume private-call quota.
-const voiceSignalSecurity = createVoiceSignalSecurity({ callSignalWindows, voiceSignalWindows });
-function callPairKey(a,b){return voiceSignalSecurity.callPairKey(a,b);}
-function allowCallSignal(sid){return voiceSignalSecurity.allowCallSignal(sid);}
-function allowVoiceSignal(sid){return voiceSignalSecurity.allowVoiceSignal(sid);}
-function validSessionDescription(value,type){return voiceSignalSecurity.validSessionDescription(value,type);}
-function validIceCandidate(value){return voiceSignalSecurity.validIceCandidate(value);}
-// Send configured welcome cards only once per authenticated session, not on every room change.
-const welcomeSentSessions = new Set();
-// Per-room raised-mic state (not shared across rooms).
-const voiceSpeakers = new Map();
-function emitVoiceState(room){ const r=db.rooms.find(x=>x.id===room); if(!r||r.kind!=='voice')return; const speakers=[...(voiceSpeakers.get(room)||new Map()).values()].sort((a,b)=>Number(a.seatIndex)-Number(b.seatIndex)); io.to(room).emit('voice-state',{room,speakers,count:speakers.length,limit:Number(r.mics)||5}); }
-function removeSessionFromRoomRuntime(sid,room){
-  if(!sid||!room)return;
-  const members=roomSockets.get(room);
-  if(members){
-    members.delete(sid);
-    for(const peerSid of members)if(peerSid!==sid)socketBySession(peerSid)?.emit('voice-peer-left',{room,sid});
-    if(members.size===0)roomSockets.delete(room);
-  }
-  const speakers=voiceSpeakers.get(room);
-  if(speakers){
-    speakers.delete(sid);
-    if(speakers.size===0)voiceSpeakers.delete(room);
-  }
-  clearVoicePairsForSession(room,sid);
-  emitVoiceState(room);
-}
-function clearDeletedRoomRuntime(room){
-  const members=[...(roomSockets.get(room)||[])];
-  for(const sid of members){
-    const socket=socketBySession(sid);
-    socket?.leave(room);
-    if(socket?.data?.user)socket.data.user.room='';
-    const active=socketUsers.get(sid);
-    if(active)active.room='';
-    removeSessionFromRoomRuntime(sid,room);
-    socket?.emit('kicked',{room,deleted:true});
-  }
-  roomSockets.delete(room);
-  voiceSpeakers.delete(room);
-  for(const [key,state] of activeVoicePairs)if(state.room===room)activeVoicePairs.delete(key);
-}
+const roomRuntime=createRoomRuntime({
+  roomSockets,
+  socketUsers,
+  voiceSpeakers,
+  activeVoicePairs,
+  getRooms:()=>db.rooms,
+  emitRoom:(room,event,payload)=>io.to(room).emit(event,payload),
+  socketBySession
+});
+function emitVoiceState(room){return roomRuntime.emitVoiceState(room);}
+function removeSessionFromRoomRuntime(sid,room){return roomRuntime.removeSessionFromRoom(sid,room);}
+function clearDeletedRoomRuntime(room){return roomRuntime.clearDeletedRoom(room);}
 const sessionDisconnectTimers = new Map();
 const privateDisconnectTimers = new Map();
 const SESSION_DISCONNECT_GRACE_MS=5*60*1000;

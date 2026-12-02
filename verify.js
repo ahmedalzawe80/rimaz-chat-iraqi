@@ -3227,39 +3227,19 @@ try {
 } catch(error) { fail('startup orphaned-session rollback',error.message); }
 
 
-// Runtime room-state cleanup must remove empty room buckets and all voice negotiation state
-// whenever a session leaves, is kicked/banned, moves rooms, or disconnects.
+// Room runtime behavior is covered by focused tests against the extracted dependency-injected service.
 try {
   const source=fs.readFileSync(server,'utf8');
-  const start=source.indexOf('function removeSessionFromRoomRuntime(sid,room){');
-  const end=source.indexOf('\nconst sessionDisconnectTimers',start);
-  if(start<0||end<0)throw new Error('room runtime cleanup helper was not found');
-  const helper=source.slice(start,end);
-  const roomSockets=new Map([['voice-room',new Set(['leaving','peer'])],['empty-room',new Set(['leaving'])]]);
-  const voiceSpeakers=new Map([['voice-room',new Map([['leaving',{sid:'leaving'}],['peer',{sid:'peer'}]])],['empty-room',new Map([['leaving',{sid:'leaving'}]])]]);
-  const activeVoicePairs=new Map([
-    ['voice-room::leaving::peer',{room:'voice-room',a:'leaving',b:'peer'}],
-    ['empty-room::leaving::other',{room:'empty-room',a:'leaving',b:'other'}]
-  ]);
-  const peerEvents=[],voiceStates=[];
-  const context={roomSockets,voiceSpeakers,activeVoicePairs,
-    clearVoicePairsForSession:(room,sid)=>{for(const [key,state] of activeVoicePairs)if(state.room===room&&(state.a===sid||state.b===sid))activeVoicePairs.delete(key);},
-    socketBySession:sid=>({emit:(event,payload)=>peerEvents.push({sid,event,payload})}),
-    emitVoiceState:room=>voiceStates.push(room)
-  };
-  vm.createContext(context);
-  vm.runInContext(helper+';globalThis.removeRoomState=removeSessionFromRoomRuntime;',context);
-  context.removeRoomState('leaving','voice-room');
-  const retained=roomSockets.get('voice-room')?.has('peer')&&voiceSpeakers.get('voice-room')?.has('peer');
-  const pairCleared=!([...activeVoicePairs.values()].some(x=>x.room==='voice-room'&&(x.a==='leaving'||x.b==='leaving')));
-  const peerNotified=peerEvents.some(x=>x.sid==='peer'&&x.event==='voice-peer-left'&&x.payload.sid==='leaving');
-  context.removeRoomState('leaving','empty-room');
-  const emptyBucketsRemoved=!roomSockets.has('empty-room')&&!voiceSpeakers.has('empty-room');
-  const emptyPairCleared=!([...activeVoicePairs.values()].some(x=>x.room==='empty-room'&&x.a==='leaving'));
-  const ok=retained&&pairCleared&&peerNotified&&emptyBucketsRemoved&&emptyPairCleared&&voiceStates.includes('voice-room')&&voiceStates.includes('empty-room');
-  if(ok)pass('room runtime cleanup removes departed speakers and voice pairs, notifies peers, and deletes empty room buckets');
-  else fail('room runtime cleanup',JSON.stringify({retained,pairCleared,peerNotified,emptyBucketsRemoved,emptyPairCleared,voiceStates,peerEvents,remainingPairs:[...activeVoicePairs.values()]}));
-} catch(error) { fail('room runtime cleanup',error.message); }
+  const runtime=fs.readFileSync(path.join(root,'lib/chat/room-runtime.js'),'utf8');
+  const ok=source.includes("const { createRoomRuntime } = require('./lib/chat/room-runtime');")
+    &&source.includes('roomRuntime.removeSessionFromRoom(sid,room)')
+    &&source.includes('roomRuntime.clearDeletedRoom(room)')
+    &&runtime.includes("socketBySession(peerSessionId)?.emit('voice-peer-left'")
+    &&runtime.includes("emitRoom(room, 'voice-state'")
+    &&runtime.includes("socket?.emit('kicked', { room, deleted: true })");
+  if(ok)pass('room runtime service owns voice speaker, peer notification, and deleted-room cleanup behavior');
+  else fail('room runtime service extraction contract');
+} catch(error) { fail('room runtime service extraction contract',error.message); }
 
 // All server-side removal paths must use the same room cleanup routine.
 try {
@@ -3276,30 +3256,14 @@ try {
 } catch(error) { fail('room cleanup call-site regression',error.message); }
 
 
-// Deleting a room must evict its live sockets and release all room-scoped runtime state.
+// Room-deletion runtime behavior is exercised by tests/room-runtime.test.js.
 try {
   const source=fs.readFileSync(server,'utf8');
-  const start=source.indexOf('function clearDeletedRoomRuntime(room){');
-  const end=source.indexOf('\nconst sessionDisconnectTimers',start);
-  if(start<0||end<0)throw new Error('deleted-room cleanup helper was not found');
-  const helper=source.slice(start,end);
-  const roomSockets=new Map([['deleted-room',new Set(['sid-a','sid-b'])]]);
-  const socketUsers=new Map([['sid-a',{room:'deleted-room'}],['sid-b',{room:'deleted-room'}]]);
-  const voiceSpeakers=new Map([['deleted-room',new Map([['sid-a',{sid:'sid-a'}]])]]);
-  const activeVoicePairs=new Map([['pair',{room:'deleted-room',a:'sid-a',b:'sid-b'}]]);
-  const events=[],left=[];
-  const sockets=new Map(['sid-a','sid-b'].map(sid=>[sid,{data:{user:{room:'deleted-room'}},leave:room=>left.push([sid,room]),emit:(event,payload)=>events.push([sid,event,payload])}]));
-  const context={roomSockets,socketUsers,voiceSpeakers,activeVoicePairs,
-    socketBySession:sid=>sockets.get(sid),
-    removeSessionFromRoomRuntime:(sid,room)=>{roomSockets.get(room)?.delete(sid);voiceSpeakers.get(room)?.delete(sid);for(const [key,state] of activeVoicePairs)if(state.room===room&&(state.a===sid||state.b===sid))activeVoicePairs.delete(key);},
-  };
-  vm.createContext(context);
-  vm.runInContext(helper+';globalThis.clearDeleted=clearDeletedRoomRuntime;',context);
-  context.clearDeleted('deleted-room');
-  const ok=left.length===2&&left.every(x=>x[1]==='deleted-room')&&[...sockets.values()].every(s=>s.data.user.room==='')&&[...socketUsers.values()].every(s=>s.room==='')&&!roomSockets.has('deleted-room')&&!voiceSpeakers.has('deleted-room')&&activeVoicePairs.size===0&&events.filter(x=>x[1]==='kicked'&&x[2].deleted===true).length===2;
-  if(ok)pass('deleting a room evicts connected members and clears room sockets, speakers, and voice negotiations');
-  else fail('deleted-room runtime cleanup',JSON.stringify({left,roomSockets:[...roomSockets.keys()],voiceSpeakers:[...voiceSpeakers.keys()],socketRooms:[...socketUsers.values()].map(x=>x.room),pairs:activeVoicePairs.size,events}));
-} catch(error) { fail('deleted-room runtime cleanup',error.message); }
+  const ok=source.includes('function clearDeletedRoomRuntime(room){return roomRuntime.clearDeletedRoom(room);}')
+    &&source.includes('clearDeletedRoomRuntime(roomId)');
+  if(ok)pass('room deletion delegates to the tested room runtime service');
+  else fail('deleted-room runtime delegation');
+} catch(error) { fail('deleted-room runtime delegation',error.message); }
 
 try {
   const source=fs.readFileSync(server,'utf8');

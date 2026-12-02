@@ -30,6 +30,7 @@ This guide explains why each top-level area exists and which files must remain i
 │   │   ├── message-policy.js
 │   │   ├── private-media-tickets.js
 │   │   ├── public-retention.js
+│   │   ├── room-runtime.js
 │   │   ├── socket-message-request-cache.js
 │   │   ├── voice-signal-security.js
 │   │   └── wall-routes.js
@@ -56,6 +57,7 @@ This guide explains why each top-level area exists and which files must remain i
 │   ├── message-policy.test.js
 │   ├── private-media-tickets.test.js
 │   ├── public-retention.test.js
+│   ├── room-runtime.test.js
 │   ├── transaction-queue.test.js
 │   ├── socket-message-request-cache.test.js
 │   ├── rank-permission-routes.test.js
@@ -135,6 +137,7 @@ The repository root currently has 16 tracked files. Each has an identified runti
 - `lib/persistence/transaction-queue.js` serializes ordered chat mutations and keeps a rejected transaction from poisoning later queued work; domain modules retain ownership of the actual database writes.
 - `lib/chat/socket-message-request-cache.js` owns bounded Socket.IO idempotency keys, payload fingerprints, pending-request deduplication, expiry, settled-entry eviction, and session cleanup; socket handlers supply tasks and message scope.
 - `lib/chat/public-retention.js` applies public message and wall retention transactionally, restores the previous database roots after a failed save, and only emits deletions/removes media after a durable commit.
+- `lib/chat/room-runtime.js` owns in-memory room membership and voice-speaker lifecycle. The server supplies socket lookup and event adapters; the service removes stale room buckets, sends peer-left/kicked events, and clears room-scoped negotiations.
 - `lib/admin/ad-campaign-routes.js` owns permission-gated campaign listing, upload, scheduling, updates, public-feed filtering, audit rollback, and reference-aware media cleanup after durable deletion.
 - `lib/admin/control-center-routes.js` owns the owner/delegated-permission control-center read and module-switch update, including allowlisting, audit rollback, and post-save Socket.IO notification.
 - `lib/admin/bot-routes.js` owns permission-checked built-in bot settings reads and writes, including durable-save rollback and update events.
