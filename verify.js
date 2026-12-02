@@ -1344,7 +1344,7 @@ try {
 // Announcement publication/deletion must persist before emitting, and roll back on disk failure.
 try {
   const source=fs.readFileSync(server,'utf8');
-  const start=source.indexOf('function publishAnnouncement(item){');
+  const start=source.indexOf('async function publishAnnouncement(item){');
   const end=source.indexOf('function scheduleAllPermanentAnnouncements(){',start);
   if(start<0||end<0)throw new Error('announcement transaction helpers not found');
   const block=source.slice(start,end);
@@ -1355,7 +1355,8 @@ try {
       announcementMessage:(x,at,id)=>({id,announcementId:x.id,type:'announcement',at,text:x.text}),
       io:{emit:(...args)=>events.push(['emit',...args])},
       removePublicUploadIfUnreferenced:url=>events.push(['unlink',url]),
-      save:()=>{events.push(['save']);if(failSave)throw new Error('disk failure');},
+      withChatPersistenceTransaction:work=>work(),
+      saveAsync:async()=>{events.push(['save']);if(failSave)throw new Error('disk failure');},
       scheduleAllPermanentAnnouncements:()=>events.push(['reschedule']),
       console:{error:(...args)=>events.push(['error',...args])},
       setTimeout:(fn,ms)=>({fn,ms,unref(){}}),clearTimeout:()=>{},
@@ -1364,24 +1365,24 @@ try {
     vm.runInContext(block+';globalThis.publish=publishAnnouncement;globalThis.remove=removeAnnouncement;',context);
     return {context,events,item,db};
   };
-  const success=makeContext(false);success.context.publish(success.item);
+  const success=makeContext(false);await success.context.publish(success.item);
   const publishOk=success.events[0]?.[0]==='save'&&success.events[1]?.[0]==='emit'&&success.db.messages.length===2;
   const failed=makeContext(true),oldMessages=failed.db.messages;
-  let publishThrew=false;try{failed.context.publish(failed.item);}catch{publishThrew=true;}
+  let publishThrew=false;try{await failed.context.publish(failed.item);}catch{publishThrew=true;}
   const publishRollback=publishThrew&&failed.db.messages===oldMessages&&failed.item.lastPublishedAt===undefined&&failed.events.every(x=>x[0]!=='emit');
   const overflow=makeContext(false);
   overflow.db.messages=Array.from({length:1000},(_,index)=>({id:'old-'+index,...(index===0?{media:{url:'/uploads/announcement-evicted.jpg'}}:{})}));
-  overflow.context.publish(overflow.item);
+  await overflow.context.publish(overflow.item);
   const cleanupAfterCommit=overflow.db.messages.length===1000&&overflow.db.messages[0].id==='old-1'&&overflow.events.findIndex(x=>x[0]==='save')<overflow.events.findIndex(x=>x[0]==='unlink')&&overflow.events.findIndex(x=>x[0]==='unlink')<overflow.events.findIndex(x=>x[0]==='emit')&&overflow.events.some(x=>x[0]==='unlink'&&x[1]==='/uploads/announcement-evicted.jpg');
   const failedOverflow=makeContext(true);
   failedOverflow.db.messages=Array.from({length:1000},(_,index)=>({id:'old-'+index,...(index===0?{media:{url:'/uploads/announcement-evicted.jpg'}}:{})}));
   const failedOverflowMessages=failedOverflow.db.messages;
-  let overflowThrew=false;try{failedOverflow.context.publish(failedOverflow.item);}catch{overflowThrew=true;}
+  let overflowThrew=false;try{await failedOverflow.context.publish(failedOverflow.item);}catch{overflowThrew=true;}
   const failedOverflowSafe=overflowThrew&&failedOverflow.db.messages===failedOverflowMessages&&!failedOverflow.events.some(x=>x[0]==='unlink');
-  const delSuccess=makeContext(false);delSuccess.context.remove('a1');
+  const delSuccess=makeContext(false);await delSuccess.context.remove('a1');
   const deleteOk=delSuccess.events[0]?.[0]==='save'&&delSuccess.events.findIndex(x=>x[0]==='unlink')>delSuccess.events.findIndex(x=>x[0]==='save')&&delSuccess.events.findIndex(x=>x[0]==='unlink')<delSuccess.events.findIndex(x=>x[0]==='emit')&&delSuccess.events.some(x=>x[0]==='unlink'&&x[1]==='/uploads/announcement-media.jpg')&&delSuccess.db.announcements.length===0;
   const delFail=makeContext(true),delMessages=delFail.db.messages,delAnnouncements=delFail.db.announcements;
-  let deleteThrew=false;try{delFail.context.remove('a1');}catch{deleteThrew=true;}
+  let deleteThrew=false;try{await delFail.context.remove('a1');}catch{deleteThrew=true;}
   const deleteRollback=deleteThrew&&delFail.db.messages===delMessages&&delFail.db.announcements===delAnnouncements&&delFail.events.every(x=>x[0]!=='emit'&&x[0]!=='unlink');
   if(publishOk&&publishRollback&&cleanupAfterCommit&&failedOverflowSafe&&deleteOk&&deleteRollback)pass('announcement publish/delete save before socket events, clean evicted media only after commit, and restore memory on persistence failure');
   else fail('announcement publish/delete transaction safety',JSON.stringify({publishOk,publishRollback,cleanupAfterCommit,failedOverflowSafe,deleteOk,deleteRollback}));
@@ -1390,22 +1391,22 @@ try {
 // Timed announcement expiry retries after a failed save rather than silently losing its only timer.
 try {
   const source=fs.readFileSync(server,'utf8');
-  const start=source.indexOf('function publishAnnouncement(item){');
+  const start=source.indexOf('async function publishAnnouncement(item){');
   const end=source.indexOf('function scheduleAllPermanentAnnouncements(){',start);
   const block=source.slice(start,end),timers=[],item={id:'timed-1',duration:'15m',at:1};
   const db={announcements:[item],messages:[{id:'announcement-old',announcementId:'timed-1'}]};
   let saveAttempts=0;
   const context={db,Date,Set,Map,Object,Number,String,Math,ANNOUNCEMENT_INTERVAL_MS:900000,
     announcementMessage:(x,at,id)=>({id,announcementId:x.id,type:'announcement',at}),
-    io:{emit:()=>{}},save:()=>{saveAttempts++;if(saveAttempts===1)throw new Error('disk failure');},
+    io:{emit:()=>{}},withChatPersistenceTransaction:work=>work(),saveAsync:async()=>{saveAttempts++;if(saveAttempts===1)throw new Error('disk failure');},
     scheduleAllPermanentAnnouncements:()=>{},console:{error:()=>{},warn:()=>{}},
     setTimeout:(fn,ms)=>{const timer={fn,ms,unref(){}};timers.push(timer);return timer;},clearTimeout:()=>{},
   };
   vm.createContext(context);
   vm.runInContext(block+';globalThis.remove=removeAnnouncement;globalThis.expiry=scheduleAnnouncementExpiry;',context);
-  context.expiry(item);timers[0].fn();
+  context.expiry(item);await timers[0].fn();
   const retryScheduled=timers.length===2&&timers[1].ms>=1000&&db.announcements.length===1;
-  timers[1].fn();
+  await timers[1].fn();
   const retryCommitted=saveAttempts===2&&db.announcements.length===0&&db.messages.length===0;
   if(retryScheduled&&retryCommitted)pass('timed announcement expiry retries durable deletion after transient save failure');
   else fail('timed announcement expiry retry',JSON.stringify({retryScheduled,retryCommitted,saveAttempts,timerCount:timers.length,db}));
@@ -1420,10 +1421,10 @@ try {
   else fail('room entry does not replay announcements with welcome cards');
   if (scheduler && scheduler[0].includes('ANNOUNCEMENT_INTERVAL_MS') && scheduler[0].includes('lastPublishedAt') && scheduler[0].includes('publishAnnouncement(current)')) pass('permanent announcements repeat 15 minutes after their last publication');
   else fail('permanent announcement 15-minute repeat scheduler');
-  const publish = source.match(/function publishAnnouncement\([\s\S]*?\n}/);
+  const publish = source.match(/async function publishAnnouncement\([\s\S]*?\n}/);
   if (publish && source.includes("room:'__broadcast__'") && publish[0].includes("io.emit('message',message)") && !publish[0].includes('io.to(')) pass('announcements are broadcast once to all connected users regardless of room');
   else fail('announcements reach users outside rooms without duplicate room fan-out');
-  if (source.includes('try{const published=publishAnnouncement(item);if(!published.length)throw new Error')) pass('both temporary and administrative announcements publish immediately after durable commit');
+  if (source.includes('try{const published=await publishAnnouncement(item);if(!published.length)throw new Error')) pass('both temporary and administrative announcements publish immediately after durable commit');
   else fail('both announcement types publish immediately on creation');
   if (html.includes("socket.on('message',async m=>") && html.includes('await ensureChatToolsLoaded()') && !html.includes("m.role==='owner'?'صاحب الموقع'")) pass('clients display global announcements and omit redundant owner/admin role text');
   else fail('client global announcement display and concise author identity');
