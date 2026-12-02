@@ -6,8 +6,8 @@ const os = require('node:os');
 const crypto = require('node:crypto');
 const assert = require('node:assert/strict');
 const { spawnSync } = require('node:child_process');
-const { writeJsonSync } = require('./lib/json-writer');
-const { readJsonFile, validateJsonFile } = require('./lib/json-reader');
+const { writeJsonSync, writeJsonAsync } = require('./lib/json-writer');
+const { readJsonFile, validateJsonFile, validateJsonFileAsync } = require('./lib/json-reader');
 const { inspectDatabaseRestoreFile } = require('./lib/restore-inspector');
 const { createBackupMediaSnapshot, collectReferencedUploadReferences, auditReferencedUploads } = require('./lib/backup-media-snapshot');
 const { createMemorySampler } = require('./lib/memory-sampler');
@@ -3445,6 +3445,31 @@ try {
   for(const [label,ok] of checks)ok?pass(label):fail(label);
 } catch(error) { fail('room/avatar upload authorization ordering checks',error.message); }
 
+
+// Asynchronous JSON persistence helpers must preserve exact JSON bytes and reject corrupt candidates.
+;(async()=>{
+  const tempDir=fs.mkdtempSync(path.join(os.tmpdir(),'rimaz-async-json-'));
+  try{
+    const value={name:'ريماز',items:Array.from({length:1500},(_,index)=>({id:index,text:'رسالة '+index})),omitted:undefined};
+    const file=path.join(tempDir,'valid.json');
+    const handle=await fs.promises.open(file,'wx',0o600);
+    let bytes;
+    try{bytes=await writeJsonAsync(handle,value,{space:0,chunkSize:1024});await handle.sync();}
+    finally{await handle.close();}
+    const actual=await fs.promises.readFile(file,'utf8');
+    const expected=JSON.stringify(value);
+    if(actual!==expected||bytes!==Buffer.byteLength(expected,'utf8'))throw new Error('async JSON writer differs from native JSON serialization');
+    const validated=await validateJsonFileAsync(file);
+    if(validated.bytes!==bytes)throw new Error('async validator reported a different byte count');
+    const corrupt=path.join(tempDir,'corrupt.json');
+    await fs.promises.writeFile(corrupt,'{"incomplete":', {mode:0o600});
+    let rejected=false;
+    try{await validateJsonFileAsync(corrupt);}catch(error){rejected=true;}
+    if(!rejected)throw new Error('async validator accepted truncated JSON');
+    pass('asynchronous streaming JSON writer and validator preserve exact bytes and reject truncated candidates');
+  }catch(error){fail('asynchronous JSON persistence helpers',error.message);}
+  finally{fs.rmSync(tempDir,{recursive:true,force:true});}
+})();
 
 // Shutdown must retry a previously failed batch and must not exit successfully with queued messages.
 (async()=>{
