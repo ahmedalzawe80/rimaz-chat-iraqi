@@ -1040,9 +1040,9 @@ try {
   let sessionThrew=false;try{await sessionContext.run('member','member');}catch{sessionThrew=true;}
   const sessionRollback=sessionThrew&&sessionContext.sessions.size===0&&!Object.hasOwn(sessionContext.db.sessions,'sid-1')&&cleanupScheduled;
   const notifications={member:[{id:'old'}]},previousNotifications=notifications.member;
-  const notifyContext={db:{notifications},accountKey:x=>x,crypto:{randomUUID:()=> 'new'},Date,save:()=>{throw new Error('disk failure');},console:{error:()=>{},warn:()=>{}}};
+  const notifyContext={db:{notifications},accountKey:x=>x,crypto:{randomUUID:()=> 'new'},Date,withChatPersistenceTransaction:work=>Promise.resolve().then(work),saveAsync:async()=>{throw new Error('disk failure');},console:{error:()=>{},warn:()=>{}}};
   vm.createContext(notifyContext);vm.runInContext(notifyFn+';globalThis.run=notify;',notifyContext);
-  const notifyRollback=notifyContext.run('member',{text:'new'})===false&&notifyContext.db.notifications.member===previousNotifications;
+  const notifyRollback=await notifyContext.run('member',{text:'new'})===false&&notifyContext.db.notifications.member===previousNotifications;
   const roomList=[{name:'member',until:1}],roomContext={db:{roomBans:{public:roomList}},Date:{now:()=>100},keyName:x=>x,scheduleDeferredMaintenanceSave:()=>{roomContext.scheduled=true;},save:()=>{throw new Error('must not synchronously save');},console:{error:()=>{},warn:()=>{}}};
   vm.createContext(roomContext);vm.runInContext(roomFn+';globalThis.run=roomBanned;',roomContext);
   const roomDeferred=roomContext.run('member','public')===false&&roomContext.db.roomBans.public.length===0&&roomContext.scheduled===true;
