@@ -3298,7 +3298,7 @@ try {
   const messages=[oldMessage],wall=[oldPost],wallLikes={'old-post':['x']},wallComments={'old-post':['y']};
   const db={messages,wall,wallLikes,wallComments};
   const events=[];
-  const context={db,PUBLIC_RETENTION_MS:43200000,io:{emit:(name,payload)=>events.push(['emit',name,payload])},
+  const context={db,withChatPersistenceTransaction:work=>Promise.resolve().then(work),PUBLIC_RETENTION_MS:43200000,io:{emit:(name,payload)=>events.push(['emit',name,payload])},
     removePublicUploadIfUnreferenced:url=>events.push(['unlink',url]),
     saveAsync:async()=>{throw new Error('simulated disk failure');},
     console:{log:()=>{},error:()=>events.push(['error'])},Date,Set};
