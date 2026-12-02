@@ -1028,7 +1028,7 @@ function scheduleSessionDisconnectCleanup(sid,user){
           if(guestSnapshot.hadWallRead){db.wallReadAt=db.wallReadAt||{};db.wallReadAt[guestKey]=guestSnapshot.wallRead;}
         }
         if(hadWelcome)welcomeSentSessions.add(sid);
-        return {error,current,error};
+        return {error,current};
       }
     });
     if(result.error){
