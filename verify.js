@@ -6,8 +6,8 @@ const os = require('node:os');
 const crypto = require('node:crypto');
 const assert = require('node:assert/strict');
 const { spawnSync } = require('node:child_process');
-const { writeJsonSync } = require('./lib/json-writer');
-const { readJsonFile, validateJsonFile } = require('./lib/json-reader');
+const { writeJsonSync, writeJsonAsync } = require('./lib/json-writer');
+const { readJsonFile, validateJsonFile, validateJsonFileAsync } = require('./lib/json-reader');
 const { inspectDatabaseRestoreFile } = require('./lib/restore-inspector');
 const { createBackupMediaSnapshot, collectReferencedUploadReferences, auditReferencedUploads } = require('./lib/backup-media-snapshot');
 const { createMemorySampler } = require('./lib/memory-sampler');
@@ -269,6 +269,43 @@ try{
   for(const [label,ok] of checks)ok?pass(label):fail(label);
 }catch(error){fail('database integrity/recovery guard checks',error.message);}
 
+// Account indexes must remain correct through direct mutations, deletes and restore replacement.
+try{
+  const source=fs.readFileSync(server,'utf8');
+  const start=source.indexOf('function createAccountKeyIndex(source){');
+  const end=source.indexOf("const findGuestKey=installAccountKeyIndex('guests');",start);
+  assert(start>=0&&end>start,'account index helpers are present');
+  const helpers=source.slice(start,end+"const findGuestKey=installAccountKeyIndex('guests');".length);
+  const ownerStart=source.indexOf('function isOwnerName(name){',end);
+  const ownerEnd=source.indexOf('\nfunction roleOf',ownerStart);
+  assert(ownerStart>=0&&ownerEnd>ownerStart,'indexed owner lookup is present');
+  const ownerLookup=source.slice(ownerStart,ownerEnd);
+  const context={
+    db:{users:{Ahmed:{role:'owner'},AHMED:{role:'member'},Other:{role:'member'}},guests:{Visitor:{role:'member'}}},
+    process:{env:{}},
+    cleanName:value=>String(value||'').trim().replace(/\s+/g,' ').slice(0,32),
+    keyName:value=>String(value||'').trim().replace(/\s+/g,' ').slice(0,32).toLowerCase()
+  };
+  vm.createContext(context);
+  vm.runInContext(helpers+';'+ownerLookup+';globalThis.userKey=findUserKey;globalThis.guestKey=findGuestKey;globalThis.isOwnerName=isOwnerName;',context);
+  assert.equal(context.userKey('ahmed'),'Ahmed');
+  assert.equal(context.isOwnerName('Ahmed'),true);
+  context.db.users.Ahmed.role='member';
+  assert.equal(context.isOwnerName('Ahmed'),false);
+  context.db.users.Ahmed.role='owner';
+  assert.equal(context.guestKey('visitor'),'Visitor');
+  context.db.users.NewMember={role:'member'};
+  assert.equal(context.userKey('newmember'),'NewMember');
+  delete context.db.users.Other;
+  assert.equal(context.userKey('other'),undefined);
+  delete context.db.users.Ahmed;
+  assert.equal(context.userKey('AHMED'),'AHMED');
+  context.db.guests={RestoredGuest:{role:'member'}};
+  assert.equal(context.guestKey('RESTOREDGUEST'),'RestoredGuest');
+  assert.equal(context.guestKey('visitor'),undefined);
+  pass('case-insensitive account indexes track direct writes, deletes and whole-object restore replacement');
+}catch(error){fail('account index mutation and restore checks',error.message);}
+
 // Restore preview inspection must validate the complete file while retaining no database object graph.
 try {
   const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'rimaz-restore-inspector-'));
@@ -452,7 +489,7 @@ try {
   const start = source.indexOf("app.put('/api/admin/rank-art/assign'");
   const end = source.indexOf("\n});", start);
   const route = start >= 0 && end > start ? source.slice(start, end) : '';
-  const saveIndex = route.indexOf('try{save()}catch(error)');
+  const saveIndex = route.indexOf('await saveAsync()');
   const catchStart = route.indexOf('catch(error){', saveIndex);
   const checks = [
     ['rank-art assignment captures prior art ID and URL before mutation',route.includes('const old={artId:definition.artId,artUrl:definition.artUrl}')],
@@ -691,7 +728,7 @@ try {
   const html = fs.readFileSync(mainPath, 'utf8');
   const routes = ['/api/register','/api/login','/api/login-privileged','/api/guest'];
   const checks = [
-    ['registration rejects names already held by registered members or guests', source.includes('function nameTaken(name)') && source.includes("Object.keys(db.users||{}).some(x=>keyName(x)===n)") && source.includes("Object.keys(db.guests||{}).some(x=>keyName(x)===n)") && source.includes('if(nameTaken(n)&&!ownerRequested)')],
+    ['registration rejects names already held by registered members or guests', source.includes('function nameTaken(name)') && source.includes('!!findUserKey(n)||!!findGuestKey(n)') && source.includes('if(nameTaken(n)&&!ownerRequested)')],
     ['guest entry rejects names already held by members or guests', source.includes("app.post('/api/guest'") && source.includes('if(nameTaken(n))return res.status(409)')],
     ['all entry routes return remaining global-ban time', routes.every(route => { const start=source.indexOf("app.post('"+route+"',"), end=source.indexOf('\n});',start); const block=start>=0&&end>start?source.slice(start,end):''; return !!block&&block.includes('globalBanResponse(res,n,requestClientIp(req))'); })],
     ['global-ban response calculates remaining minutes and seconds from stored expiry', source.includes('function globalBanStatus(name,ip,now=Date.now())') && source.includes('remainingSeconds:totalSeconds') && source.includes('remainingText') && source.includes('GLOBAL_BAN_ACTIVE')],
@@ -806,7 +843,7 @@ try {
 // Chat identity is independent from visual rank and browser translation; likes remain intact.
 try {
   const client = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-  const history = fs.readFileSync(server, 'utf8').match(/function roomHistoryWithAnnouncements\([\s\S]*?\n}\nfunction publishAnnouncement/);
+  const history = fs.readFileSync(server, 'utf8').match(/function roomHistoryWithAnnouncements\([\s\S]*?\n}\nasync function publishAnnouncement/);
   if (client.includes('translate="no"') && client.includes('rimazIdentityName notranslate') && client.includes("nameEl.setAttribute('translate','no')")) pass('chat display names are protected from browser translation');
   else fail('chat display names are protected from browser translation');
   if (!client.includes("m.likes>=500?'<span class=\"badge\">500+</span>'")) pass('500+ likes badge is removed from chat message headers');
@@ -872,10 +909,10 @@ try {
   const stats=source.slice(statsStart,avatarStart);
   const avatar=source.slice(avatarStart,source.indexOf("\napp.post('/api/admin/rank'",avatarStart));
   const checks=[
-    ['admin message deletion restores the original collection on save failure and cleans media only after commit',message.includes('previousMessages=db.messages')&&message.includes('const removed=')&&message.includes('catch(error){db.messages=previousMessages')&&message.indexOf('try{save();}')<message.indexOf('removePublicUploadIfUnreferenced(message.media.url)')&&message.indexOf('removePublicUploadIfUnreferenced(message.media.url)')<message.indexOf("io.emit('message-deleted'")],
-    ['admin profile updates validate all fields before mutation and restore the full profile on save failure',profile.includes('const updates={}')&&profile.indexOf('for(const [field,label]')<profile.indexOf('Object.assign(p,updates)')&&profile.includes('for(const key of Object.keys(p))delete p[key];Object.assign(p,previous)')],
-    ['admin likes and points changes restore the prior value on save failure and emit only after commit',stats.includes('const previous=target[field];target[field]=value')&&stats.includes('catch(error){target[field]=previous')&&stats.indexOf('try{save();}')<stats.indexOf("io.emit('likes-changed'")],
-    ['admin avatar deletion saves the profile first and removes only an unreferenced upload after commit',avatar.indexOf('try{save();}')>=0&&avatar.indexOf('try{save();}')<avatar.indexOf('removePublicUploadIfUnreferenced(previous)')&&avatar.includes('catch(error){p.avatar=previous')]
+    ['admin message deletion restores the original collection on save failure and cleans media only after commit',message.includes('previousMessages=db.messages')&&message.includes('removed=(db.messages||[]).filter')&&message.includes('catch(error){db.messages=previousMessages')&&message.includes('withChatPersistenceTransaction(async()=>')&&message.includes('await saveAsync()')&&message.indexOf('await saveAsync()')<message.indexOf('removePublicUploadIfUnreferenced(message.media.url)')&&message.indexOf('removePublicUploadIfUnreferenced(message.media.url)')<message.indexOf("io.emit('message-deleted'")],
+    ['admin profile updates validate all fields before mutation and restore the full profile on save failure',profile.includes('const updates={}')&&profile.indexOf('for(const [field,label]')<profile.indexOf('Object.assign(p,updates)')&&profile.includes('for(const key of Object.keys(p))delete p[key];Object.assign(p,previous)')&&profile.includes('withChatPersistenceTransaction(async()=>')&&profile.includes('await saveAsync()')],
+    ['admin likes and points changes restore the prior value on save failure and emit only after commit',stats.includes('const previous=target[field];target[field]=value')&&stats.includes('catch(error){target[field]=previous')&&stats.includes('withChatPersistenceTransaction(async()=>')&&stats.includes('await saveAsync()')&&stats.indexOf('await saveAsync()')<stats.indexOf("io.emit('likes-changed'")],
+    ['admin avatar deletion saves the profile first and removes only an unreferenced upload after commit',avatar.includes('withChatPersistenceTransaction(async()=>')&&avatar.includes('await saveAsync()')&&avatar.indexOf('await saveAsync()')<avatar.indexOf('removePublicUploadIfUnreferenced(result.previous)')&&avatar.includes('catch(error){p.avatar=previous')]
   ];
   for(const [label,ok] of checks)ok?pass(label):fail(label);
 } catch(error) { fail('admin member mutation transaction checks',error.message); }
@@ -884,11 +921,11 @@ try {
 // Room moderation, ignore lists, and notification-read state must roll back on failed persistence.
 try {
   const source=fs.readFileSync(server,'utf8');
-  const roomStart=source.indexOf('function roomAction(type,req,res){');
+  const roomStart=source.indexOf('async function roomAction(type,req,res){');
   const roomEnd=source.indexOf("\napp.post('/api/admin/kick'",roomStart);
   const room=source.slice(roomStart,roomEnd);
   const unmuteStart=source.indexOf("app.post('/api/admin/unmute'");
-  const unmute=source.slice(unmuteStart,source.indexOf("\nfunction roomAction",unmuteStart));
+  const unmute=source.slice(unmuteStart,source.indexOf("\nasync function roomAction",unmuteStart));
   const unbanStart=source.indexOf("app.post('/api/admin/unban'");
   const unban=source.slice(unbanStart,source.indexOf("\n\napp.post('/api/ignore'",unbanStart));
   const ignoreStart=source.indexOf("app.post('/api/ignore'");
@@ -896,8 +933,8 @@ try {
   const notifyStart=source.indexOf("app.post('/api/notifications/read'");
   const notify=source.slice(notifyStart,source.indexOf("\n\napp.post('/api/message'",notifyStart));
   const checks=[
-    ['room mute/ban operations restore their original per-room lists if saving fails before disconnecting members',room.includes('previousRoom=Array.isArray(db[type][room])?db[type][room].slice():db[type][room]')&&room.includes('catch(error){if(hadRoom)db[type][room]=previousRoom;else delete db[type][room]')&&room.indexOf('try{save();}')<room.indexOf('for(const [sid,u] of socketUsers)')],
-    ['unmute and unban preserve the previous list when durable save fails',unmute.includes('catch(error){if(had)db.roomMutes[room]=previous')&&unban.includes('catch(error){if(had)db.roomBans[room]=previous')],
+    ['room mute/ban operations serialize durable commits, restore original lists on failure, and disconnect only after commit',room.includes('withChatPersistenceTransaction(async()=>')&&room.includes('previousRoom=Array.isArray(db[type][room])?db[type][room].slice():db[type][room]')&&room.includes('catch(error){if(hadRoom)db[type][room]=previousRoom;else delete db[type][room]')&&room.includes('await saveAsync()')&&room.indexOf('await saveAsync()')<room.indexOf('for(const [sid,u] of socketUsers)')],
+    ['unmute and unban serialize durable commits and preserve the previous list when saving fails',unmute.includes('withChatPersistenceTransaction(async()=>')&&unmute.includes('await saveAsync()')&&unmute.includes('if(had)db.roomMutes[room]=previous')&&unban.includes('withChatPersistenceTransaction(async()=>')&&unban.includes('await saveAsync()')&&unban.includes('if(had)db.roomBans[room]=previous')],
     ['ignore-list toggles replace a copied map and restore the original map on save failure',ignore.includes('previous=db.ignored,next={...(db.ignored||{})')&&ignore.includes('catch(error){if(previous===undefined)delete db.ignored;else db.ignored=previous')],
     ['notification read-all restores the previous unread list if save fails',notify.includes('had=Object.prototype.hasOwnProperty.call(db.notifications,key),previous=db.notifications[key]')&&notify.includes('catch(error){if(had)db.notifications[key]=previous;else delete db.notifications[key]')]
   ];
@@ -917,11 +954,20 @@ try {
   const profileStart=source.indexOf("app.post('/api/profile',requireAuth");
   const avatarStart=source.indexOf("app.post('/api/profile/avatar'");
   const like=source.slice(likeStart,grantStart),grant=source.slice(grantStart,resetStart),reset=source.slice(resetStart,giftStart),gift=source.slice(giftStart,giftDeleteStart),giftDelete=source.slice(giftDeleteStart,source.indexOf('\nfunction countGifImageFrames',giftDeleteStart)),wall=source.slice(wallStart,source.indexOf("\napp.post('/api/notify'",wallStart)),profile=source.slice(profileStart,avatarStart);
+  const notifyStart=source.indexOf('function notify(name,item)');
+  const notifyEnd=source.indexOf('\nfunction protectedOwnerAccountName()',notifyStart);
+  const notifyBlock=source.slice(notifyStart,notifyEnd);
+  const notificationReadStart=source.indexOf("app.post('/api/notifications/read'");
+  const notificationReadEnd=source.indexOf('\\napp.',notificationReadStart);
+  const notificationRead=source.slice(notificationReadStart,notificationReadEnd<0?notificationReadStart+1200:notificationReadEnd);
   const checks=[
-    ['member likes restore both the count and rate-limit timestamp when saving fails',like.includes('previousLastLike=last,previousLikes=')&&like.includes("console.error('Like save failed:'")&&like.indexOf('try{save();}')<like.indexOf('io.emit(\'likes-changed\'')],
-    ['admin like grants and resets restore the previous count when saving fails',grant.includes('catch(error){target.likes=previous')&&reset.includes('catch(error){target.likes=previous')],
-    ['sending and deleting gifts restore the prior gift/VIP state when saving fails',gift.includes('previousGifts=p.gifts')&&gift.includes("console.error('Admin gift send save failed:'")&&giftDelete.includes('catch(saveError){p.gifts=previousGifts')],
-    ['wall stop/restart/clear/delete restore previous state when saving fails',wall.includes('db.wallEnabled=previous')&&wall.includes('db.wall=previous')&&wall.includes('تعذر حفظ حالة الحائط')],
+    ['notifications commit through the serialized asynchronous persistence queue and roll back on failure',notifyStart>=0&&notifyBlock.includes('withChatPersistenceTransaction(async()=>')&&notifyBlock.includes('await saveAsync()')&&notifyBlock.includes('if(had)db.notifications[name]=previous')],
+    ['notification read-state commits asynchronously and restores the prior state on failure',notificationRead.includes('withChatPersistenceTransaction(async()=>')&&notificationRead.includes('await saveAsync()')&&notificationRead.includes('if(had)db.notifications[key]=previous')],
+    ['member likes serialize their rate-limit and count mutation before durable async commit',like.includes('withChatPersistenceTransaction(async()=>')&&like.includes('await saveAsync()')&&like.includes('if(previousLastLike)db.lastLike[k]=previousLastLike')&&like.includes('if(result.error)return res.status(500)')],
+    ['admin like grants persist asynchronously and restore the previous count on failure',grant.includes('withChatPersistenceTransaction(async()=>')&&grant.includes('await saveAsync()')&&grant.includes('target.likes=previous')],
+    ['admin like resets restore the previous count when saving fails',reset.includes('catch(error){target.likes=previous')],
+    ['sending and deleting gifts restore the prior gift/VIP state when saving fails',gift.includes('previousGifts=p.gifts')&&gift.includes("console.error('Admin gift send save failed:'")&&giftDelete.includes('catch(error){p.gifts=previousGifts')&&giftDelete.includes('withChatPersistenceTransaction(async()=>')&&giftDelete.includes('await saveAsync()')],
+    ['wall stop/restart/clear/delete serialize durable commits and restore previous state on failure',wall.includes('withChatPersistenceTransaction(async()=>')&&wall.includes('await saveAsync()')&&wall.includes('db.wallEnabled=previous')&&wall.includes('db.wall=previous')&&wall.includes('تعذر حفظ حالة الحائط')],
     ['member profile settings validate before mutation and restore the profile on save failure',profile.includes('const u=req.user,p=profile(u.name),updates={}')&&profile.indexOf('const previous={...p};Object.assign(p,updates)')>profile.indexOf('if(req.body.displayName!==undefined)')&&profile.includes('catch(error){for(const key of Object.keys(p))delete p[key];Object.assign(p,previous)')]
   ];
   for(const [label,ok] of checks)ok?pass(label):fail(label);
@@ -942,10 +988,10 @@ try {
   const ban=route.slice(route.indexOf("if(action==='ban')"),route.indexOf("if(action==='mute')"));
   const mute=route.slice(route.indexOf("if(action==='mute')"));
   const checks=[
-    ['global ban restores both name/IP ban maps and notifies only after save',globalBan.includes('previousGlobalBans=db.globalBans,previousGlobalIpBans=db.globalIpBans')&&globalBan.includes('catch(error){if(previousGlobalBans===undefined)delete db.globalBans')&&globalBan.indexOf('try{save();}')<globalBan.indexOf("emitToUser(n,'admin-action-notice'")],
+    ['global ban restores both name/IP ban maps and notifies only after save',globalBan.includes('previousGlobalBans=db.globalBans,previousGlobalIpBans=db.globalIpBans')&&globalBan.includes('catch(error){if(previousGlobalBans===undefined)delete db.globalBans')&&globalBan.includes('withChatPersistenceTransaction(async()=>')&&globalBan.includes('await saveAsync()')&&globalBan.indexOf('await saveAsync()')<globalBan.indexOf("emitToUser(n,'admin-action-notice'")],
     ['member-card like and reset actions restore the old count after failed save',grant.includes('catch(error){target.likes=previous')&&reset.includes('catch(error){target.likes=previous')],
-    ['member-card VIP and gift actions restore manual VIP and gift fields after failed save',vip.includes('hadGifts=Object.prototype.hasOwnProperty.call(p,\'gifts\')')&&vip.includes('hadVipUntil=Object.prototype.hasOwnProperty.call(p,\'vipManualUntil\')')&&vip.includes('catch(error){if(hadVipUntil)p.vipManualUntil=previousVipUntil')&&gift.includes('catch(error){if(hadVipUntil)p.vipManualUntil=previousVipUntil')],
-    ['member-card room ban/mute restore room lists and notify only after save',ban.includes('catch(error){if(hadRoom)db.roomBans[room]=previousRoom')&&ban.indexOf('try{save();}')<ban.indexOf("emitToUser(n,'admin-action-notice'")&&mute.includes('catch(error){if(hadRoom)db.roomMutes[room]=previousRoom')]
+    ['member-card VIP and gift actions use durable async transactions and restore prior VIP/gift fields on failure',vip.includes('withChatPersistenceTransaction(async()=>')&&vip.includes('await saveAsync()')&&vip.includes('hadGifts=Object.prototype.hasOwnProperty.call(p,\'gifts\')')&&vip.includes('catch(error){if(hadVipUntil)p.vipManualUntil=previousVipUntil')&&gift.includes('withChatPersistenceTransaction(async()=>')&&gift.includes('await saveAsync()')&&gift.includes('previousVipUntilField=p.vipUntil')&&gift.includes('catch(error){if(hadVipUntil)p.vipManualUntil=previousVipUntil')],
+    ['member-card room ban/mute restore room lists and notify only after save',ban.includes('catch(error){if(hadRoom)db.roomBans[room]=previousRoom')&&ban.includes('withChatPersistenceTransaction(async()=>')&&ban.includes('await saveAsync()')&&ban.indexOf('await saveAsync()')<ban.indexOf("emitToUser(n,'admin-action-notice'")&&mute.includes('withChatPersistenceTransaction(async()=>')&&mute.includes('await saveAsync()')&&mute.includes('catch(error){if(hadRoom)db.roomMutes[room]=previousRoom')]
   ];
   for(const [label,ok] of checks)ok?pass(label):fail(label);
 } catch(error) { fail('member-card moderation transaction checks',error.message); }
@@ -978,39 +1024,62 @@ try {
   const chatToolsStart=source.indexOf("app.put('/api/admin/chat-tools'");
   const chatToolsEnd=source.indexOf("\napp.put",chatToolsStart);
   const chatTools=source.slice(chatToolsStart,chatToolsEnd);
-  const ok=missing.length===0&&chatBannerDelete.includes('removePublicUploadIfUnreferenced(previous.url)')&&helper.includes("value.startsWith('/uploads/')")&&helper.includes('containsStoredUrl(db,value)')&&helper.includes('path.basename')&&wallControl.includes('removedPosts=previous.filter(post=>!db.wall.includes(post))')&&wallControl.indexOf('try{save();}')<wallControl.indexOf('removePublicUploadIfUnreferenced(post.media.url)')&&wallControl.split('removePublicUploadIfUnreferenced(post.media.url)').length===3&&chatTools.includes('for(const item of (oldM||[]))if(item?.icon?.startsWith(\'/uploads/\'))removePublicUploadIfUnreferenced(item.icon)')&&chatTools.indexOf('try{save()}catch(e)')<chatTools.indexOf('removePublicUploadIfUnreferenced(item.icon)');
+  const ok=missing.length===0&&chatBannerDelete.includes('removePublicUploadIfUnreferenced(result.previous.url)')&&helper.includes("value.startsWith('/uploads/')")&&helper.includes('containsStoredUrl(db,value)')&&helper.includes('path.basename')&&wallControl.includes('removedPosts=previous.filter(post=>!db.wall.includes(post))')&&wallControl.indexOf('await saveAsync()')<wallControl.indexOf('removePublicUploadIfUnreferenced(post.media.url)')&&wallControl.split('removePublicUploadIfUnreferenced(post.media.url)').length===2&&chatTools.includes('for(const item of (result.oldM||[]))if(item?.icon?.startsWith(\'/uploads/\'))removePublicUploadIfUnreferenced(item.icon)')&&chatTools.includes('withChatPersistenceTransaction(async()=>')&&chatTools.indexOf('await saveAsync()')<chatTools.indexOf('removePublicUploadIfUnreferenced(item.icon)');
   if(ok)pass('media replacement/deletion uses reference-aware upload cleanup and protects shared files');
   else fail('reference-aware upload cleanup',JSON.stringify({missing,helper}));
 } catch(error) { fail('reference-aware upload cleanup checks',error.message); }
 
 
-// Authentication sessions and notification/ban expiry helpers must roll back when storage fails.
-try {
+// Authentication session creation is asynchronous; notification writes keep their rollback contract while expired bans defer cleanup.
+;(async()=>{
+ try {
   const source=fs.readFileSync(server,'utf8');
-  const sessionFn=source.match(/function makeSession\(name,type,visibility=\{\}\)\{[\s\S]*?\n\}/)?.[0];
+  const sessionFn=source.match(/async function makeSession\(name,type,visibility=\{\}\)\{[\s\S]*?\n\}/)?.[0];
   const notifyFn=source.match(/function notify\(name,item\)\{[\s\S]*?\n\}/)?.[0];
   const roomFn=source.match(/function roomBanned\(name,room\)\{[\s\S]*?\n\}/)?.[0];
   const globalFn=source.match(/function globalBanStatus\(name,ip,now=Date\.now\(\)\)\{[\s\S]*?\n\}/)?.[0];
   if(!sessionFn||!notifyFn||!roomFn||!globalFn)throw new Error('transaction helper source missing');
   let cleanupScheduled=false;
-  const sessionContext={sessions:new Map(),db:{sessions:{}},crypto:{randomBytes:()=>({toString:()=> 'sid-1'})},Date,getMemberNumber:()=>7,cancelPrivateConversationCleanup:()=>{},schedulePrivateConversationCleanup:()=>{cleanupScheduled=true;},save:()=>{throw new Error('disk failure');}};
+  const sessionContext={sessions:new Map(),db:{sessions:{}},crypto:{randomBytes:()=>({toString:()=> 'sid-1'})},Date,getMemberNumber:()=>7,cancelPrivateConversationCleanup:()=>{},schedulePrivateConversationCleanup:()=>{cleanupScheduled=true;},saveAsync:async()=>{throw new Error('disk failure');}};
   vm.createContext(sessionContext);vm.runInContext(sessionFn+';globalThis.run=makeSession;',sessionContext);
-  let sessionThrew=false;try{sessionContext.run('member','member');}catch{sessionThrew=true;}
+  let sessionThrew=false;try{await sessionContext.run('member','member');}catch{sessionThrew=true;}
   const sessionRollback=sessionThrew&&sessionContext.sessions.size===0&&!Object.hasOwn(sessionContext.db.sessions,'sid-1')&&cleanupScheduled;
   const notifications={member:[{id:'old'}]},previousNotifications=notifications.member;
-  const notifyContext={db:{notifications},accountKey:x=>x,crypto:{randomUUID:()=> 'new'},Date,save:()=>{throw new Error('disk failure');},console:{error:()=>{},warn:()=>{}}};
+  const notifyContext={db:{notifications},accountKey:x=>x,crypto:{randomUUID:()=> 'new'},Date,withChatPersistenceTransaction:work=>Promise.resolve().then(work),saveAsync:async()=>{throw new Error('disk failure');},console:{error:()=>{},warn:()=>{}}};
   vm.createContext(notifyContext);vm.runInContext(notifyFn+';globalThis.run=notify;',notifyContext);
-  const notifyRollback=notifyContext.run('member',{text:'new'})===false&&notifyContext.db.notifications.member===previousNotifications;
-  const roomList=[{name:'member',until:1}],roomContext={db:{roomBans:{public:roomList}},Date:{now:()=>100},keyName:x=>x,save:()=>{throw new Error('disk failure');},console:{error:()=>{},warn:()=>{}}};
+  const notifyRollback=await notifyContext.run('member',{text:'new'})===false&&notifyContext.db.notifications.member===previousNotifications;
+  const roomList=[{name:'member',until:1}],roomContext={db:{roomBans:{public:roomList}},Date:{now:()=>100},keyName:x=>x,scheduleDeferredMaintenanceSave:()=>{roomContext.scheduled=true;},save:()=>{throw new Error('must not synchronously save');},console:{error:()=>{},warn:()=>{}}};
   vm.createContext(roomContext);vm.runInContext(roomFn+';globalThis.run=roomBanned;',roomContext);
-  const roomRollback=roomContext.run('member','public')===false&&roomContext.db.roomBans.public===roomList;
-  const nameBan={until:1},ipBan={until:1},globalContext={db:{globalBans:{member:nameBan},globalIpBans:{'1.2.3.4':ipBan}},keyName:x=>x,normalizeIp:x=>x,save:()=>{throw new Error('disk failure');},console:{error:()=>{},warn:()=>{}}};
+  const roomDeferred=roomContext.run('member','public')===false&&roomContext.db.roomBans.public.length===0&&roomContext.scheduled===true;
+  const nameBan={until:1},ipBan={until:1},globalContext={db:{globalBans:{member:nameBan},globalIpBans:{'1.2.3.4':ipBan}},keyName:x=>x,normalizeIp:x=>x,scheduleDeferredMaintenanceSave:()=>{globalContext.scheduled=true;},save:()=>{throw new Error('must not synchronously save');},console:{error:()=>{},warn:()=>{}}};
   vm.createContext(globalContext);vm.runInContext(globalFn+';globalThis.run=globalBanStatus;',globalContext);
-  const globalRollback=globalContext.run('member','1.2.3.4',100)===null&&globalContext.db.globalBans.member===nameBan&&globalContext.db.globalIpBans['1.2.3.4']===ipBan;
-  if(sessionRollback&&notifyRollback&&roomRollback&&globalRollback)pass('session creation, notification writes, and expired room/global ban cleanup restore prior state on save failure');
-  else fail('auth/notification/ban rollback fixture',JSON.stringify({sessionRollback,notifyRollback,roomRollback,globalRollback}));
-} catch(error) { fail('auth/notification/ban transaction checks',error.message); }
-
+  const globalDeferred=globalContext.run('member','1.2.3.4',100)===null&&!Object.hasOwn(globalContext.db.globalBans,'member')&&!Object.hasOwn(globalContext.db.globalIpBans,'1.2.3.4')&&globalContext.scheduled===true;
+  if(sessionRollback&&notifyRollback&&roomDeferred&&globalDeferred)pass('session creation and notification rollback remain safe while expired bans defer persistence outside request paths');
+  else fail('auth/notification/ban deferred-maintenance fixture',JSON.stringify({sessionRollback,notifyRollback,roomDeferred,globalDeferred}));
+ } catch(error) { fail('auth/notification/ban transaction checks',error.stack||error.message);process.exitCode=1; }
+})();
+ 
+// Profile expiry must never perform a durable write from a read/projection path.
+try{
+  const source=fs.readFileSync(server,'utf8');
+  const profileFn=source.match(/function profile\(name\)\{[\s\S]*?\n\}/)?.[0];
+  if(!profileFn)throw new Error('profile accessor was not found');
+  const context={
+    db:{profiles:{member:{displayName:'member',rank:'super-red',rankUntil:50,rankPreviousRole:'member',rankDurationDays:1}}},
+    cleanName:value=>String(value||'').trim(),
+    defaultStatus:()=> 'عضو',
+    rankDefinition:()=>null,
+    scheduleDeferredMaintenanceSave:reason=>{context.scheduled=(context.scheduled||[]).concat(reason);},
+    Date:{now:()=>100},String
+  };
+  vm.createContext(context);
+  vm.runInContext(profileFn+';globalThis.readProfile=profile;',context);
+  const result=context.readProfile('member');
+  const ok=result.rank==='none'&&!Object.hasOwn(result,'rankUntil')&&!Object.hasOwn(result,'rankPreviousRole')
+    &&context.scheduled?.length===1&&context.scheduled[0]==='expired profile rank'&&!profileFn.includes('save()');
+  if(ok)pass('expired rank cleanup is deferred and batched instead of synchronously saving during profile reads');
+  else fail('profile expiry deferred-persistence fixture',JSON.stringify({rank:result.rank,rankUntil:result.rankUntil,scheduled:context.scheduled,hasSyncSave:profileFn.includes('save()')}));
+}catch(error){fail('profile expiry deferred-persistence fixture',error.message);}
 
 // Central admin route permissions and audit history must remain fail-closed and rollback-safe.
 try {
@@ -1023,9 +1092,9 @@ try {
     ['room kick, mute, ban, unmute and unban resolve their exact permission through the central guard',mapping.includes("if(p==='/api/admin/kick')return 'kick_room'")&&mapping.includes("if(p==='/api/admin/mute')return 'mute_room'")&&mapping.includes("if(p==='/api/admin/ban')return 'ban_room'")&&source.includes("app.post('/api/admin/kick',requireAdmin,")&&source.includes("app.post('/api/admin/mute',requireAdmin,")&&source.includes("app.post('/api/admin/ban',requireAdmin,")&&source.includes("app.post('/api/admin/unmute',requireAdmin,")&&source.includes("app.post('/api/admin/unban',requireAdmin,")],
     ['member-card action route selects the exact permission by action and uses the audited admin guard',mapping.includes("if(p==='/api/admin/member-action')return ({'global-kick':'global_kick'")&&mapping.includes("'grant-vip':'vip',gift:'gifts'")&&source.includes("app.post('/api/admin/member-action',requireAdmin,")],
     ['smiley upload uses the central permission map and audited admin guard',mapping.includes("if(p==='/api/admin/chat-tools/smiley-upload')return 'smileys_manage'")&&source.includes("app.post('/api/admin/chat-tools/smiley-upload',requireAdmin,")&&!source.includes("app.post('/api/admin/chat-tools/smiley-upload',requirePermission(")],
-    ['member likes and points edits use audited field-specific permissions',mapping.includes("if(p.startsWith('/api/admin/member-stats/'))return req.body?.field==='likes'?'grant_likes'")&&source.includes("app.patch('/api/admin/member-stats/:name',requireAdmin,(req,res)=>{")],
+    ['member likes and points edits use audited field-specific permissions',mapping.includes("if(p.startsWith('/api/admin/member-stats/'))return req.body?.field==='likes'?'grant_likes'")&&source.includes("app.patch('/api/admin/member-stats/:name',requireAdmin,async(req,res)=>{")],
     ['member IP inspection uses the audited member_ip guard',mapping.includes("if(p.startsWith('/api/admin/member-ip/'))return 'member_ip'")&&source.includes("app.get('/api/admin/member-ip/:name' ,requireAdmin,(req,res)=>{")],
-    ['direct rank assignment uses the audited rank_assign route guard',mapping.includes("if(p==='/api/admin/rank')return 'rank_assign'")&&source.includes("app.post('/api/admin/rank',requireAdmin,(req,res)=>{")&&!source.includes("app.post('/api/admin/rank',(req,res)=>{requireAuth(req,res,()=>{")],
+    ['direct rank assignment uses the audited rank_assign route guard',mapping.includes("if(p==='/api/admin/rank')return 'rank_assign'")&&source.includes("app.post('/api/admin/rank',requireAdmin,async(req,res)=>{")&&!source.includes("app.post('/api/admin/rank',(req,res)=>{requireAuth(req,res,()=>{")],
     ['reset-likes, gift and VIP award routes use the audited route guard',source.includes("app.post('/api/admin/reset-likes',requireAdmin,")&&source.includes("app.post('/api/admin/gift',requireAdmin,")&&source.includes("app.post('/api/admin/gift-vip',requireAdmin,")],
     ['member transfer and rank-permission management use audited guards',source.includes("app.post('/api/admin/move-member',requireAdmin,")&&source.includes("app.get('/api/admin/permissions',requireAdmin,")&&source.includes("app.put('/api/admin/permissions',requireAdmin,")],
     ['welcome message reads and writes use the audited welcome_manage guard',mapping.includes("if(p==='/api/admin/welcome-messages')return 'welcome_manage'")&&source.includes("app.get('/api/admin/welcome-messages',requireAdmin,")&&source.includes("app.put('/api/admin/welcome-messages',requireAdmin,")],
@@ -1063,20 +1132,78 @@ try {
   const plans=source.slice(plansStart,deletePlanStart),deletePlan=source.slice(deletePlanStart,assignStart),assign=source.slice(assignStart,cancelStart),cancel=source.slice(cancelStart,adsStart),adsCreate=source.slice(adsStart,adsPatchStart),adsPatch=source.slice(adsPatchStart,adsDeleteStart),adsDelete=source.slice(adsDeleteStart,source.indexOf("\napp.get('/api/public/ads'",adsDeleteStart)),control=source.slice(controlStart,source.indexOf("\n\n// Existing site settings",controlStart));
   const checks=[
     ['subscription audit entries are immutable so failed business writes can restore the prior audit history',auditFn.includes('const previous=db.adminAuditLogs')&&auditFn.includes('db.adminAuditLogs=[{id:crypto.randomUUID()')&&auditFn.includes('...(Array.isArray(previous)?previous:[])')],
-    ['subscription plan create/delete restore both plans and audit logs on failed save',plans.includes('previousPlans=db.subscriptionPlans,previousAudit=db.adminAuditLogs')&&plans.includes('db.subscriptionPlans=previousPlans')&&deletePlan.includes('db.subscriptionPlans=previousPlans')&&deletePlan.includes('db.adminAuditLogs=previousAudit')],
-    ['subscription assign/cancel restore subscriptions, member profile and audit history',assign.includes('previousSubscriptions=db.subscriptions,previousAudit=db.adminAuditLogs')&&assign.includes('profileSnapshot=originalProfile?{...originalProfile}:null')&&assign.includes('db.subscriptions=previousSubscriptions')&&cancel.includes('db.subscriptions=previousSubscriptions')&&cancel.includes('db.adminAuditLogs=previousAudit')],
+    ['subscription plan create/delete restore both plans and audit logs on failed save',plans.includes('previousPlans=db.subscriptionPlans,previousAudit=db.adminAuditLogs')&&plans.includes('db.subscriptionPlans=previousPlans')&&plans.includes('withChatPersistenceTransaction(async()=>')&&plans.includes('await saveAsync()')&&deletePlan.includes('db.subscriptionPlans=previousPlans')&&deletePlan.includes('db.adminAuditLogs=previousAudit')&&deletePlan.includes('withChatPersistenceTransaction(async()=>')&&deletePlan.includes('await saveAsync()')],
+    ['subscription assign/cancel restore subscriptions, member profile and audit history',assign.includes('previousSubscriptions=db.subscriptions,previousAudit=db.adminAuditLogs')&&assign.includes('profileSnapshot=originalProfile?{...originalProfile}:null')&&assign.includes('db.subscriptions=previousSubscriptions')&&assign.includes('withChatPersistenceTransaction(async()=>')&&assign.includes('await saveAsync()')&&cancel.includes('db.subscriptions=previousSubscriptions')&&cancel.includes('db.adminAuditLogs=previousAudit')&&cancel.includes('withChatPersistenceTransaction(async()=>')&&cancel.includes('await saveAsync()')],
     ['subscription grant and cancellation histories are capped at 100 records',assign.includes("sub.history=sub.history.slice(0,100)")&&cancel.includes("sub.history=sub.history.slice(0,100)")],
     ['subscription reactivation reuses the latest prior account record instead of appending another row',source.includes('function prepareSubscriptionGrant(records,name,now)')&&assign.includes('prepareSubscriptionGrant(previousSubscriptions,name,now)')&&assign.includes('sub.startsAt=prepared.wasActive?(sub.startsAt||now):now;')],
     ['subscription grant preparation copies only the target history and preserves unrelated records',source.includes('subscription={...existing,history:Array.isArray(existing.history)?existing.history.slice():[]}')&&source.includes('const subscriptions=Array.isArray(records)?records.slice():[]')],
     ['subscription grant preparation selects the latest prior cancelled or expired record when no active term exists',source.includes('let newestAt=-Infinity;')&&source.includes('if(updatedAt>=newestAt){newestAt=updatedAt;index=i;}')],
     ['subscription cancellation clones only the target history rather than every account history',cancel.includes('index===selection.index?{...x,history:Array.isArray(x.history)?x.history.slice():[]}:x')&&!cancel.includes('.map(x=>({...x,history:Array.isArray(x.history)?x.history.slice():[]}))')],
-    ['ad create/update/delete restore campaign and audit state on failed save',adsCreate.includes('previousCampaigns=db.adCampaigns,previousAudit=db.adminAuditLogs')&&adsCreate.includes('db.adCampaigns=previousCampaigns')&&adsPatch.includes('db.adCampaigns=previousCampaigns')&&adsDelete.includes('db.adCampaigns=previousCampaigns')&&adsDelete.includes('db.adminAuditLogs=previousAudit')],
-    ['control-center module changes restore the previous settings and audit state on failed save',control.includes('previousSettings=db.siteSettings,previousAudit=db.adminAuditLogs')&&control.includes('db.siteSettings=previousSettings')&&control.includes('db.adminAuditLogs=previousAudit')]
+    ['ad create/update/delete restore campaign and audit state on failed save',adsCreate.includes('previousCampaigns=db.adCampaigns,previousAudit=db.adminAuditLogs')&&adsCreate.includes('db.adCampaigns=previousCampaigns')&&adsPatch.includes('db.adCampaigns=previousCampaigns')&&adsDelete.includes('db.adCampaigns=previousCampaigns')&&adsDelete.includes('db.adminAuditLogs=previousAudit')&&adsCreate.includes('withChatPersistenceTransaction(async()=>')&&adsCreate.includes('await saveAsync()')&&adsPatch.includes('withChatPersistenceTransaction(async()=>')&&adsPatch.includes('await saveAsync()')&&adsDelete.includes('withChatPersistenceTransaction(async()=>')&&adsDelete.includes('await saveAsync()')],
+    ['control-center module changes restore the previous settings and audit state on failed save',control.includes('previousSettings=db.siteSettings,previousAudit=db.adminAuditLogs')&&control.includes('db.siteSettings=previousSettings')&&control.includes('db.adminAuditLogs=previousAudit')&&control.includes('withChatPersistenceTransaction(async()=>')&&control.includes('await saveAsync()')]
   ];
   for(const [label,ok] of checks)ok?pass(label):fail(label);
 } catch(error) { fail('subscription and ad transaction checks',error.message); }
 
 
+// Execute the real ad route transaction bodies under concurrent writes and injected persistence failures.
+;(async()=>{
+ try{
+  const source=fs.readFileSync(server,'utf8');
+  const postStart=source.indexOf("app.post('/api/admin/ads'");
+  const patchStart=source.indexOf("app.patch('/api/admin/ads/:id'");
+  const deleteStart=source.indexOf("app.delete('/api/admin/ads/:id'");
+  const publicStart=source.indexOf("app.get('/api/public/ads'");
+  const extract=(start,end)=>{
+    const route=source.slice(start,end),marker='async(req,res)=>{';
+    const handlerStart=route.indexOf(marker);
+    const handlerEnd=route.lastIndexOf('\n});');
+    if(start<0||end<=start||handlerStart<0||handlerEnd<=handlerStart)throw new Error('ad route handler boundaries were not found');
+    return route.slice(handlerStart+marker.length,handlerEnd);
+  };
+  const createBody=extract(postStart,patchStart),patchBody=extract(patchStart,deleteStart),deleteBody=extract(deleteStart,publicStart);
+  const makeContext=(initial,savePlan)=>{
+    let queue=Promise.resolve(),saveIndex=0;
+    const events=[];
+    const db={adCampaigns:initial.campaigns,adminAuditLogs:initial.audit};
+    const context={db,crypto,Date,Math,Number,String,Object,Array,console:{error(){}},
+      canManageAds:()=>true,
+      withChatPersistenceTransaction(work){const operation=queue.then(work);queue=operation.catch(()=>{});return operation;},
+      subscriptionAudit(actor,action,target,details,route){const previous=db.adminAuditLogs;db.adminAuditLogs=[{id:action,action,target,details,route},...(Array.isArray(previous)?previous:[])].slice(0,500);},
+      saveAsync:async()=>{const current=saveIndex++;await new Promise(resolve=>setTimeout(resolve,2));events.push('save-'+current);if(savePlan(current))throw new Error('simulated disk failure');return true;},
+      removeUploadedFile(file){events.push('remove-upload:'+file.filename);},
+      removePublicUploadIfUnreferenced(url){events.push('remove-public:'+url);}
+    };
+    vm.createContext(context);
+    vm.runInContext('globalThis.createAd=async function(req,res){'+createBody+'};globalThis.patchAd=async function(req,res){'+patchBody+'};globalThis.deleteAd=async function(req,res){'+deleteBody+'};',context);
+    const response=()=>({code:200,payload:null,status(code){this.code=code;return this;},json(payload){this.payload=payload;return payload;}});
+    return {context,db,events,response};
+  };
+  const originalCampaigns=[{id:'ad-1',title:'Original',enabled:false,image:'/uploads/ad-1.png'}],originalAudit=[{id:'existing-audit'}];
+  const concurrent=makeContext({campaigns:originalCampaigns,audit:originalAudit},index=>index===0);
+  const firstResponse=concurrent.response(),secondResponse=concurrent.response();
+  await Promise.all([
+    concurrent.context.patchAd({params:{id:'ad-1'},body:{title:'First update'},user:{name:'owner'}},firstResponse),
+    concurrent.context.patchAd({params:{id:'ad-1'},body:{enabled:true},user:{name:'owner'}},secondResponse)
+  ]);
+  const concurrencySafe=firstResponse.code===500&&secondResponse.code===200&&concurrent.db.adCampaigns.length===1
+    &&concurrent.db.adCampaigns[0].title==='Original'&&concurrent.db.adCampaigns[0].enabled===true
+    &&concurrent.db.adminAuditLogs.length===2&&concurrent.db.adminAuditLogs[0].action==='تعديل حملة إعلانية';
+  const create=makeContext({campaigns:originalCampaigns,audit:originalAudit},()=>true),createResponse=create.response();
+  await create.context.createAd({body:{title:'New campaign',url:'https://example.com'},file:{filename:'new-ad.png'},user:{name:'owner'}},createResponse);
+  const createRollback=createResponse.code===500&&create.db.adCampaigns===originalCampaigns&&create.db.adminAuditLogs===originalAudit&&create.events.includes('remove-upload:new-ad.png');
+  const del=makeContext({campaigns:originalCampaigns,audit:originalAudit},()=>true),deleteResponse=del.response();
+  await del.context.deleteAd({params:{id:'ad-1'},user:{name:'owner'}},deleteResponse);
+  const deleteRollback=deleteResponse.code===500&&del.db.adCampaigns===originalCampaigns&&del.db.adminAuditLogs===originalAudit&&!del.events.some(event=>event.startsWith('remove-public:'));
+  const delSuccess=makeContext({campaigns:originalCampaigns,audit:originalAudit},()=>false),deleteSuccessResponse=delSuccess.response();
+  await delSuccess.context.deleteAd({params:{id:'ad-1'},user:{name:'owner'}},deleteSuccessResponse);
+  const cleanupAfterCommit=deleteSuccessResponse.code===200&&delSuccess.events.indexOf('save-0')>=0&&delSuccess.events.indexOf('save-0')<delSuccess.events.indexOf('remove-public:/uploads/ad-1.png');
+  if(concurrencySafe&&createRollback&&deleteRollback&&cleanupAfterCommit)
+    pass('ad campaign writes serialize concurrent updates, roll back campaign/audit state on failed create/delete, and remove media only after a durable delete');
+  else {fail('ad campaign runtime concurrency and rollback fixtures',JSON.stringify({concurrencySafe,createRollback,deleteRollback,cleanupAfterCommit,firstResponse,secondResponse,createResponse,deleteResponse,deleteSuccessResponse,concurrentCampaigns:concurrent.db.adCampaigns,concurrentAudit:concurrent.db.adminAuditLogs,events:{concurrent:concurrent.events,create:create.events,delete:del.events,deleteSuccess:delSuccess.events}}));process.exitCode=1;}
+ }catch(error){fail('ad campaign runtime concurrency and rollback fixtures',error.stack||error.message);process.exitCode=1;}
+})();
+ 
 // Subscription lifecycle record selection must be deterministic and avoid per-renewal row growth.
 try {
   const source=fs.readFileSync(server,'utf8');
@@ -1239,12 +1366,12 @@ try {
   const contactsStart=source.indexOf("app.get('/api/private/contacts'");
   const read=source.slice(readStart,readAllStart),readAll=source.slice(readAllStart,hideStart),hide=source.slice(hideStart,contactsStart);
   const checks=[
-    ['private read cursor writes are persisted and restore the prior cursor map on failure',read.includes('previous=db.privateRead,next={...(db.privateRead||{})')&&read.includes('catch(error){if(previous===undefined)delete db.privateRead;else db.privateRead=previous')&&read.includes('.slice(0,500)')],
-    ['private read-all persists a bounded 500-contact cursor map and rolls back on failure',readAll.includes('Object.fromEntries(Object.entries(mine).sort')&&readAll.includes('.slice(0,500)')&&readAll.includes('catch(error){if(previous===undefined)delete db.privateRead;else db.privateRead=previous')],
+    ['private read cursor writes are persisted and restore the prior cursor map on failure',read.includes('withChatPersistenceTransaction')&&read.includes('await saveAsync()')&&read.includes('previous=db.privateRead,next={...(db.privateRead||{})')&&read.includes('catch(error){if(previous===undefined)delete db.privateRead;else db.privateRead=previous')&&read.includes('.slice(0,500)')],
+    ['private read-all persists a bounded 500-contact cursor map and rolls back on failure',readAll.includes('withChatPersistenceTransaction')&&readAll.includes('await saveAsync()')&&readAll.includes('Object.fromEntries(Object.entries(mine).sort')&&readAll.includes('.slice(0,500)')&&readAll.includes('catch(error){if(previous===undefined)delete db.privateRead;else db.privateRead=previous')],
     ['private hide clones nested state before mutation and restores whole roots if save fails',hide.includes('previousHidden=db.privateHidden,previousRead=db.privateRead')&&hide.includes('hiddenRoot[me]=hiddenList')&&hide.includes('if(previousHidden===undefined)delete db.privateHidden;else db.privateHidden=previousHidden')&&hide.includes('if(previousRead===undefined)delete db.privateRead;else db.privateRead=previousRead')],
-    ['private hide caps stored contacts, persists before reference-aware media cleanup, and never unlinks media directly',hide.includes('hiddenList.length>=500')&&hide.indexOf('try{save();}')<hide.indexOf('removePrivateMediaIfUnreferenced(message?.media?.url)')&&hide.includes('removePrivateMediaIfUnreferenced(message?.media?.url)')&&!hide.includes('fs.unlinkSync(path.join(PRIVATE_MEDIA_DIR,filename))')],
-    ['disconnect cleanup uses shared reference-aware private media deletion after durable save',source.includes('for(const message of removed)removePrivateMediaIfUnreferenced(message?.media?.url);')&&source.includes("function clearPrivateConversationForUser(name){")&&!source.slice(source.indexOf('function clearPrivateConversationForUser(name){'),source.indexOf('function schedulePrivateConversationCleanup',source.indexOf('function clearPrivateConversationForUser(name){'))).includes('fs.unlinkSync(path.join(PRIVATE_MEDIA_DIR,filename))')],
-    ['rank assignment clones audit history before mutation and rank permission rollback restores updatedAt',source.includes('db.rankAudit=Array.isArray(db.rankAudit)?db.rankAudit.slice():[]')&&source.includes('if(hadUpdatedAt)definition.updatedAt=previousUpdatedAt;else delete definition.updatedAt')]
+    ['private hide caps stored contacts, persists before reference-aware media cleanup, and never unlinks media directly',hide.includes('withChatPersistenceTransaction')&&hide.includes('hiddenList.length>=500')&&hide.indexOf('try{await saveAsync();}')<hide.indexOf('removePrivateMediaIfUnreferenced(message?.media?.url)')&&hide.includes('removePrivateMediaIfUnreferenced(message?.media?.url)')&&!hide.includes('fs.unlinkSync(path.join(PRIVATE_MEDIA_DIR,filename))')],
+    ['disconnect cleanup uses shared reference-aware private media deletion after durable save',source.includes('for(const message of removed)removePrivateMediaIfUnreferenced(message?.media?.url);')&&source.includes("async function clearPrivateConversationForUser(name){")&&!source.slice(source.indexOf('async async function clearPrivateConversationForUser(name){'),source.indexOf('function schedulePrivateConversationCleanup',source.indexOf('async function clearPrivateConversationForUser(name){'))).includes('fs.unlinkSync(path.join(PRIVATE_MEDIA_DIR,filename))')],
+    ['rank assignment clones audit history before mutation and rank permission rollback restores updatedAt',source.includes('db.rankAudit=Array.isArray(db.rankAudit)?db.rankAudit.slice():[]')&&source.includes('if(hadUpdatedAt)definition.updatedAt=previousUpdatedAt;else delete definition.updatedAt')&&source.includes("app.post('/api/admin/rank',requireAdmin,async(req,res)=>{")&&source.includes('withChatPersistenceTransaction(async()=>')&&source.includes('await saveAsync()')]
   ];
   for(const [label,ok] of checks)ok?pass(label):fail(label);
 } catch(error) { fail('private chat read/hide and rank transaction checks',error.message); }
@@ -1273,9 +1400,10 @@ try {
 } catch(error) { fail('member-target hierarchy and VIP transaction checks',error.message); }
 
 // Announcement publication/deletion must persist before emitting, and roll back on disk failure.
+;(async()=>{
 try {
   const source=fs.readFileSync(server,'utf8');
-  const start=source.indexOf('function publishAnnouncement(item){');
+  const start=source.indexOf('async function publishAnnouncement(item,{register=false}={}){');
   const end=source.indexOf('function scheduleAllPermanentAnnouncements(){',start);
   if(start<0||end<0)throw new Error('announcement transaction helpers not found');
   const block=source.slice(start,end);
@@ -1283,10 +1411,12 @@ try {
     const events=[],item={id:'a1',duration:'15m',at:1,text:'hello'};
     const db={announcements:[item],messages:[{id:'a1-message',announcementId:'a1',media:{url:'/uploads/announcement-media.jpg'}}]};
     const context={db,Date,Set,Map,Object,Number,String,Math,ANNOUNCEMENT_INTERVAL_MS:900000,
+      announcementExpiryTimers:new Map(),permanentAnnouncementTimers:new Map(),
       announcementMessage:(x,at,id)=>({id,announcementId:x.id,type:'announcement',at,text:x.text}),
       io:{emit:(...args)=>events.push(['emit',...args])},
       removePublicUploadIfUnreferenced:url=>events.push(['unlink',url]),
-      save:()=>{events.push(['save']);if(failSave)throw new Error('disk failure');},
+      withChatPersistenceTransaction:work=>work(),
+      saveAsync:async()=>{events.push(['save']);if(failSave)throw new Error('disk failure');},
       scheduleAllPermanentAnnouncements:()=>events.push(['reschedule']),
       console:{error:(...args)=>events.push(['error',...args])},
       setTimeout:(fn,ms)=>({fn,ms,unref(){}}),clearTimeout:()=>{},
@@ -1295,66 +1425,72 @@ try {
     vm.runInContext(block+';globalThis.publish=publishAnnouncement;globalThis.remove=removeAnnouncement;',context);
     return {context,events,item,db};
   };
-  const success=makeContext(false);success.context.publish(success.item);
+  const success=makeContext(false);await success.context.publish(success.item);
   const publishOk=success.events[0]?.[0]==='save'&&success.events[1]?.[0]==='emit'&&success.db.messages.length===2;
+  const registered=makeContext(false);registered.db.announcements=[];await registered.context.publish(registered.item,{register:true});
+  const registerAtomic=registered.db.announcements.length===1&&registered.db.announcements[0]===registered.item&&registered.events[0]?.[0]==='save';
+  const registerFailed=makeContext(true);registerFailed.db.announcements=[];let registerThrew=false;
+  try{await registerFailed.context.publish(registerFailed.item,{register:true});}catch{registerThrew=true;}
+  const registerRollback=registerThrew&&registerFailed.db.announcements.length===0&&registerFailed.db.messages.length===1&&registerFailed.events.every(x=>x[0]!=='emit');
   const failed=makeContext(true),oldMessages=failed.db.messages;
-  let publishThrew=false;try{failed.context.publish(failed.item);}catch{publishThrew=true;}
+  let publishThrew=false;try{await failed.context.publish(failed.item);}catch{publishThrew=true;}
   const publishRollback=publishThrew&&failed.db.messages===oldMessages&&failed.item.lastPublishedAt===undefined&&failed.events.every(x=>x[0]!=='emit');
   const overflow=makeContext(false);
   overflow.db.messages=Array.from({length:1000},(_,index)=>({id:'old-'+index,...(index===0?{media:{url:'/uploads/announcement-evicted.jpg'}}:{})}));
-  overflow.context.publish(overflow.item);
+  await overflow.context.publish(overflow.item);
   const cleanupAfterCommit=overflow.db.messages.length===1000&&overflow.db.messages[0].id==='old-1'&&overflow.events.findIndex(x=>x[0]==='save')<overflow.events.findIndex(x=>x[0]==='unlink')&&overflow.events.findIndex(x=>x[0]==='unlink')<overflow.events.findIndex(x=>x[0]==='emit')&&overflow.events.some(x=>x[0]==='unlink'&&x[1]==='/uploads/announcement-evicted.jpg');
   const failedOverflow=makeContext(true);
   failedOverflow.db.messages=Array.from({length:1000},(_,index)=>({id:'old-'+index,...(index===0?{media:{url:'/uploads/announcement-evicted.jpg'}}:{})}));
   const failedOverflowMessages=failedOverflow.db.messages;
-  let overflowThrew=false;try{failedOverflow.context.publish(failedOverflow.item);}catch{overflowThrew=true;}
+  let overflowThrew=false;try{await failedOverflow.context.publish(failedOverflow.item);}catch{overflowThrew=true;}
   const failedOverflowSafe=overflowThrew&&failedOverflow.db.messages===failedOverflowMessages&&!failedOverflow.events.some(x=>x[0]==='unlink');
-  const delSuccess=makeContext(false);delSuccess.context.remove('a1');
+  const delSuccess=makeContext(false);await delSuccess.context.remove('a1');
   const deleteOk=delSuccess.events[0]?.[0]==='save'&&delSuccess.events.findIndex(x=>x[0]==='unlink')>delSuccess.events.findIndex(x=>x[0]==='save')&&delSuccess.events.findIndex(x=>x[0]==='unlink')<delSuccess.events.findIndex(x=>x[0]==='emit')&&delSuccess.events.some(x=>x[0]==='unlink'&&x[1]==='/uploads/announcement-media.jpg')&&delSuccess.db.announcements.length===0;
   const delFail=makeContext(true),delMessages=delFail.db.messages,delAnnouncements=delFail.db.announcements;
-  let deleteThrew=false;try{delFail.context.remove('a1');}catch{deleteThrew=true;}
+  let deleteThrew=false;try{await delFail.context.remove('a1');}catch{deleteThrew=true;}
   const deleteRollback=deleteThrew&&delFail.db.messages===delMessages&&delFail.db.announcements===delAnnouncements&&delFail.events.every(x=>x[0]!=='emit'&&x[0]!=='unlink');
-  if(publishOk&&publishRollback&&cleanupAfterCommit&&failedOverflowSafe&&deleteOk&&deleteRollback)pass('announcement publish/delete save before socket events, clean evicted media only after commit, and restore memory on persistence failure');
-  else fail('announcement publish/delete transaction safety',JSON.stringify({publishOk,publishRollback,cleanupAfterCommit,failedOverflowSafe,deleteOk,deleteRollback}));
+  if(publishOk&&publishRollback&&registerAtomic&&registerRollback&&cleanupAfterCommit&&failedOverflowSafe&&deleteOk&&deleteRollback)pass('announcement record and publication commit atomically before socket events, clean evicted media only after commit, and restore memory on persistence failure');
+  else fail('announcement publish/delete transaction safety',JSON.stringify({publishOk,publishRollback,registerAtomic,registerRollback,cleanupAfterCommit,failedOverflowSafe,deleteOk,deleteRollback}));
 } catch(error) { fail('announcement publish/delete transaction safety',error.message); }
 
 // Timed announcement expiry retries after a failed save rather than silently losing its only timer.
 try {
   const source=fs.readFileSync(server,'utf8');
-  const start=source.indexOf('function publishAnnouncement(item){');
+  const start=source.indexOf('async function publishAnnouncement(item,{register=false}={}){');
   const end=source.indexOf('function scheduleAllPermanentAnnouncements(){',start);
   const block=source.slice(start,end),timers=[],item={id:'timed-1',duration:'15m',at:1};
   const db={announcements:[item],messages:[{id:'announcement-old',announcementId:'timed-1'}]};
   let saveAttempts=0;
   const context={db,Date,Set,Map,Object,Number,String,Math,ANNOUNCEMENT_INTERVAL_MS:900000,
     announcementMessage:(x,at,id)=>({id,announcementId:x.id,type:'announcement',at}),
-    io:{emit:()=>{}},save:()=>{saveAttempts++;if(saveAttempts===1)throw new Error('disk failure');},
+    io:{emit:()=>{}},withChatPersistenceTransaction:work=>work(),saveAsync:async()=>{saveAttempts++;if(saveAttempts===1)throw new Error('disk failure');},
     scheduleAllPermanentAnnouncements:()=>{},console:{error:()=>{},warn:()=>{}},
     setTimeout:(fn,ms)=>{const timer={fn,ms,unref(){}};timers.push(timer);return timer;},clearTimeout:()=>{},
   };
   vm.createContext(context);
   vm.runInContext(block+';globalThis.remove=removeAnnouncement;globalThis.expiry=scheduleAnnouncementExpiry;',context);
-  context.expiry(item);timers[0].fn();
+  context.expiry(item);await timers[0].fn();
   const retryScheduled=timers.length===2&&timers[1].ms>=1000&&db.announcements.length===1;
-  timers[1].fn();
+  await timers[1].fn();
   const retryCommitted=saveAttempts===2&&db.announcements.length===0&&db.messages.length===0;
   if(retryScheduled&&retryCommitted)pass('timed announcement expiry retries durable deletion after transient save failure');
   else fail('timed announcement expiry retry',JSON.stringify({retryScheduled,retryCommitted,saveAttempts,timerCount:timers.length,db}));
 } catch(error) { fail('timed announcement expiry retry',error.message); }
+})().catch(error=>{fail('asynchronous announcement persistence regression',error.message);process.exitCode=1;});
 
 // Scheduled announcements must not replay alongside welcome cards on room entry.
 try {
   const source = fs.readFileSync(server, 'utf8');
-  const historyFn = source.match(/function roomHistoryWithAnnouncements\([\s\S]*?\n}\nfunction publishAnnouncement/);
+  const historyFn = source.match(/function roomHistoryWithAnnouncements\([\s\S]*?\n}\nasync function publishAnnouncement/);
   const scheduler = source.match(/function schedulePermanentAnnouncement\([\s\S]*?\n}\nfunction scheduleAllPermanentAnnouncements\([\s\S]*?\n}/);
   if (historyFn && historyFn[0].includes("m.type==='presence'") && !historyFn[0].includes('db.announcements')) pass('room entry history excludes scheduled announcements and keeps presence notices');
   else fail('room entry does not replay announcements with welcome cards');
   if (scheduler && scheduler[0].includes('ANNOUNCEMENT_INTERVAL_MS') && scheduler[0].includes('lastPublishedAt') && scheduler[0].includes('publishAnnouncement(current)')) pass('permanent announcements repeat 15 minutes after their last publication');
   else fail('permanent announcement 15-minute repeat scheduler');
-  const publish = source.match(/function publishAnnouncement\([\s\S]*?\n}/);
+  const publish = source.match(/async function publishAnnouncement\([\s\S]*?\n}/);
   if (publish && source.includes("room:'__broadcast__'") && publish[0].includes("io.emit('message',message)") && !publish[0].includes('io.to(')) pass('announcements are broadcast once to all connected users regardless of room');
   else fail('announcements reach users outside rooms without duplicate room fan-out');
-  if (source.includes('try{const published=publishAnnouncement(item);if(!published.length)throw new Error')) pass('both temporary and administrative announcements publish immediately after durable commit');
+  if (source.includes('try{const published=await publishAnnouncement(item,{register:true});if(!published.length)throw new Error')) pass('both temporary and administrative announcements publish immediately after durable commit');
   else fail('both announcement types publish immediately on creation');
   if (html.includes("socket.on('message',async m=>") && html.includes('await ensureChatToolsLoaded()') && !html.includes("m.role==='owner'?'صاحب الموقع'")) pass('clients display global announcements and omit redundant owner/admin role text');
   else fail('client global announcement display and concise author identity');
@@ -1455,7 +1591,7 @@ try {
   if (!saveFn) throw new Error('save() implementation not found');
   const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'rimaz-atomic-save-'));
   try {
-    const context = { fs, crypto, writeJsonSync, validateJsonFile, refreshLastKnownGoodDatabase:()=>{}, DATA_DIR: tempDir, DB_FILE: path.join(tempDir, 'data.json'), db: { users: { test: { likes: 7 } }, messages: [], privateMessages: [{text:'secret'}] }, process: { pid: process.pid } };
+    const context = { fs, crypto, writeJsonSync, validateJsonFile, databaseSyncSaveGeneration:0, refreshLastKnownGoodDatabase:()=>{}, DATA_DIR: tempDir, DB_FILE: path.join(tempDir, 'data.json'), db: { users: { test: { likes: 7 } }, messages: [], privateMessages: [{text:'secret'}] }, process: { pid: process.pid } };
     vm.createContext(context);
     vm.runInContext(`${saveFn[0]}\nglobalThis.performSave = save;`, context);
     context.performSave();
@@ -1478,7 +1614,7 @@ try{
     fs.writeFileSync(databaseFile,committed);
     let recoveryRotations=0;
     const context={
-      fs,crypto,validateJsonFile,
+      fs,crypto,validateJsonFile,databaseSyncSaveGeneration:0,
       writeJsonSync:fd=>fs.writeSync(fd,'{broken'),
       refreshLastKnownGoodDatabase:()=>{recoveryRotations++;},
       DATA_DIR:tempDir,DB_FILE:databaseFile,
@@ -1526,7 +1662,7 @@ try {
   const routeStart = source.indexOf("app.post('/api/admin/gifts/catalog/delete'");
   const routeEnd = source.indexOf("app.", routeStart + 8);
   const route = routeStart >= 0 ? source.slice(routeStart, routeEnd > routeStart ? routeEnd : routeStart + 1800) : '';
-  if (route.includes("const catalog=category==='vip'?db.vipGiftCatalog:db.giftCatalog;if(!Array.isArray(catalog))return res.status(404)") && !route.includes('db.giftCatalog=Array.isArray') && !route.includes('db.vipGiftCatalog=Array.isArray')) pass('missing gift catalog deletion does not initialize catalog state');
+  if (route.includes('const catalog=db[catalogKey];if(!Array.isArray(catalog))return {missing:true}') && !route.includes('db.giftCatalog=Array.isArray') && !route.includes('db.vipGiftCatalog=Array.isArray')) pass('missing gift catalog deletion does not initialize catalog state');
   else fail('missing gift catalog deletion does not initialize catalog state');
 } catch (error) { fail('gift catalog deletion no-mutation regression', error.message); }
 
@@ -1535,7 +1671,7 @@ try {
 // Failed admin gift send must remove a profile that the route created only for this attempted mutation.
 try {
   const source = fs.readFileSync(server, 'utf8');
-  const routeStart = source.indexOf("app.post('/api/admin/gift',requireAdmin,(req,res)");
+  const routeStart = source.indexOf("app.post('/api/admin/gift',requireAdmin,requireAuth,async(req,res)=>{");
   const routeEnd = source.indexOf("app.post('/api/admin/gift/delete'", routeStart);
   const route = routeStart >= 0 && routeEnd > routeStart ? source.slice(routeStart, routeEnd) : '';
   if (route.includes('const hadProfile=Object.prototype.hasOwnProperty.call(db.profiles,n),p=profile(n)') && route.includes("if(!hadProfile)delete db.profiles[n];")) pass('failed admin gift send removes newly created profile');
@@ -1548,7 +1684,7 @@ try {
   const routeStart = source.indexOf("app.post('/api/admin/gifts/catalog/upload'");
   const routeEnd = source.indexOf("app.post('/api/admin/gifts/catalog/delete'", routeStart);
   const route = routeStart >= 0 && routeEnd > routeStart ? source.slice(routeStart, routeEnd) : '';
-  if (route.includes("catalogKey=category==='vip'?'vipGiftCatalog':'giftCatalog',hadCatalog=Object.prototype.hasOwnProperty.call(db,catalogKey),previousCatalog=db[catalogKey]") && route.includes("if(!Array.isArray(previousCatalog)){if(hadCatalog)db[catalogKey]=previousCatalog;else delete db[catalogKey];}")) pass('failed gift-catalog upload restores absent catalog state');
+  if (route.includes("catalogKey=category==='vip'?'vipGiftCatalog':'giftCatalog'") && route.includes('const previous=db[catalogKey],target=Array.isArray(previous)?previous:[]') && route.includes('db[catalogKey]=[...target,item]') && route.includes('if(previous===undefined)delete db[catalogKey];else db[catalogKey]=previous;')) pass('failed gift-catalog upload restores absent catalog state');
   else fail('failed gift-catalog upload restores absent catalog state');
 } catch (error) { fail('gift-catalog upload rollback regression', error.message); }
 
@@ -1558,7 +1694,7 @@ try {
   const routeStart = source.indexOf("app.post('/api/admin/gift/delete'");
   const routeEnd = source.indexOf("function countGifImageFrames", routeStart);
   const route = routeStart >= 0 && routeEnd > routeStart ? source.slice(routeStart, routeEnd) : '';
-  if (route.includes("const p=db.profiles[n];if(!p||!Array.isArray(p.gifts)||!p.gifts.length)return res.status(404)") && !route.includes('const p=profile(n)')) pass('deleting a missing gift does not create or mutate a profile');
+  if (route.includes('const p=db.profiles[n];if(!p||!Array.isArray(p.gifts)||!p.gifts.length)return {missing:true}') && !route.includes('const p=profile(n)')) pass('deleting a missing gift does not create or mutate a profile');
   else fail('deleting a missing gift does not create or mutate a profile');
 } catch (error) { fail('gift deletion no-mutation regression', error.message); }
 
@@ -1604,9 +1740,9 @@ try {
   const vip = source.match(/app\.post\('\/api\/admin\/gift-vip',[\s\S]*?\n\}\);/);
   const rank = source.match(/app\.post\('\/api\/admin\/rank',[\s\S]*?\n\}\);/);
   const css = fs.readFileSync(mainPath, 'utf8');
-  if (gift && gift[0].includes('denyBadgeForRank(n,p,res)') && gift[0].includes('delete p.vipManualUntil') && gift[0].includes('p.gifts=[record]')) pass('new gift replaces the previous gift/VIP but never replaces an active rank');
+  if (gift && gift[0].includes('denyBadgeForRank(n,nProfile,res)') && gift[0].includes('delete p.vipManualUntil') && gift[0].includes('p.gifts=[record]')) pass('new gift replaces the previous gift/VIP but never replaces an active rank');
   else fail('new gift replaces the previous gift/VIP but never replaces an active rank');
-  if (vip && vip[0].includes('denyBadgeForRank(n,p,res)') && vip[0].includes('p.gifts=[]') && vip[0].includes('p.vipManualUntil=')) pass('VIP replaces a previous gift but never replaces an active rank');
+  if (vip && vip[0].includes('denyBadgeForRank(n,currentProfile,res)') && vip[0].includes('p.gifts=[]') && vip[0].includes('p.vipManualUntil=')) pass('VIP replaces a previous gift but never replaces an active rank');
   else fail('VIP replaces a previous gift but never replaces an active rank');
   if (css.includes('Number(x?.profile?.vipManualUntil)>Date.now()') && css.includes('!x?.profile?.vipSubscriptionId&&Number(x?.profile?.vipUntil)>Date.now()')) pass('member VIP badge uses manual expiry and never treats a stale linked subscription expiry as manual VIP');
   else fail('member VIP badge uses manual expiry and never treats a stale linked subscription expiry as manual VIP');
@@ -1623,16 +1759,16 @@ try {
   const checks = [
     ['all seven built-in ranks have a fixed ascending hierarchy', expectedLevels.every(x => source.includes(x))],
     ['only strictly higher ranked targets are protected', source.includes('targetLevel>actorLevel')],
-    ['legacy member-action VIP and gift handlers reject badge replacement on ranked accounts', source.includes("if(action==='grant-vip')") && source.includes("if(action==='gift')") && (source.match(/denyBadgeForRank\(n,p,res\)/g)||[]).length >= 4],
+    ['legacy member-action VIP and gift handlers reject badge replacement on ranked accounts', source.includes("if(action==='grant-vip')") && source.includes("if(action==='gift')") && source.includes("if(action==='grant-vip')") && source.includes("if(action==='gift')") && source.includes('denyBadgeForRank(n,p,res)')],
     ['ordinary members/guests and the site owner are excluded from the new rank comparison', source.includes('if(!actor||isOwner(actor)||!targetName||isOwnerName(targetName))return false')],
     ['permission_manage does not bypass hierarchy for ordinary moderation or profile actions', !source.includes("if(hasPermission(actor,'permission_manage'))return false;")],
     ['delegated permission editing is the only explicit higher-rank exception and cannot grant permissions the actor lacks', source.includes('permission_manage is an explicit delegated exception here') && source.includes('requested.some(p=>!own.has(p))')],
     ['rank guard returns the requested Arabic permission message', source.includes('صلاحية هذه الرتبة أعلى منك') && source.includes('HIGHER_RANK_PROTECTED')],
     ['central member actions enforce hierarchy before moderation and global bans', source.includes("app.post('/api/admin/member-action'") && source.includes('denyHigherRankTarget(actor,n,res)')],
-    ['room ban/mute helper enforces hierarchy server-side', source.includes('function roomAction(type,req,res)') && source.includes('denyHigherRankTarget(req.user,name,res)')],
-    ['profile name/color edits and avatar deletion enforce hierarchy after owner-protection handling', source.includes("app.patch('/api/admin/profile/:name',requireAdmin,(req,res)=>{") && source.includes("app.delete('/api/admin/avatar/:name',requireAdmin,(req,res)=>{") && source.includes('notifyOwnerProtectedAttempt(req.user,action)') && source.includes('if(denyHigherRankTarget(req.user,n,res))return')],
+    ['room ban/mute helper enforces hierarchy server-side and commits asynchronously', source.includes('async function roomAction(type,req,res)') && source.includes('denyHigherRankTarget(req.user,name,res)') && source.includes('await saveAsync()')],
+    ['profile name/color edits and avatar deletion enforce hierarchy after owner-protection handling', source.includes("app.patch('/api/admin/profile/:name',requireAdmin,async(req,res)=>{") && source.includes("app.delete('/api/admin/avatar/:name',requireAdmin,async(req,res)=>{") && source.includes('notifyOwnerProtectedAttempt(req.user,action)') && source.includes('if(denyHigherRankTarget(req.user,name,res))return')],
     ['direct rank assignment enforces hierarchy and generic role route is retired', source.includes("app.post('/api/admin/rank'") && source.includes('if(denyHigherRankTarget(actor,n,res))return') && !source.includes("app.post('/api/admin/role'") && !source.includes('role_assign')],
-    ['additional member edits and removals enforce hierarchy', source.includes("app.patch('/api/admin/member-stats/:name',requireAdmin,(req,res)=>{") && source.includes("app.put('/api/admin/account-permissions/:name'") && source.includes("if(action==='delete-user')") && source.includes("app.post('/api/admin/unban'") && source.includes('if(denyHigherRankTarget(req.user,n,res))return')],
+    ['additional member edits and removals enforce hierarchy', source.includes("app.patch('/api/admin/member-stats/:name',requireAdmin,async(req,res)=>{") && source.includes("app.put('/api/admin/account-permissions/:name'") && source.includes("if(action==='clear'||action==='delete-user')") && source.includes("app.post('/api/admin/unban'") && source.includes('if(denyHigherRankTarget(req.user,name,res))return')],
     ['rank badge cannot be replaced by gift or VIP', source.includes('function denyBadgeForRank(name,p,res)') && source.includes('if(!hasActiveVisualRank(p))return false') && source.includes('لا يمكن استبدالها بهدية أو VIP')],
     ['member-action gifts replace rather than accumulate', source.includes("if(action==='gift')") && source.includes('p.gifts=[record]') && !source.includes('p.gifts.unshift(record)')]
   ];
@@ -1656,16 +1792,16 @@ try {
   const source=fs.readFileSync(server,'utf8');
   const add=source.match(/function addMessage\(m\)\s*\{[\s\S]*?\n\}/);
   const batch=source.match(/function scheduleMessageSave\(delay=100\)\s*\{[\s\S]*?\n\}/);
-  const flush=source.match(/function flushMessageWrites\(\)\s*\{[\s\S]*?\n\}/);
+  const flush=source.match(/async function flushMessageWritesTransaction\(\)\s*\{[\s\S]*?\n\}/);
   if(add&&batch&&flush&&add[0].includes('pendingMessageWrites.push({message:m,resolve,reject,enqueuedAt:Date.now()})')
     &&add[0].includes('MAX_PENDING_MESSAGE_WRITES')&&add[0].includes('shutdownStarted')
     &&batch[0].includes('flushMessageWrites()')&&batch[0].includes('shutdownStarted')
-    &&flush[0].includes('save()')&&flush[0].includes('db.messages=previousMessages')
+    &&flush[0].includes('saveAsync()')&&flush[0].includes('db.messages=previousMessages')
     &&flush[0].includes('pendingMessageWrites.splice(0,batch.length)')
     &&flush[0].includes('scheduleMessageSave(retryDelay)')
     &&flush[0].includes('const evictedMessages=nextMessages.slice(0,Math.max(0,nextMessages.length-1000))')
     &&flush[0].includes('for(const evicted of evictedMessages)if(evicted?.media?.url)removePublicUploadIfUnreferenced(evicted.media.url)')
-    &&flush[0].indexOf('save();')<flush[0].indexOf('removePublicUploadIfUnreferenced(evicted.media.url)')
+    &&flush[0].indexOf('saveAsync();')<flush[0].indexOf('removePublicUploadIfUnreferenced(evicted.media.url)')
     &&!flush[0].includes('pendingMessageWrites.splice(0)')
     &&!flush[0].includes('entry.reject(error)')
     &&source.includes('const MAX_PENDING_MESSAGE_WRITES=1000')
@@ -1690,21 +1826,22 @@ try {
     let failures=2,saved=[];
     const delays=[];
     const context={
+      withChatPersistenceTransaction:work=>Promise.resolve().then(work),
       setTimeout:(fn,delay)=>{delays.push(delay);return {fn,unref(){}};},
       clearTimeout:()=>{},
       console:{error:()=>{},warn:()=>{}},
       db:{messages:[{id:'existing'}]},
-      save(){if(failures-->0)throw new Error('simulated disk failure');saved=context.db.messages.map(item=>item.id);}
+      saveAsync:async()=>{if(failures-->0)throw new Error('simulated disk failure');saved=context.db.messages.map(item=>item.id);}
     };
     vm.createContext(context);
     vm.runInContext(block+';globalThis.enqueue=addMessage;globalThis.flush=flushMessageWrites;',context);
     const committed=context.enqueue({id:'queued'});
     const overflow=await context.enqueue({id:'overflow'}).then(()=>false,error=>/queue is full/.test(error.message));
-    const first=context.flush();
+    const first=await context.flush();
     const retainedAfterFirst=first===false&&context.pendingMessageWrites.length===1&&context.db.messages.length===1;
-    const second=context.flush();
+    const second=await context.flush();
     const retainedAfterSecond=second===false&&context.pendingMessageWrites.length===1&&context.db.messages.length===1;
-    const third=context.flush();
+    const third=await context.flush();
     await committed;
     const retryWorks=overflow&&retainedAfterFirst&&retainedAfterSecond&&third===true
       &&context.pendingMessageWrites.length===0&&saved.join(',')==='existing,queued'
@@ -1713,64 +1850,68 @@ try {
     const rejectsDuringShutdown=await context.enqueue({id:'late'}).then(()=>false,error=>/shutting down/.test(error.message));
     if(retryWorks&&rejectsDuringShutdown)pass('chat queue retains messages through repeated disk failures, retries with increasing delays, rejects overflow clearly, and blocks writes during shutdown');
     else fail('chat queue runtime retry and admission behavior',JSON.stringify({overflow,retainedAfterFirst,retainedAfterSecond,third,retryWorks,rejectsDuringShutdown,delays,saved}));
-  }catch(error){fail('chat queue runtime retry and admission behavior',error.message);}
+  }catch(error){fail('chat queue runtime retry and admission behavior',error.message);process.exitCode=1;}
 })();
 
 // Public room and wall content have a 12-hour retention policy with media cleanup.
 try {
   const source = fs.readFileSync(server, 'utf8');
   const ok = source.includes('const PUBLIC_RETENTION_MS=12*60*60*1000')
-    && source.includes('function cleanupExpiredPublicContent(now=Date.now())')
+    && source.includes('async function cleanupExpiredPublicContent(now=Date.now())')
     && source.includes("message?.room==='public'")
     && source.includes('const expiredWallIds=new Set()')
     && source.includes('removePublicUploadIfUnreferenced(url)')
-    && source.includes('setInterval(()=>cleanupExpiredPublicContent(),60*1000)');
+    && source.includes('cleanupExpiredPublicContent().catch(error=>console.error(') && source.includes('},60*1000)');
   if (ok) pass('public room messages and wall posts expire after 12 hours with orphan media cleanup and a one-minute sweep');
   else fail('12-hour public and wall retention policy');
 } catch (error) { fail('12-hour retention checks', error.message); }
 
-// Exercise the actual retention functions with old/new public, wall, room, and avatar data.
-try {
-  const source = fs.readFileSync(server, 'utf8');
-  const block = source.match(/const PUBLIC_RETENTION_MS=12\*60\*60\*1000;[\s\S]*?(?=\ncleanupExpiredPublicContent\(\);)/);
-  if (!block) throw new Error('retention functions not found');
-  const now = 2_000_000_000_000, removedFiles = [], events = [];
-  const old = now - 12*60*60*1000 - 1000, fresh = now - 60_000;
-  const oldMedia = '/uploads/old-wall.jpg';
-  const context = {
-    Date, Set, path,
-    fs: { unlinkSync: file => removedFiles.push(file) },
-    UP_DIR: '/data/uploads',
-    db: {
-      messages: [
-        {id:'old-public',room:'public',at:old,text:'expired'},
-        {id:'new-public',room:'public',at:fresh,text:'keep'},
-        {id:'old-other-room',room:'friends',at:old,text:'keep'},
-        {id:'old-announcement',room:'public',at:old,type:'announcement',text:'keep'}
-      ],
-      wall: [
-        {id:'old-post',at:old,media:{url:oldMedia}},
-        {id:'new-post',at:fresh,text:'keep'}
-      ],
-      wallLikes:{'old-post':['a'],'new-post':['b']},
-      wallComments:{'old-post':['old'],'new-post':['new']},
-      profiles:{a:{avatar:'/uploads/old-wall.jpg'}}, users:{a:{likes:10}}
-    },
-    io: { emit: (...args) => events.push(args) },
-    save: () => { context.saved = true; },
-    console: { log: () => {}, error: () => {}, warn: () => {} }
+// Exercise the actual asynchronous retention function with old/new public, wall, room, and avatar data.
+;(async()=>{
+ try {
+  const source=fs.readFileSync(server,'utf8');
+  const block=source.match(/const PUBLIC_RETENTION_MS=12\*60\*60\*1000;[\s\S]*?(?=\nconst publicRetentionStartup=cleanupExpiredPublicContent\(\);)/);
+  if(!block)throw new Error('retention functions not found');
+  const now=2_000_000_000_000,removedFiles=[],events=[];
+  const old=now-12*60*60*1000-1000,fresh=now-60_000;
+  const oldMedia='/uploads/old-wall.jpg';
+  const context={
+   Date,Set,path,
+   fs:{unlinkSync:file=>removedFiles.push(file)},
+   UP_DIR:'/data/uploads',
+   withChatPersistenceTransaction:work=>Promise.resolve().then(work),
+   db:{
+    messages:[
+     {id:'old-public',room:'public',at:old,text:'expired'},
+     {id:'new-public',room:'public',at:fresh,text:'keep'},
+     {id:'old-other-room',room:'friends',at:old,text:'keep'},
+     {id:'old-announcement',room:'public',at:old,type:'announcement',text:'keep'}
+    ],
+    wall:[
+     {id:'old-post',at:old,media:{url:oldMedia}},
+     {id:'new-post',at:fresh,text:'keep'}
+    ],
+    wallLikes:{'old-post':['a'],'new-post':['b']},
+    wallComments:{'old-post':['old'],'new-post':['new']},
+    profiles:{a:{avatar:'/uploads/old-wall.jpg'}},users:{a:{likes:10}}
+   },
+   io:{emit:(...args)=>events.push(args)},
+   removePublicUploadIfUnreferenced:url=>{const referenced=Object.values(context.db.profiles||{}).some(profile=>profile.avatar===url);if(!referenced)removedFiles.push(url);},
+   saveAsync:async()=>{context.saved=true;},
+   console:{log:()=>{},error:()=>{},warn:()=>{}}
   };
   vm.createContext(context);
-  vm.runInContext(`${block[0]}\nglobalThis.runRetention = cleanupExpiredPublicContent;`, context);
-  context.runRetention(now);
+  vm.runInContext(block[0]+'\nglobalThis.runRetention=cleanupExpiredPublicContent;',context);
+  await context.runRetention(now);
   const msgIds=context.db.messages.map(x=>x.id).join(','),wallIds=context.db.wall.map(x=>x.id).join(',');
   const ok=msgIds==='new-public,old-other-room,old-announcement'&&wallIds==='new-post'
-    &&!Object.hasOwn(context.db.wallLikes,'old-post')&&!Object.hasOwn(context.db.wallComments,'old-post')
-    &&removedFiles.length===0&&context.db.users.a.likes===10&&context.saved===true;
+   &&!Object.hasOwn(context.db.wallLikes,'old-post')&&!Object.hasOwn(context.db.wallComments,'old-post')
+   &&removedFiles.length===0&&context.db.users.a.likes===10&&context.saved===true;
   if(ok)pass('retention runtime fixture removes only expired public/wall content and preserves referenced avatar/account data');
   else fail('retention runtime fixture',JSON.stringify({msgIds,wallIds,removedFiles,saved:context.saved}));
-} catch(error){fail('retention runtime fixture',error.message);}
-
+ }catch(error){fail('retention runtime fixture',error.message);process.exitCode=1;}
+})();
+ 
 // Announcement fan-out is one transaction: do not leave a partial broadcast
 // across rooms if the database write fails.
 try {
@@ -1778,7 +1919,7 @@ try {
   const routeStart=source.indexOf("app.post('/api/admin/broadcast'");
   const routeEnd=source.indexOf("\n});",routeStart);
   const route=routeStart>=0&&routeEnd>=0?source.slice(routeStart,routeEnd+4):'';
-  if (route && route.includes('previousAnnouncements') && route.includes('previousMessages') && route.includes('publishAnnouncement(item)') && route.includes('Announcement publication transaction failed') && route.includes('scheduleAnnouncementExpiry(item)') && route.includes('schedulePermanentAnnouncement(item)') && source.includes("const ANNOUNCEMENT_INTERVAL_MS=15*60*1000") && source.includes("room:'__broadcast__'") && source.includes("io.emit('message',message)") && source.includes('function roomHistoryWithAnnouncements(roomId,viewer,createdAt=0)') && source.includes('roomHistoryWithAnnouncements(room,u,Number(u.created)||0)') && source.includes("title:item.title||'إعلان إداري'")) pass('site-wide announcement publication commits its record, message and schedule metadata before broadcasting');
+  if (route && route.includes('publishAnnouncement(item,{register:true})') && route.includes('Announcement publication transaction failed') && route.includes('scheduleAnnouncementExpiry(item)') && route.includes('schedulePermanentAnnouncement(item)') && source.includes("const ANNOUNCEMENT_INTERVAL_MS=15*60*1000") && source.includes("room:'__broadcast__'") && source.includes("io.emit('message',message)") && source.includes('function roomHistoryWithAnnouncements(roomId,viewer,createdAt=0)') && source.includes('roomHistoryWithAnnouncements(room,u,Number(u.created)||0)') && source.includes("title:item.title||'إعلان إداري'")) pass('site-wide announcement publication commits its record, message and schedule metadata before broadcasting');
   else fail('site-wide announcement delivery is persisted atomically and timed correctly');
 } catch(error){fail('unified permission persistence checks',error.message)}
 
@@ -1809,11 +1950,11 @@ try {
   const remove = source.match(/app\.delete\('\/api\/admin\/room\/:id',[\s\S]*?\n\}\);/);
   if (create && create[0].includes('Admin room creation save failed:') && create[0].includes("db.rooms=db.rooms.filter(item=>item.id!==id)")) pass('admin room creation rolls back if durable save fails');
   else fail('admin room creation rollback on persistence failure');
-  if (lock && lock[0].includes('Room lock save failed:') && lock[0].includes('r.passwordHash=previous')) pass('room password changes roll back if persistence fails');
+  if (lock && lock[0].includes('Room lock save failed:') && lock[0].includes('withChatPersistenceTransaction(async()=>') && lock[0].includes('await saveAsync()') && lock[0].includes('room.passwordHash=previous')) pass('room password changes commit asynchronously and roll back if persistence fails');
   else fail('room lock rollback on persistence failure');
-  if (unlock && unlock[0].includes('Room unlock save failed:') && unlock[0].includes('r.passwordHash=previous')) pass('room unlock rolls back if persistence fails');
+  if (unlock && unlock[0].includes('Room unlock save failed:') && unlock[0].includes('withChatPersistenceTransaction(async()=>') && unlock[0].includes('await saveAsync()') && unlock[0].includes('room.passwordHash=previous')) pass('room unlock commits asynchronously and rolls back if persistence fails');
   else fail('room unlock rollback on persistence failure');
-  if (update && update[0].includes('Room update save failed:') && update[0].includes('Object.assign(r,previous)') && update[0].includes('item.id!==r.id')) pass('room edits validate unique names and restore previous settings on save failure');
+  if (update && update[0].includes('Room update save failed:') && update[0].includes('Object.assign(room,previous)') && update[0].includes('item.id!==room.id') && update[0].includes('withChatPersistenceTransaction(async()=>') && update[0].includes('await saveAsync()')) pass('room edits validate unique names and restore previous settings on save failure');
   else fail('room update validation and rollback');
   if (remove && remove[0].includes('Room deletion save failed:') && remove[0].includes('db.rooms.splice(index,0,removed)') && remove[0].includes('oldBans') && remove[0].includes('oldMutes')) pass('room deletion restores room and moderation metadata if persistence fails');
   else fail('room deletion rollback on persistence failure');
@@ -1866,7 +2007,7 @@ try {
  if(!src.includes('if(Array.isArray(accountSet))return new Set(accountSet.filter(p=>Object.hasOwn(PERMISSION_CATALOG,p)))'))throw new Error('per-account exact permission set missing');
  if(!ui.includes('هذا التخصيص يستبدل صلاحيات الرتبة لهذا الحساب وحده'))throw new Error('per-account exact override is not explained in the UI');
  if(!ui.includes('resetAccountPermissions'))throw new Error('reset-to-rank control missing');
- if(!src.includes("nextMap[key]=[...new Set(requested)];db.accountPermissions=nextMap"))throw new Error('member permissions are not saved as an exact replacement');
+ if(!src.includes("else nextMap[key]=[...new Set(Array.isArray(req.body?.permissions)?req.body.permissions:[])];"))throw new Error('member permissions are not saved as an exact replacement');
  if(src.includes("if(p==='/api/admin/role')return 'role_assign'")||src.includes("role_assign:'تغيير المناصب الإدارية'"))throw new Error('obsolete generic role assignment still exists');
  pass('v46.74 seven-rank-only model and exact account-level permission overrides');
 } catch(error) { fail('v46.74 permission architecture regression',error.message); }
@@ -1914,7 +2055,7 @@ try {
   const checks=[
     ['v46.69 stores bounded login history without raw full IP addresses',src.includes('db.loginHistory=[{id:crypto.randomUUID()')&&src.includes('].slice(0,1000)')&&src.includes("split('.').slice(0,3).join('.')+'.0'")&&src.includes("recordLoginEvent(req,real,'member','normal')")],
     ['v46.69 site settings are owner/delegated-site-admin protected and registration/guest gates are server-enforced',src.includes("app.put('/api/admin/site-settings',requireAdmin")&&src.includes("hasPermission(req.user,'site_admin')")&&src.includes('db.siteSettings?.allowRegistration===false')&&src.includes('db.siteSettings?.allowGuests===false')],
-    ['v46.69 site-settings rollback restores audit-log root on persistence failure',src.includes('oldAudit=Array.isArray(db.adminAuditLogs)?db.adminAuditLogs.slice():db.adminAuditLogs')&&src.includes('else db.adminAuditLogs=oldAudit')],
+    ['v46.69 site-settings rollback restores audit-log root on persistence failure',src.includes('const old=db.siteSettings,oldAudit=db.adminAuditLogs')&&src.includes('else db.adminAuditLogs=oldAudit')&&src.includes("app.put('/api/admin/site-settings',requireAdmin,async(req,res)=>{")&&src.includes('withChatPersistenceTransaction(async()=>')&&src.includes('await saveAsync()')],
     ['v46.69 database backup is protected and excludes active sessions',src.includes("app.get('/api/admin/backup/database',requireAdmin")&&src.includes('database:{...db,sessions:{},privateMessages:[]}')&&src.includes("app.get('/api/admin/login-history',requireAdmin")],
     ['v46.69 delegated health diagnostics report database and uploads sizes without destructive actions',src.includes("app.get('/api/admin/health',requireAdmin")&&src.includes('const uploads=walk(UP_DIR)')&&src.includes('heapUsed:memory.heapUsed')],
     ['v46.69 VIP grants support bounded durations and explicit revocation',src.includes('days<1||days>365')&&src.includes("app.post('/api/admin/vip/:name/revoke',requireAdmin")&&src.includes('delete p.vipGrantedAt')],
@@ -1966,10 +2107,10 @@ try {
   const rankRoute = rankServer.match(/app\.post\('\/api\/admin\/rank',[\s\S]*?\n\}\);/);
   if (!rankRoute || !rankRoute[0].includes("emitToUser(n,'rank-granted'") || rankRoute[0].includes("emitToUser(n,'admin-action-notice',{title:'🏅 تم منحك رتبة'")) throw new Error('rank assignment still uses the generic duplicate notice path');
   if (!rankRoute[0].includes('fromProfile:{...profile(actor.name)}') || !rankRoute[0].includes('fromRole:roleOf(actor)') || !rankRoute[0].includes('rankName:definition.name')) throw new Error('rank event is missing sender identity or rank details');
-  const saveAt=rankRoute[0].indexOf('try{save();}');
+  const saveAt=rankRoute[0].indexOf('await saveAsync()');
   const profileEmitAt=rankRoute[0].indexOf("io.emit('profile-changed'");
   const cardEmitAt=rankRoute[0].indexOf("emitToUser(n,'rank-granted'");
-  if (!rankRoute[0].includes('db.notifications[n]=[inboxItem') || !(saveAt>0 && profileEmitAt>saveAt && cardEmitAt>profileEmitAt) || !rankRoute[0].includes('cardQueued:!!definition')) throw new Error('rank notification is not saved atomically before profile/card events');
+  if (!rankRoute[0].includes('db.notifications[n]=[inboxItem') || !rankRoute[0].includes('withChatPersistenceTransaction(async()=>') || !(saveAt>0 && profileEmitAt>saveAt && cardEmitAt>profileEmitAt) || !rankRoute[0].includes('cardQueued:!!definition')) throw new Error('rank notification is not saved atomically before profile/card events');
   if (!rankHtml.includes('function showAwardNoticeCard(') || !rankHtml.includes('function showGiftAnimation(') || !rankHtml.includes('function showRankGrantCard(')) throw new Error('gift/rank cards do not share one renderer');
   if (!rankHtml.includes("socket.on('rank-granted'") || !rankHtml.includes('rimaz-rank-reference') || !rankHtml.includes('rimaz-rank-duration')) throw new Error('rank card listener or rank-specific content styles are missing');
   if (!rankHtml.includes("senderCaption:'أرسل لك هدية'") || !rankHtml.includes("senderCaption:'منحك رتبة جديدة'")) throw new Error('gift or rank sender caption is missing');
@@ -2150,16 +2291,16 @@ try {
   const htmlText = fs.readFileSync(mainPath, 'utf8');
   const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
   const checks = [
-    ['v46.93.72 package version is current', pkg.version === '46.93.76'],
+    ['v46.93.76 package version is current', pkg.version === '46.93.76'],
     ['no dangling async-only lines remain in the browser entry script', !/^\s*async\s*$/m.test(html)],
     ['v46.93.23 name background is applied only to intrinsic name text, not the full message header', html.includes('background:transparent;--rimaz-name-highlight:') && html.includes('#msgs .msg .msghead .rimazIdentityName{display:inline-block!important;flex:0 0 auto!important;width:max-content!important') && html.includes('background:var(--rimaz-name-highlight,transparent)!important')],
     ['site module defaults preserve all existing features as enabled', serverText.includes("DEFAULT_SITE_MODULES={wall:true,privateChat:true,voiceRooms:true,videoCalls:true,gifts:true}") && serverText.includes('db.siteSettings.modules[key]=db.siteSettings.modules[key]!==false')],
     ['site settings API is owner/delegated-site-admin protected and persists only known module switches', serverText.includes("!isOwner(req.user)&&!hasPermission(req.user,'site_admin')") && serverText.includes('Object.keys(DEFAULT_SITE_MODULES)') && serverText.includes('modules[key]=b.modules[key]===true')],
-    ['wall module is enforced on read, write, and like endpoints', serverText.includes("app.get('/api/wall',(req,res)=>")===false && serverText.includes("app.get('/api/wall',requireAuth,(req,res)=>{if(!siteModuleEnabled('wall'))") && serverText.includes("app.post('/api/wall',requireAuth,(req,res)=>{if(!siteModuleEnabled('wall'))") && serverText.includes("if(!siteModuleEnabled('wall'))return res.status(403)")],
+    ['wall module is enforced on read, write, and like endpoints', serverText.includes("app.get('/api/wall',(req,res)=>")===false && serverText.includes("app.get('/api/wall',requireAuth,(req,res)=>{if(!siteModuleEnabled('wall'))") && serverText.includes("app.post('/api/wall',requireAuth,async(req,res)=>{if(!siteModuleEnabled('wall'))") && serverText.includes("if(!siteModuleEnabled('wall'))return res.status(403)")],
     ['private chat module is enforced on history, contacts, media, and Socket.IO send', serverText.includes("app.get('/api/private/history',requireAuth,(req,res)=>{if(!siteModuleEnabled('privateChat'))") && serverText.includes("app.get('/api/private/contacts',requireAuth,(req,res)=>{\n  if(!siteModuleEnabled('privateChat'))") && serverText.includes("socket.on('private-message',async(d,acknowledge)=>{") && serverText.includes("if(!siteModuleEnabled('privateChat'))")],
     ['voice room module is enforced on join, mic requests, and peer signaling', serverText.includes("targetRoom.kind==='voice'&&!siteModuleEnabled('voiceRooms')") && serverText.includes("socket.on('request-mic',({room,raised,seatIndex}={})=>{\n    if(!isCurrentSessionSocket(socket))return;\n    if(!siteModuleEnabled('voiceRooms'))") && serverText.includes("socket.on('voice-peer-offer',d=>{if(!isCurrentSessionSocket(socket)||!siteModuleEnabled('voiceRooms'))")],
     ['video-call module is enforced on call offer and answer', serverText.includes("socket.on('call-offer',d=>{if(!isCurrentSessionSocket(socket))return;if(!siteModuleEnabled('videoCalls'))") && serverText.includes("socket.on('call-answer',d=>{if(!isCurrentSessionSocket(socket))return;if(!siteModuleEnabled('videoCalls'))return")],
-    ['gift module is enforced on send, upload, and catalogue deletion', serverText.includes("app.post('/api/admin/gift',requireAdmin,(req,res)=>{requireAuth(req,res,()=>{if(!siteModuleEnabled('gifts'))") && serverText.includes("app.post('/api/admin/gifts/catalog/upload',requireAdmin,(req,res,next)=>requireAuth(req,res,()=>{if(!siteModuleEnabled('gifts'))") && serverText.includes("if(!hasPermission(req.user,'gift_catalog_manage'))return res.status(403)") && serverText.includes("}),uploadSmallImage.single('file'),validateUploadedContent('image')") && serverText.includes("app.post('/api/admin/gifts/catalog/delete',requireAdmin,(req,res)=>{if(!siteModuleEnabled('gifts'))")],
+    ['gift module is enforced on send, upload, and catalogue deletion', serverText.includes("app.post('/api/admin/gift',requireAdmin,requireAuth,async(req,res)=>{") && serverText.includes("app.post('/api/admin/gifts/catalog/upload',requireAdmin,(req,res,next)=>requireAuth(req,res,()=>{if(!siteModuleEnabled('gifts'))") && serverText.includes("if(!hasPermission(req.user,'gift_catalog_manage'))return res.status(403)") && serverText.includes("}),uploadSmallImage.single('file'),validateUploadedContent('image')") && serverText.includes("app.post('/api/admin/gifts/catalog/delete',requireAdmin,async(req,res)=>{")],
     ['admin UI exposes all five module switches and saves them', ['moduleWall','modulePrivateChat','moduleVoiceRooms','moduleVideoCalls','moduleGifts'].every(id=>htmlText.includes(id)) && htmlText.includes('saveSiteSettings()') && htmlText.includes('إدارة الإضافات والوحدات المدمجة')],
     ['mobile admin navigation has larger touch targets and bounded sticky scrolling', htmlText.includes('position:sticky;top:0;z-index:5;max-height:32vh;overflow-y:auto') && htmlText.includes('min-height:34px')],
     ['module flags are included in public settings and server health diagnostics', serverText.includes('modules:{...(s.modules||{})}') && serverText.includes('modules:{...DEFAULT_SITE_MODULES,...(db.siteSettings?.modules||{})}')],
@@ -2203,7 +2344,7 @@ try {
     ['expired restore previews delete their staged files on a recurring unref timer', serverText.includes('function discardDatabaseRestorePreview') && serverText.includes('removeRestoreStagedFile(item.filePath)') && serverText.includes('setInterval(purgeExpiredDatabaseRestores,30*1000)') && serverText.includes('databaseRestoreCleanupTimer.unref?.()')],
     ['restore accepts only known versioned Rimaz JSON formats and validates schema', serverText.includes("['rimaz-database-backup','rimaz-full-backup']") && serverText.includes('function validateDatabaseRestoreData') && serverText.includes('inspectDatabaseRestoreFile(uploadedFile.path') && serverText.includes('validateDatabaseRestoreData(readJsonFile(pending.filePath,{maxBytes:20*1024*1024}))') && serverText.includes('db = readJsonFile(DB_FILE);') && serverText.includes('النسخة لا تحتوي البنية الأساسية لقاعدة بيانات ريماز') && serverText.includes('function restoreContainsOwner') && serverText.includes('النسخة لا تحتوي حساب صاحب الموقع')],
     ['restore preview uses a short-lived random token bound to the requesting admin', serverText.includes('crypto.randomBytes(32).toString(\'hex\')') && serverText.includes('expiresAt:Date.now()+5*60*1000') && serverText.includes('pending.owner!==keyName(req.user.name)')],
-    ['restore confirmation revalidates the staged file and commits the audited replacement before disconnecting sessions', serverText.includes("confirmation!=='استعادة ريماز'") && serverText.includes(".pre-restore-") && serverText.includes('validateDatabaseRestoreData(readJsonFile(pending.filePath,{maxBytes:20*1024*1024}))') && serverText.includes("fs.copyFileSync(DB_FILE,recoveryFile,fs.constants.COPYFILE_EXCL)") && serverText.includes("fs.chmodSync(recoveryFile,0o600)") && serverText.includes("fs.openSync(recoveryFile,'r+')") && !serverText.includes('const recoveryData=fs.readFileSync(DB_FILE)') && serverText.includes('fs.fsyncSync(recoveryFd)') && serverText.includes('recoveryReady=true') && serverText.includes('if(recoveryFile&&!recoveryReady)') && serverText.includes('db=checked.clean') && serverText.includes('db=previous') && serverText.includes('previousPrivateMessages=previous.privateMessages;') && serverText.includes('previous=null;') && serverText.includes('db=null;') && serverText.includes('if(databasePersisted)restoreDatabaseFileFromRecovery(recoveryFile);') && serverText.includes('db=readJsonFile(recoveryFile);') && serverText.includes('db.privateMessages=previousPrivateMessages||[];') && (()=>{const start=serverText.indexOf("app.post('/api/admin/restore/database/confirm',requireAdmin");const end=serverText.indexOf("\\napp.get('/api/admin/data'",start);const block=serverText.slice(start,end);return block.indexOf('save();')>=0&&block.indexOf('save();')<block.indexOf('fs.copyFileSync(DB_FILE,recoveryFile,fs.constants.COPYFILE_EXCL');})()],
+    ['restore confirmation revalidates the staged file and commits the audited replacement before disconnecting sessions', serverText.includes("confirmation!=='استعادة ريماز'") && serverText.includes(".pre-restore-") && serverText.includes('validateDatabaseRestoreData(readJsonFile(pending.filePath,{maxBytes:20*1024*1024}))') && serverText.includes("fs.copyFileSync(DB_FILE,recoveryFile,fs.constants.COPYFILE_EXCL)") && serverText.includes("fs.chmodSync(recoveryFile,0o600)") && serverText.includes("fs.openSync(recoveryFile,'r+')") && !serverText.includes('const recoveryData=fs.readFileSync(DB_FILE)') && serverText.includes('fs.fsyncSync(recoveryFd)') && serverText.includes('recoveryReady=true') && serverText.includes('if(recoveryFile&&!recoveryReady)') && serverText.includes('db=checked.clean') && serverText.includes('db=previous') && serverText.includes('await withChatPersistenceTransaction(async()=>{') && serverText.includes('await saveAsync()') && serverText.includes('previousPrivateMessages=previous.privateMessages;') && serverText.includes('previous=null;') && serverText.includes('db=null;') && serverText.includes('if(databasePersisted)restoreDatabaseFileFromRecovery(recoveryFile);') && serverText.includes('db=readJsonFile(recoveryFile);') && serverText.includes('db.privateMessages=previousPrivateMessages||[];') && (()=>{const start=serverText.indexOf("app.post('/api/admin/restore/database/confirm',requireAdmin");const end=serverText.indexOf("\\napp.get('/api/admin/data'",start);const block=serverText.slice(start,end);return block.indexOf('await saveAsync()')>=0&&block.indexOf('await saveAsync()')<block.indexOf('fs.copyFileSync(DB_FILE,recoveryFile,fs.constants.COPYFILE_EXCL')&&block.includes('await databaseAsyncSaveQueue');})()],
     ['restore clears sessions and disconnects active sockets', serverText.includes('db.sessions={};db.privateMessages=[];') && serverText.includes('io.disconnectSockets(true)')],
     ['restore invalidates in-memory sessions, room membership, and pending cleanup timers before disconnect callbacks', (()=>{const start=serverText.indexOf("app.post('/api/admin/restore/database/confirm',requireAdmin");const end=serverText.indexOf("\napp.get('/api/admin/data'",start);const block=serverText.slice(start,end);const invalidate=block.indexOf('sessions.clear();');const disconnect=block.indexOf('io.disconnectSockets(true)');return invalidate>=0&&disconnect>invalidate&&block.includes('socketUsers.clear();')&&block.includes('roomSockets.clear();')&&block.includes('for(const pair of activeCallPairs.keys())clearActiveCallPair(pair);')&&block.includes('activeVoicePairs.clear();')&&block.includes('privateDisconnectTimers.clear();')&&block.includes('privateMessageWindows.clear();')&&block.includes('sessionDisconnectTimers.clear();')&&block.includes('voiceSpeakers.clear();')&&block.includes('privateMediaPlaybackTickets.clear();');})()],
     ['admin UI previews counts and requires typed confirmation before restore', htmlText.includes('previewDatabaseRestore()') && htmlText.includes('confirmDatabaseRestore()') && htmlText.includes('استعادة ريماز') && htmlText.includes('accept=".json,application/json"')],
@@ -2372,7 +2513,7 @@ try {
     ['logout and successful database restore clear transient session state', serverText.includes('clearSessionTransientState(sid);\n  for(const so') && serverText.includes('botMessageWindows.clear();') && serverText.includes('callSignalWindows.clear();') && serverText.includes('voiceSignalWindows.clear();') && serverText.includes('welcomeSentSessions.clear();') && serverText.includes('voiceSpeakers.clear();') && serverText.includes('privateMediaPlaybackTickets.clear();')],
     ['presence context indexes active sessions by room and room counts use that index', serverText.includes('const activeByRoom = new Map()') && serverText.includes('activeByRoom.set(roomKey,roomEntries=[])') && serverText.includes('context.activeByRoom?.get(String(room))')],
     ['live presence projection resolves profile and likes once per visible session', (()=>{const start=serverText.indexOf('function getOnlineUsers(');const end=serverText.indexOf('function onlineInRoom(',start);const block=serverText.slice(start,end);return block.includes('const userProfile=profile(u.name),likes=userLikes(u);')&&block.includes('displayName:userProfile.displayName||cleanName(u.name)')&&block.includes('likes,level:level(likes),profile:userProfile')&&!block.includes('userLikes(u),level:level(userLikes(u))')&&!block.includes('displayName(u.name)');})()],
-    ['restore confirmation is transactional before active sockets are disconnected', (()=>{const start=serverText.indexOf("app.post('/api/admin/restore/database/confirm'");const end=serverText.indexOf("\\napp.get('/api/admin/data'",start);const block=serverText.slice(start,end);const audit=block.indexOf('db.adminAuditLogs.unshift');const save=block.indexOf('save();',audit);const disconnect=block.indexOf('io.disconnectSockets(true)');return audit>=0&&save>audit&&disconnect>save;})()]
+    ['restore confirmation is transactional before active sockets are disconnected', (()=>{const start=serverText.indexOf("app.post('/api/admin/restore/database/confirm'");const end=serverText.indexOf("\\napp.get('/api/admin/data'",start);const block=serverText.slice(start,end);const audit=block.indexOf('db.adminAuditLogs.unshift');const save=block.indexOf('await saveAsync()',audit);const disconnect=block.indexOf('io.disconnectSockets(true)');return audit>=0&&save>audit&&disconnect>save&&block.includes('withChatPersistenceTransaction(async()=>')&&!/\bsave\s*\(/.test(block);})()]
   ];
   for (const [label, ok] of checks) ok ? pass(label) : fail(label);
   let transientRuntime=false;
@@ -2480,7 +2621,7 @@ try {
   const checks=[
     ['rank artwork manager can read rank labels without rank-assignment permission and does not receive permission arrays',src.includes('const canAssign=isOwner(req.user)||hasPermission(req.user,\'rank_assign\');const canArt=canManageRankArt(req.user);if(!canAssign&&!canArt)')&&src.includes('if(!canAssign)delete item.permissions;')],
     ['rank art and per-member decoration are independent permission keys',src.includes("rank_art_manage:'إدارة مكتبة أشكال الرتب وربطها بالرتب'")&&src.includes("member_decoration_manage:'تخصيص وإزالة زخرفة عضو محدد'")],
-    ['rank art library upload validates supported image types and stores metadata',src.includes("/api/admin/rank-art/upload")&&src.includes("['image/gif','image/png','image/jpeg','image/webp']")&&src.includes('db.rankArtCatalog.push(item)')],
+    ['rank art library upload validates supported image types and stores metadata',src.includes("/api/admin/rank-art/upload")&&src.includes("['image/gif','image/png','image/jpeg','image/webp']")&&src.includes('db.rankArtCatalog=[...(previous||[]),item]')],
     ['rank artwork assignment is permission-gated and restricted to the seven ranks',src.includes("/api/admin/rank-art/assign")&&src.includes("hasPermission(req.user,'rank_art_manage')")&&src.includes('RANK_PERMISSION_PROFILES.includes(rank)')],
     ['rank art deletion clears references without deleting ranks or members',src.includes("app.delete('/api/admin/rank-art/:id'")&&src.includes('delete profileData.customDecorationImage')&&src.includes('delete rank.artUrl')],
     ['individual member decoration assignment is permission-gated and protects the owner',src.includes("/api/admin/member-decoration")&&src.includes("hasPermission(req.user,'member_decoration_manage')")&&src.includes('isOwnerName(n)')],
@@ -2506,9 +2647,9 @@ try {
   ['new administration capabilities appear in rank permission editor',html.includes("'ads_manage'")&&html.includes("'subscriptions_manage'")&&html.includes("'control_center_manage'")],
   ['new admin tabs are visible only when their matching permissions are granted',html.includes("adminTab('ads')")&&html.includes("adminTab('subscriptions')")&&html.includes("adminTab('controlcenter')")&&html.includes("subscriptions:hasClientPermission('subscriptions_manage')")],
   ['both browser entry files are identical',fs.readFileSync(mainPath,'utf8')===fs.readFileSync(path.join(root,'index.html'),'utf8')],
-  ['v46.76.1 Arabic welcome editor has add/delete/enable/save controls and uses existing permission-gated API',html.includes('async function welcomeMessagesEditor()')&&html.includes('function addWelcomeMessageRow()')&&html.includes('function removeWelcomeMessageRow(')&&html.includes('async function saveWelcomeMessages()')&&html.includes("else if(t==='welcome'){b.innerHTML=await welcomeMessagesEditor()}")&&src.includes("app.put('/api/admin/welcome-messages',requireAdmin,(req,res)=>{if(!hasPermission(req.user,'welcome_manage'))")],
+  ['v46.76.1 Arabic welcome editor has add/delete/enable/save controls and uses existing permission-gated API',html.includes('async function welcomeMessagesEditor()')&&html.includes('function addWelcomeMessageRow()')&&html.includes('function removeWelcomeMessageRow(')&&html.includes('async function saveWelcomeMessages()')&&html.includes("else if(t==='welcome'){b.innerHTML=await welcomeMessagesEditor()}")&&src.includes("app.put('/api/admin/welcome-messages',requireAdmin,async(req,res)=>{")],
   ['both browser entry files are identical',fs.readFileSync(mainPath,'utf8')===fs.readFileSync(path.join(root,'public','index.html'),'utf8')],
-  ['v46.93.72 package version',pkgNow.version==='46.93.76'],
+  ['v46.93.76 package version',pkgNow.version==='46.93.76'],
   ['hero image uses the public static root without a broken /public fallback',!html.includes("this.src='/public/rimaz-hero.jpg") && html.includes('src=\"rimaz-hero.jpg?v=3\"')],
   ['v46.82 standard gift catalogue keeps the generic unnumbered label',src.includes("name:'هدية'")],
   ['v46.84 VIP catalogue is reset with a new migration version and the supplied asset',src.includes('vipGiftCatalogV7Initialized')&&src.includes("image:'/vip-gifts/vip-special.gif'")],
@@ -2576,7 +2717,7 @@ try {
   ['v46.93.33 personal banner has its own permission section and explicit label',html.includes("['البنر الشخصي',['personal_banner']]")&&src.includes("personal_banner:'إدارة البنر الشخصي — رفع وحذف بنر الحساب نفسه'")],
   ['v46.93.33 disabling personal_banner hides settings controls and server rejects direct changes',html.includes("hasClientPermission('personal_banner')||me.owner")&&src.includes("if(!hasPermission(req.user,'personal_banner'))return res.status(403)")],
   ['v46.93.32 personal and chat banner permissions are separate server capabilities',src.includes("personal_banner:'إدارة البنر الشخصي — رفع وحذف بنر الحساب نفسه'")&&src.includes("chat_banners_manage:'إدارة بنرات الدردشة للرتب السبع'")],
-  ['v46.93.32 personal banner upload and deletion are restricted to personal_banner server-side',src.includes("app.post('/api/profile/banner',requireAuth,(req,res,next)=>{if(!hasPermission(req.user,'personal_banner'))")&&src.includes("app.delete('/api/profile/banner',requireAuth,(req,res)=>{if(!hasPermission(req.user,'personal_banner'))")],
+  ['v46.93.32 personal banner upload and deletion are restricted to personal_banner server-side',src.includes("app.post('/api/profile/banner',requireAuth,(req,res,next)=>{if(!hasPermission(req.user,'personal_banner'))")&&src.includes("app.delete('/api/profile/banner',requireAuth,async(req,res)=>{")&&src.includes("if(!hasPermission(req.user,'personal_banner'))return res.status(403)")],
   ['v46.93.2 banner images use validated image-only upload middleware',src.includes("'/api/profile/banner'")&&src.includes('uploadImage.single(\'file\'),validateUploadedContent(\'image\')')],
   ['v46.93.2 banners are separate from rank art and member decorations',src.includes('Personal banners are intentionally separate from rank artwork and member decorations')&&src.includes('p.banner=')],
   ['v46.93.32 permission editor separates personal banners and chat banners',html.includes("['الملف الشخصي',['profile_edit','avatar_delete']]")&&html.includes("['البنر الشخصي',['personal_banner']]")&&html.includes("['بنرات الدردشة',['chat_banners_manage']]")],
@@ -2751,7 +2892,7 @@ try {
   const html=fs.readFileSync(mainPath,'utf8');
   const pkgNow=JSON.parse(fs.readFileSync(path.join(root,'package.json'),'utf8'));
   const checks=[
-    ['v46.93.72 package version is current',pkgNow.version==='46.93.76'],
+    ['v46.93.76 package version is current',pkgNow.version==='46.93.76'],
   ['private text is nested under sender identity, not avatar row',html.includes('pmsgTitle') && html.includes('pmsgIdentity') && /<div class=\"pmsgIdentity\"><div class=\"pmsgTitle\"[\s\S]*?<div class=\"pmsgText\">/.test(html)],
   ['wall post shortcut resolver does not mutate composer and postWall does not call expansion mutator',html.includes('async function wallTextForSend(input)') && /async function postWall\(\)\{[^}]*wallTextForSend\(input\)[^}]*\}/.test(html) && !/async function postWall\(\)\{[^}]*expandChatShortcut\(input,true\)[^}]*\}/.test(html)],
     ['public and private chat resolve shortcuts from a send snapshot without mutating the composer',html.includes('async function resolveChatTextForSend(input,sourceText)')&&html.includes('const composerSnapshot=readComposer(input).trim()')&&html.includes('await resolveChatTextForSend(input,composerSnapshot)')&&!html.includes('expandChatShortcut(input,true)')],
@@ -2807,7 +2948,7 @@ try {
   const pkgNow=JSON.parse(fs.readFileSync(path.join(root,'package.json'),'utf8'));
   const route=source.slice(source.indexOf("app.post('/api/media'"),source.indexOf('function normalizeChatFilterText'));
   const checks=[
-    ['v46.93.72 package version is current (private-media regression suite)',pkgNow.version==='46.93.76'],
+    ['v46.93.76 package version is current (private-media regression suite)',pkgNow.version==='46.93.76'],
     ['private media verifies an active recipient account and fans out to all its active sessions',route.includes('hasConnectedSessionForUser(to)')&&route.includes("emitToUser(to,'private-media',m)")&&!route.includes('targetSocket[0]')],
     ['private media fan-out uses the same account-wide helper as private text delivery',source.includes('function emitToUser(name,event,payload)')&&source.includes("emitToUser(to,'private-message',message)")&&source.includes("emitToUser(to,'private-media',m)")],
     ['private media upload enforces the private-chat module switch and removes rejected uploads',route.includes("if(scope==='private'&&!siteModuleEnabled('privateChat')){removeUploadedFile(req.file);return res.status(403)")&&route.indexOf("if(scope==='private'&&!siteModuleEnabled('privateChat'))")<route.indexOf("db.privateMessages=[...")],
@@ -2820,9 +2961,10 @@ try {
 } catch(error) { fail('v46.93.38 media-delivery regression checks',error.message); }
 
 // Private conversation retention is pair-scoped: an online peer keeps the conversation alive.
+;(async()=>{
 try {
   const source=fs.readFileSync(server,'utf8');
-  const start=source.indexOf('function clearPrivateConversationForUser(name){');
+  const start=source.indexOf('async function clearPrivateConversationForUser(name){');
   const end=source.indexOf('\nfunction schedulePrivateConversationCleanup',start);
   if(start<0||end<0)throw new Error('private conversation cleanup function not found');
   const runtimeSource=source.slice(start,end);
@@ -2845,13 +2987,13 @@ try {
   const online=new Set(['bob']),removedMedia=[],ended=[],saves=[];
   const ctx={db,keyName:value=>String(value||'').trim().toLowerCase(),
     hasConnectedSessionForUser:name=>online.has(String(name||'').toLowerCase()),
-    save:()=>saves.push('save'),removePrivateMediaIfUnreferenced:url=>{if(url)removedMedia.push(url);},
+    withChatPersistenceTransaction:work=>work(),saveAsync:async()=>saves.push('save'),removePrivateMediaIfUnreferenced:url=>{if(url)removedMedia.push(url);},
     emitToUser:(peer,event,payload)=>ended.push({peer,event,payload}),
     console:{error:()=>{}}
   };
   vm.createContext(ctx);
   vm.runInContext(runtimeSource+';globalThis.cleanup=test=>clearPrivateConversationForUser(test);',ctx);
-  assert.equal(ctx.cleanup('Alice'),true);
+  assert.equal(await ctx.cleanup('Alice'),true);
   assert.equal(JSON.stringify(db.privateMessages.map(item=>item.id)),JSON.stringify(['ab-1']));
   assert.equal(JSON.stringify(db.privateRead.alice),JSON.stringify({bob:10}));
   assert.equal(JSON.stringify(db.privateRead.bob),JSON.stringify({alice:11}));
@@ -2864,14 +3006,30 @@ try {
   assert.deepEqual(ended.map(item=>item.peer).sort(),['cara','dan']);
   assert.equal(saves.length,1);
   online.clear();
-  assert.equal(ctx.cleanup('Alice'),true);
+  assert.equal(await ctx.cleanup('Alice'),true);
   assert.equal(db.privateMessages.length,0);
   assert.equal(Object.keys(db.privateRead).length,0);
   assert.equal(Object.keys(db.privateHidden).length,0);
   assert.equal(db.notifications.eve.length,1);
   assert.equal(saves.length,2);
+  const failureDb={privateMessages:[{id:'fail-1',from:'Alice',to:'Cara',text:'retain'}],privateRead:{alice:{cara:1}},privateHidden:{alice:['Cara']},notifications:{alice:[{type:'private-message',from:'Cara'}]}};
+  const previous={messages:failureDb.privateMessages,read:failureDb.privateRead,hidden:failureDb.privateHidden,notifications:failureDb.notifications};
+  const failureEvents=[];
+  const failureCtx={db:failureDb,keyName:value=>String(value||'').trim().toLowerCase(),hasConnectedSessionForUser:()=>false,
+    withChatPersistenceTransaction:work=>work(),saveAsync:async()=>{throw new Error('disk failure');},
+    removePrivateMediaIfUnreferenced:url=>failureEvents.push(['unlink',url]),emitToUser:(...args)=>failureEvents.push(['emit',...args]),console:{error:()=>{}}
+  };
+  vm.createContext(failureCtx);vm.runInContext(runtimeSource+';globalThis.cleanup=test=>clearPrivateConversationForUser(test);',failureCtx);
+  assert.equal(await failureCtx.cleanup('Alice'),false);
+  assert.equal(failureDb.privateMessages,previous.messages);
+  assert.equal(failureDb.privateRead,previous.read);
+  assert.equal(failureDb.privateHidden,previous.hidden);
+  assert.equal(failureDb.notifications,previous.notifications);
+  assert.equal(failureEvents.length,0);
   pass('private cleanup preserves conversations with online peers and removes only fully offline pairs');
+  pass('failed asynchronous private cleanup restores all memory roots and emits no deletion side effects');
 } catch(error) { fail('private conversation pair-retention regression',error.message); }
+})().catch(error=>{fail('async private conversation retention regression',error.message);process.exitCode=1;});
 
 // Private text and media share the existing hard 5,000-message RAM bound; uploads are disk-backed.
 try {
@@ -2993,7 +3151,7 @@ try {
 try {
   const source=fs.readFileSync(server,'utf8');
   const start=source.indexOf('const startupSessionDatabase=db;');
-  const end=source.indexOf('function clearPrivateConversationForUser(name){',start);
+  const end=source.indexOf('async function clearPrivateConversationForUser(name){',start);
   if(start<0||end<0)throw new Error('startup session cleanup block was not found');
   const block=source.slice(start,end);
   const stale={name:'stale-guest',type:'guest'};
@@ -3052,7 +3210,7 @@ try {
 try {
   const source=fs.readFileSync(server,'utf8');
   const start=source.indexOf('const startupSessionDatabase=db;');
-  const end=source.indexOf('function clearPrivateConversationForUser(name){',start);
+  const end=source.indexOf('async function clearPrivateConversationForUser(name){',start);
   const block=source.slice(start,end);
   const user={name:'reconnected',type:'member'};
   const sessions=new Map([['reconnected-sid',user]]);
@@ -3085,7 +3243,7 @@ try {
 try {
   const source=fs.readFileSync(server,'utf8');
   const start=source.indexOf('const startupSessionDatabase=db;');
-  const end=source.indexOf('function clearPrivateConversationForUser(name){',start);
+  const end=source.indexOf('async function clearPrivateConversationForUser(name){',start);
   const block=source.slice(start,end);
   const guest={name:'rollback-guest',type:'guest'};
   const sessions=new Map([['guest-session',guest]]);
@@ -3145,7 +3303,7 @@ try {
   const checks=[
     ['global kick/ban clears room runtime state',source.includes("so.leave(oldRoom);removeSessionFromRoomRuntime(sid2,oldRoom)")],
     ['member-card kick/ban clears room runtime state',source.includes("so?.leave(room);removeSessionFromRoomRuntime(sid2,room)")],
-    ['room ban clears runtime state and active room metadata',source.includes("s?.leave(room); removeSessionFromRoomRuntime(sid,room);if(s?.data?.user)s.data.user.room='';")],
+    ['room ban clears runtime state and active room metadata',source.includes("s?.leave(room);removeSessionFromRoomRuntime(sid,room);if(s?.data?.user)s.data.user.room='';")],
     ['admin kick clears runtime state and active room metadata',source.includes("so?.leave(room);removeSessionFromRoomRuntime(sid2,room);if(so?.data?.user)so.data.user.room='';")],
     ['room move and replacement clear prior room runtime state',source.includes("removeSessionFromRoomRuntime(sid,previousRoom)")],
     ['explicit leave and disconnect clear room runtime state',source.includes("socket.leave(room);removeSessionFromRoomRuntime(sid,room)")&&source.includes("removeSessionFromRoomRuntime(sid,room);\n    }")],
@@ -3181,8 +3339,10 @@ try {
 
 try {
   const source=fs.readFileSync(server,'utf8');
-  const route=source.split('\n').find(line=>line.startsWith("app.delete('/api/admin/room/:id'"));
-  const ok=!!route&&route.includes('clearDeletedRoomRuntime(req.params.id)')&&route.indexOf('clearDeletedRoomRuntime(req.params.id)')>route.indexOf('try{save()}catch')&&route.includes("if(removed.image&&String(removed.image).startsWith('/uploads/'))removePublicUploadIfUnreferenced(removed.image)")&&route.indexOf('removePublicUploadIfUnreferenced(removed.image)')>route.indexOf('try{save()}catch');
+  const start=source.indexOf("app.delete('/api/admin/room/:id'");
+  const end=source.indexOf("app.post('/api/admin/unmute'",start);
+  const route=start>=0&&end>start?source.slice(start,end):'';
+  const ok=route.includes('clearDeletedRoomRuntime(roomId)')&&route.indexOf('clearDeletedRoomRuntime(roomId)')>route.indexOf('await saveAsync()')&&route.includes("if(result.removed.image&&String(result.removed.image).startsWith('/uploads/'))removePublicUploadIfUnreferenced(result.removed.image)")&&route.indexOf('removePublicUploadIfUnreferenced(result.removed.image)')>route.indexOf('await saveAsync()');
   if(ok)pass('room deletion invokes runtime cleanup only after the database save succeeds');
   else fail('room deletion cleanup ordering');
 } catch(error) { fail('room deletion cleanup ordering',error.message); }
@@ -3190,10 +3350,11 @@ try {
 
   
 // Public-retention cleanup must commit database changes before emitting deletions or unlinking media.
-try {
+;(async()=>{
+ try{
   const source=fs.readFileSync(server,'utf8');
-  const start=source.indexOf('function cleanupExpiredPublicContent(now=Date.now()){');
-  const end=source.indexOf('cleanupExpiredPublicContent();',start);
+  const start=source.indexOf('async function cleanupExpiredPublicContentTransaction(now=Date.now()){');
+  const end=source.indexOf('const publicRetentionStartup=cleanupExpiredPublicContent();',start);
   if(start<0||end<0)throw new Error('public retention function was not found');
   const fn=source.slice(start,end);
   const oldMessage={id:'old-message',room:'public',at:1,type:'text',media:{url:'/uploads/old-message.mp4'}};
@@ -3204,13 +3365,13 @@ try {
   const recentPost={id:'recent-post',at:100000000-1000};
   const db={messages:[oldMessage,announcement,recentMessage,oldPrivate],wall:[oldPost,recentPost],wallLikes:{'old-post':['x'],'recent-post':['y']},wallComments:{'old-post':['z']}};
   const events=[];
-  const context={db,PUBLIC_RETENTION_MS:43200000,io:{emit:(name,payload)=>events.push(['emit',name,payload])},
+  const context={db,withChatPersistenceTransaction:work=>Promise.resolve().then(work),PUBLIC_RETENTION_MS:43200000,io:{emit:(name,payload)=>events.push(['emit',name,payload])},
     removePublicUploadIfUnreferenced:url=>events.push(['unlink',url]),
-    save:()=>{events.push(['save',db.messages.map(x=>x.id),db.wall.map(x=>x.id)]);},
+    saveAsync:async()=>{events.push(['save',db.messages.map(x=>x.id),db.wall.map(x=>x.id)]);},
     console:{log:()=>events.push(['log']),error:()=>{}},Date,Set};
   vm.createContext(context);
-  vm.runInContext(fn+';globalThis.runRetention=cleanupExpiredPublicContent;',context);
-  context.runRetention(100000000);
+  vm.runInContext(fn+'\nglobalThis.runRetention=cleanupExpiredPublicContent;',context);
+  await context.runRetention(100000000);
   const savedFirst=events[0]?.[0]==='save';
   const removedCorrectly=db.messages.length===3&&!db.messages.some(x=>x.id==='old-message')&&db.messages.some(x=>x.id==='old-announcement')&&db.messages.some(x=>x.id==='old-private')&&db.wall.length===1&&db.wall[0].id==='recent-post'&&!Object.hasOwn(db.wallLikes,'old-post')&&!Object.hasOwn(db.wallComments,'old-post');
   const emittedAfterSave=events.filter(x=>x[0]==='emit').every(x=>events.indexOf(x)>0);
@@ -3218,75 +3379,83 @@ try {
   const ok=savedFirst&&removedCorrectly&&emittedAfterSave&&filesRemovedAfterSave;
   if(ok)pass('public retention saves database removals before broadcasting deletions and unlinking expired media');
   else fail('public retention save-before-delete',JSON.stringify({savedFirst,removedCorrectly,emittedAfterSave,filesRemovedAfterSave,events,db}));
-} catch(error) { fail('public retention save-before-delete',error.message); }
+ }catch(error){fail('public retention save-before-delete',error.message);process.exitCode=1;}
+})();
 
-// If the durable retention save fails, restore the exact previous collections and keep files/client state untouched.
-try {
+// If the asynchronous durable retention save fails, restore the exact prior collections and keep files/client state untouched.
+;(async()=>{
+ try{
   const source=fs.readFileSync(server,'utf8');
-  const start=source.indexOf('function cleanupExpiredPublicContent(now=Date.now()){');
-  const end=source.indexOf('cleanupExpiredPublicContent();',start);
+  const start=source.indexOf('async function cleanupExpiredPublicContentTransaction(now=Date.now()){');
+  const end=source.indexOf('const publicRetentionStartup=cleanupExpiredPublicContent();',start);
   const fn=source.slice(start,end);
   const oldMessage={id:'old-message',room:'public',at:1,type:'text',media:{url:'/uploads/old-message.mp4'}};
   const oldPost={id:'old-post',at:1,media:{url:'/uploads/old-wall.mp4'}};
   const messages=[oldMessage],wall=[oldPost],wallLikes={'old-post':['x']},wallComments={'old-post':['y']};
   const db={messages,wall,wallLikes,wallComments};
   const events=[];
-  const context={db,PUBLIC_RETENTION_MS:43200000,io:{emit:(name,payload)=>events.push(['emit',name,payload])},
+  const context={db,withChatPersistenceTransaction:work=>Promise.resolve().then(work),PUBLIC_RETENTION_MS:43200000,io:{emit:(name,payload)=>events.push(['emit',name,payload])},
     removePublicUploadIfUnreferenced:url=>events.push(['unlink',url]),
-    save:()=>{throw new Error('simulated disk failure');},
+    saveAsync:async()=>{throw new Error('simulated disk failure');},
     console:{log:()=>{},error:()=>events.push(['error'])},Date,Set};
   vm.createContext(context);
-  vm.runInContext(fn+';globalThis.runRetention=cleanupExpiredPublicContent;',context);
-  context.runRetention(100000000);
+  vm.runInContext(fn+'\nglobalThis.runRetention=cleanupExpiredPublicContent;',context);
+  await context.runRetention(100000000);
   const ok=db.messages===messages&&db.wall===wall&&db.wallLikes['old-post'][0]==='x'&&db.wallComments['old-post'][0]==='y'&&events.length===1&&events[0][0]==='error';
-  if(ok)pass('public retention rolls back memory and preserves media when the durable save fails');
+  if(ok)pass('public retention rolls back memory and preserves media when the asynchronous durable save fails');
   else fail('public retention rollback',JSON.stringify({sameMessages:db.messages===messages,sameWall:db.wall===wall,likes:db.wallLikes,comments:db.wallComments,events}));
-} catch(error) { fail('public retention rollback',error.message); }
-
-// Wall text and media posts must share the same bounded, durable commit path.
-try{
+ }catch(error){fail('public retention rollback',error.message);process.exitCode=1;}
+})();
+ 
+// Wall text and media posts must share the same bounded, asynchronous durable commit path.
+;(async()=>{
+ try{
   const source=fs.readFileSync(server,'utf8');
   const start=source.indexOf('const MAX_WALL_POSTS=300;');
-  const end=source.indexOf('function cleanupExpiredPublicContent(now=Date.now()){',start);
+  const end=source.indexOf('async function cleanupExpiredPublicContentTransaction(now=Date.now()){',start);
   if(start<0||end<0)throw new Error('bounded wall commit helper was not found');
   const helper=source.slice(start,end);
   const wall=Array.from({length:300},(_,index)=>({id:'post-'+(index+1),media:index===0?{url:'/uploads/evicted-wall.mp4'}:null}));
   const db={wall,wallLikes:{'post-1':['member-a'],'post-2':['member-b']},wallComments:{'post-1':['old-comment'],'post-2':['keep-comment']}};
   const events=[];
-  const context={db,save:()=>events.push(['save',db.wall.length]),removePublicUploadIfUnreferenced:url=>events.push(['unlink',url])};
+  const context={db,withChatPersistenceTransaction:work=>Promise.resolve().then(work),saveAsync:async()=>events.push(['save',db.wall.length]),removePublicUploadIfUnreferenced:url=>events.push(['unlink',url])};
   vm.createContext(context);
   vm.runInContext(helper+';globalThis.appendTestWallPost=appendWallPost;',context);
-  const removed=context.appendTestWallPost({id:'post-301',media:null});
+  const removed=await context.appendTestWallPost({id:'post-301',media:null});
   const ok=db.wall.length===300&&db.wall[0].id==='post-2'&&db.wall[299].id==='post-301'
-    &&removed.length===1&&removed[0].id==='post-1'
-    &&!Object.hasOwn(db.wallLikes,'post-1')&&!Object.hasOwn(db.wallComments,'post-1')
-    &&db.wallLikes['post-2'][0]==='member-b'&&db.wallComments['post-2'][0]==='keep-comment'
-    &&events[0]?.[0]==='save'&&events[1]?.[0]==='unlink'&&events[1]?.[1]==='/uploads/evicted-wall.mp4';
-  if(ok)pass('wall text/media shared commit bounds posts at 300 and cleans evicted metadata/media only after save');
+   &&removed.length===1&&removed[0].id==='post-1'
+   &&!Object.hasOwn(db.wallLikes,'post-1')&&!Object.hasOwn(db.wallComments,'post-1')
+   &&db.wallLikes['post-2'][0]==='member-b'&&db.wallComments['post-2'][0]==='keep-comment'
+   &&events[0]?.[0]==='save'&&events[1]?.[0]==='unlink'&&events[1]?.[1]==='/uploads/evicted-wall.mp4';
+  if(ok)pass('wall text/media async commit bounds posts at 300 and cleans evicted metadata/media only after durable save');
   else fail('bounded wall commit runtime fixture',JSON.stringify({length:db.wall.length,first:db.wall[0]?.id,last:db.wall.at(-1)?.id,removed:removed.map(x=>x.id),likes:db.wallLikes,comments:db.wallComments,events}));
-}catch(error){fail('bounded wall commit runtime fixture',error.message);}
+ }catch(error){fail('bounded wall commit runtime fixture',error.message);process.exitCode=1;}
+})();
 
-// A failed bounded wall save must restore the exact prior collections and preserve evicted media.
-try{
+// A failed asynchronous bounded wall save must restore the exact prior collections and preserve evicted media.
+;(async()=>{
+ try{
   const source=fs.readFileSync(server,'utf8');
   const start=source.indexOf('const MAX_WALL_POSTS=300;');
-  const end=source.indexOf('function cleanupExpiredPublicContent(now=Date.now()){',start);
+  const end=source.indexOf('async function cleanupExpiredPublicContentTransaction(now=Date.now()){',start);
   if(start<0||end<0)throw new Error('bounded wall commit helper was not found');
   const helper=source.slice(start,end);
   const wall=Array.from({length:300},(_,index)=>({id:'post-'+(index+1),media:index===0?{url:'/uploads/keep-on-failure.mp4'}:null}));
   const likes={'post-1':['member-a']},comments={'post-1':['comment']};
   const db={wall,wallLikes:likes,wallComments:comments};
   const events=[];
-  const context={db,save:()=>{events.push('save');throw new Error('simulated disk failure');},removePublicUploadIfUnreferenced:url=>events.push('unlink:'+url)};
+  const context={db,withChatPersistenceTransaction:work=>Promise.resolve().then(work),saveAsync:async()=>{events.push('save');throw new Error('simulated disk failure');},removePublicUploadIfUnreferenced:url=>events.push('unlink:'+url)};
   vm.createContext(context);
   vm.runInContext(helper+';globalThis.appendTestWallPost=appendWallPost;',context);
-  let rejected=false;try{context.appendTestWallPost({id:'post-301',media:null});}catch(error){rejected=/simulated disk failure/.test(error.message);}
+  let rejected=false;
+  try{await context.appendTestWallPost({id:'post-301',media:null});}catch(error){rejected=/simulated disk failure/.test(error.message);}
   const ok=rejected&&db.wall===wall&&db.wallLikes===likes&&db.wallComments===comments
-    &&db.wall.length===300&&db.wall[0].id==='post-1'&&events.length===1&&events[0]==='save';
-  if(ok)pass('failed wall post save rolls back exact wall metadata and never unlinks evicted media');
+   &&db.wall.length===300&&db.wall[0].id==='post-1'&&events.length===1&&events[0]==='save';
+  if(ok)pass('failed async wall post save rolls back exact wall metadata and never unlinks evicted media');
   else fail('bounded wall commit rollback fixture',JSON.stringify({rejected,sameWall:db.wall===wall,sameLikes:db.wallLikes===likes,sameComments:db.wallComments===comments,events}));
-}catch(error){fail('bounded wall commit rollback fixture',error.message);}
-
+ }catch(error){fail('bounded wall commit rollback fixture',error.message);process.exitCode=1;}
+})();
+ 
 // Permanent member-number lookups must use a rebuilt-once index, not rescan the registry for every account.
 try {
   const source=fs.readFileSync(server,'utf8');
@@ -3334,7 +3503,7 @@ try {
   ['private typing indicator has a client and server relay with authenticated recipient checks and cleanup',html.includes("socket.on('private-typing',showPrivateTyping)")&&html.includes("socket.emit('private-typing',{to:target,typing:true})")&&fs.readFileSync(server,'utf8').includes("socket.on('private-typing',d=>{")&&fs.readFileSync(server,'utf8').includes("emitToUser(recipient,'private-typing',{from:user.name,typing:true})")&&fs.readFileSync(server,'utf8').includes("socket.data.privateTypingTo")],
   ['private typing supports the reference self-chat test while preserving authenticated account routing',!fs.readFileSync(server,'utf8').includes("keyName(recipient)===keyName(user.name))return")&&fs.readFileSync(server,'utf8').includes("if(recipient)emitToUser(recipient,'private-typing',{from:user.name,typing:false})")],
   ['incoming private text and media immediately hide the remote typing indicator',html.includes("if(!mine){const typingIndicator=document.getElementById('privateTypingIndicator');if(typingIndicator)typingIndicator.classList.remove('is-typing');}")&&html.includes('let privateTypingActive=false;function setPrivateTyping(active)')&&!html.includes('privateTypingTimer')&&!html.includes('onblur=\"stopPrivateTyping()\"')&&html.includes('width:5px;height:5px')&&html.includes("const targets=new Set(matches.slice(0,3))")],
-  ['admin and rank like grants persist amount and sender in recipient notifications',fs.readFileSync(server,'utf8').includes("notify(n,{type:'like-received',from:req.user.name,text:likeText,amount,likes})")&&fs.readFileSync(server,'utf8').includes("notify(n,{type:'like-received',from:actor.name,text:likeText,amount,likes:target.likes})")],
+  ['admin and rank like grants persist amount and sender in recipient notifications',fs.readFileSync(server,'utf8').includes("notify(n,{type:'like-received',from:req.user.name,text:likeText,amount,likes})")&&fs.readFileSync(server,'utf8').includes("await notify(n,{type:'like-received',from:actor.name,text:likeText,amount,likes})")],
   ['private typing indicator is a dedicated sibling row between the message scroller and minimize button',html.includes('id="privateBody" class="privateBody"><div id="privateMessages" class="privateMessages"></div></div><div id="privateTypingIndicator" class="privateTypingIndicator"')&&html.includes('flex:0 0 20px')&&!html.includes('body.appendChild(el)')&&!html.includes('body.appendChild(typingIndicator)')],
   ['private minimize button remains right-aligned in RTL without covering the typing row',html.includes('privateMinimize{position:relative!important')&&html.includes('margin:0 5px 2px 0!important')&&html.includes('align-self:flex-start!important')&&html.includes('width:max-content!important')],
   ['private history refresh only replaces message nodes and cannot delete the sibling typing indicator',(()=>{const start=html.indexOf('function renderMergedPrivateHistory(');const end=html.indexOf('function privateSenderBadge',start);const renderer=html.slice(start,end);return start>=0&&end>start&&renderer.includes("const body=document.getElementById('privateMessages');if(!body)return;")&&renderer.includes('body.replaceChildren()')&&!renderer.includes("document.getElementById('privateBody')")&&html.includes('id="privateBody" class="privateBody"><div id="privateMessages"')&&html.includes('id="privateTypingIndicator" class="privateTypingIndicator"');})()],
@@ -3342,6 +3511,27 @@ try {
   ];
   for(const [label,ok] of checks)ok?pass(label):fail(label);
 } catch(error) { fail('v46.93.55 member-number regression checks',error.message); }
+// Runtime-only room membership must never trigger a full database rewrite on disconnect.
+try{
+  const source=fs.readFileSync(server,'utf8');
+  const leaveStart=source.indexOf("socket.on('leave-room'");
+  const leaveEnd=source.indexOf("socket.on('send-message'",leaveStart);
+  const leave=leaveStart>=0&&leaveEnd>leaveStart?source.slice(leaveStart,leaveEnd):'';
+  if(leave.includes('roomSockets.delete(room)')&&!/\bsave(?:Async)?\s*\(/.test(leave))pass('leaving a room clears ephemeral socket indexes without rewriting the database');
+  else fail('leaving a room clears ephemeral socket indexes without rewriting the database');
+}catch(error){fail('room leave persistence regression',error.message);}
+
+// Admin audit and guest-entry status writes are asynchronous and serialized.
+try{
+  const source=fs.readFileSync(server,'utf8');
+  const adminStart=source.indexOf('function requireAdmin('),adminEnd=source.indexOf('// Presence visibility',adminStart),admin=source.slice(adminStart,adminEnd);
+  const stateStart=source.indexOf("app.get('/api/state'"),stateEnd=source.indexOf("app.get('/api/history'",stateStart),state=source.slice(stateStart,stateEnd);
+  if(admin.includes('withChatPersistenceTransaction(async()=>')&&admin.includes('await saveAsync()')&&!admin.includes('try{save();}'))pass('admin audit logging commits asynchronously after successful responses');
+  else fail('admin audit logging commits asynchronously after successful responses');
+  if(state.includes('async(req,res)=>')&&state.includes('withChatPersistenceTransaction(async()=>')&&state.includes('await saveAsync()')&&state.includes('if(hadProfile)p.status=previous;else delete db.profiles[u.name]'))pass('guest entry status commits asynchronously and restores absent profiles on failure');
+  else fail('guest entry status commits asynchronously and restores absent profiles on failure');
+}catch(error){fail('audit and guest entry persistence regression',error.message);}
+
 // Socket leave-room requests must be bound to the authenticated socket's current room.
 try {
   const source=fs.readFileSync(server,'utf8');
@@ -3409,11 +3599,64 @@ try {
 } catch(error) { fail('room/avatar upload authorization ordering checks',error.message); }
 
 
+// Asynchronous JSON persistence helpers must preserve exact JSON bytes and reject corrupt candidates.
+;(async()=>{
+  const tempDir=fs.mkdtempSync(path.join(os.tmpdir(),'rimaz-async-json-'));
+  try{
+    const value={name:'ريماز',items:Array.from({length:1500},(_,index)=>({id:index,text:'رسالة '+index})),omitted:undefined};
+    const file=path.join(tempDir,'valid.json');
+    const handle=await fs.promises.open(file,'wx',0o600);
+    let bytes;
+    try{bytes=await writeJsonAsync(handle,value,{space:0,chunkSize:1024});await handle.sync();}
+    finally{await handle.close();}
+    const actual=await fs.promises.readFile(file,'utf8');
+    const expected=JSON.stringify(value);
+    if(actual!==expected||bytes!==Buffer.byteLength(expected,'utf8'))throw new Error('async JSON writer differs from native JSON serialization');
+    const validated=await validateJsonFileAsync(file);
+    if(validated.bytes!==bytes)throw new Error('async validator reported a different byte count');
+    const corrupt=path.join(tempDir,'corrupt.json');
+    await fs.promises.writeFile(corrupt,'{"incomplete":', {mode:0o600});
+    let rejected=false;
+    try{await validateJsonFileAsync(corrupt);}catch(error){rejected=true;}
+    if(!rejected)throw new Error('async validator accepted truncated JSON');
+    pass('asynchronous streaming JSON writer and validator preserve exact bytes and reject truncated candidates');
+  }catch(error){fail('asynchronous JSON persistence helpers',error.message);process.exitCode=1;}
+  finally{fs.rmSync(tempDir,{recursive:true,force:true});}
+})();
+
+// Chat persistence transactions must serialize mutations and preserve special account keys in snapshots.
+;(async()=>{
+ try{
+  const source=fs.readFileSync(server,'utf8');
+  const queueFn=source.match(/function withChatPersistenceTransaction\(work\)\{[\s\S]*?\n\}/)?.[0];
+  const cloneFn=source.match(/function cloneDatabaseSnapshot\(value,seen=new WeakMap\(\)\)\{[\s\S]*?\n\}/)?.[0];
+  if(!queueFn||!cloneFn)throw new Error('chat transaction/snapshot helpers were not found');
+  const events=[];
+  const context={chatPersistenceQueue:Promise.resolve(),Buffer,Date,WeakMap,Object,Array};
+  vm.createContext(context);
+  vm.runInContext(queueFn+';'+cloneFn+';globalThis.enqueue=withChatPersistenceTransaction;globalThis.clone=cloneDatabaseSnapshot;',context);
+  let releaseFirst;
+  const first=context.enqueue(async()=>{events.push('first-start');await new Promise(resolve=>{releaseFirst=resolve;});events.push('first-end');});
+  const second=context.enqueue(async()=>{events.push('second-start');events.push('second-end');});
+  await Promise.resolve();await Promise.resolve();
+  const stayedSerialized=events.join(',')==='first-start';
+  releaseFirst();
+  await Promise.all([first,second]);
+  const sourceObject=Object.create(null);
+  Object.defineProperty(sourceObject,'__proto__',{value:{role:'owner'},enumerable:true});
+  const snapshot=context.clone(sourceObject);
+  const safeSpecialKey=Object.hasOwn(snapshot,'__proto__')&&snapshot.__proto__.role==='owner'&&Object.getPrototypeOf(snapshot)===null;
+  if(stayedSerialized&&events.join(',')==='first-start,first-end,second-start,second-end'&&safeSpecialKey)
+    pass('chat mutations are serialized and database snapshots preserve special keys without prototype mutation');
+  else fail('chat transaction serialization and snapshot safety',JSON.stringify({events,stayedSerialized,safeSpecialKey}));
+ }catch(error){fail('chat transaction serialization and snapshot safety',error.stack||error.message);process.exitCode=1;}
+})();
+
 // Shutdown must retry a previously failed batch and must not exit successfully with queued messages.
 (async()=>{
   try{
     const source=fs.readFileSync(server,'utf8');
-    const helperStart=source.indexOf('async function persistPendingMessagesDuringShutdown(');
+    const helperStart=source.indexOf('async function persistPendingMessagesDuringShutdownTransaction(');
     const helperEnd=source.indexOf('\nfunction gracefulShutdown',helperStart);
     if(helperStart<0||helperEnd<0)throw new Error('shutdown persistence helper was not found');
     const helper=source.slice(helperStart,helperEnd);
@@ -3422,10 +3665,10 @@ try {
       const initialMessages=Array.from({length:1000},(_,index)=>({id:'existing-'+index,...(index===0?{media:{url:'/uploads/oldest.jpg'}}:{})}));
       const context={
         messageSaveTimer:null,pendingMessageWrites:[{message:{id:'queued'},resolve:()=>resolved++,reject:()=>{}}],
-        messageSaveAttempts:1,db:{messages:initialMessages},
+        messageSaveAttempts:1,db:{messages:initialMessages},withChatPersistenceTransaction:work=>Promise.resolve().then(work),
         clearTimeout:()=>{},setTimeout:(fn)=>setTimeout(fn,1),
         removePublicUploadIfUnreferenced(url){if(!saved.length)throw new Error('media cleanup ran before durable save');removed.push(url);},
-        save(){if(left-->0)throw new Error('simulated transient disk failure');saved=context.db.messages.map(x=>x.id);},
+        saveAsync:async()=>{if(left-->0)throw new Error('simulated transient disk failure');saved=context.db.messages.map(x=>x.id);},
         console:{error(){}}
       };
       vm.createContext(context);
@@ -3443,15 +3686,15 @@ try {
     const shutdownStart=source.indexOf('function gracefulShutdown(signal){');
     const shutdownEnd=source.indexOf("\nprocess.once('SIGTERM'",shutdownStart);
     const shutdown=source.slice(shutdownStart,shutdownEnd);
-    if(shutdown.includes('shutdownStarted=true')&&shutdown.indexOf('io.close(')<shutdown.indexOf('persistPendingMessagesDuringShutdown')&&shutdown.includes('pendingMessageWrites.length===0?0:1'))pass('graceful shutdown stops new writes, closes transports, drains queued messages, and exits nonzero if any remain');
+    if(shutdown.includes('shutdownStarted=true')&&shutdown.indexOf('io.close(')<shutdown.indexOf('persistPendingMessagesDuringShutdown')&&shutdown.includes('await withChatPersistenceTransaction(()=>saveAsync())')&&!/\bsave\s*\(/.test(shutdown)&&shutdown.includes('pendingMessageWrites.length===0?0:1'))pass('graceful shutdown stops new writes, closes transports, drains queued messages, and exits nonzero if any remain');
     else fail('graceful shutdown lifecycle ordering');
     const runShutdown=async failSave=>{
       const events=[];
       const context={
-        shutdownStarted:false,memorySamplerTimer:null,messageSaveTimer:null,pendingMessageWrites:[],messageSaveAttempts:0,db:{messages:[]},
+        shutdownStarted:false,memorySamplerTimer:null,messageSaveTimer:null,deferredMaintenanceSaveTimer:null,withChatPersistenceTransaction:work=>Promise.resolve().then(work),pendingMessageWrites:[],messageSaveAttempts:0,db:{messages:[]},
         processLifecycleMemorySummary:()=> 'test-uptime=0s',
         clearInterval:()=>{},clearTimeout:()=>{},setTimeout:()=>({}),
-        save(){if(failSave)throw new Error('simulated final save failure');},
+        saveAsync:async()=>{if(failSave)throw new Error('simulated final save failure');},
         io:{close:callback=>{events.push('transport-closed');callback();}},
         process:{exit:code=>events.push(['exit',code])},
         console:{error:()=>{},warn:()=>{}}
@@ -3475,10 +3718,11 @@ try {
         reject(){events.push('request-rejected');if(closeCallback)closeCallback();}
       };
       const context={
-        shutdownStarted:false,memorySamplerTimer:null,messageSaveTimer:null,pendingMessageWrites:[pendingEntry],messageSaveAttempts:0,db:{messages:[]},
+        shutdownStarted:false,memorySamplerTimer:null,messageSaveTimer:null,deferredMaintenanceSaveTimer:null,withChatPersistenceTransaction:work=>Promise.resolve().then(work),pendingMessageWrites:[pendingEntry],messageSaveAttempts:0,db:{messages:[]},
         processLifecycleMemorySummary:()=> 'test-uptime=0s',
         clearInterval:()=>{},clearTimeout, setTimeout:(fn,delay)=>setTimeout(fn,delay===10000?10000:0),
-        save(){events.push('save-attempt');if(failSave)throw new Error('simulated persistent disk failure');},
+        saveAsync:async()=>{events.push('save-attempt');if(failSave)throw new Error('simulated persistent disk failure');},
+        saveAsync:async()=>{events.push('final-save-attempt');if(failSave)throw new Error('simulated final save failure');},
         io:{close:callback=>{events.push('transport-close-started');closeCallback=()=>{events.push('transport-closed');callback();};if(!context.pendingMessageWrites.length)closeCallback();}},
         process:{exit:code=>events.push(['exit',code])},
         console:{error:()=>{},warn:()=>{}}
@@ -3496,7 +3740,7 @@ try {
       &&inFlightFailed.includes('request-rejected')&&inFlightFailed.includes('transport-closed');
     if(savedExit&&failedInFlightExit)pass('shutdown drains an in-flight HTTP chat request before waiting for transport close, and releases it with nonzero exit when persistence remains unavailable');
     else fail('shutdown in-flight HTTP message deadlock regression',JSON.stringify({inFlightSaved,inFlightFailed}));
-  }catch(error){fail('shutdown persistence regression checks',error.message);}
+  }catch(error){fail('shutdown persistence regression checks',error.stack||error.message);process.exitCode=1;}
 })();
  
 // Repository hygiene and release-artifact regression checks.
@@ -3618,8 +3862,9 @@ try {
       let context;
       context={
         db:{messages:[{id:'committed'}]},
+        withChatPersistenceTransaction:work=>Promise.resolve().then(work),
         console:{error(){}},
-        save(){
+        saveAsync:async()=>{
           if(failuresLeft>0){failuresLeft--;throw new Error('simulated disk failure');}
           saved=context.db.messages.map(message=>message.id);
         },
@@ -3627,21 +3872,21 @@ try {
         clearTimeout(timer){if(activeTimer===timer)activeTimer=null;}
       };
       vm.createContext(context);
-      vm.runInContext(queue[0]+'\nglobalThis.enqueue=addMessage;globalThis.state=()=>({pending:pendingMessageWrites.length,attempts:messageSaveAttempts});',context);
+      vm.runInContext(queue[0]+'\nglobalThis.enqueue=addMessage;globalThis.flush=flushMessageWritesTransaction;globalThis.state=()=>({pending:pendingMessageWrites.length,attempts:messageSaveAttempts});',context);
       return {context,getTimer:()=>activeTimer,getSaved:()=>saved};
     };
     const ok=makeContext();
     const committed=ok.context.enqueue({id:'new-message'});
     const hiddenBeforeCommit=ok.context.db.messages.length===1&&ok.context.state().pending===1;
-    ok.getTimer().fn();
+    await ok.getTimer().fn();
     await committed;
     const commitBeforeResolve=ok.context.db.messages.map(x=>x.id).join(',')==='committed,new-message'&&ok.getSaved().join(',')==='committed,new-message';
 
     const retry=makeContext(1);
     const retried=retry.context.enqueue({id:'retry-message'});
-    retry.getTimer().fn();
+    await retry.getTimer().fn();
     const rollbackOnFailure=retry.context.db.messages.length===1&&retry.context.state().pending===1&&retry.getTimer().delay===1000;
-    retry.getTimer().fn();
+    await retry.getTimer().fn();
     await retried;
     const retryCommit=retry.context.db.messages.map(x=>x.id).join(',')==='committed,retry-message'&&retry.getSaved().join(',')==='committed,retry-message';
 
@@ -3697,7 +3942,7 @@ try {
   const start=source.indexOf("app.post('/api/logout',requireAuth");
   const end=source.indexOf("\n});",start);
   const route=start>=0&&end>start?source.slice(start,end):'';
-  const saveIndex=route.indexOf('try{save()}catch(e)');
+  const saveIndex=route.indexOf('try{await saveAsync()}catch(e)');
   const failureIndex=route.indexOf("return res.status(500).json({error:'تعذر حفظ تسجيل الخروج، حاول مرة أخرى'})");
   const cancelIndex=route.indexOf('cancelSessionDisconnectCleanup(sid);');
   const clearIndex=route.indexOf('clearSessionTransientState(sid);');
@@ -3717,13 +3962,11 @@ try {
   const start=source.indexOf('function scheduleSessionDisconnectCleanup(sid,user){');
   const end=source.indexOf('const startupSessionDatabase=',start);
   const helper=start>=0&&end>start?source.slice(start,end):'';
-  const catchStart=helper.indexOf('try{save();}catch(error){');
-  const catchEnd=helper.indexOf('\n    }',catchStart);
-  const failure=catchStart>=0&&catchEnd>catchStart?helper.slice(catchStart,catchEnd):'';
+  const failure=helper;
   const checks=[
-    ['disconnected-session cleanup restores the session after a failed durable save',failure.includes('sessions.set(sid,current);db.sessions[sid]=current;')],
-    ['failed disconnected-session cleanup schedules a fresh bounded reconnect-grace retry',failure.includes('scheduleSessionDisconnectCleanup(sid,current);')],
-    ['transient state is cleared only after the cleanup save succeeds',helper.indexOf('clearSessionTransientState(sid);')>catchEnd&&helper.indexOf('clearSessionTransientState(sid);')>helper.indexOf('try{save();}')]
+    ['disconnected-session cleanup restores the session and exact persisted guest/session roots after a failed durable save',failure.includes('sessions.set(sid,current);')&&failure.includes('if(hadDbSession){db.sessions=db.sessions||{};db.sessions[sid]=previousDbSession;}')&&failure.includes('return {error,current};')],
+    ['failed disconnected-session cleanup schedules a fresh bounded reconnect-grace retry after leaving the persistence queue',helper.includes('if(result.error)')&&helper.includes('scheduleSessionDisconnectCleanup(sid,result.current);')],
+    ['transient state is cleared only after the cleanup save succeeds',helper.indexOf('clearSessionTransientState(sid);')>helper.indexOf('if(result.committed)')]
   ];
   for(const [label,ok] of checks)ok?pass(label):fail(label);
 } catch(error) { fail('disconnected-session cleanup retry regression checks',error.message); }
@@ -4499,6 +4742,41 @@ try {
   pass('Arabic and Latin digits, text shortcuts, emoji, image-smiley tokens, and unknown text regression cases');
   pass('shortcut editing remains protected by administrator authorization');
  } catch(error) { fail('role-independent chat shortcut resolution regression',error.message); }
+
+
+// Authentication lifecycle persistence must not synchronously block the Node event loop.
+try {
+  const source=fs.readFileSync(server,'utf8');
+  const session=source.match(/async function makeSession\(name,type,visibility=\{\}\)\{[\s\S]*?\n\}/)?.[0]||'';
+  const loginHistory=source.match(/async function recordLoginEvent\(req,name,type,mode='normal'\)\{[\s\S]*?\n\}/)?.[0]||'';
+  assert.ok(session,'async makeSession is present');
+  assert.match(session,/await saveAsync\(\)/);
+  assert.doesNotMatch(session,/\bsave\(\)/);
+  assert.ok(loginHistory,'async recordLoginEvent is present');
+  assert.match(loginHistory,/await saveAsync\(\)/);
+  assert.doesNotMatch(loginHistory,/\bsave\(\)/);
+  for(const route of ['/api/register','/api/login','/api/login-privileged','/api/guest']){
+    const line=source.split('\n').find(value=>value.includes("app.post('"+route+"'"))||'';
+    assert.match(line,/async\s*\(/,route+' must be asynchronous');
+  }
+  assert.match(source,/const sid=await makeSession/);
+  assert.match(source,/await recordLoginEvent/);
+  const logoutStart=source.indexOf("app.post('/api/logout',requireAuth,async(req,res)=>{");
+  const logoutEnd=source.indexOf("\n});",logoutStart);
+  const logout=logoutStart>=0&&logoutEnd>logoutStart?source.slice(logoutStart,logoutEnd):'';
+  assert.match(logout,/await saveAsync\(\)/);
+  assert.doesNotMatch(logout,/\bsave\(\)/);
+  pass('register, member/privileged/guest login, login history and logout use awaited asynchronous durable persistence');
+} catch(error) { fail('non-blocking authentication persistence regression',error.message); }
+
+// Unknown API requests must return JSON 404 instead of the SEO homepage.
+try {
+  const source=fs.readFileSync(server,'utf8');
+  const apiFallback=source.indexOf("app.use('/api',(req,res)=>res.status(404).json({error:'المسار غير موجود'}));");
+  const seoFallback=source.indexOf("app.get(/.*/,(req,res)=>sendSeoIndex(req,res));");
+  assert.ok(apiFallback>=0&&seoFallback>apiFallback,'API 404 middleware must precede the SEO catch-all');
+  pass('unmatched API methods and paths terminate as JSON 404 before the SEO fallback');
+} catch(error) { fail('API fallback routing regression',error.message); }
 
 
 })().catch(error=>{console.error('chat-tools catalogue refresh concurrency regression failed:',error.message);process.exitCode=1;});

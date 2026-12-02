@@ -244,6 +244,8 @@ async function main() {
     assert.equal(privateAck?.ok, true, 'private message must be acknowledged after in-memory acceptance');
     assert.ok(privateAck.messageId, 'private acknowledgement must include accepted message ID');
     await privateMessage;
+    const privateRead=await requestJson('/api/private/read',{method:'POST',headers:{'Content-Type':'application/json','x-session':beta.sid},body:JSON.stringify({from:'admin'})});
+    assert.equal(privateRead.ok,true,'private read cursor must commit through the asynchronous persistence queue');
     const duplicatePrivateAck = await first.emitWithAck('private-message', { to: 'integration-peer', text: privateMarker, requestId: privateRequestId });
     assert.equal(duplicatePrivateAck.messageId, privateAck.messageId, 'private retry must reuse original result');
     const conflictingPrivateEvent = second.waitFor('private-message', value => value?.text === privateMarker + '-different');
@@ -288,6 +290,17 @@ async function main() {
     wrongFilenameUrl.pathname += '.wrong';
     const wrongFilename = await fetch(wrongFilenameUrl);
     assert.equal(wrongFilename.status, 401, 'playback ticket must be bound to its exact media filename');
+
+    const wallMarker='rimaz-ci-wall-'+Date.now();
+    const wallPost=await requestJson('/api/wall',{
+      method:'POST',
+      headers:{'Content-Type':'application/json','x-session':alpha.sid},
+      body:JSON.stringify({text:wallMarker})
+    });
+    assert.equal(wallPost.text,wallMarker,'wall post must be acknowledged only after its asynchronous durable commit');
+    assert.ok(wallPost.id,'wall post must include its committed ID');
+    const wallRead=await requestJson('/api/wall/read',{method:'POST',headers:{'Content-Type':'application/json','x-session':alpha.sid},body:JSON.stringify({throughAt:wallPost.at})});
+    assert.equal(wallRead.readAt,wallPost.at,'wall read cursor must commit through the asynchronous persistence queue');
 
     const emptyVoiceState = second.waitFor('voice-state', value => value?.room === 'voice' && value.count === 0);
     await Promise.all([joinRoom(first, alpha.sid, 'voice'), joinRoom(second, beta.sid, 'voice')]);
