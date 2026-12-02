@@ -843,7 +843,7 @@ try {
 // Chat identity is independent from visual rank and browser translation; likes remain intact.
 try {
   const client = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-  const history = fs.readFileSync(server, 'utf8').match(/function roomHistoryWithAnnouncements\([\s\S]*?\n}\nfunction publishAnnouncement/);
+  const history = fs.readFileSync(server, 'utf8').match(/function roomHistoryWithAnnouncements\([\s\S]*?\n}\nasync function publishAnnouncement/);
   if (client.includes('translate="no"') && client.includes('rimazIdentityName notranslate') && client.includes("nameEl.setAttribute('translate','no')")) pass('chat display names are protected from browser translation');
   else fail('chat display names are protected from browser translation');
   if (!client.includes("m.likes>=500?'<span class=\"badge\">500+</span>'")) pass('500+ likes badge is removed from chat message headers');
@@ -1345,7 +1345,7 @@ try {
 ;(async()=>{
 try {
   const source=fs.readFileSync(server,'utf8');
-  const start=source.indexOf('async function publishAnnouncement(item){');
+  const start=source.indexOf('async function publishAnnouncement(item,{register=false}={}){');
   const end=source.indexOf('function scheduleAllPermanentAnnouncements(){',start);
   if(start<0||end<0)throw new Error('announcement transaction helpers not found');
   const block=source.slice(start,end);
@@ -1397,7 +1397,7 @@ try {
 // Timed announcement expiry retries after a failed save rather than silently losing its only timer.
 try {
   const source=fs.readFileSync(server,'utf8');
-  const start=source.indexOf('async function publishAnnouncement(item){');
+  const start=source.indexOf('async function publishAnnouncement(item,{register=false}={}){');
   const end=source.indexOf('function scheduleAllPermanentAnnouncements(){',start);
   const block=source.slice(start,end),timers=[],item={id:'timed-1',duration:'15m',at:1};
   const db={announcements:[item],messages:[{id:'announcement-old',announcementId:'timed-1'}]};
@@ -1860,7 +1860,7 @@ try {
   const routeStart=source.indexOf("app.post('/api/admin/broadcast'");
   const routeEnd=source.indexOf("\n});",routeStart);
   const route=routeStart>=0&&routeEnd>=0?source.slice(routeStart,routeEnd+4):'';
-  if (route && route.includes('previousAnnouncements') && route.includes('previousMessages') && route.includes('publishAnnouncement(item)') && route.includes('Announcement publication transaction failed') && route.includes('scheduleAnnouncementExpiry(item)') && route.includes('schedulePermanentAnnouncement(item)') && source.includes("const ANNOUNCEMENT_INTERVAL_MS=15*60*1000") && source.includes("room:'__broadcast__'") && source.includes("io.emit('message',message)") && source.includes('function roomHistoryWithAnnouncements(roomId,viewer,createdAt=0)') && source.includes('roomHistoryWithAnnouncements(room,u,Number(u.created)||0)') && source.includes("title:item.title||'إعلان إداري'")) pass('site-wide announcement publication commits its record, message and schedule metadata before broadcasting');
+  if (route && route.includes('publishAnnouncement(item,{register:true})') && route.includes('Announcement publication transaction failed') && route.includes('scheduleAnnouncementExpiry(item)') && route.includes('schedulePermanentAnnouncement(item)') && source.includes("const ANNOUNCEMENT_INTERVAL_MS=15*60*1000") && source.includes("room:'__broadcast__'") && source.includes("io.emit('message',message)") && source.includes('function roomHistoryWithAnnouncements(roomId,viewer,createdAt=0)') && source.includes('roomHistoryWithAnnouncements(room,u,Number(u.created)||0)') && source.includes("title:item.title||'إعلان إداري'")) pass('site-wide announcement publication commits its record, message and schedule metadata before broadcasting');
   else fail('site-wide announcement delivery is persisted atomically and timed correctly');
 } catch(error){fail('unified permission persistence checks',error.message)}
 
