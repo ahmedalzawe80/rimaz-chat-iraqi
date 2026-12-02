@@ -159,7 +159,7 @@ Git history and rollback branches cover tracked repository files only. They do n
 
 At this earlier review point, a recursive tree inspection returned 416 entries: 404 tracked file blobs and 12 directory entries. The root then contained 17 files and five directories. These are historical counts from before the release ZIP and standalone archive-audit workflow were removed; see the current-tree section below.
 
-The current tree has 17 Markdown documentation files, organized by audit, operations, and project continuity. Public assets remain in the three catalog directories and other required `public/` paths; the current public asset/file count is 360. No nested second application directory, extra root ZIP, or backup/temp dump was found.
+At that earlier review point, the tree had 17 Markdown documentation files. Public assets remain in the three catalog directories and other required `public/` paths. The latest exact tree counts are recorded in the 2026-12-03 final review below.
 
 The latest source/test commit `f60b85fe6f84fd997a500546880c10949a170d46` passed both jobs in Actions run [#45943098064](https://github.com/ahmedalzawe80/rimaz-chat-iraqi/actions/runs/45943098064). The branch tip `4c8309f86c589b4afac04253efb6cb1fc2126971` is the subsequent archive-only commit. See the repository cleanup inventory for the detailed file and duplicate-media classifications.
 
@@ -194,3 +194,12 @@ The `build-release-archive` job runs only after an explicit `workflow_dispatch` 
 
 The historical archive and inventory notes were refreshed on exact head `e752b8755b2d3411d7b635ab2db6ede62ac7b243`. Actions run [#45950194769](https://github.com/ahmedalzawe80/rimaz-chat-iraqi/actions/runs/45950194769) passed. A fresh local-link scan across all 17 Markdown files returned zero broken links; no escaped newline formatting remains. Tree counts are unchanged at 413 entries, 401 tracked files, 12 directories, 16 root files, and 360 public assets.
 
+
+
+## Exact branch tree review — 2026-12-03
+
+The recursive Git tree for the reviewed candidate head `5fc9be581beb232e6a13cc3e38a0f838f1fb4739` was complete (not truncated): **455 entries = 437 files + 18 directories**. The root contains **16 tracked files**, the documentation tree contains **22 Markdown files**, and `public/` contains **360 files**. No tracked symlinks or files larger than 5 MiB were found.
+
+The only identical-content groups are the intentional synchronized copies `index.html` / `public/index.html` and `google1a84d9d1dec7b85d.html` / `public/google1a84d9d1dec7b85d.html`, plus three media pairs with distinct logical filenames: `public/gifts/hadia-080.png` / `public/gifts/hadia-100.png`, `public/smileys/smiley-018.gif` / `public/smileys/smiley-019.gif`, and `public/smileys/smiley-027.gif` / `public/smileys/smiley-151.gif`. Keep these pairs unless catalog and persisted-reference migration proves deletion safe. The tracked root `data.json` remains the 138-byte warning placeholder, not production data.
+
+No nested duplicate project directory, committed ZIP release archive, symlink, or oversized dump was found. This is a source-tree inspection only; it does not inspect the live hosting volume or prove that runtime data is backed up. See [the exact final review](audits/REPOSITORY-FINAL-REVIEW-2026-12-03.md) for the PR and release-gate status.
