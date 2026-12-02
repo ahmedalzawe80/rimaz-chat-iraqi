@@ -37,14 +37,22 @@ function createHarness(overrides = {}) {
     const handlers = routes.get(path);
     assert.ok(handlers, 'route should be registered');
     await new Promise((resolve, reject) => {
-      const next = error => error ? reject(error) : resolve();
-      const guardResult = handlers[0](req, res, next);
-      if (guardResult && typeof guardResult.then === 'function') guardResult.then(resolve, reject);
-      else if (handlers.length === 1) resolve();
+      const finish = () => resolve();
+      const next = error => {
+        if (error) return reject(error);
+        Promise.resolve(handlers[1](req, res)).then(finish, reject);
+      };
+      try {
+        const guardResult = handlers[0](req, res, next);
+        if (guardResult && typeof guardResult.then === 'function') {
+          guardResult.then(() => { if (result.body !== null) finish(); }, reject);
+        } else if (result.body !== null) {
+          finish();
+        }
+      } catch (error) {
+        reject(error);
+      }
     });
-    if (result.body === null) {
-      try { await handlers[1](req, res); } catch (error) { throw error; }
-    }
     return result;
   }
   return { invoke, state, dependencies };
