@@ -994,18 +994,18 @@ function cancelSessionDisconnectCleanup(sid){const timer=sessionDisconnectTimers
 function scheduleSessionDisconnectCleanup(sid,user){
   if(!sid||!user?.name||!sessions.has(sid))return;
   cancelSessionDisconnectCleanup(sid);
-  const timer=setTimeout(()=>{
+  const timer=setTimeout(async()=>{
     sessionDisconnectTimers.delete(sid);
     if(socketUsers.has(sid))return;
     const current=sessions.get(sid);if(!current)return;
     const hadWelcome=welcomeSentSessions.has(sid),previousGuest=current.type==='guest'?db.guests[current.name]:undefined,previousProfile=current.type==='guest'?db.profiles[current.name]:undefined,guestKey=keyName(current.name),previousWallReadAt=db.wallReadAt?.[guestKey];
     sessions.delete(sid);welcomeSentSessions.delete(sid);delete db.sessions[sid];
     if(current.type==='guest'&&!hasConnectedSessionForUser(current.name)){delete db.guests[current.name];delete db.profiles[current.name];delete db.wallReadAt[guestKey];}
-    try{save();}catch(error){
+    try{await saveAsync();}catch(error){
       console.error('Disconnected session cleanup failed:',error.message);sessions.set(sid,current);db.sessions[sid]=current;
-      if(current.type==='guest'){if(previousGuest!==undefined)db.guests[current.name]=previousGuest;if(previousProfile!==undefined)db.profiles[current.name]=previousProfile;if(previousWallReadAt!==undefined)db.wallReadAt[guestKey]=previousWallReadAt;}
+      if(current.type==='guest'){if(previousGuest!==undefined)db.guests[current.name]=previousGuest;if(previousProfile!==undefined)db.profiles[current.name]=previousProfile;if(previousWallReadAt!==undefined)db.wallReadAt[guestKey]=previousWallReadAt;else delete db.wallReadAt[guestKey];}
       if(hadWelcome)welcomeSentSessions.add(sid);
-      // The grace timer already fired; retry cleanup after a transient persistence failure.
+      // Restore the exact pre-cleanup state and retry only after a failed durable commit.
       scheduleSessionDisconnectCleanup(sid,current);
       return;
     }
