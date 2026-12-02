@@ -4138,15 +4138,21 @@ function gracefulShutdown(signal){
   if(messageSaveTimer){clearTimeout(messageSaveTimer);messageSaveTimer=null;}
   if(deferredMaintenanceSaveTimer){clearTimeout(deferredMaintenanceSaveTimer);deferredMaintenanceSaveTimer=null;}
   const forceExit=setTimeout(()=>process.exit(1),10000);
-  let transportsClosed=false,messagesSaved=null,finished=false;
+  let transportsClosed=false,messagesSaved=null,finished=false,finalSaveStarted=false;
   const finishShutdown=()=>{
-    if(finished||!transportsClosed||messagesSaved===null)return;
-    finished=true;
-    let finalSaveSucceeded=messagesSaved;
-    try{save();}catch(error){finalSaveSucceeded=false;console.error(`Final database save failed during ${signal}:`,error.message);}
-    if(pendingMessageWrites.length)console.error(`Shutdown aborted with ${pendingMessageWrites.length} uncommitted chat message(s); process will exit nonzero.`);
-    clearTimeout(forceExit);
-    process.exit(finalSaveSucceeded&&pendingMessageWrites.length===0?0:1);
+    if(finished||finalSaveStarted||!transportsClosed||messagesSaved===null)return;
+    finalSaveStarted=true;
+    // The final durable snapshot is serialized behind all accepted chat mutations.
+    // Keep shutdown non-blocking: never fall back to synchronous filesystem writes.
+    (async()=>{
+      let finalSaveSucceeded=messagesSaved;
+      try{await withChatPersistenceTransaction(()=>saveAsync());}
+      catch(error){finalSaveSucceeded=false;console.error(`Final asynchronous database save failed during ${signal}:`,error.message);}
+      if(pendingMessageWrites.length)console.error(`Shutdown aborted with ${pendingMessageWrites.length} uncommitted chat message(s); process will exit nonzero.`);
+      finished=true;
+      clearTimeout(forceExit);
+      process.exit(finalSaveSucceeded&&pendingMessageWrites.length===0?0:1);
+    })();
   };
   const rejectUncommittedMessages=()=>{
     const error=new Error('Server shutdown: chat message could not be committed to storage');
@@ -4156,7 +4162,10 @@ function gracefulShutdown(signal){
   // than waiting for the HTTP close callback: active HTTP message handlers may
   // themselves be waiting for these queued writes to finish.
   try{
-    io.close(()=>{transportsClosed=true;finishShutdown();});
+    io.close(()=>{
+      transportsClosed=true;
+      finishShutdown();
+    });
   }catch(error){
     console.error(`Transport shutdown failed during ${signal}:`,error.message);
     transportsClosed=true;
