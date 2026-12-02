@@ -4,6 +4,7 @@ This directory contains the maintained project checkpoint, engineering audits, a
 
 ## Repository map
 - [Repository structure](REPOSITORY-STRUCTURE.md) — root-file ownership, runtime asset layout, and safe cleanup rules.
+- [Architecture and module boundaries](architecture/README.md) — current application composition, authentication boundary, test layers, and refactoring rules.
 
 ## Project continuity
 - [Latest continuation checkpoint](project/CHECKPOINT-2026-11-30.md) — public-media retention and announcement cleanup fixes, exact-head CI results, repository review, and remaining production release gates.
