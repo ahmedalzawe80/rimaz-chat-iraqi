@@ -26,6 +26,7 @@ This document records the current application boundaries and the rules for conti
 | `lib/admin/site-settings-routes.js` | Public site settings plus owner/delegated-admin site settings reads and writes | Keeps `site_admin` authorization, known-module allowlisting, audit history, durable-save rollback, and update events |
 | `lib/admin/rank-permission-routes.js` | Rank-level and per-account permission administration | Preserves owner protection, delegated `permission_manage` checks, privilege caps, overrides/inheritance, rollback, and update events |
 | `lib/chat/wall-routes.js` | Existing wall feed, read markers, posts, likes, and admin controls | Receives auth, persistence, rank-protection, media-cleanup, and Socket.IO dependencies; preserves API paths and event contracts |
+| `lib/chat/message-policy.js` | Arabic chat-filter normalization, blocked-term matching, public/private anti-spam windows, and session cleanup | Receives filter/settings readers, clock, and optional window maps; owns no Express, Socket.IO, database, or filesystem state |
 | `lib/http/seo-routes.js` | Public origin validation, server-rendered homepage metadata, robots.txt, and sitemap.xml | Receives filesystem, site settings, and logger dependencies; does not import the server entry point |
 | `lib/http/static-asset-routes.js` | Built-in smiley, gift, VIP-gift, and upload static routes plus legacy smiley URL aliases | Receives Express middleware, filesystem, root, and upload directory dependencies; preserves cache policies and public URLs |
 | `lib/login-attempt-limiter.js` | Bounded failed-login windows | Pure in-memory policy with an injectable clock; no Express, filesystem, or database dependency |
@@ -47,7 +48,7 @@ This document records the current application boundaries and the rules for conti
 ## Test layers
 
 - `verify.js` is the existing broad regression suite. It includes legacy source-level assertions and integration fixtures; it remains in place until those checks can be migrated safely.
-- `tests/*.test.js` contains focused Node.js tests for independently exported modules and route behavior.
+- `tests/*.test.js` contains focused Node.js tests for independently exported modules and route behavior, including chat message policy and reconnect-safe transient cleanup.
 - `scripts/chat-integration-smoke.js` exercises the running application inside CI, including authenticated HTTP and Socket.IO behavior.
 - `npm test` runs the legacy regression suite and then the focused Node.js test suite.
 

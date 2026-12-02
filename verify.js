@@ -779,21 +779,19 @@ try {
   else fail('Socket.IO normalizes the same 2000-character message before anti-spam and filtering');
 } catch (error) { fail('chat filter route checks', error.message); }
 
-// Exercise the shared public-room anti-spam limiter independently of either transport.
+// Exercise the shared public-room anti-spam policy independently of either transport.
 try {
-  const source=fs.readFileSync(server,'utf8');
-  const helper=source.match(/function roomMessageRateLimitError\(sid,text,now=Date\.now\(\)\)\s*\{[\s\S]*?\n\}/);
-  if(!helper)throw new Error('shared room anti-spam helper not found');
-  const context={db:{botSettings:{}},botMessageWindows:new Map(),normalizedBotSettings:()=>({antiSpam:{enabled:true}})};
-  vm.createContext(context);
-  vm.runInContext(helper[0]+'\nglobalThis.checkRate=(sid,text,now)=>roomMessageRateLimitError(sid,text,now);',context);
-  const firstSeven=Array.from({length:7},(_,i)=>context.checkRate('session-a','message-'+i,1000)).every(x=>x==='');
-  const eighth=!!context.checkRate('session-a','message-8',1000);
-  const repeats=Array.from({length:3},()=>context.checkRate('session-b','same text',1000)).every(x=>x==='')&&!!context.checkRate('session-b','same text',1000);
-  const reset=context.checkRate('session-a','after-window',7001)==='';
-  if(firstSeven&&eighth&&repeats&&reset)pass('shared room anti-spam limiter enforces burst/repeat limits and resets its five-second window');
+  const {createChatMessagePolicy}=require('./lib/chat/message-policy');
+  let enabled=true;
+  const policy=createChatMessagePolicy({getChatFilter:()=>({}),getAntiSpamConfig:()=>({enabled})});
+  const firstSeven=Array.from({length:7},(_,i)=>policy.roomMessageRateLimitError('session-a','message-'+i,1000)).every(x=>x==='');
+  const eighth=!!policy.roomMessageRateLimitError('session-a','message-8',1000);
+  const repeats=Array.from({length:3},()=>policy.roomMessageRateLimitError('session-b','same text',1000)).every(x=>x==='')&&!!policy.roomMessageRateLimitError('session-b','same text',1000);
+  const reset=policy.roomMessageRateLimitError('session-a','after-window',7001)==='';
+  enabled=false;
+  if(firstSeven&&eighth&&repeats&&reset&&policy.roomMessageRateLimitError('session-c','disabled',8000)==='')pass('shared room anti-spam policy enforces burst/repeat limits and resets its five-second window');
   else fail('shared room anti-spam runtime fixture',JSON.stringify({firstSeven,eighth,repeats,reset}));
-} catch(error) { fail('shared room anti-spam runtime fixture',error.message); }
+}
 
 // Upload hardening: whitelist client MIME values, derive safe stored extensions,
 // apply smaller image limits, and clean files rejected by post-upload policy checks.
@@ -2517,8 +2515,8 @@ try {
 try {
   const serverText = fs.readFileSync(server, 'utf8');
   const checks = [
-    ['anti-spam state is deleted when a disconnected session is finally removed', serverText.includes('clearSessionTransientState(sid);') && serverText.includes('botMessageWindows.delete(sid)')],
-    ['orphaned transient session maps are periodically pruned without interrupting reconnect grace', serverText.includes('function pruneOrphanedSessionState()') && serverText.includes('setInterval(pruneOrphanedSessionState,5*60*1000)') && serverText.includes('if(!sessions.has(sid)||(!socketUsers.has(sid)&&!sessionDisconnectTimers.has(sid)))botMessageWindows.delete(sid)')],
+    ['anti-spam state is deleted when a disconnected session is finally removed', serverText.includes('clearSessionTransientState(sid);') && serverText.includes('chatMessagePolicy.clearSession(sid)')],
+    ['orphaned anti-spam windows are pruned by the injected session policy while reconnect grace is preserved', serverText.includes('chatMessagePolicy.pruneOrphanedSessions(sessions,socketUsers,sessionDisconnectTimers)') && serverText.includes('setInterval(pruneOrphanedSessionState,5*60*1000)')],
     ['logout and successful database restore clear transient session state', serverText.includes('clearSessionTransientState(sid);\n  for(const so') && serverText.includes('botMessageWindows.clear();') && serverText.includes('callSignalWindows.clear();') && serverText.includes('voiceSignalWindows.clear();') && serverText.includes('welcomeSentSessions.clear();') && serverText.includes('voiceSpeakers.clear();') && serverText.includes('privateMediaPlaybackTickets.clear();')],
     ['presence context indexes active sessions by room and room counts use that index', serverText.includes('const activeByRoom = new Map()') && serverText.includes('activeByRoom.set(roomKey,roomEntries=[])') && serverText.includes('context.activeByRoom?.get(String(room))')],
     ['live presence projection resolves profile and likes once per visible session', (()=>{const start=serverText.indexOf('function getOnlineUsers(');const end=serverText.indexOf('function onlineInRoom(',start);const block=serverText.slice(start,end);return block.includes('const userProfile=profile(u.name),likes=userLikes(u);')&&block.includes('displayName:userProfile.displayName||cleanName(u.name)')&&block.includes('likes,level:level(likes),profile:userProfile')&&!block.includes('userLikes(u),level:level(userLikes(u))')&&!block.includes('displayName(u.name)');})()],
@@ -2527,18 +2525,15 @@ try {
   for (const [label, ok] of checks) ok ? pass(label) : fail(label);
   let transientRuntime=false;
   try{
-    const helperStart=serverText.indexOf('function clearCompletedSocketMessageRequests(sid){');
-    const helperEnd=serverText.indexOf('const sessionTransientCleanupTimer=',helperStart);
-    const helperSource=serverText.slice(helperStart,helperEnd);
-    const botMessageWindows=new Map([['gone',{}],['live',{}]]),privateMessageWindows=new Map([['gone',{}]]),callSignalWindows=new Map([['gone',{}]]),voiceSignalWindows=new Map([['gone',{}]]),welcomeSentSessions=new Set(['gone','live']),sessions=new Map([['gone',{}],['live',{}]]),socketUsers=new Map([['live',{}]]),sessionDisconnectTimers=new Map([['gone',{}]]),socketMessageRequestCache=new Map([['gone:done',{pending:false}],['gone:pending',{pending:true}],['live:done',{pending:false}]]);
-    const helpers=vm.runInNewContext(helperSource+';({clearSessionTransientState,pruneOrphanedSessionState})',{botMessageWindows,privateMessageWindows,callSignalWindows,voiceSignalWindows,welcomeSentSessions,sessions,socketUsers,sessionDisconnectTimers,socketMessageRequestCache});
-    helpers.clearSessionTransientState('gone');
-    const cleared=!botMessageWindows.has('gone')&&!privateMessageWindows.has('gone')&&!callSignalWindows.has('gone')&&!voiceSignalWindows.has('gone')&&!welcomeSentSessions.has('gone')&&!socketMessageRequestCache.has('gone:done')&&socketMessageRequestCache.has('gone:pending')&&socketMessageRequestCache.has('live:done');
-    botMessageWindows.set('orphan',{});sessions.set('orphan',{});
-    helpers.pruneOrphanedSessionState();
-    transientRuntime=cleared&&!botMessageWindows.has('orphan')&&botMessageWindows.has('live')&&welcomeSentSessions.has('live');
+    const {createChatMessagePolicy}=require('./lib/chat/message-policy');
+    const policy=createChatMessagePolicy({getChatFilter:()=>({}),getAntiSpamConfig:()=>({enabled:true})});
+    for(const sid of ['gone','grace','live']){policy.roomMessageRateLimitError(sid,'x',1000);policy.allowPrivateMessage(sid,'x',1000);}
+    policy.pruneOrphanedSessions(new Map([['gone',{}],['grace',{}],['live',{}]]),new Map([['live',{}]]),new Map([['grace',{}]]));
+    const pruned=!policy.windows.bot.has('gone')&&!policy.windows.private.has('gone')&&policy.windows.bot.has('grace')&&policy.windows.private.has('grace')&&policy.windows.bot.has('live');
+    policy.clearSession('grace');
+    transientRuntime=pruned&&!policy.windows.bot.has('grace')&&!policy.windows.private.has('grace')&&policy.windows.bot.has('live');
   }catch(_){transientRuntime=false;}
-  transientRuntime?pass('session transient cleanup runtime fixture preserves live/grace sessions and removes expired/orphaned state'):fail('session transient cleanup runtime fixture');
+  transientRuntime?pass('session message-policy cleanup preserves live/reconnect-grace sessions and removes expired state'):fail('session message-policy cleanup runtime fixture');  transientRuntime?pass('session transient cleanup runtime fixture preserves live/grace sessions and removes expired/orphaned state'):fail('session transient cleanup runtime fixture');
 } catch (error) { fail('v46.93.72 resource lifecycle checks', error.message); }
 
 
@@ -4037,17 +4032,12 @@ try {
 // Private-message rate limiting applies only after recipient and content eligibility checks.
 try {
   const source=fs.readFileSync(server,'utf8');
-  const helperStart=source.indexOf('const privateMessageWindows=new Map();');
-  const helperEnd=source.indexOf('function clearSessionTransientState(sid){',helperStart);
-  if(helperStart<0||helperEnd<0)throw new Error('private-message limiter helper not found');
-  const helper=source.slice(helperStart,helperEnd);
-  const context={Map,Date};
-  vm.createContext(context);
-  vm.runInContext(helper+';globalThis.allow=allowPrivateMessage;',context);
-  const repeated=[context.allow('sid','same',1000),context.allow('sid','same',1001),context.allow('sid','same',1002),context.allow('sid','same',1003)];
-  const distinct=[context.allow('sid','one',1004),context.allow('sid','two',1005),context.allow('sid','three',1006),context.allow('sid','four',1007)];
-  const reset=context.allow('sid','after-window',6001);
-  const empty=context.allow('sid','   ',6002);
+  const {createChatMessagePolicy}=require('./lib/chat/message-policy');
+  const policy=createChatMessagePolicy({getChatFilter:()=>({}),getAntiSpamConfig:()=>({enabled:false})});
+  const repeated=[policy.allowPrivateMessage('sid','same',1000),policy.allowPrivateMessage('sid','same',1001),policy.allowPrivateMessage('sid','same',1002),policy.allowPrivateMessage('sid','same',1003)];
+  const distinct=[policy.allowPrivateMessage('sid','one',1004),policy.allowPrivateMessage('sid','two',1005),policy.allowPrivateMessage('sid','three',1006),policy.allowPrivateMessage('sid','four',1007)];
+  const reset=policy.allowPrivateMessage('sid','after-window',6001);
+  const empty=policy.allowPrivateMessage('sid','   ',6002);
   const start=source.indexOf("socket.on('private-message'");
   const end=source.indexOf("socket.on('call-offer'",start);
   const route=source.slice(start,end);

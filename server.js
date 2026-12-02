@@ -21,6 +21,7 @@ const { syncFileAndDirectory, syncDirectory } = require('./lib/durable-file');
 const bcrypt = require('bcryptjs');
 const { createLoginAttemptLimiter } = require('./lib/login-attempt-limiter');
 const { createVoiceSignalSecurity } = require('./lib/chat/voice-signal-security');
+const { createChatMessagePolicy } = require('./lib/chat/message-policy');
 const { registerEntryRoutes } = require('./lib/auth/entry-routes');
 const { registerBotRoutes } = require('./lib/admin/bot-routes');
 const { registerWelcomeMessageRoutes } = require('./lib/admin/welcome-message-routes');
@@ -3307,37 +3308,12 @@ app.post('/api/media',requireAuth,upload.single('file'),validateUploadedContent(
   const post={id:crypto.randomUUID(),from:u.name,text:'',media,at:Date.now(),likes:0};let removed;try{removed=await appendWallPost(post)}catch(e){removeUploadedFile(req.file);console.error('Wall media save failed:',e.message);return res.status(500).json({error:'تعذر حفظ الوسائط على الحائط'});}if(removed.length)io.emit('wall-retention-cleaned',{ids:removed.map(item=>String(item.id))});io.emit('wall-new',post);res.json(post);
 });
 
-function normalizeChatFilterText(value){return String(value||'').normalize('NFKC').toLocaleLowerCase('ar').replace(/[\u064B-\u065F\u0670\u0640\u200B-\u200F\uFEFF]/g,'').replace(/[أإآٱ]/g,'ا').replace(/ى/g,'ي').replace(/[\s\u00A0]+/g,' ').trim();}
-function blockedChatTerm(text){const f=db.chatFilter||{};if(f.enabled!==true)return '';const normalized=normalizeChatFilterText(text);return (Array.isArray(f.words)?f.words:[]).find(w=>{const term=normalizeChatFilterText(w);return term&&normalized.includes(term)})||'';}
-const botMessageWindows=new Map();
-function roomMessageRateLimitError(sid,text,now=Date.now()){
-  const config=normalizedBotSettings(db.botSettings).antiSpam;
-  if(!config.enabled)return '';
-  if(!sid)return 'تعذر التحقق من جلسة الدردشة';
-  const message=String(text||'').trim();
-  if(!message)return '';
-  const state=botMessageWindows.get(sid)||{start:now,count:0,lastText:'',repeat:0};
-  if(now-state.start>5000){state.start=now;state.count=0;state.lastText='';state.repeat=0;}
-  state.count++;
-  state.repeat=state.lastText===message?state.repeat+1:1;
-  state.lastText=message;
-  botMessageWindows.set(sid,state);
-  return state.count>7||state.repeat>3?'🤖 بوت الحماية: تم إيقاف الرسائل المتكررة أو السريعة، انتظر قليلاً':'';
-}
-const privateMessageWindows=new Map();
-const PRIVATE_MESSAGE_WINDOW_MS=5000,PRIVATE_MESSAGE_WINDOW_LIMIT=7,PRIVATE_MESSAGE_REPEAT_LIMIT=3;
-function allowPrivateMessage(sid,text,now=Date.now()){
-  if(!sid)return false;
-  const key=String(sid),message=String(text||'').trim();
-  if(!message)return false;
-  const state=privateMessageWindows.get(key)||{start:now,count:0,lastText:'',repeat:0};
-  if(now-state.start>PRIVATE_MESSAGE_WINDOW_MS){state.start=now;state.count=0;state.lastText='';state.repeat=0;}
-  state.count++;
-  state.repeat=state.lastText===message?state.repeat+1:1;
-  state.lastText=message;
-  privateMessageWindows.set(key,state);
-  return state.count<=PRIVATE_MESSAGE_WINDOW_LIMIT&&state.repeat<=PRIVATE_MESSAGE_REPEAT_LIMIT;
-}
+const chatMessagePolicy=createChatMessagePolicy({getChatFilter:()=>db.chatFilter,getAntiSpamConfig:()=>normalizedBotSettings(db.botSettings).antiSpam});
+const {botMessageWindows,privateMessageWindows}=chatMessagePolicy.windows;
+function normalizeChatFilterText(value){return chatMessagePolicy.normalizeChatFilterText(value);}
+function blockedChatTerm(text){return chatMessagePolicy.blockedChatTerm(text);}
+function roomMessageRateLimitError(sid,text,now=Date.now()){return chatMessagePolicy.roomMessageRateLimitError(sid,text,now);}
+function allowPrivateMessage(sid,text,now=Date.now()){return chatMessagePolicy.allowPrivateMessage(sid,text,now);}
 function clearCompletedSocketMessageRequests(sid){
   if(!sid)return;
   const prefix=String(sid)+':';
@@ -3346,15 +3322,13 @@ function clearCompletedSocketMessageRequests(sid){
 function clearSessionTransientState(sid){
   if(!sid)return;
   clearCompletedSocketMessageRequests(sid);
-  botMessageWindows.delete(sid);
-  privateMessageWindows.delete(sid);
+  chatMessagePolicy.clearSession(sid);
   callSignalWindows.delete(sid);
   voiceSignalWindows.delete(sid);
   welcomeSentSessions.delete(sid);
 }
 function pruneOrphanedSessionState(){
-  for(const sid of botMessageWindows.keys())if(!sessions.has(sid)||(!socketUsers.has(sid)&&!sessionDisconnectTimers.has(sid)))botMessageWindows.delete(sid);
-  for(const sid of privateMessageWindows.keys())if(!sessions.has(sid)||(!socketUsers.has(sid)&&!sessionDisconnectTimers.has(sid)))privateMessageWindows.delete(sid);
+  chatMessagePolicy.pruneOrphanedSessions(sessions,socketUsers,sessionDisconnectTimers);
   for(const sid of callSignalWindows.keys())if(!socketUsers.has(sid))callSignalWindows.delete(sid);
   for(const sid of voiceSignalWindows.keys())if(!socketUsers.has(sid))voiceSignalWindows.delete(sid);
   for(const sid of welcomeSentSessions)if(!sessions.has(sid))welcomeSentSessions.delete(sid);
