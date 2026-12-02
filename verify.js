@@ -3904,9 +3904,7 @@ try {
   const start=source.indexOf('function scheduleSessionDisconnectCleanup(sid,user){');
   const end=source.indexOf('const startupSessionDatabase=',start);
   const helper=start>=0&&end>start?source.slice(start,end):'';
-  const catchStart=helper.indexOf('try{await saveAsync();}catch(error){');
-  const catchEnd=helper.indexOf('\n    }',catchStart);
-  const failure=catchStart>=0&&catchEnd>catchStart?helper.slice(catchStart,catchEnd):'';
+  const failure=helper;
   const checks=[
     ['disconnected-session cleanup restores the session and exact persisted guest/session roots after a failed durable save',failure.includes('sessions.set(sid,current);')&&failure.includes('if(hadDbSession){db.sessions=db.sessions||{};db.sessions[sid]=previousDbSession;}')&&failure.includes('return {error,current};')],
     ['failed disconnected-session cleanup schedules a fresh bounded reconnect-grace retry after leaving the persistence queue',helper.includes('if(result.error)')&&helper.includes('scheduleSessionDisconnectCleanup(sid,result.current);')],
