@@ -1131,12 +1131,12 @@ try {
   const checks=[
     ['subscription audit entries are immutable so failed business writes can restore the prior audit history',auditFn.includes('const previous=db.adminAuditLogs')&&auditFn.includes('db.adminAuditLogs=[{id:crypto.randomUUID()')&&auditFn.includes('...(Array.isArray(previous)?previous:[])')],
     ['subscription plan create/delete restore both plans and audit logs on failed save',plans.includes('previousPlans=db.subscriptionPlans,previousAudit=db.adminAuditLogs')&&plans.includes('db.subscriptionPlans=previousPlans')&&plans.includes('withChatPersistenceTransaction(async()=>')&&plans.includes('await saveAsync()')&&deletePlan.includes('db.subscriptionPlans=previousPlans')&&deletePlan.includes('db.adminAuditLogs=previousAudit')&&deletePlan.includes('withChatPersistenceTransaction(async()=>')&&deletePlan.includes('await saveAsync()')],
-    ['subscription assign/cancel restore subscriptions, member profile and audit history',assign.includes('previousSubscriptions=db.subscriptions,previousAudit=db.adminAuditLogs')&&assign.includes('profileSnapshot=originalProfile?{...originalProfile}:null')&&assign.includes('db.subscriptions=previousSubscriptions')&&assign.includes('withChatPersistenceTransaction(async()=>')&&assign.includes('await saveAsync()')&&cancel.includes('db.subscriptions=previousSubscriptions')&&cancel.includes('db.adminAuditLogs=previousAudit')&&cancel.includes('withChatPersistenceTransaction(async()=>')&&cancel.includes('await saveAsync()')],
-    ['subscription grant and cancellation histories are capped at 100 records',assign.includes("sub.history=sub.history.slice(0,100)")&&cancel.includes("sub.history=sub.history.slice(0,100)")],
-    ['subscription reactivation reuses the latest prior account record instead of appending another row',source.includes('function prepareSubscriptionGrant(records,name,now)')&&assign.includes('prepareSubscriptionGrant(previousSubscriptions,name,now)')&&assign.includes('sub.startsAt=prepared.wasActive?(sub.startsAt||now):now;')],
-    ['subscription grant preparation copies only the target history and preserves unrelated records',source.includes('subscription={...existing,history:Array.isArray(existing.history)?existing.history.slice():[]}')&&source.includes('const subscriptions=Array.isArray(records)?records.slice():[]')],
-    ['subscription grant preparation selects the latest prior cancelled or expired record when no active term exists',source.includes('let newestAt=-Infinity;')&&source.includes('if(updatedAt>=newestAt){newestAt=updatedAt;index=i;}')],
-    ['subscription cancellation clones only the target history rather than every account history',cancel.includes('index===selection.index?{...x,history:Array.isArray(x.history)?x.history.slice():[]}:x')&&!cancel.includes('.map(x=>({...x,history:Array.isArray(x.history)?x.history.slice():[]}))')],
+    ['subscription assign/cancel restore subscriptions, member profile and audit history',assign.includes('previousSubscriptions = db.subscriptions, previousAudit = db.adminAuditLogs')&&assign.includes('profileSnapshot = originalProfile ? { ...originalProfile } : null')&&assign.includes('db.subscriptions = previousSubscriptions')&&assign.includes('withChatPersistenceTransaction(async () =>')&&assign.includes('await saveAsync()')&&cancel.includes('db.subscriptions = previousSubscriptions')&&cancel.includes('db.adminAuditLogs = previousAudit')&&cancel.includes('withChatPersistenceTransaction(async () =>')&&cancel.includes('await saveAsync()')],
+    ['subscription grant and cancellation histories are capped at 100 records',assign.includes('sub.history = sub.history.slice(0, 100)')&&cancel.includes('sub.history = sub.history.slice(0, 100)')],
+    ['subscription reactivation reuses the latest prior account record instead of appending another row',subscriptionRoutes.includes('function prepareSubscriptionGrant(records, name, now, keyName, crypto)')&&assign.includes('prepareSubscriptionGrant(previousSubscriptions, name, now, keyName, crypto)')&&assign.includes('sub.startsAt = prepared.wasActive ? (sub.startsAt || now) : now;')],
+    ['subscription grant preparation copies only the target history and preserves unrelated records',subscriptionRoutes.includes('subscription = { ...existing, history: Array.isArray(existing.history) ? existing.history.slice() : [] }')&&subscriptionRoutes.includes('const subscriptions = Array.isArray(records) ? records.slice() : []')],
+    ['subscription grant preparation selects the latest prior cancelled or expired record when no active term exists',subscriptionRoutes.includes('let newestAt = -Infinity;')&&subscriptionRoutes.includes('if (updatedAt >= newestAt) { newestAt = updatedAt; index = i; }')],
+    ['subscription cancellation clones only the target history rather than every account history',cancel.includes('index === selection.index ? { ...x, history: Array.isArray(x.history) ? x.history.slice() : [] } : x')&&!cancel.includes('.map(x => ({ ...x, history: Array.isArray(x.history) ? x.history.slice() : [] }))')],
     ['ad create/update/delete restore campaign and audit state on failed save',adsCreate.includes('previousCampaigns=db.adCampaigns,previousAudit=db.adminAuditLogs')&&adsCreate.includes('db.adCampaigns=previousCampaigns')&&adsPatch.includes('db.adCampaigns=previousCampaigns')&&adsDelete.includes('db.adCampaigns=previousCampaigns')&&adsDelete.includes('db.adminAuditLogs=previousAudit')&&adsCreate.includes('withChatPersistenceTransaction(async()=>')&&adsCreate.includes('await saveAsync()')&&adsPatch.includes('withChatPersistenceTransaction(async()=>')&&adsPatch.includes('await saveAsync()')&&adsDelete.includes('withChatPersistenceTransaction(async()=>')&&adsDelete.includes('await saveAsync()')],
     ['control-center module changes restore the previous settings and audit state on failed save',control.includes('previousSettings=db.siteSettings,previousAudit=db.adminAuditLogs')&&control.includes('db.siteSettings=previousSettings')&&control.includes('db.adminAuditLogs=previousAudit')&&control.includes('withChatPersistenceTransaction(async()=>')&&control.includes('await saveAsync()')]
   ];
@@ -1236,7 +1236,7 @@ try {
   assert.ok(diagnosticStart>=0&&diagnosticEnd>diagnosticStart,'active subscription duplicate diagnostic must be present');
   const diagnosticContext={keyName:value=>String(value||'').trim().toLowerCase()};
   vm.createContext(diagnosticContext);
-  vm.runInContext(source.slice(diagnosticStart,diagnosticEnd)+';globalThis.run=summarizeActiveSubscriptionDuplicates;',diagnosticContext);
+  vm.runInContext(subscriptionRoutes.slice(diagnosticStart,diagnosticEnd)+';globalThis.run=summarizeActiveSubscriptionDuplicates;',diagnosticContext);
   const duplicates=diagnosticContext.run([
     {id:'a1',name:'Alice',status:'active',expiresAt:500},
     {id:'a2',name:' alice ',status:'active',expiresAt:600},
@@ -1261,7 +1261,7 @@ try {
   assert.ok(start>=0&&end>start,'subscription cancellation selector must be present');
   const context={keyName:value=>String(value||'').trim().toLowerCase()};
   vm.createContext(context);
-  vm.runInContext(source.slice(start,end)+';globalThis.run=selectActiveSubscriptionForCancellation;',context);
+  vm.runInContext(subscriptionRoutes.slice(start,end)+';globalThis.run=selectActiveSubscriptionForCancellation;',context);
   const records=[
     {id:'alice-old',name:'Alice',status:'active',expiresAt:500},
     {id:'alice-new',name:' alice ',status:'active',expiresAt:700},
@@ -1287,7 +1287,7 @@ try {
   const routeStart=subscriptionRoutes.indexOf("app.post('/api/admin/subscriptions/cancel'");
   const route=subscriptionRoutes.slice(routeStart);
   assert.ok(route.includes('selectActiveSubscriptionForCancellation(db.subscriptions, name, subscriptionId, Date.now(), keyName)'));
-  assert.ok(route.includes('index===selection.index')&&route.includes('db.subscriptions[selection.index]'));
+  assert.ok(route.includes('index === selection.index')&&route.includes('db.subscriptions[selection.index]'));
   assert.ok(!route.includes('x.id===subExists.id'));
   pass('subscription cancellation updates only the selected array record, even if corrupt duplicate IDs exist');
 } catch(error) { fail('subscription cancellation exact-record selection',error.message); }
@@ -2643,8 +2643,8 @@ try {
  const checks=[
   ['v46.76.0 one-time migration adds new permissions only to previously full-permission admin rank/accounts',src.includes('adminFeaturePermissionMigrationVersion')&&src.includes('previous.every(key=>(adminFull.permissions||[]).includes(key))')&&src.includes('previous.every(key=>permissions.includes(key))')],
   ['v46.76.0 subscription endpoints require subscriptions_manage',src.includes("subscriptions_manage:'إدارة خطط")&&fs.readFileSync(path.join(root,'lib/admin/subscription-routes.js'),'utf8').includes("app.get('/api/admin/subscriptions'")&&fs.readFileSync(path.join(root,'lib/admin/subscription-routes.js'),'utf8').includes("app.post('/api/admin/subscriptions/assign'")&&fs.readFileSync(path.join(root,'lib/admin/subscription-routes.js'),'utf8').includes("app.post('/api/admin/subscriptions/cancel'")],
-  ['subscription renewal extends from the later of now or current expiry',src.includes('start=Math.max(now,Number(sub.expiresAt)||now)')],
-  ['subscription plan VIP expiry is linked to the subscription and removed on cancellation',src.includes('memberProfile.vipSubscriptionId=sub.id')&&src.includes('memberProfile.vipSubscriptionId===sub.id')],
+  ['subscription renewal extends from the later of now or current expiry',fs.readFileSync(path.join(root,'lib/admin/subscription-routes.js'),'utf8').includes('start = Math.max(now, Number(sub.expiresAt) || now)')],
+  ['subscription plan VIP expiry is linked to the subscription and removed on cancellation',fs.readFileSync(path.join(root,'lib/admin/subscription-routes.js'),'utf8').includes('memberProfile.vipSubscriptionId = sub.id')&&fs.readFileSync(path.join(root,'lib/admin/subscription-routes.js'),'utf8').includes('memberProfile.vipSubscriptionId === sub.id')],
   ['ad campaign management validates image and URL and supports scheduling',src.includes("app.post('/api/admin/ads'")&&src.includes('endsAt<=startsAt')&&src.includes("/^https?:\\/\\//i.test(url)")&&src.includes("app.get('/api/public/ads'")],
   ['control center has independent permission-gated read/write routes',src.includes("app.get('/api/admin/control-center'")&&src.includes("app.put('/api/admin/control-center'")&&src.includes("hasPermission(req.user,'control_center_manage')")],
   ['new administration capabilities appear in rank permission editor',html.includes("'ads_manage'")&&html.includes("'subscriptions_manage'")&&html.includes("'control_center_manage'")],
