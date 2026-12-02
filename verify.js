@@ -1084,6 +1084,7 @@ try {
   const permissionRoutes=fs.readFileSync(path.join(root,'lib/admin/rank-permission-routes.js'),'utf8');
   const subscriptionRoutes=fs.readFileSync(path.join(root,'lib/admin/subscription-routes.js'),'utf8');
   const adRoutes=fs.readFileSync(path.join(root,'lib/admin/ad-campaign-routes.js'),'utf8');
+  const controlCenterRoutes=fs.readFileSync(path.join(root,'lib/admin/control-center-routes.js'),'utf8');
   const mapping=source.match(/function permissionForAdminPath\(req\)\{[\s\S]*?\n\}/)?.[0]||'';
   const guard=source.match(/function requireAdmin\(req,res,next\)\{[\s\S]*?\n\}/)?.[0]||'';
   const checks=[
@@ -2651,7 +2652,7 @@ try {
   ['subscription renewal extends from the later of now or current expiry',fs.readFileSync(path.join(root,'lib/admin/subscription-routes.js'),'utf8').includes('start = Math.max(now, Number(sub.expiresAt) || now)')],
   ['subscription plan VIP expiry is linked to the subscription and removed on cancellation',fs.readFileSync(path.join(root,'lib/admin/subscription-routes.js'),'utf8').includes('memberProfile.vipSubscriptionId = sub.id')&&fs.readFileSync(path.join(root,'lib/admin/subscription-routes.js'),'utf8').includes('memberProfile.vipSubscriptionId === sub.id')],
   ['ad campaign management validates image and URL and supports scheduling',fs.readFileSync(path.join(root,'lib/admin/ad-campaign-routes.js'),'utf8').includes("app.post('/api/admin/ads'")&&fs.readFileSync(path.join(root,'lib/admin/ad-campaign-routes.js'),'utf8').includes('endsAt <= startsAt')&&fs.readFileSync(path.join(root,'lib/admin/ad-campaign-routes.js'),'utf8').includes("app.get('/api/public/ads'")],
-  ['control center has independent permission-gated read/write routes',fs.readFileSync(path.join(root,'lib/admin/control-center-routes.js'),'utf8').includes("app.get('/api/admin/control-center'")&&fs.readFileSync(path.join(root,'lib/admin/control-center-routes.js'),'utf8').includes("app.put('/api/admin/control-center'")&&fs.readFileSync(path.join(root,'lib/admin/control-center-routes.js'),'utf8').includes("hasPermission(req.user, 'control_center_manage')")],
+  ['control center has independent permission-gated read/write routes',fs.readFileSync(path.join(root,'lib/admin/control-center-routes.js'),'utf8').includes("app.get('/api/admin/control-center'")&&fs.readFileSync(path.join(root,'lib/admin/control-center-routes.js'),'utf8').includes("app.put('/api/admin/control-center'")&&fs.readFileSync(path.join(root,'lib/admin/control-center-routes.js'),'utf8').includes("hasPermission(user, 'control_center_manage')")],
   ['new administration capabilities appear in rank permission editor',html.includes("'ads_manage'")&&html.includes("'subscriptions_manage'")&&html.includes("'control_center_manage'")],
   ['new admin tabs are visible only when their matching permissions are granted',html.includes("adminTab('ads')")&&html.includes("adminTab('subscriptions')")&&html.includes("adminTab('controlcenter')")&&html.includes("subscriptions:hasClientPermission('subscriptions_manage')")],
   ['both browser entry files are identical',fs.readFileSync(mainPath,'utf8')===fs.readFileSync(path.join(root,'index.html'),'utf8')],
