@@ -48,8 +48,8 @@ test('failed durable save restores prior roots and emits no deletion or media si
   const state = fixture({ save: async () => { throw new Error('simulated disk failure'); } });
   const previousMessages = state.db.messages;
   const previousWall = state.db.wall;
-  const previousLikes = state.db.wallLikes;
-  const previousComments = state.db.wallComments;
+  const previousLikes = structuredClone(state.db.wallLikes);
+  const previousComments = structuredClone(state.db.wallComments);
   await state.service.cleanup(100_000_000);
   assert.equal(state.db.messages, previousMessages);
   assert.equal(state.db.wall, previousWall);
