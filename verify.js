@@ -957,10 +957,15 @@ try {
   const notifyStart=source.indexOf('function notify(name,item)');
   const notifyEnd=source.indexOf('\nfunction protectedOwnerAccountName()',notifyStart);
   const notifyBlock=source.slice(notifyStart,notifyEnd);
+  const notificationReadStart=source.indexOf("app.post('/api/notifications/read'");
+  const notificationReadEnd=source.indexOf('\\napp.',notificationReadStart);
+  const notificationRead=source.slice(notificationReadStart,notificationReadEnd<0?notificationReadStart+1200:notificationReadEnd);
   const checks=[
     ['notifications commit through the serialized asynchronous persistence queue and roll back on failure',notifyStart>=0&&notifyBlock.includes('withChatPersistenceTransaction(async()=>')&&notifyBlock.includes('await saveAsync()')&&notifyBlock.includes('if(had)db.notifications[name]=previous')],
-    ['member likes restore both the count and rate-limit timestamp when saving fails',like.includes('previousLastLike=last,previousLikes=')&&like.includes("console.error('Like save failed:'")&&like.indexOf('try{save();}')<like.indexOf('io.emit(\'likes-changed\'')],
-    ['admin like grants and resets restore the previous count when saving fails',grant.includes('catch(error){target.likes=previous')&&reset.includes('catch(error){target.likes=previous')],
+    ['notification read-state commits asynchronously and restores the prior state on failure',notificationRead.includes('withChatPersistenceTransaction(async()=>')&&notificationRead.includes('await saveAsync()')&&notificationRead.includes('if(had)db.notifications[key]=previous')],
+    ['member likes serialize their rate-limit and count mutation before durable async commit',like.includes('withChatPersistenceTransaction(async()=>')&&like.includes('await saveAsync()')&&like.includes('if(previousLastLike)db.lastLike[k]=previousLastLike')&&like.includes('if(result.error)return res.status(500)')],
+    ['admin like grants persist asynchronously and restore the previous count on failure',grant.includes('withChatPersistenceTransaction(async()=>')&&grant.includes('await saveAsync()')&&grant.includes('target.likes=previous')],
+    ['admin like resets restore the previous count when saving fails',reset.includes('catch(error){target.likes=previous')],
     ['sending and deleting gifts restore the prior gift/VIP state when saving fails',gift.includes('previousGifts=p.gifts')&&gift.includes("console.error('Admin gift send save failed:'")&&giftDelete.includes('catch(saveError){p.gifts=previousGifts')],
     ['wall stop/restart/clear/delete restore previous state when saving fails',wall.includes('db.wallEnabled=previous')&&wall.includes('db.wall=previous')&&wall.includes('تعذر حفظ حالة الحائط')],
     ['member profile settings validate before mutation and restore the profile on save failure',profile.includes('const u=req.user,p=profile(u.name),updates={}')&&profile.indexOf('const previous={...p};Object.assign(p,updates)')>profile.indexOf('if(req.body.displayName!==undefined)')&&profile.includes('catch(error){for(const key of Object.keys(p))delete p[key];Object.assign(p,previous)')]
