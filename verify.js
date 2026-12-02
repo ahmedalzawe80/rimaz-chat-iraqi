@@ -839,8 +839,8 @@ try {
 } catch(error) { fail('upload cleanup path-boundary regression checks',error.message); }
 
 try {
-  const source = fs.readFileSync(server, 'utf8');
-  const wallLike = source.match(/app\.post\('\/api\/wall\/like',[\s\S]*?\n\}\);/);
+  const wallRoutes = fs.readFileSync(path.join(root, 'lib/chat/wall-routes.js'), 'utf8');
+  const wallLike = wallRoutes.match(/app\.post\('\/api\/wall\/like',[\s\S]*?\n  \}\);/);
   if (wallLike && wallLike[0].includes('p.likedBy.some') && wallLike[0].includes('p.likedBy.push') && wallLike[0].includes('liked:false')) pass('wall likes are unique per account and repeat requests are idempotent');
   else fail('wall likes are unique per account');
 } catch (error) { fail('wall-like protection checks', error.message); }
