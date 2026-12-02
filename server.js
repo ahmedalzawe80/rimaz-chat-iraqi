@@ -25,6 +25,7 @@ const { createChatMessagePolicy } = require('./lib/chat/message-policy');
 const { createPrivateMediaTicketStore } = require('./lib/chat/private-media-tickets');
 const { createTransactionQueue } = require('./lib/persistence/transaction-queue');
 const { createSocketMessageRequestCache } = require('./lib/chat/socket-message-request-cache');
+const { createPublicRetentionService } = require('./lib/chat/public-retention');
 const { registerEntryRoutes } = require('./lib/auth/entry-routes');
 const { registerBotRoutes } = require('./lib/admin/bot-routes');
 const { registerWelcomeMessageRoutes } = require('./lib/admin/welcome-message-routes');
@@ -786,46 +787,16 @@ async function appendWallPostTransaction(post){
 
 function appendWallPost(post){return withChatPersistenceTransaction(()=>appendWallPostTransaction(post));}
 
+const publicRetentionService=createPublicRetentionService({
+  db,
+  retentionMs:PUBLIC_RETENTION_MS,
+  save:saveAsync,
+  emit:(event,payload)=>io.emit(event,payload),
+  removeMedia:removePublicUploadIfUnreferenced,
+  logger:console
+});
 async function cleanupExpiredPublicContentTransaction(now=Date.now()){
-  const cutoff=now-PUBLIC_RETENTION_MS;
-  const expiredMessageIds=[];
-  const expiredMedia=[];
-  const previousMessagesValue=db.messages;
-  const previousWallValue=db.wall;
-  const previousWallLikesValue=db.wallLikes;
-  const previousWallCommentsValue=db.wallComments;
-  const previousWallLikesSnapshot=previousWallLikesValue&&typeof previousWallLikesValue==='object'&&!Array.isArray(previousWallLikesValue)?{...previousWallLikesValue}:previousWallLikesValue;
-  const previousWallCommentsSnapshot=previousWallCommentsValue&&typeof previousWallCommentsValue==='object'&&!Array.isArray(previousWallCommentsValue)?{...previousWallCommentsValue}:previousWallCommentsValue;
-  const previousMessages=db.messages||[];
-  db.messages=previousMessages.filter(message=>{
-    const old=message?.room==='public'&&Number(message.at||0)>0&&Number(message.at)<cutoff&&message.type!=='announcement';
-    if(old){expiredMessageIds.push(message.id);if(message.media?.url)expiredMedia.push(message.media.url);}
-    return !old;
-  });
-  const expiredWallIds=new Set(),keptWall=[];
-  for(const post of (db.wall||[])){
-    if(Number(post?.at||0)>0&&Number(post.at)<cutoff){expiredWallIds.add(String(post.id));if(post.media?.url)expiredMedia.push(post.media.url);}
-    else keptWall.push(post);
-  }
-  db.wall=keptWall;
-  for(const field of ['wallLikes','wallComments']){
-    const store=db[field];
-    if(store&&typeof store==='object'&&!Array.isArray(store))for(const id of expiredWallIds)delete store[id];
-  }
-  if(expiredMessageIds.length||expiredWallIds.size){
-    try{await saveAsync();}catch(error){
-      if(previousMessagesValue===undefined)delete db.messages;else db.messages=previousMessagesValue;
-      if(previousWallValue===undefined)delete db.wall;else db.wall=previousWallValue;
-      if(previousWallLikesValue===undefined)delete db.wallLikes;else db.wallLikes=previousWallLikesSnapshot;
-      if(previousWallCommentsValue===undefined)delete db.wallComments;else db.wallComments=previousWallCommentsSnapshot;
-      console.error('12-hour public retention save failed:',error.message);
-      return;
-    }
-    for(const id of expiredMessageIds)io.emit('message-deleted',{id});
-    io.emit('wall-retention-cleaned',{ids:[...expiredWallIds]});
-    for(const url of new Set(expiredMedia))removePublicUploadIfUnreferenced(url);
-    console.log(`12-hour cleanup removed ${expiredMessageIds.length} public message(s), ${expiredWallIds.size} wall post(s).`);
-  }
+  return publicRetentionService.cleanup(now);
 }
 async function cleanupExpiredPublicContent(now=Date.now()){return withChatPersistenceTransaction(()=>cleanupExpiredPublicContentTransaction(now));}
 
