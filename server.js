@@ -2991,10 +2991,85 @@ function prepareSubscriptionGrant(records,name,now){
   return {subscriptions,subscription,wasActive};
 }
 app.get('/api/admin/subscriptions',requireAdmin,(req,res)=>{requireAuth(req,res,()=>{if(!canManageSubscriptions(req.user))return res.status(403).json({error:'ما عندك صلاحية إدارة الاشتراكات'});res.set('Cache-Control','no-store');const now=Date.now(),subscriptions=Array.isArray(db.subscriptions)?db.subscriptions:[];res.json({plans:db.subscriptionPlans||[],subscriptions:subscriptions.slice().sort((a,b)=>Number(b.updatedAt||b.createdAt)-Number(a.updatedAt||a.createdAt)),subscriptionDiagnostics:{duplicateActiveAccounts:summarizeActiveSubscriptionDuplicates(subscriptions,now)},users:Object.keys(db.users||{}).map(name=>({name,subscription:subscriptions.find(x=>keyName(x.name)===keyName(name)&&x.status==='active'&&Number(x.expiresAt)>now)||null}))});});});
-app.post('/api/admin/subscriptions/plans',requireAdmin,(req,res)=>{requireAuth(req,res,()=>{if(!canManageSubscriptions(req.user))return res.status(403).json({error:'ما عندك صلاحية إدارة الخطط'});const b=req.body||{},name=String(b.name||'').trim().slice(0,50),days=Math.max(1,Math.min(3650,Math.floor(Number(b.days)||0)));if(name.length<2||!days)return res.status(400).json({error:'اسم الخطة والمدة بالأيام مطلوبان'});const id=String(b.id||'').trim()||('plan_'+crypto.randomBytes(6).toString('hex')),previousPlans=db.subscriptionPlans,previousAudit=db.adminAuditLogs;db.subscriptionPlans=(db.subscriptionPlans||[]).map(x=>({...x}));let plan=db.subscriptionPlans.find(x=>x.id===id);if(!plan){plan={id,createdAt:Date.now()};db.subscriptionPlans.push(plan);}Object.assign(plan,{name,days,description:String(b.description||'').trim().slice(0,180),priceLabel:String(b.priceLabel||'').trim().slice(0,40),enabled:b.enabled!==false,grantsVip:b.grantsVip!==false,updatedAt:Date.now()});subscriptionAudit(req.user,'حفظ خطة اشتراك',id,name+' · '+days+' يوم');try{save();}catch(error){if(previousPlans===undefined)delete db.subscriptionPlans;else db.subscriptionPlans=previousPlans;if(previousAudit===undefined)delete db.adminAuditLogs;else db.adminAuditLogs=previousAudit;return res.status(500).json({error:'تعذر حفظ الخطة'});}res.json({ok:true,plan});});});
-app.delete('/api/admin/subscriptions/plans/:id',requireAdmin,(req,res)=>{requireAuth(req,res,()=>{if(!canManageSubscriptions(req.user))return res.status(403).json({error:'ما عندك صلاحية حذف الخطط'});const previousPlans=db.subscriptionPlans,previousAudit=db.adminAuditLogs,plan=(db.subscriptionPlans||[]).find(x=>x.id===req.params.id);if(!plan)return res.status(404).json({error:'الخطة غير موجودة'});db.subscriptionPlans=(db.subscriptionPlans||[]).filter(x=>x.id!==req.params.id);subscriptionAudit(req.user,'حذف خطة اشتراك',plan.id,plan.name);try{save();}catch(error){if(previousPlans===undefined)delete db.subscriptionPlans;else db.subscriptionPlans=previousPlans;if(previousAudit===undefined)delete db.adminAuditLogs;else db.adminAuditLogs=previousAudit;return res.status(500).json({error:'تعذر حذف الخطة'});}res.json({ok:true});});});
-app.post('/api/admin/subscriptions/assign',requireAdmin,(req,res)=>{requireAuth(req,res,()=>{if(!canManageSubscriptions(req.user))return res.status(403).json({error:'ما عندك صلاحية منح الاشتراكات'});const name=cleanName(req.body?.name||''),user=getUser(name),plan=(db.subscriptionPlans||[]).find(x=>x.id===String(req.body?.planId||'')&&x.enabled!==false);if(!user)return res.status(404).json({error:'الحساب المسجل غير موجود'});if(isOwnerName(name))return res.status(403).json({error:'حساب صاحب الموقع محمي'});if(!plan)return res.status(404).json({error:'خطة الاشتراك غير موجودة أو متوقفة'});const days=Math.max(1,Math.min(3650,Math.floor(Number(req.body?.days)||Number(plan.days)||0)));if(!days)return res.status(400).json({error:'مدة الاشتراك غير صحيحة'});const previousSubscriptions=db.subscriptions,previousAudit=db.adminAuditLogs,hadProfile=Object.prototype.hasOwnProperty.call(db.profiles,name),originalProfile=db.profiles[name],profileSnapshot=originalProfile?{...originalProfile}:null,now=Date.now(),prepared=prepareSubscriptionGrant(previousSubscriptions,name,now);db.subscriptions=prepared.subscriptions;const sub=prepared.subscription,start=Math.max(now,Number(sub.expiresAt)||now);sub.planId=plan.id;sub.planName=plan.name;sub.startsAt=prepared.wasActive?(sub.startsAt||now):now;sub.expiresAt=start+days*86400000;sub.status='active';sub.updatedAt=now;sub.updatedBy=req.user.name;sub.history=Array.isArray(sub.history)?sub.history:[];sub.history.unshift({at:now,action:'grant-or-renew',days,plan:plan.name,by:req.user.name});sub.history=sub.history.slice(0,100);const memberProfile=profile(name);sub.grantsVip=plan.grantsVip!==false;if(sub.grantsVip){memberProfile.vipUntil=sub.expiresAt;memberProfile.vipSubscriptionId=sub.id;memberProfile.vipGrantedAt=now;memberProfile.vipGrantedBy=req.user.name;}else if(memberProfile.vipSubscriptionId===sub.id){delete memberProfile.vipSubscriptionId;delete memberProfile.vipUntil;delete memberProfile.vipGrantedAt;delete memberProfile.vipGrantedBy;}subscriptionAudit(req.user,'منح أو تجديد اشتراك',name,plan.name+' · '+days+' يوم');try{save();}catch(error){if(previousSubscriptions===undefined)delete db.subscriptions;else db.subscriptions=previousSubscriptions;if(hadProfile)db.profiles[name]=originalProfile;else delete db.profiles[name];if(originalProfile&&profileSnapshot){for(const key of Object.keys(originalProfile))delete originalProfile[key];Object.assign(originalProfile,profileSnapshot);}if(previousAudit===undefined)delete db.adminAuditLogs;else db.adminAuditLogs=previousAudit;return res.status(500).json({error:'تعذر حفظ الاشتراك'});}res.json({ok:true,subscription:sub});});});
-app.post('/api/admin/subscriptions/cancel',requireAdmin,(req,res)=>{requireAuth(req,res,()=>{if(!canManageSubscriptions(req.user))return res.status(403).json({error:'ما عندك صلاحية إلغاء الاشتراكات'});const name=cleanName(req.body?.name||''),subscriptionId=String(req.body?.subscriptionId||'').trim(),selection=selectActiveSubscriptionForCancellation(db.subscriptions,name,subscriptionId,Date.now());if(selection.status==='ambiguous')return res.status(409).json({error:'يوجد أكثر من اشتراك فعال؛ حدّد رقم الاشتراك المراد إلغاؤه'});if(selection.status!=='ok')return res.status(404).json({error:'لا يوجد اشتراك فعال مطابق لهذا الحساب'});if(isOwnerName(name))return res.status(403).json({error:'حساب صاحب الموقع محمي'});const previousSubscriptions=db.subscriptions,previousAudit=db.adminAuditLogs,hadProfile=Object.prototype.hasOwnProperty.call(db.profiles,name),originalProfile=db.profiles[name],profileSnapshot=originalProfile?{...originalProfile}:null;db.subscriptions=(Array.isArray(previousSubscriptions)?previousSubscriptions:[]).map((x,index)=>index===selection.index?{...x,history:Array.isArray(x.history)?x.history.slice():[]}:x);const sub=db.subscriptions[selection.index];sub.status='cancelled';sub.expiresAt=Date.now();sub.updatedAt=Date.now();sub.updatedBy=req.user.name;sub.history=Array.isArray(sub.history)?sub.history:[];sub.history.unshift({at:Date.now(),action:'cancel',by:req.user.name});sub.history=sub.history.slice(0,100);const memberProfile=profile(name);if(memberProfile.vipSubscriptionId===sub.id){delete memberProfile.vipSubscriptionId;delete memberProfile.vipUntil;delete memberProfile.vipGrantedAt;delete memberProfile.vipGrantedBy;}subscriptionAudit(req.user,'إلغاء اشتراك',name,sub.planName||'');try{save();}catch(error){if(previousSubscriptions===undefined)delete db.subscriptions;else db.subscriptions=previousSubscriptions;if(hadProfile)db.profiles[name]=originalProfile;else delete db.profiles[name];if(originalProfile&&profileSnapshot){for(const key of Object.keys(originalProfile))delete originalProfile[key];Object.assign(originalProfile,profileSnapshot);}if(previousAudit===undefined)delete db.adminAuditLogs;else db.adminAuditLogs=previousAudit;return res.status(500).json({error:'تعذر إلغاء الاشتراك'});}res.json({ok:true});});});
+app.post('/api/admin/subscriptions/plans',requireAdmin,requireAuth,async(req,res)=>{
+  if(!canManageSubscriptions(req.user))return res.status(403).json({error:'ما عندك صلاحية إدارة الخطط'});
+  const b=req.body||{},name=String(b.name||'').trim().slice(0,50),days=Math.max(1,Math.min(3650,Math.floor(Number(b.days)||0)));
+  if(name.length<2||!days)return res.status(400).json({error:'اسم الخطة والمدة بالأيام مطلوبان'});
+  const id=String(b.id||'').trim()||('plan_'+crypto.randomBytes(6).toString('hex'));
+  const result=await withChatPersistenceTransaction(async()=>{
+    const previousPlans=db.subscriptionPlans,previousAudit=db.adminAuditLogs;
+    db.subscriptionPlans=(db.subscriptionPlans||[]).map(x=>({...x}));
+    let plan=db.subscriptionPlans.find(x=>x.id===id);
+    if(!plan){plan={id,createdAt:Date.now()};db.subscriptionPlans.push(plan);}
+    Object.assign(plan,{name,days,description:String(b.description||'').trim().slice(0,180),priceLabel:String(b.priceLabel||'').trim().slice(0,40),enabled:b.enabled!==false,grantsVip:b.grantsVip!==false,updatedAt:Date.now()});
+    subscriptionAudit(req.user,'حفظ خطة اشتراك',id,name+' · '+days+' يوم');
+    try{await saveAsync();return {plan};}
+    catch(error){if(previousPlans===undefined)delete db.subscriptionPlans;else db.subscriptionPlans=previousPlans;if(previousAudit===undefined)delete db.adminAuditLogs;else db.adminAuditLogs=previousAudit;console.error('Subscription plan save failed:',error.message);return {error};}
+  });
+  if(result.error)return res.status(500).json({error:'تعذر حفظ الخطة'});
+  return res.json({ok:true,plan:result.plan});
+});
+app.delete('/api/admin/subscriptions/plans/:id',requireAdmin,requireAuth,async(req,res)=>{
+  if(!canManageSubscriptions(req.user))return res.status(403).json({error:'ما عندك صلاحية إدارة الخطط'});
+  const result=await withChatPersistenceTransaction(async()=>{
+    const previousPlans=db.subscriptionPlans,previousAudit=db.adminAuditLogs,plan=(db.subscriptionPlans||[]).find(x=>x.id===req.params.id);
+    if(!plan)return {missing:true};
+    db.subscriptionPlans=(db.subscriptionPlans||[]).filter(x=>x.id!==req.params.id);
+    subscriptionAudit(req.user,'حذف خطة اشتراك',plan.id,plan.name);
+    try{await saveAsync();return {ok:true};}
+    catch(error){if(previousPlans===undefined)delete db.subscriptionPlans;else db.subscriptionPlans=previousPlans;if(previousAudit===undefined)delete db.adminAuditLogs;else db.adminAuditLogs=previousAudit;console.error('Subscription plan deletion failed:',error.message);return {error};}
+  });
+  if(result.missing)return res.status(404).json({error:'الخطة غير موجودة'});
+  if(result.error)return res.status(500).json({error:'تعذر حفظ حذف الخطة'});
+  return res.json({ok:true});
+});
+app.post('/api/admin/subscriptions/assign',requireAdmin,requireAuth,async(req,res)=>{
+  if(!canManageSubscriptions(req.user))return res.status(403).json({error:'ما عندك صلاحية منح الاشتراكات'});
+  const name=cleanName(req.body?.name||''),user=getUser(name);if(!user)return res.status(404).json({error:'الحساب المسجل غير موجود'});
+  if(isOwnerName(name))return res.status(403).json({error:'حساب صاحب الموقع محمي'});
+  const result=await withChatPersistenceTransaction(async()=>{
+    const plan=(db.subscriptionPlans||[]).find(x=>x.id===String(req.body?.planId||'')&&x.enabled!==false);
+    if(!plan)return {missingPlan:true};
+    const days=Math.max(1,Math.min(3650,Math.floor(Number(req.body?.days)||Number(plan.days)||0)));if(!days)return {invalidDays:true};
+    const previousSubscriptions=db.subscriptions,previousAudit=db.adminAuditLogs,hadProfile=Object.prototype.hasOwnProperty.call(db.profiles,name),originalProfile=db.profiles[name],profileSnapshot=originalProfile?{...originalProfile}:null,now=Date.now(),prepared=prepareSubscriptionGrant(previousSubscriptions,name,now);
+    db.subscriptions=prepared.subscriptions;
+    const sub=prepared.subscription,start=Math.max(now,Number(sub.expiresAt)||now);
+    sub.planId=plan.id;sub.planName=plan.name;sub.startsAt=prepared.wasActive?(sub.startsAt||now):now;sub.expiresAt=start+days*86400000;sub.status='active';sub.updatedAt=now;sub.updatedBy=req.user.name;
+    sub.history=Array.isArray(sub.history)?sub.history:[];sub.history.unshift({at:now,action:'grant-or-renew',days,plan:plan.name,by:req.user.name});sub.history=sub.history.slice(0,100);
+    const memberProfile=profile(name);sub.grantsVip=plan.grantsVip!==false;
+    if(sub.grantsVip){memberProfile.vipUntil=sub.expiresAt;memberProfile.vipSubscriptionId=sub.id;memberProfile.vipGrantedAt=now;memberProfile.vipGrantedBy=req.user.name;}
+    else if(memberProfile.vipSubscriptionId===sub.id){delete memberProfile.vipSubscriptionId;delete memberProfile.vipUntil;delete memberProfile.vipGrantedAt;delete memberProfile.vipGrantedBy;}
+    subscriptionAudit(req.user,'منح أو تجديد اشتراك',name,plan.name+' · '+days+' يوم');
+    try{await saveAsync();return {subscription:sub};}
+    catch(error){if(previousSubscriptions===undefined)delete db.subscriptions;else db.subscriptions=previousSubscriptions;if(hadProfile)db.profiles[name]=originalProfile;else delete db.profiles[name];if(originalProfile&&profileSnapshot){for(const key of Object.keys(originalProfile))delete originalProfile[key];Object.assign(originalProfile,profileSnapshot);}if(previousAudit===undefined)delete db.adminAuditLogs;else db.adminAuditLogs=previousAudit;console.error('Subscription assignment failed:',error.message);return {error};}
+  });
+  if(result.missingPlan)return res.status(404).json({error:'خطة الاشتراك غير موجودة أو متوقفة'});
+  if(result.invalidDays)return res.status(400).json({error:'مدة الاشتراك غير صحيحة'});
+  if(result.error)return res.status(500).json({error:'تعذر حفظ الاشتراك'});
+  return res.json({ok:true,subscription:result.subscription});
+});
+app.post('/api/admin/subscriptions/cancel',requireAdmin,requireAuth,async(req,res)=>{
+  if(!canManageSubscriptions(req.user))return res.status(403).json({error:'ما عندك صلاحية إلغاء الاشتراكات'});
+  const name=cleanName(req.body?.name||''),subscriptionId=String(req.body?.subscriptionId||'').trim();
+  if(isOwnerName(name))return res.status(403).json({error:'حساب صاحب الموقع محمي'});
+  const result=await withChatPersistenceTransaction(async()=>{
+    const selection=selectActiveSubscriptionForCancellation(db.subscriptions,name,subscriptionId,Date.now());
+    if(selection.status==='ambiguous')return {ambiguous:true};
+    if(selection.status!=='ok')return {missing:true};
+    const previousSubscriptions=db.subscriptions,previousAudit=db.adminAuditLogs,hadProfile=Object.prototype.hasOwnProperty.call(db.profiles,name),originalProfile=db.profiles[name],profileSnapshot=originalProfile?{...originalProfile}:null;
+    db.subscriptions=(Array.isArray(previousSubscriptions)?previousSubscriptions:[]).map((x,index)=>index===selection.index?{...x,history:Array.isArray(x.history)?x.history.slice():[]}:x);
+    const sub=db.subscriptions[selection.index];sub.status='cancelled';sub.expiresAt=Date.now();sub.updatedAt=Date.now();sub.updatedBy=req.user.name;
+    sub.history=Array.isArray(sub.history)?sub.history:[];sub.history.unshift({at:Date.now(),action:'cancel',by:req.user.name});sub.history=sub.history.slice(0,100);
+    const memberProfile=profile(name);if(memberProfile.vipSubscriptionId===sub.id){delete memberProfile.vipSubscriptionId;delete memberProfile.vipUntil;delete memberProfile.vipGrantedAt;delete memberProfile.vipGrantedBy;}
+    subscriptionAudit(req.user,'إلغاء اشتراك',name,sub.planName||'');
+    try{await saveAsync();return {ok:true};}
+    catch(error){if(previousSubscriptions===undefined)delete db.subscriptions;else db.subscriptions=previousSubscriptions;if(hadProfile)db.profiles[name]=originalProfile;else delete db.profiles[name];if(originalProfile&&profileSnapshot){for(const key of Object.keys(originalProfile))delete originalProfile[key];Object.assign(originalProfile,profileSnapshot);}if(previousAudit===undefined)delete db.adminAuditLogs;else db.adminAuditLogs=previousAudit;console.error('Subscription cancellation failed:',error.message);return {error};}
+  });
+  if(result.ambiguous)return res.status(409).json({error:'يوجد أكثر من اشتراك فعال؛ حدّد رقم الاشتراك المراد إلغاؤه'});
+  if(result.missing)return res.status(404).json({error:'لا يوجد اشتراك فعال مطابق لهذا الحساب'});
+  if(result.error)return res.status(500).json({error:'تعذر إلغاء الاشتراك'});
+  return res.json({ok:true});
+});
 
 // Campaign ads: image uploads are stored in uploads; campaign scheduling is enforced by the public feed.
 function canManageAds(user){return !!(user&&(isOwner(user)||hasPermission(user,'ads_manage')));}
