@@ -3101,7 +3101,19 @@ app.post('/api/admin/profile/status',requireAdmin,(req,res)=>{const name=account
 
 app.post('/api/admin/mute',requireAdmin,async(req,res)=>roomAction('roomMutes',req,res));
 app.post('/api/admin/ban',requireAdmin,async(req,res)=>roomAction('roomBans',req,res));
-app.post('/api/admin/unban',requireAdmin,(req,res)=>{const room=String(req.body.room||'public'),name=keyName(req.body.name);if(!name)return res.status(400).json({error:'الاسم مطلوب'});if(denyHigherRankTarget(req.user,name,res))return;const had=Object.prototype.hasOwnProperty.call(db.roomBans,room),previous=db.roomBans[room];db.roomBans[room]=(previous||[]).filter(x=>typeof x==='string'?x!==name:keyName(x?.name)!==name);try{save();}catch(error){if(had)db.roomBans[room]=previous;else delete db.roomBans[room];return res.status(500).json({error:'تعذر حفظ رفع الحظر'});}res.json({ok:true});});
+app.post('/api/admin/unban',requireAdmin,async(req,res)=>{
+  const room=String(req.body.room||'public'),name=keyName(req.body.name);
+  if(!name)return res.status(400).json({error:'الاسم مطلوب'});
+  if(denyHigherRankTarget(req.user,name,res))return;
+  const result=await withChatPersistenceTransaction(async()=>{
+    const had=Object.prototype.hasOwnProperty.call(db.roomBans,room),previous=db.roomBans[room];
+    db.roomBans[room]=(previous||[]).filter(x=>typeof x==='string'?x!==name:keyName(x?.name)!==name);
+    try{await saveAsync();return {ok:true};}
+    catch(error){if(had)db.roomBans[room]=previous;else delete db.roomBans[room];console.error('Room unban save failed:',error.message);return {error};}
+  });
+  if(result.error)return res.status(500).json({error:'تعذر حفظ رفع الحظر'});
+  return res.json({ok:true});
+});
 
 app.post('/api/ignore',requireAuth,async(req,res)=>{const n=cleanName(req.body.name);if(!n||keyName(n)===keyName(req.user.name))return res.status(400).json({error:'اسم غير صحيح'});const me=keyName(req.user.name),other=keyName(n);const result=await withChatPersistenceTransaction(async()=>{const previous=db.ignored,next={...(db.ignored||{})},list=Array.isArray(next[me])?next[me].slice():[],i=list.findIndex(x=>keyName(x)===other);if(i>=0)list.splice(i,1);else list.push(other);next[me]=list;db.ignored=next;try{await saveAsync();return {ignored:i<0};}catch(error){if(previous===undefined)delete db.ignored;else db.ignored=previous;console.error('Ignore-list save failed:',error.message);return {error};}});if(result.error)return res.status(500).json({error:'تعذر حفظ قائمة التجاهل'});res.json({ok:true,ignored:result.ignored});});
 app.post('/api/profile',requireAuth,async(req,res)=>{
