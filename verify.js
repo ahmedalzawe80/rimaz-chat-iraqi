@@ -954,7 +954,11 @@ try {
   const profileStart=source.indexOf("app.post('/api/profile',requireAuth");
   const avatarStart=source.indexOf("app.post('/api/profile/avatar'");
   const like=source.slice(likeStart,grantStart),grant=source.slice(grantStart,resetStart),reset=source.slice(resetStart,giftStart),gift=source.slice(giftStart,giftDeleteStart),giftDelete=source.slice(giftDeleteStart,source.indexOf('\nfunction countGifImageFrames',giftDeleteStart)),wall=source.slice(wallStart,source.indexOf("\napp.post('/api/notify'",wallStart)),profile=source.slice(profileStart,avatarStart);
+  const notifyStart=source.indexOf('function notify(name,item)');
+  const notifyEnd=source.indexOf('\nfunction protectedOwnerAccountName()',notifyStart);
+  const notifyBlock=source.slice(notifyStart,notifyEnd);
   const checks=[
+    ['notifications commit through the serialized asynchronous persistence queue and roll back on failure',notifyStart>=0&&notifyBlock.includes('withChatPersistenceTransaction(async()=>')&&notifyBlock.includes('await saveAsync()')&&notifyBlock.includes('if(had)db.notifications[name]=previous')],
     ['member likes restore both the count and rate-limit timestamp when saving fails',like.includes('previousLastLike=last,previousLikes=')&&like.includes("console.error('Like save failed:'")&&like.indexOf('try{save();}')<like.indexOf('io.emit(\'likes-changed\'')],
     ['admin like grants and resets restore the previous count when saving fails',grant.includes('catch(error){target.likes=previous')&&reset.includes('catch(error){target.likes=previous')],
     ['sending and deleting gifts restore the prior gift/VIP state when saving fails',gift.includes('previousGifts=p.gifts')&&gift.includes("console.error('Admin gift send save failed:'")&&giftDelete.includes('catch(saveError){p.gifts=previousGifts')],
