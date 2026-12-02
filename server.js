@@ -686,60 +686,66 @@ function roomHistoryWithAnnouncements(roomId,viewer,createdAt=0){
   });
   return currentItems.sort((a,b)=>Number(a.at||0)-Number(b.at||0)).slice(-200);
 }
-function publishAnnouncement(item){
+async function publishAnnouncement(item){
   if(!item||!item.id)return [];
-  const at=Date.now();
-  const previousMessages=db.messages;
-  const previousLastPublishedAt=item.lastPublishedAt;
-  const hadLastPublishedAt=Object.prototype.hasOwnProperty.call(item,'lastPublishedAt');
-  const previousNextScheduledAt=item.nextScheduledAt;
-  const hadNextScheduledAt=Object.prototype.hasOwnProperty.call(item,'nextScheduledAt');
-  if(item.duration==='permanent'){item.lastPublishedAt=at;delete item.nextScheduledAt;}
-  const message=announcementMessage(item,at,String(at));
-  const nextMessages=[...(db.messages||[]),message];
-  const evictedMessages=nextMessages.slice(0,Math.max(0,nextMessages.length-1000));
-  db.messages=nextMessages.slice(-1000);
-  try{save();}catch(error){
-    if(previousMessages===undefined)delete db.messages;else db.messages=previousMessages;
-    if(hadLastPublishedAt)item.lastPublishedAt=previousLastPublishedAt;else delete item.lastPublishedAt;
-    if(hadNextScheduledAt)item.nextScheduledAt=previousNextScheduledAt;else delete item.nextScheduledAt;
-    throw error;
-  }
-  // Retire media evicted by the bounded history only after its replacement is durable.
-  for(const evicted of evictedMessages)if(evicted?.media?.url)removePublicUploadIfUnreferenced(evicted.media.url);
-  // Announcements are site-wide; broadcast only after durable commit.
-  io.emit('message',message);
-  return [message];
+  return withChatPersistenceTransaction(async()=>{
+    const at=Date.now();
+    const previousMessages=db.messages;
+    const previousLastPublishedAt=item.lastPublishedAt;
+    const hadLastPublishedAt=Object.prototype.hasOwnProperty.call(item,'lastPublishedAt');
+    const previousNextScheduledAt=item.nextScheduledAt;
+    const hadNextScheduledAt=Object.prototype.hasOwnProperty.call(item,'nextScheduledAt');
+    if(item.duration==='permanent'){item.lastPublishedAt=at;delete item.nextScheduledAt;}
+    const message=announcementMessage(item,at,String(at));
+    const nextMessages=[...(db.messages||[]),message];
+    const evictedMessages=nextMessages.slice(0,Math.max(0,nextMessages.length-1000));
+    db.messages=nextMessages.slice(-1000);
+    try{await saveAsync();}
+    catch(error){
+      if(previousMessages===undefined)delete db.messages;else db.messages=previousMessages;
+      if(hadLastPublishedAt)item.lastPublishedAt=previousLastPublishedAt;else delete item.lastPublishedAt;
+      if(hadNextScheduledAt)item.nextScheduledAt=previousNextScheduledAt;else delete item.nextScheduledAt;
+      throw error;
+    }
+    // Retire media evicted by the bounded history only after its replacement is durable.
+    for(const evicted of evictedMessages)if(evicted?.media?.url)removePublicUploadIfUnreferenced(evicted.media.url);
+    // Announcements are site-wide; broadcast only after durable commit.
+    io.emit('message',message);
+    return [message];
+  });
 }
 const permanentAnnouncementTimers=new Map();
 const announcementExpiryTimers=new Map();
-function removeAnnouncement(itemId){
+async function removeAnnouncement(itemId){
   const id=String(itemId);
-  const previousAnnouncements=db.announcements;
-  const previousMessages=db.messages;
-  const removed=(db.messages||[]).filter(m=>String(m.announcementId||'')===id||String(m.id||'').startsWith(id+'-'));
-  db.announcements=(db.announcements||[]).filter(a=>String(a.id)!==id);
-  db.messages=(db.messages||[]).filter(m=>String(m.announcementId||'')!==id&&!String(m.id||'').startsWith(id+'-'));
-  try{save();}catch(error){
-    if(previousAnnouncements===undefined)delete db.announcements;else db.announcements=previousAnnouncements;
-    if(previousMessages===undefined)delete db.messages;else db.messages=previousMessages;
-    throw error;
-  }
-  const expiryTimer=announcementExpiryTimers.get(id);if(expiryTimer)clearTimeout(expiryTimer);announcementExpiryTimers.delete(id);
-  const permanentTimer=permanentAnnouncementTimers.get(id);if(permanentTimer)clearTimeout(permanentTimer);permanentAnnouncementTimers.delete(id);
-  // Remove any attached media only after the announcement/message snapshot is durable.
-  for(const message of removed)if(message?.media?.url)removePublicUploadIfUnreferenced(message.media.url);
-  for(const message of removed)io.emit('message-deleted',{id:message.id});
-  scheduleAllPermanentAnnouncements();
-  return removed;
+  return withChatPersistenceTransaction(async()=>{
+    const previousAnnouncements=db.announcements;
+    const previousMessages=db.messages;
+    const removed=(db.messages||[]).filter(m=>String(m.announcementId||'')===id||String(m.id||'').startsWith(id+'-'));
+    db.announcements=(db.announcements||[]).filter(a=>String(a.id)!==id);
+    db.messages=(db.messages||[]).filter(m=>String(m.announcementId||'')!==id&&!String(m.id||'').startsWith(id+'-'));
+    try{await saveAsync();}
+    catch(error){
+      if(previousAnnouncements===undefined)delete db.announcements;else db.announcements=previousAnnouncements;
+      if(previousMessages===undefined)delete db.messages;else db.messages=previousMessages;
+      throw error;
+    }
+    const expiryTimer=announcementExpiryTimers.get(id);if(expiryTimer)clearTimeout(expiryTimer);announcementExpiryTimers.delete(id);
+    const permanentTimer=permanentAnnouncementTimers.get(id);if(permanentTimer)clearTimeout(permanentTimer);permanentAnnouncementTimers.delete(id);
+    // Remove any attached media only after the announcement/message snapshot is durable.
+    for(const message of removed)if(message?.media?.url)removePublicUploadIfUnreferenced(message.media.url);
+    for(const message of removed)io.emit('message-deleted',{id:message.id});
+    scheduleAllPermanentAnnouncements();
+    return removed;
+  });
 }
 function scheduleAnnouncementExpiry(item,retryDelay=null){
   if(!item||!['5m','15m'].includes(item.duration)||!item.id)return;
   const id=String(item.id),oldTimer=announcementExpiryTimers.get(id);if(oldTimer)clearTimeout(oldTimer);
   const due=retryDelay===null?Number(item.at||Date.now())+ANNOUNCEMENT_INTERVAL_MS:Date.now()+Math.max(1000,Number(retryDelay)||60000);
-  const timer=setTimeout(()=>{
+  const timer=setTimeout(async()=>{
     announcementExpiryTimers.delete(id);
-    try{removeAnnouncement(id);}catch(error){
+    try{await removeAnnouncement(id);}catch(error){
       console.error('Timed announcement expiry save failed; retrying:',error.message);
       const current=(db.announcements||[]).find(a=>String(a.id)===id);
       if(current)scheduleAnnouncementExpiry(current,60000);
@@ -752,11 +758,11 @@ function schedulePermanentAnnouncement(item,retryDelay=null){
   const id=String(item.id),oldTimer=permanentAnnouncementTimers.get(id);if(oldTimer)clearTimeout(oldTimer);
   const now=Date.now();
   const due=retryDelay!==null?now+Math.max(1000,Number(retryDelay)||60000):(Number(item.lastPublishedAt||0)>0?Number(item.lastPublishedAt)+ANNOUNCEMENT_INTERVAL_MS:Math.max(now,Number(item.nextScheduledAt||now)));
-  const timer=setTimeout(()=>{
+  const timer=setTimeout(async()=>{
     permanentAnnouncementTimers.delete(id);
     const current=(db.announcements||[]).find(a=>String(a.id)===id&&a.duration==='permanent');
     if(!current)return;
-    try{publishAnnouncement(current);schedulePermanentAnnouncement(current);}
+    try{await publishAnnouncement(current);schedulePermanentAnnouncement(current);}
     catch(error){console.error('Permanent announcement publish failed; retrying:',error.message);schedulePermanentAnnouncement(current,60000);}
   },Math.max(0,due-now));
   timer.unref?.();permanentAnnouncementTimers.set(id,timer);
@@ -2496,7 +2502,7 @@ app.post('/api/admin/member-action',requireAdmin,async(req,res)=>{
   }
   return res.status(400).json({error:'إجراء غير معروف'});
 });
-app.post('/api/admin/broadcast',requireAdmin,(req,res)=>{
+app.post('/api/admin/broadcast',requireAdmin,async(req,res)=>{
   const text=String(req.body.text||'').trim();if(!text)return res.status(400).json({error:'نص الإعلان فارغ'});
   const duration=['5m','15m'].includes(req.body.duration)?'15m':'permanent';
   const temporary=duration==='15m';
@@ -2507,7 +2513,7 @@ app.post('/api/admin/broadcast',requireAdmin,(req,res)=>{
   const previousAnnouncements=db.announcements,previousMessages=db.messages;
   db.announcements=[...(db.announcements||[]),item].slice(-100).reverse();
   // Commit the announcement record, publication message, and repeat timestamp together.
-  try{const published=publishAnnouncement(item);if(!published.length)throw new Error('Announcement was not published');}
+  try{const published=await publishAnnouncement(item);if(!published.length)throw new Error('Announcement was not published');}
   catch(error){
     if(previousAnnouncements===undefined)delete db.announcements;else db.announcements=previousAnnouncements;
     if(previousMessages===undefined)delete db.messages;else db.messages=previousMessages;
@@ -2517,7 +2523,7 @@ app.post('/api/admin/broadcast',requireAdmin,(req,res)=>{
   if(temporary)scheduleAnnouncementExpiry(item);else schedulePermanentAnnouncement(item);
   res.json({ok:true,announcement:item});
 });
-app.delete('/api/admin/announcement/:id',requireAdmin,(req,res)=>{const id=String(req.params.id);const existed=(db.announcements||[]).some(x=>String(x.id)===id);let removed;try{removed=removeAnnouncement(id);}catch(error){console.error('Announcement deletion transaction failed:',error.message);return res.status(500).json({error:'تعذر حفظ حذف الإعلان'});}res.json({ok:true,removedMessages:removed.length,existed});});
+app.delete('/api/admin/announcement/:id',requireAdmin,async(req,res)=>{const id=String(req.params.id);const existed=(db.announcements||[]).some(x=>String(x.id)===id);let removed;try{removed=await removeAnnouncement(id);}catch(error){console.error('Announcement deletion transaction failed:',error.message);return res.status(500).json({error:'تعذر حفظ حذف الإعلان'});}res.json({ok:true,removedMessages:removed.length,existed});});
 app.delete('/api/admin/message/:id',requireAdmin,async(req,res)=>{
   const id=req.params.id;
   const result=await withChatPersistenceTransaction(async()=>{
