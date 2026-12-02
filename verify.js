@@ -1715,7 +1715,7 @@ try {
   const source=fs.readFileSync(server,'utf8');
   const add=source.match(/function addMessage\(m\)\s*\{[\s\S]*?\n\}/);
   const batch=source.match(/function scheduleMessageSave\(delay=100\)\s*\{[\s\S]*?\n\}/);
-  const flush=source.match(/async function flushMessageWrites\(\)\s*\{[\s\S]*?\n\}/);
+  const flush=source.match(/async function flushMessageWritesTransaction\(\)\s*\{[\s\S]*?\n\}/);
   if(add&&batch&&flush&&add[0].includes('pendingMessageWrites.push({message:m,resolve,reject,enqueuedAt:Date.now()})')
     &&add[0].includes('MAX_PENDING_MESSAGE_WRITES')&&add[0].includes('shutdownStarted')
     &&batch[0].includes('flushMessageWrites()')&&batch[0].includes('shutdownStarted')
@@ -1749,6 +1749,7 @@ try {
     let failures=2,saved=[];
     const delays=[];
     const context={
+      withChatPersistenceTransaction:work=>Promise.resolve().then(work),
       setTimeout:(fn,delay)=>{delays.push(delay);return {fn,unref(){}};},
       clearTimeout:()=>{},
       console:{error:()=>{},warn:()=>{}},
@@ -3255,7 +3256,7 @@ try {
 ;(async()=>{
  try{
   const source=fs.readFileSync(server,'utf8');
-  const start=source.indexOf('async function cleanupExpiredPublicContent(now=Date.now()){');
+  const start=source.indexOf('async function cleanupExpiredPublicContentTransaction(now=Date.now()){');
   const end=source.indexOf('const publicRetentionStartup=cleanupExpiredPublicContent();',start);
   if(start<0||end<0)throw new Error('public retention function was not found');
   const fn=source.slice(start,end);
@@ -3267,7 +3268,7 @@ try {
   const recentPost={id:'recent-post',at:100000000-1000};
   const db={messages:[oldMessage,announcement,recentMessage,oldPrivate],wall:[oldPost,recentPost],wallLikes:{'old-post':['x'],'recent-post':['y']},wallComments:{'old-post':['z']}};
   const events=[];
-  const context={db,PUBLIC_RETENTION_MS:43200000,io:{emit:(name,payload)=>events.push(['emit',name,payload])},
+  const context={db,withChatPersistenceTransaction:work=>Promise.resolve().then(work),PUBLIC_RETENTION_MS:43200000,io:{emit:(name,payload)=>events.push(['emit',name,payload])},
     removePublicUploadIfUnreferenced:url=>events.push(['unlink',url]),
     saveAsync:async()=>{events.push(['save',db.messages.map(x=>x.id),db.wall.map(x=>x.id)]);},
     console:{log:()=>events.push(['log']),error:()=>{}},Date,Set};
@@ -3320,7 +3321,7 @@ try {
   const wall=Array.from({length:300},(_,index)=>({id:'post-'+(index+1),media:index===0?{url:'/uploads/evicted-wall.mp4'}:null}));
   const db={wall,wallLikes:{'post-1':['member-a'],'post-2':['member-b']},wallComments:{'post-1':['old-comment'],'post-2':['keep-comment']}};
   const events=[];
-  const context={db,saveAsync:async()=>events.push(['save',db.wall.length]),removePublicUploadIfUnreferenced:url=>events.push(['unlink',url])};
+  const context={db,withChatPersistenceTransaction:work=>Promise.resolve().then(work),saveAsync:async()=>events.push(['save',db.wall.length]),removePublicUploadIfUnreferenced:url=>events.push(['unlink',url])};
   vm.createContext(context);
   vm.runInContext(helper+';globalThis.appendTestWallPost=appendWallPost;',context);
   const removed=await context.appendTestWallPost({id:'post-301',media:null});
@@ -3346,7 +3347,7 @@ try {
   const likes={'post-1':['member-a']},comments={'post-1':['comment']};
   const db={wall,wallLikes:likes,wallComments:comments};
   const events=[];
-  const context={db,saveAsync:async()=>{events.push('save');throw new Error('simulated disk failure');},removePublicUploadIfUnreferenced:url=>events.push('unlink:'+url)};
+  const context={db,withChatPersistenceTransaction:work=>Promise.resolve().then(work),saveAsync:async()=>{events.push('save');throw new Error('simulated disk failure');},removePublicUploadIfUnreferenced:url=>events.push('unlink:'+url)};
   vm.createContext(context);
   vm.runInContext(helper+';globalThis.appendTestWallPost=appendWallPost;',context);
   let rejected=false;
@@ -3509,7 +3510,7 @@ try {
 (async()=>{
   try{
     const source=fs.readFileSync(server,'utf8');
-    const helperStart=source.indexOf('async function persistPendingMessagesDuringShutdown(');
+    const helperStart=source.indexOf('async function persistPendingMessagesDuringShutdownTransaction(');
     const helperEnd=source.indexOf('\nfunction gracefulShutdown',helperStart);
     if(helperStart<0||helperEnd<0)throw new Error('shutdown persistence helper was not found');
     const helper=source.slice(helperStart,helperEnd);
@@ -3518,7 +3519,7 @@ try {
       const initialMessages=Array.from({length:1000},(_,index)=>({id:'existing-'+index,...(index===0?{media:{url:'/uploads/oldest.jpg'}}:{})}));
       const context={
         messageSaveTimer:null,pendingMessageWrites:[{message:{id:'queued'},resolve:()=>resolved++,reject:()=>{}}],
-        messageSaveAttempts:1,db:{messages:initialMessages},
+        messageSaveAttempts:1,db:{messages:initialMessages},withChatPersistenceTransaction:work=>Promise.resolve().then(work),
         clearTimeout:()=>{},setTimeout:(fn)=>setTimeout(fn,1),
         removePublicUploadIfUnreferenced(url){if(!saved.length)throw new Error('media cleanup ran before durable save');removed.push(url);},
         saveAsync:async()=>{if(left-->0)throw new Error('simulated transient disk failure');saved=context.db.messages.map(x=>x.id);},
@@ -3544,7 +3545,7 @@ try {
     const runShutdown=async failSave=>{
       const events=[];
       const context={
-        shutdownStarted:false,memorySamplerTimer:null,messageSaveTimer:null,deferredMaintenanceSaveTimer:null,pendingMessageWrites:[],messageSaveAttempts:0,db:{messages:[]},
+        shutdownStarted:false,memorySamplerTimer:null,messageSaveTimer:null,deferredMaintenanceSaveTimer:null,withChatPersistenceTransaction:work=>Promise.resolve().then(work),pendingMessageWrites:[],messageSaveAttempts:0,db:{messages:[]},
         processLifecycleMemorySummary:()=> 'test-uptime=0s',
         clearInterval:()=>{},clearTimeout:()=>{},setTimeout:()=>({}),
         save(){if(failSave)throw new Error('simulated final save failure');},
@@ -3571,7 +3572,7 @@ try {
         reject(){events.push('request-rejected');if(closeCallback)closeCallback();}
       };
       const context={
-        shutdownStarted:false,memorySamplerTimer:null,messageSaveTimer:null,deferredMaintenanceSaveTimer:null,pendingMessageWrites:[pendingEntry],messageSaveAttempts:0,db:{messages:[]},
+        shutdownStarted:false,memorySamplerTimer:null,messageSaveTimer:null,deferredMaintenanceSaveTimer:null,withChatPersistenceTransaction:work=>Promise.resolve().then(work),pendingMessageWrites:[pendingEntry],messageSaveAttempts:0,db:{messages:[]},
         processLifecycleMemorySummary:()=> 'test-uptime=0s',
         clearInterval:()=>{},clearTimeout, setTimeout:(fn,delay)=>setTimeout(fn,delay===10000?10000:0),
         saveAsync:async()=>{events.push('save-attempt');if(failSave)throw new Error('simulated persistent disk failure');},
