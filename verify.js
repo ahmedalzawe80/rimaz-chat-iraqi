@@ -1761,7 +1761,7 @@ try {
     && source.includes("message?.room==='public'")
     && source.includes('const expiredWallIds=new Set()')
     && source.includes('removePublicUploadIfUnreferenced(url)')
-    && source.includes('setInterval(()=>cleanupExpiredPublicContent(),60*1000)');
+    && source.includes('cleanupExpiredPublicContent().catch(error=>console.error(') && source.includes('},60*1000)');
   if (ok) pass('public room messages and wall posts expire after 12 hours with orphan media cleanup and a one-minute sweep');
   else fail('12-hour public and wall retention policy');
 } catch (error) { fail('12-hour retention checks', error.message); }
@@ -1795,6 +1795,7 @@ try {
     profiles:{a:{avatar:'/uploads/old-wall.jpg'}},users:{a:{likes:10}}
    },
    io:{emit:(...args)=>events.push(args)},
+   removePublicUploadIfUnreferenced:url=>{const referenced=Object.values(context.db.profiles||{}).some(profile=>profile.avatar===url);if(!referenced)removedFiles.push(url);},
    saveAsync:async()=>{context.saved=true;},
    console:{log:()=>{},error:()=>{},warn:()=>{}}
   };
