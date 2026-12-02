@@ -25,6 +25,7 @@ const { registerBotRoutes } = require('./lib/admin/bot-routes');
 const { registerWelcomeMessageRoutes } = require('./lib/admin/welcome-message-routes');
 const { registerRankPermissionRoutes } = require('./lib/admin/rank-permission-routes');
 const { registerSiteSettingsRoutes } = require('./lib/admin/site-settings-routes');
+const { registerWallRoutes } = require('./lib/chat/wall-routes');
 const loginAttemptLimiter = createLoginAttemptLimiter();
 const multer = require('multer');
 const { Server } = require('socket.io');
@@ -2044,56 +2045,24 @@ app.get('/api/state',requireAuth,async(req,res)=>{
 app.get('/api/history',requireAuth,(req,res)=>{ const room=String(req.query.room||'public'),started=Number(req.user.created)||0;res.set('Cache-Control','no-store');res.json(roomHistoryWithAnnouncements(room,req.user,started)); });
 app.get('/api/rooms',requireAuth,(req,res)=>{res.set('Cache-Control','no-store');res.json(visibleRooms(req.user));});
 app.get('/api/members',requireAuth,(req,res)=>{const presence=buildPresenceContext();const online=new Map(getOnlineUsers(req.user,presence).map(x=>[keyName(x.name),x]));const rows=[];const registeredKeys=new Set(Object.keys(db.users).map(keyName));const seenMemberKeys=new Set();for(const [name,u] of Object.entries(db.users)){const normalized=keyName(name);if(hasInvisibleActiveSession(name,req.user,presence))continue;if(seenMemberKeys.has(normalized))continue;seenMemberKeys.add(normalized);const x=online.get(keyName(name));rows.push({name,type:'member',memberNumber:getMemberNumber(name,'member'),likes:Number(u.likes)||0,points:Number(u.points)||0,level:level(Number(u.likes)||0),profile:profile(name),online:!!x,room:x?.room||'',countryCode:x?.countryCode||'',role:isOwnerName(name)?'owner':'member',vip:vipActive(name)});}for(const [name,g] of Object.entries(db.guests)){const normalized=keyName(name);if(registeredKeys.has(normalized)||seenMemberKeys.has(normalized)||hasInvisibleActiveSession(name,req.user,presence))continue;const x=online.get(normalized);if(x){seenMemberKeys.add(normalized);rows.push({name,type:'guest',memberNumber:getMemberNumber(name,'guest'),likes:Number(g.likes)||0,points:Number(g.points)||0,level:level(Number(g.likes)||0),profile:profile(name),online:true,room:x?.room||'',countryCode:x?.countryCode||'',ignoredByMe:(db.ignored?.[keyName(req.user.name)]||[]).some(x=>keyName(x)===normalized),role:isOwnerName(name)?'owner':'member',vip:false});}}const rank=x=>{if(x.role==='owner')return 0;const r=x.profile?.rank||'';const rankOrder={'admin-full':1,'admin-shield':2,'crown-gold':3,'crown-silver':4,'super-black':5,'super-white':6,'super-red':7};if(rankOrder[r]!==undefined)return rankOrder[r];if(x.vip)return 8;if((x.profile?.gifts||[]).length)return 9;if(x.type==='guest')return 11;return 10;};rows.sort((a,b)=>rank(a)-rank(b)||b.likes-a.likes||a.name.localeCompare(b.name,'ar'));res.json(rows);});
-app.get('/api/wall/status',requireAuth,(req,res)=>{res.set('Cache-Control','no-store');res.json({enabled:db.wallEnabled!==false&&siteModuleEnabled('wall')});});
-app.get('/api/wall/unread',requireAuth,(req,res)=>{const me=keyName(req.user.name),started=Number(req.user.created)||0,readAt=Number(db.wallReadAt?.[me]||0);const count=siteModuleEnabled('wall')?db.wall.filter(p=>Number(p.at||0)>=started&&Number(p.at||0)>readAt&&keyName(p.from)!==me).length:0;res.set('Cache-Control','no-store');res.json({count});});
-app.post('/api/wall/read',requireAuth,(req,res)=>withChatPersistenceTransaction(async()=>{const me=keyName(req.user.name),requested=Number(req.body?.throughAt),throughAt=Number.isFinite(requested)?Math.min(Date.now(),Math.max(0,requested)):0;db.wallReadAt=db.wallReadAt||{};const previous=Number(db.wallReadAt[me]||0);if(throughAt>previous){db.wallReadAt[me]=throughAt;try{await saveAsync();}catch(error){db.wallReadAt[me]=previous;return res.status(500).json({error:'تعذر تحديث قراءة الحائط'});}}const started=Number(req.user.created)||0,readAt=Number(db.wallReadAt[me]||0),count=siteModuleEnabled('wall')?db.wall.filter(p=>Number(p.at||0)>=started&&Number(p.at||0)>readAt&&keyName(p.from)!==me).length:0;res.json({ok:true,count,readAt});}));
-app.get('/api/wall',requireAuth,(req,res)=>{if(!siteModuleEnabled('wall'))return res.status(403).json({error:'ميزة الحائط متوقفة من إدارة الموقع'});const started=Number(req.user.created)||0;res.set('Cache-Control','no-store');res.json(db.wall.filter(x=>Number(x.at||0)>=started).slice(-100).reverse());});
-app.post('/api/wall',requireAuth,async(req,res)=>{if(!siteModuleEnabled('wall'))return res.status(403).json({error:'ميزة الحائط متوقفة من إدارة الموقع'});if(db.wallEnabled===false)return res.status(403).json({error:'الجدار متوقف مؤقتاً من الإدارة'});const text=String(req.body.text||'').trim();if(!text)return res.status(400).json({error:'اكتب منشورك'});const p={id:crypto.randomUUID(),from:req.user.name,text:text.slice(0,2000),media:null,at:Date.now(),likes:0};let removed;try{removed=await appendWallPost(p)}catch(e){console.error('Wall post save failed:',e.message);return res.status(500).json({error:'تعذر حفظ المنشور'});}if(removed.length)io.emit('wall-retention-cleaned',{ids:removed.map(item=>String(item.id))});io.emit('wall-new',p);res.json(p);});
-app.post('/api/wall/like',requireAuth,(req,res)=>withChatPersistenceTransaction(async()=>{
-  if(!siteModuleEnabled('wall'))return res.status(403).json({error:'ميزة الحائط متوقفة من إدارة الموقع'});
-  const p=db.wall.find(x=>x.id===req.body.id);
-  if(!p)return res.status(404).json({error:'المنشور غير موجود'});
-  // A member may like a given wall post once; repeated requests are idempotent.
-  const liker=keyName(req.user.name);
-  p.likedBy=Array.isArray(p.likedBy)?p.likedBy:[];
-  if(p.likedBy.some(name=>keyName(name)===liker))return res.json({ok:true,liked:false,likes:Number(p.likes)||0});
-  p.likedBy.push(req.user.name);
-  p.likes=Math.max(0,Number(p.likes)||0)+1;
-  try{await saveAsync()}catch(e){p.likedBy=p.likedBy.filter(name=>keyName(name)!==liker);p.likes=Math.max(0,(Number(p.likes)||1)-1);return res.status(500).json({error:'تعذر حفظ الإعجاب'});}
-  io.emit('wall-like',{id:p.id,likes:p.likes});
-  res.json({ok:true,liked:true,likes:p.likes});
-}));
-app.post('/api/admin/wall/control',requireAdmin,async(req,res)=>{
-  const action=String(req.body.action||'');
-  if(action==='stop'||action==='restart'){
-    const result=await withChatPersistenceTransaction(async()=>{
-      const previous=db.wallEnabled;db.wallEnabled=action==='restart';
-      try{await saveAsync();return {enabled:db.wallEnabled};}
-      catch(error){db.wallEnabled=previous;console.error('Wall state save failed:',error.message);return {error};}
-    });
-    if(result.error)return res.status(500).json({error:'تعذر حفظ حالة الحائط'});
-    io.emit('wall-state',{enabled:result.enabled});return res.json({ok:true,enabled:result.enabled});
-  }
-  if(action==='clear'||action==='delete-user'){
-    const name=action==='delete-user'?cleanName(req.body.name||''):'';
-    if(action==='delete-user'&&!name)return res.status(400).json({error:'حدد اسم العضو'});
-    if(action==='delete-user'&&denyHigherRankTarget(req.user,name,res))return;
-    if(action==='delete-user'&&(isOwnerName(name)||isOwner({name,role:(getUser(name)||getGuest(name)||{}).role}))&&!isOwner(req.user))return res.status(403).json({error:'منشورات صاحب الموقع محمية'});
-    const result=await withChatPersistenceTransaction(async()=>{
-      const previous=db.wall,before=previous.length;
-      db.wall=action==='clear'
-        ? (isOwner(req.user)?[]:previous.filter(post=>isOwnerName(post.from)||isOwner({name:post.from,role:(getUser(post.from)||getGuest(post.from)||{}).role})))
-        : previous.filter(post=>keyName(post.from)!==keyName(name));
-      const removed=before-db.wall.length,removedPosts=previous.filter(post=>!db.wall.includes(post));
-      try{await saveAsync();return {removed,removedPosts};}
-      catch(error){db.wall=previous;console.error('Wall cleanup save failed:',error.message);return {error};}
-    });
-    if(result.error)return res.status(500).json({error:action==='clear'?'تعذر حفظ تنظيف الحائط':'تعذر حفظ حذف منشورات العضو'});
-    for(const post of result.removedPosts)if(post?.media?.url)removePublicUploadIfUnreferenced(post.media.url);
-    if(action==='clear'){io.emit('wall-cleared',{removed:result.removed});return res.json({ok:true,removed:result.removed});}
-    io.emit('wall-user-deleted',{name,removed:result.removed});return res.json({ok:true,removed:result.removed,name});
-  }
-  return res.status(400).json({error:'إجراء الجدار غير معروف'});
+registerWallRoutes(app, {
+  requireAuth,
+  requireAdmin,
+  db,
+  siteModuleEnabled,
+  keyName,
+  withChatPersistenceTransaction,
+  saveAsync,
+  cleanName,
+  crypto,
+  appendWallPost,
+  io,
+  denyHigherRankTarget,
+  isOwnerName,
+  isOwner,
+  getUser,
+  getGuest,
+  removePublicUploadIfUnreferenced
 });
 app.post('/api/notify',requireAuth,async(req,res)=>{if(!canNotice(req.user))return res.status(403).json({error:`التنبيهات تفتح عند ${NOTICE_LIKES_REQUIRED} إعجاب`});const requested=cleanName(req.body.to),to=accountKey(requested);if(!getUser(to)&&!getGuest(to))return res.status(404).json({error:'العضو غير موجود'});const p=profile(to);if(p.notificationsOpen===false&&!isOwner(req.user))return res.status(403).json({error:'هذا الشخص أغلق التنبيه'});const text=String(req.body.text||'').trim().slice(0,500);if(!text)return res.status(400).json({error:'اكتب التنبيه'});if(!await notify(to,{type:'notice',from:req.user.name,text}))return res.status(500).json({error:'تعذر حفظ التنبيه'});emitToUser(to,'notification',{from:req.user.name,text});res.json({ok:true});});
 app.get('/api/private/history',requireAuth,(req,res)=>{if(!siteModuleEnabled('privateChat'))return res.status(403).json({error:'المحادثات الخاصة متوقفة من إدارة الموقع'});const to=cleanName(req.query.to||'');if(!to)return res.status(400).json({error:'اختر عضوًا'});const meKey=keyName(req.user.name),toKey=keyName(to);const items=(db.privateMessages||[]).filter(m=>((keyName(m.from)===meKey&&keyName(m.to)===toKey)||(keyName(m.from)===toKey&&keyName(m.to)===meKey))).slice(-200).map(m=>{const acct=getUser(m.from)||getGuest(m.from);const sender={name:m.from,type:getUser(m.from)?'member':'guest'};return {...m,fromDisplayName:m.fromDisplayName||displayName(m.from),profile:profile(m.from),role:acct?roleOf(sender):'member',vip:vipActive(m.from),likes:userLikes(sender)};});res.set('Cache-Control','no-store');res.json(items);});
