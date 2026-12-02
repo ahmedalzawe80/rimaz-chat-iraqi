@@ -4618,7 +4618,9 @@ try {
   }
   assert.match(source,/const sid=await makeSession/);
   assert.match(source,/await recordLoginEvent/);
-  const logout=source.match(/app\.post\('\\/api\\/logout',requireAuth,async\(req,res\)=>\{[\s\S]*?\n\}\);/)?.[0]||'';
+  const logoutStart=source.indexOf("app.post('/api/logout',requireAuth,async(req,res)=>{");
+  const logoutEnd=source.indexOf("\n});",logoutStart);
+  const logout=logoutStart>=0&&logoutEnd>logoutStart?source.slice(logoutStart,logoutEnd):'';
   assert.match(logout,/await saveAsync\(\)/);
   assert.doesNotMatch(logout,/\bsave\(\)/);
   pass('register, member/privileged/guest login, login history and logout use awaited asynchronous durable persistence');
