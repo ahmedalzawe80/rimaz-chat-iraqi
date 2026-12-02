@@ -125,6 +125,6 @@ test('public feed exposes only enabled campaigns inside their schedule and caps 
   const res = await call('GET', '/api/public/ads');
   assert.equal(res.statusCode, 200);
   assert.equal(res.headers['Cache-Control'], 'public, max-age=30');
-  assert.equal(res.body.some(item => item.id === 'disabled' || item.id === 'future'), false);
-  assert.equal(res.body.length, 5);
+  assert.equal(res.body.items.some(item => item.id === 'disabled' || item.id === 'future'), false);
+  assert.equal(res.body.items.length, 5);
 });
