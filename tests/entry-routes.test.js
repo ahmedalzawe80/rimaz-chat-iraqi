@@ -1,0 +1,165 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { registerEntryRoutes } = require('../lib/auth/entry-routes');
+const { createLoginAttemptLimiter } = require('../lib/login-attempt-limiter');
+
+function createHarness(overrides = {}) {
+  const routes = new Map();
+  const state = { events: [], sessionCalls: [], permissions: new Set(), logs: [], nextMemberNumber: 1 };
+  const user = { hash: 'stored-hash', role: 'member' };
+  const db = { users: { member: user }, guests: {}, profiles: {}, siteSettings: {}, memberNumbers: {} };
+  const app = { post(path, ...handlers) { routes.set(path, handlers); } };
+  const dependencies = {
+    cleanName: value => String(value || '').trim(),
+    keyName: value => String(value || '').trim().toLowerCase(),
+    globalBanResponse: () => false,
+    requestClientIp: () => '203.0.113.7',
+    findUserKey: name => Object.prototype.hasOwnProperty.call(db.users, name) ? name : null,
+    nameTaken: name => Object.prototype.hasOwnProperty.call(db.users, name) || Object.prototype.hasOwnProperty.call(db.guests, name),
+    db,
+    env: {},
+    bcrypt: {
+      hash: async password => 'hash:' + password,
+      compare: async (password, hash) => password === 'correct' && hash === 'stored-hash'
+    },
+    allocateMemberNumber: (name, type, record) => {
+      db.memberNumbers[name] = state.nextMemberNumber++;
+      record.memberNumber = db.memberNumbers[name];
+    },
+    profile: name => db.profiles[name] || (db.profiles[name] = {}),
+    makeSession: async (...args) => { state.sessionCalls.push(args); if (state.failSession) throw new Error('session unavailable'); return 'session-id'; },
+    sessionUser: sid => ({ sid }),
+    recordLoginEvent: async (...args) => { state.events.push(args); },
+    isOwner: () => false,
+    hasPermission: (_account, permission) => state.permissions.has(permission),
+    loginAttemptLimiter: createLoginAttemptLimiter({ maxAttempts: 2, windowMs: 60000 }),
+    logger: { error: (...args) => state.logs.push(args) },
+    ...overrides
+  };
+  registerEntryRoutes(app, dependencies);
+
+  async function invoke(path, body = {}) {
+    const req = { body, headers: {}, socket: { remoteAddress: '203.0.113.7' } };
+    const result = { statusCode: 200, headers: {}, body: null };
+    const res = {
+      setHeader(name, value) { result.headers[name] = value; return this; },
+      status(code) { result.statusCode = code; return this; },
+      json(value) { result.body = value; return this; }
+    };
+    const handlers = routes.get(path);
+    assert.ok(handlers, 'route should be registered');
+    await new Promise((resolve, reject) => {
+      const finish = () => resolve();
+      const next = error => {
+        if (error) return reject(error);
+        Promise.resolve(handlers[1](req, res)).then(finish, reject);
+      };
+      try {
+        const output = handlers[0](req, res, next);
+        if (output && typeof output.then === 'function') output.then(finish, reject);
+        else if (handlers.length === 1 || result.body !== null) finish();
+      } catch (error) {
+        reject(error);
+      }
+    });
+    return result;
+  }
+  return { invoke, state, dependencies };
+}
+
+test('registration creates a member, persists login history, and returns a session', async () => {
+  const h = createHarness();
+  const result = await h.invoke('/api/register', { name: 'new-member', password: 'abc' });
+  assert.equal(result.statusCode, 200);
+  assert.equal(h.dependencies.db.users['new-member'].hash, 'hash:abc');
+  assert.equal(result.body.sid, 'session-id');
+  assert.equal(h.state.events[0][3], 'register');
+});
+
+test('registration enforces the configured password and duplicate-name rules', async () => {
+  const h = createHarness();
+  assert.equal((await h.invoke('/api/register', { name: 'new-member', password: 'ab' })).statusCode, 400);
+  assert.equal((await h.invoke('/api/register', { name: 'member', password: 'abc' })).statusCode, 409);
+});
+
+test('registration can bootstrap the owner only with the configured token and strong password', async () => {
+  const h = createHarness({ env: { OWNER_NAME: 'owner', OWNER_BOOTSTRAP_PASSWORD: 'a-secure-bootstrap-token-123456' } });
+  const rejected = await h.invoke('/api/register', { name: 'owner', password: 'long-enough-password', bootstrapToken: 'wrong-token-1234567890123456' });
+  assert.equal(rejected.statusCode, 403);
+  const accepted = await h.invoke('/api/register', { name: 'owner', password: 'long-enough-password', bootstrapToken: 'a-secure-bootstrap-token-123456' });
+  assert.equal(accepted.statusCode, 200);
+  assert.equal(h.dependencies.db.ownerSetupCompleted, true);
+});
+
+test('registration rolls back account, profile, and member-number changes if session creation fails', async () => {
+  const h = createHarness();
+  h.state.failSession = true;
+  const result = await h.invoke('/api/register', { name: 'new-member', password: 'abc' });
+  assert.equal(result.statusCode, 500);
+  assert.equal(Object.hasOwn(h.dependencies.db.users, 'new-member'), false);
+  assert.equal(Object.hasOwn(h.dependencies.db.profiles, 'new-member'), false);
+  assert.equal(Object.hasOwn(h.dependencies.db.memberNumbers, 'new-member'), false);
+});
+
+test('guest entry creates a guest profile and session', async () => {
+  const h = createHarness();
+  const result = await h.invoke('/api/guest', { name: 'visitor' });
+  assert.equal(result.statusCode, 200);
+  assert.equal(h.dependencies.db.guests.visitor.memberNumber, 1);
+  assert.equal(h.dependencies.db.profiles.visitor.status, '(غير مسجل)');
+  assert.equal(h.state.events[0][2], 'guest');
+});
+
+test('guest entry rejects duplicate names and can be disabled by site settings', async () => {
+  const h = createHarness();
+  assert.equal((await h.invoke('/api/guest', { name: 'member' })).statusCode, 409);
+  h.dependencies.db.siteSettings.allowGuests = false;
+  assert.equal((await h.invoke('/api/guest', { name: 'visitor' })).statusCode, 403);
+});
+
+test('normal login creates a session and records the successful login', async () => {
+  const h = createHarness();
+  const result = await h.invoke('/api/login', { name: 'member', password: 'correct' });
+  assert.equal(result.statusCode, 200);
+  assert.equal(result.body.sid, 'session-id');
+  assert.equal(h.state.events.length, 1);
+});
+
+test('failed normal logins are counted and the next request is rate limited', async () => {
+  const h = createHarness();
+  assert.equal((await h.invoke('/api/login', { name: 'member', password: 'wrong' })).statusCode, 401);
+  assert.equal((await h.invoke('/api/login', { name: 'member', password: 'wrong' })).statusCode, 401);
+  const blocked = await h.invoke('/api/login', { name: 'member', password: 'correct' });
+  assert.equal(blocked.statusCode, 429);
+  assert.equal(blocked.headers['Retry-After'], '60');
+});
+
+test('successful login resets the failed-attempt counter', async () => {
+  const h = createHarness();
+  await h.invoke('/api/login', { name: 'member', password: 'wrong' });
+  const success = await h.invoke('/api/login', { name: 'member', password: 'correct' });
+  assert.equal(success.statusCode, 200);
+  assert.equal(h.dependencies.loginAttemptLimiter.getRemainingMs('203.0.113.7'), 0);
+});
+
+test('privileged login rejects unsupported modes before authenticating', async () => {
+  const h = createHarness();
+  const result = await h.invoke('/api/login-privileged', { name: 'member', password: 'correct', mode: 'admin' });
+  assert.equal(result.statusCode, 400);
+});
+
+test('privileged login enforces the requested permission', async () => {
+  const h = createHarness();
+  const result = await h.invoke('/api/login-privileged', { name: 'member', password: 'correct', mode: 'ghost' });
+  assert.equal(result.statusCode, 403);
+});
+
+test('privileged login creates a ghost session when permission is granted', async () => {
+  const h = createHarness();
+  h.state.permissions.add('ghost_login');
+  const result = await h.invoke('/api/login-privileged', { name: 'member', password: 'correct', mode: 'ghost' });
+  assert.equal(result.statusCode, 200);
+  assert.deepEqual(h.state.sessionCalls[0], ['member', 'member', { hidden: true, ghost: true }]);
+});
