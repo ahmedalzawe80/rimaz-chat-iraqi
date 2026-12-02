@@ -4405,13 +4405,13 @@ try {
  // Shortcut resolution is a user-facing chat feature, not an administration capability.
  try {
   const html=fs.readFileSync(mainPath,'utf8'),publicHtml=fs.readFileSync(path.join(root,'public/index.html'),'utf8');
-  const normalize=html.match(/function normalizeSmileyShortcut\\(value\\)\\{[^\\n]*\\}/)?.[0];
-  const normalizeText=html.match(/function normalizeShortcutText\\(value\\)\\{[^\\n]*\\}/)?.[0];
-  const imageCheck=html.match(/function isSmileyImageIcon\\(value\\)\\{[^\\n]*\\}/)?.[0];
-  const resolver=html.match(/function resolveChatShortcutText\\(sourceText,shortcuts,smileys\\)\\{[\\s\\S]*?\\n\\}/)?.[0];
+  const normalize=html.match(/function normalizeSmileyShortcut\(value\)\{[^\n]*\}/)?.[0];
+  const normalizeText=html.match(/function normalizeShortcutText\(value\)\{[^\n]*\}/)?.[0];
+  const imageCheck=html.match(/function isSmileyImageIcon\(value\)\{[^\n]*\}/)?.[0];
+  const resolver=html.match(/function resolveChatShortcutText\(sourceText,shortcuts,smileys\)\{[\s\S]*?\n\}/)?.[0];
   assert.ok(normalize&&normalizeText&&imageCheck&&resolver);
   const context={};vm.createContext(context);
-  vm.runInContext([normalize,normalizeText,imageCheck,resolver,'globalThis.resolve=resolveChatShortcutText'].join('\\n'),context);
+  vm.runInContext([normalize,normalizeText,imageCheck,resolver,'globalThis.resolve=resolveChatShortcutText'].join('\n'),context);
   const shortcuts=[{id:'salam',title:'س١',text:'سلام عليكم'}];
   const smileys=[{id:'face-1',shortcut:'ض١',icon:'🙂'},{id:'face-2',shortcut:'صورة',icon:'/smileys/smiley-001.gif'}];
   assert.equal(context.resolve('س١',shortcuts,smileys),'سلام عليكم');
@@ -4423,13 +4423,13 @@ try {
   assert.equal(context.resolve('نص عادي',shortcuts,smileys),'نص عادي');
   assert.equal(context.resolve('س١',[],[]),'س١');
   assert.equal(publicHtml,html);
-  const sendResolver=html.match(/async function resolveChatTextForSend\\(input,sourceText\\)\\{[\\s\\S]*?\\n\\}/)?.[0]||'';
+  const sendResolver=html.match(/async function resolveChatTextForSend\(input,sourceText\)\{[\s\S]*?\n\}/)?.[0]||'';
   assert.match(sendResolver,/return resolveChatShortcutText/);
-  assert.doesNotMatch(sendResolver,/canUseChatPermission\\(['"]shortcuts_manage/);
-  assert.match(html,/async function wallTextForSend\\(input\\)\\{\\s*return resolveChatTextForSend/);
+  assert.doesNotMatch(sendResolver,/canUseChatPermission\(['"]shortcuts_manage/);
+  assert.match(html,/async function wallTextForSend\(input\)\{\s*return resolveChatTextForSend/);
   const serverSource=fs.readFileSync(server,'utf8');
-  assert.match(serverSource,/app\\.get\\(['"]\\/api\\/chat-tools['"],requireAuth,/);
-  assert.match(serverSource,/app\\.put\\(['"]\\/api\\/admin\\/chat-tools['"],requireAdmin,/);
+  assert.match(serverSource,/app\.get\(['"]\/api\/chat-tools['"],requireAuth,/);
+  assert.match(serverSource,/app\.put\(['"]\/api\/admin\/chat-tools['"],requireAdmin,/);
   pass('chat shortcuts resolve identically for every authenticated account and across public/private/wall senders');
   pass('Arabic and Latin digits, text shortcuts, emoji, image-smiley tokens, and unknown text regression cases');
   pass('shortcut editing remains protected by administrator authorization');
