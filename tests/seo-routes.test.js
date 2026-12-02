@@ -61,8 +61,8 @@ test('SEO renderer uses saved settings, escapes metadata, and updates canonical 
   assert.match(html, /property="og:description" content="وصف اختبار مميز &amp; آمن"/);
   assert.match(html, /name="twitter:description" content="وصف اختبار مميز &amp; آمن"/);
   assert.match(html, /"description":"وصف اختبار مميز & آمن"/);
-  assert.match(html, /<title>ريماز &lt;اختبار&gt; \| دردشة عراقية وتعارف<\\/title>/);
-  assert.match(html, /<link rel="canonical" href="https:\/\/seo-test\.example\/" \/>/);
+  assert.ok(html.includes('<title>ريماز &lt;اختبار&gt; | دردشة عراقية وتعارف</title>'));
+  assert.ok(html.includes('<link rel="canonical" href="https://seo-test.example/" />'));
   assert.match(html, /property="og:url" content="https:\/\/seo-test\.example\//);
   assert.match(html, /"url":"https:\/\/seo-test\.example\//);
 });
