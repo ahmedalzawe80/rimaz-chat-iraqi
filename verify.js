@@ -1766,48 +1766,50 @@ try {
   else fail('12-hour public and wall retention policy');
 } catch (error) { fail('12-hour retention checks', error.message); }
 
-// Exercise the actual retention functions with old/new public, wall, room, and avatar data.
-try {
-  const source = fs.readFileSync(server, 'utf8');
-  const block = source.match(/const PUBLIC_RETENTION_MS=12\*60\*60\*1000;[\s\S]*?(?=\ncleanupExpiredPublicContent\(\);)/);
-  if (!block) throw new Error('retention functions not found');
-  const now = 2_000_000_000_000, removedFiles = [], events = [];
-  const old = now - 12*60*60*1000 - 1000, fresh = now - 60_000;
-  const oldMedia = '/uploads/old-wall.jpg';
-  const context = {
-    Date, Set, path,
-    fs: { unlinkSync: file => removedFiles.push(file) },
-    UP_DIR: '/data/uploads',
-    db: {
-      messages: [
-        {id:'old-public',room:'public',at:old,text:'expired'},
-        {id:'new-public',room:'public',at:fresh,text:'keep'},
-        {id:'old-other-room',room:'friends',at:old,text:'keep'},
-        {id:'old-announcement',room:'public',at:old,type:'announcement',text:'keep'}
-      ],
-      wall: [
-        {id:'old-post',at:old,media:{url:oldMedia}},
-        {id:'new-post',at:fresh,text:'keep'}
-      ],
-      wallLikes:{'old-post':['a'],'new-post':['b']},
-      wallComments:{'old-post':['old'],'new-post':['new']},
-      profiles:{a:{avatar:'/uploads/old-wall.jpg'}}, users:{a:{likes:10}}
-    },
-    io: { emit: (...args) => events.push(args) },
-    save: () => { context.saved = true; },
-    console: { log: () => {}, error: () => {}, warn: () => {} }
+// Exercise the actual asynchronous retention function with old/new public, wall, room, and avatar data.
+;(async()=>{
+ try {
+  const source=fs.readFileSync(server,'utf8');
+  const block=source.match(/const PUBLIC_RETENTION_MS=12\\*60\\*60\\*1000;[\\s\\S]*?(?=\\nconst publicRetentionStartup=cleanupExpiredPublicContent\\(\\);)/);
+  if(!block)throw new Error('retention functions not found');
+  const now=2_000_000_000_000,removedFiles=[],events=[];
+  const old=now-12*60*60*1000-1000,fresh=now-60_000;
+  const oldMedia='/uploads/old-wall.jpg';
+  const context={
+   Date,Set,path,
+   fs:{unlinkSync:file=>removedFiles.push(file)},
+   UP_DIR:'/data/uploads',
+   db:{
+    messages:[
+     {id:'old-public',room:'public',at:old,text:'expired'},
+     {id:'new-public',room:'public',at:fresh,text:'keep'},
+     {id:'old-other-room',room:'friends',at:old,text:'keep'},
+     {id:'old-announcement',room:'public',at:old,type:'announcement',text:'keep'}
+    ],
+    wall:[
+     {id:'old-post',at:old,media:{url:oldMedia}},
+     {id:'new-post',at:fresh,text:'keep'}
+    ],
+    wallLikes:{'old-post':['a'],'new-post':['b']},
+    wallComments:{'old-post':['old'],'new-post':['new']},
+    profiles:{a:{avatar:'/uploads/old-wall.jpg'}},users:{a:{likes:10}}
+   },
+   io:{emit:(...args)=>events.push(args)},
+   saveAsync:async()=>{context.saved=true;},
+   console:{log:()=>{},error:()=>{},warn:()=>{}}
   };
   vm.createContext(context);
-  vm.runInContext(`${block[0]}\nglobalThis.runRetention = cleanupExpiredPublicContent;`, context);
-  context.runRetention(now);
+  vm.runInContext(block[0]+'\\nglobalThis.runRetention=cleanupExpiredPublicContent;',context);
+  await context.runRetention(now);
   const msgIds=context.db.messages.map(x=>x.id).join(','),wallIds=context.db.wall.map(x=>x.id).join(',');
   const ok=msgIds==='new-public,old-other-room,old-announcement'&&wallIds==='new-post'
-    &&!Object.hasOwn(context.db.wallLikes,'old-post')&&!Object.hasOwn(context.db.wallComments,'old-post')
-    &&removedFiles.length===0&&context.db.users.a.likes===10&&context.saved===true;
+   &&!Object.hasOwn(context.db.wallLikes,'old-post')&&!Object.hasOwn(context.db.wallComments,'old-post')
+   &&removedFiles.length===0&&context.db.users.a.likes===10&&context.saved===true;
   if(ok)pass('retention runtime fixture removes only expired public/wall content and preserves referenced avatar/account data');
   else fail('retention runtime fixture',JSON.stringify({msgIds,wallIds,removedFiles,saved:context.saved}));
-} catch(error){fail('retention runtime fixture',error.message);}
-
+ }catch(error){fail('retention runtime fixture',error.message);process.exitCode=1;}
+})();
+ 
 // Announcement fan-out is one transaction: do not leave a partial broadcast
 // across rooms if the database write fails.
 try {
