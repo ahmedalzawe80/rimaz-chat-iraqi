@@ -3316,7 +3316,7 @@ try {
  try{
   const source=fs.readFileSync(server,'utf8');
   const start=source.indexOf('const MAX_WALL_POSTS=300;');
-  const end=source.indexOf('async function cleanupExpiredPublicContent(now=Date.now()){',start);
+  const end=source.indexOf('async function cleanupExpiredPublicContentTransaction(now=Date.now()){',start);
   if(start<0||end<0)throw new Error('bounded wall commit helper was not found');
   const helper=source.slice(start,end);
   const wall=Array.from({length:300},(_,index)=>({id:'post-'+(index+1),media:index===0?{url:'/uploads/evicted-wall.mp4'}:null}));
@@ -3341,7 +3341,7 @@ try {
  try{
   const source=fs.readFileSync(server,'utf8');
   const start=source.indexOf('const MAX_WALL_POSTS=300;');
-  const end=source.indexOf('async function cleanupExpiredPublicContent(now=Date.now()){',start);
+  const end=source.indexOf('async function cleanupExpiredPublicContentTransaction(now=Date.now()){',start);
   if(start<0||end<0)throw new Error('bounded wall commit helper was not found');
   const helper=source.slice(start,end);
   const wall=Array.from({length:300},(_,index)=>({id:'post-'+(index+1),media:index===0?{url:'/uploads/keep-on-failure.mp4'}:null}));
