@@ -10,7 +10,8 @@ function fixture() {
   const socket = {
     data: { sid: 'speaker', user: { name: 'Speaker', room } },
     rooms: new Set([room]),
-    on: (event, handler) => handlers.set(event, handler)
+    on: (event, handler) => handlers.set(event, handler),
+    emit: (event, payload) => events.push({ target: 'speaker', event, payload })
   };
   const targetSocket = { emit: (event, payload) => events.push({ target: 'listener', event, payload }) };
   const voiceSpeakers = new Map([[room, new Map([['speaker', { sid: 'speaker' }]])]]);
@@ -27,7 +28,7 @@ function fixture() {
     pruneActiveVoicePairs: () => { pruned++; },
     voiceRoomPairKey: (r, a, b) => `${r}::${[a,b].sort().join(':')}`,
     activeVoicePairs, maxActivePairs: 2, pairTtlMs: 100,
-    socketBySession: sid => sid === 'listener' ? targetSocket : null,
+    socketBySession: sid => sid === 'listener' ? targetSocket : sid === 'speaker' ? socket : null,
     now: () => clock
   });
   return {
