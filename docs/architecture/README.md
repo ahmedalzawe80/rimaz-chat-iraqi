@@ -1,0 +1,77 @@
+# Architecture and module boundaries
+
+## Purpose
+
+This document records the current application boundaries and the rules for continuing the two-phase modernization. It distinguishes implemented modules from planned work; it is not a claim that the legacy application has already been fully decomposed.
+
+## Current runtime
+
+- Node.js 24 is the supported runtime.
+- Express owns HTTP middleware and API routes.
+- Socket.IO owns real-time chat, room, voice, and call signaling.
+- `server.js` is still the application composition root and contains legacy runtime setup, persistence orchestration, and most route/socket registration.
+- `index.html` is the browser entry point. `public/index.html` is a synchronized fallback copy and must remain byte-identical.
+- Runtime database and uploaded media belong under the configured persistent `DATA_DIR`, never in the source tree.
+
+## Implemented module boundaries
+
+| Module | Responsibility | Boundary |
+|---|---|---|
+| `lib/auth/login-routes.js` | Normal and privileged login HTTP handlers | Receives the application services it needs through an explicit dependency object; does not import the server entry point |
+| `lib/login-attempt-limiter.js` | Bounded failed-login windows | Pure in-memory policy with an injectable clock; no Express, filesystem, or database dependency |
+| `lib/client-ip.js` | Resolve client IP under an explicit trusted-proxy policy | No knowledge of application accounts or sessions |
+| `lib/json-reader.js`, `lib/json-writer.js` | Bounded JSON read/write primitives | File-format and streaming helpers kept independent from route handlers |
+| `lib/data-directory.js` | Resolve and validate persistent data paths | Owns path policy, not business rules |
+| `lib/backup-media-snapshot.js`, `lib/backup-temp-cleanup.js`, `lib/restore-inspector.js` | Backup and restore support | Own backup artifacts and validation; never treat Git-tracked placeholder data as live data |
+| `lib/cgroup-metrics.js`, `lib/memory-sampler.js` | Runtime resource diagnostics | Read-only diagnostics; not a substitute for provider monitoring |
+
+## Authentication policy
+
+- Normal and privileged login routes share the same failed-attempt guard.
+- The current in-process policy blocks an IP after ten failed attempts in a fifteen-minute window and returns HTTP 429 with `Retry-After`.
+- Successful authentication clears that IP's failure window.
+- Password hashing and verification use asynchronous bcrypt APIs on registration and login paths.
+- Privileged login still requires the explicit `ghost_login` or `hidden_login` permission unless the account is the owner.
+- The limiter is bounded in memory and is process-local. If the deployment is scaled to multiple application instances, replace or extend it with a shared rate-limit store before relying on a fleet-wide limit.
+
+## Test layers
+
+- `verify.js` is the existing broad regression suite. It includes legacy source-level assertions and integration fixtures; it remains in place until those checks can be migrated safely.
+- `tests/*.test.js` contains focused Node.js tests for independently exported modules and route behavior.
+- `scripts/chat-integration-smoke.js` exercises the running application inside CI, including authenticated HTTP and Socket.IO behavior.
+- `npm test` runs the legacy regression suite and then the focused Node.js test suite.
+
+New modules should have direct tests. Prefer assertions against exported behavior over matching implementation text. Keep a small number of source-level guards only for repository invariants that cannot yet be exercised through public behavior.
+
+## Rules for further decomposition
+
+1. Keep `server.js` as a composition root, not a home for new domain logic.
+2. Extract one coherent domain boundary at a time; do not split files mechanically by line count.
+3. Pass dependencies explicitly. Domain modules must not import `server.js` or reach into its globals.
+4. Keep persistence mutations behind the existing durable-save/transaction contracts. Do not move database writes without preserving rollback, ordering, and media-cleanup guarantees.
+5. Preserve every API path, Socket.IO event, payload shape, permission check, and UI behavior unless a separately reviewed change explicitly changes that contract.
+6. Keep public asset names and IDs stable. Similar or byte-identical media files are not safe deletion candidates without checking catalog and persisted references.
+7. Run the complete regression suite, focused tests, Docker build, and constrained HTTP/Socket.IO smoke tests after each domain extraction.
+
+## Two delivery phases
+
+### Phase 1 — safe foundation
+
+- Establish an isolated maintenance branch and draft pull request.
+- Add bounded login-attempt protection and asynchronous password operations.
+- Extract the login routes behind an explicit module boundary.
+- Add focused tests and update the validation command.
+- Correct stale release-archive naming and document the new module boundaries.
+
+### Phase 2 — application-wide modernization
+
+- Decompose the remaining HTTP routes, Socket.IO handlers, persistence orchestration, and browser code into domain-owned modules.
+- Replace fragile source-text tests with module and behavior tests while preserving the legacy regression suite until parity is demonstrated.
+- Consolidate CSS and browser scripts without changing the visual or interaction contracts.
+- Remove only files and assets proven unused by code, runtime references, and persisted-data compatibility checks.
+- Align versioning, release automation, documentation, dependency policy, and security checks.
+- Complete exact-head CI and staging validation before requesting production promotion.
+
+## Production boundary
+
+This branch and its draft pull request are not a deployment. No production database, persistent volume, upload directory, or hosting configuration may be changed as part of repository cleanup. Production promotion requires an independently verified volume backup, a restore drill, staging checks, and explicit approval.
