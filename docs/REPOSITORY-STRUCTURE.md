@@ -38,10 +38,15 @@ This guide explains why each top-level area exists and which files must remain i
 │   ├── login-attempt-limiter.js
 │   └── restore-inspector.js
 ├── tests/
+│   ├── bot-routes.test.js
 │   ├── entry-routes.test.js
 │   ├── login-attempt-limiter.test.js
 │   ├── rank-permission-routes.test.js
-│   └── seo-routes.test.js
+│   ├── seo-routes.test.js
+│   ├── site-settings-routes.test.js
+│   ├── static-asset-routes.test.js
+│   ├── wall-routes.test.js
+│   └── welcome-message-routes.test.js
 ├── public/
 │   ├── gifts/
 │   ├── smileys/
