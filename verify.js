@@ -3716,8 +3716,9 @@ try {
       let context;
       context={
         db:{messages:[{id:'committed'}]},
+        withChatPersistenceTransaction:work=>Promise.resolve().then(work),
         console:{error(){}},
-        save(){
+        saveAsync:async()=>{
           if(failuresLeft>0){failuresLeft--;throw new Error('simulated disk failure');}
           saved=context.db.messages.map(message=>message.id);
         },
