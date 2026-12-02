@@ -27,6 +27,8 @@ This guide explains why each top-level area exists and which files must remain i
 │   ├── auth/
 │   │   └── entry-routes.js
 │   ├── chat/
+│   │   ├── message-policy.js
+│   │   ├── private-media-tickets.js
 │   │   ├── voice-signal-security.js
 │   │   └── wall-routes.js
 │   ├── http/
@@ -47,6 +49,8 @@ This guide explains why each top-level area exists and which files must remain i
 │   ├── control-center-routes.test.js
 │   ├── entry-routes.test.js
 │   ├── login-attempt-limiter.test.js
+│   ├── message-policy.test.js
+│   ├── private-media-tickets.test.js
 │   ├── rank-permission-routes.test.js
 │   ├── seo-routes.test.js
 │   ├── site-settings-routes.test.js
@@ -119,6 +123,8 @@ The repository root currently has 16 tracked files. Each has an identified runti
 - `lib/backup-temp-cleanup.js` removes only recognized backup temp artifacts older than seven days after an interrupted export; fresh and unrelated files are preserved.
 - `lib/client-ip.js` accepts forwarding headers only when the immediate peer matches explicitly configured trusted proxy CIDRs.
 - `lib/login-attempt-limiter.js` provides a bounded, testable failed-login window; the current policy is ten failures per client IP per fifteen minutes in one process.
+- `lib/chat/message-policy.js` owns Arabic text normalization, blocked-term matching, public/private message rate limits, and reconnect-aware cleanup of per-session anti-spam windows.
+- `lib/chat/private-media-tickets.js` owns short-lived private-media ticket creation, same-file reuse, account binding, expiry, and global/per-account capacity limits; HTTP routes consume the store through a narrow interface.
 - `lib/admin/ad-campaign-routes.js` owns permission-gated campaign listing, upload, scheduling, updates, public-feed filtering, audit rollback, and reference-aware media cleanup after durable deletion.
 - `lib/admin/control-center-routes.js` owns the owner/delegated-permission control-center read and module-switch update, including allowlisting, audit rollback, and post-save Socket.IO notification.
 - `lib/admin/bot-routes.js` owns permission-checked built-in bot settings reads and writes, including durable-save rollback and update events.
@@ -128,7 +134,7 @@ The repository root currently has 16 tracked files. Each has an identified runti
 - `lib/auth/entry-routes.js` owns registration, guest entry, and normal/privileged login HTTP handlers and receives application services through dependency injection.
 - `lib/http/seo-routes.js` owns public-origin validation, server-rendered homepage metadata, and crawler routes; it receives its filesystem, settings, and logging dependencies from the application composition root.
 - `lib/http/static-asset-routes.js` owns public upload, smiley, gift, and VIP-gift static mounts plus compatibility redirects for historical smiley URLs.
-- `tests/*.test.js` contains focused Node.js unit and route-behavior tests; `verify.js` remains the legacy broad regression suite while it is being decomposed.
+- `tests/*.test.js` contains focused Node.js unit and route-behavior tests, including independent chat-policy and private-media-ticket lifecycle coverage; `verify.js` remains the legacy broad regression suite while it is being decomposed.
 - `lib/cgroup-metrics.js` reads optional cgroup v2 memory/OOM/CPU counters for the owner health panel.
 - `scripts/chat-integration-smoke.js` runs authenticated server-side integration checks from CI against the constrained production container.
 - Keep persistence helpers separate from `server.js` so file-format and failure behavior can be regression-tested independently.
