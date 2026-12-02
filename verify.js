@@ -1747,6 +1747,7 @@ try {
 // Rank hierarchy is enforced centrally for every member-targeted administrative action.
 try {
   const source = fs.readFileSync(server, 'utf8');
+  const permissionRoutes = fs.readFileSync(path.join(root, 'lib/admin/rank-permission-routes.js'), 'utf8');
   const expectedLevels = ["'super-red':400","'super-white':500","'super-black':600","'crown-silver':700","'crown-gold':800","'admin-shield':900","'admin-full':1000"];
   const checks = [
     ['all seven built-in ranks have a fixed ascending hierarchy', expectedLevels.every(x => source.includes(x))],
