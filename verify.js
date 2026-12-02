@@ -870,33 +870,19 @@ if (html) {
   }
 }
 
-// Server-rendered SEO metadata must use the saved admin description in the raw HTML.
+// SEO and crawler behavior is covered by focused module tests; keep composition wiring guarded here.
 try {
   const source = fs.readFileSync(server, 'utf8');
-  const start = source.indexOf('function escapeHtmlAttribute(value) {');
-  const end = source.indexOf('\nfunction sendSeoIndex(req,res) {', start);
-  if (start < 0 || end < 0) throw new Error('SEO renderer not found');
-  const context = { fs, INDEX_FILE: path.join(root, 'index.html'), PUBLIC_SITE_URL: 'https://seo-test.example', db: { siteSettings: { siteName: 'ريماز اختبار', tagline: 'وصف اختبار مميز & آمن' } } };
-  vm.createContext(context);
-  vm.runInContext(source.slice(start, end) + ';globalThis.__seoHtml=renderSeoIndex();', context);
-  const rendered = context.__seoHtml;
-  const expected = [
-    'name="description" content="وصف اختبار مميز &amp; آمن"',
-    'property="og:description" content="وصف اختبار مميز &amp; آمن"',
-    'name="twitter:description" content="وصف اختبار مميز &amp; آمن"',
-    '"description":"وصف اختبار مميز & آمن"',
-    '<title>ريماز اختبار | دردشة عراقية وتعارف</title>',
-    '<link rel="canonical" href="https://seo-test.example/" />',
-    'property="og:url" content="https://seo-test.example/"',
-    '"url":"https://seo-test.example/"'
-  ];
-  if (!expected.every(value => rendered.includes(value))) throw new Error('One or more SEO tags did not receive the saved site settings');
-  if (!source.includes("slice(0,300)") || !html.includes('id="siteTagline" maxlength=300')) throw new Error('SEO description limit is not consistently 300 characters');
-  if (!source.includes("app.get('/robots.txt'") || !source.includes("app.get('/sitemap.xml'") || source.indexOf("app.get('/robots.txt'") > source.indexOf("app.use(express.static(path.join(ROOT, 'public')")) throw new Error('crawler routes must be served dynamically before static public files');
-  if (!source.includes('Disallow: /api/') || !source.includes('Disallow: /socket.io/') || !source.includes('Disallow: /private-media/')) throw new Error('private and API crawl exclusions must remain intentional');
-  pass('saved admin description, canonical URL, Open Graph, Twitter, Schema, robots and sitemap share one SEO source');
-} catch (error) { fail('server-rendered SEO description integration', error.message); }
-
+  const seoSource = fs.readFileSync(path.join(root, 'lib/http/seo-routes.js'), 'utf8');
+  if (!source.includes("registerCrawlerRoutes(app, PUBLIC_SITE_URL)") || !source.includes("const sendSeoIndex = createSeoIndexHandler(")) {
+    throw new Error('server composition must register the extracted crawler and homepage handlers');
+  }
+  if (!seoSource.includes('Disallow: /api/') || !seoSource.includes('Disallow: /socket.io/') || !seoSource.includes('Disallow: /private-media/')) {
+    throw new Error('robots.txt must continue excluding private application endpoints');
+  }
+  if (!html.includes('id="siteTagline" maxlength=300')) throw new Error('SEO description limit is not consistently 300 characters');
+  pass('SEO and crawler handlers are isolated and registered through the application composition root');
+} catch (error) { fail('SEO route module integration', error.message); }
 
 
 // Admin member changes must not leave memory ahead of durable storage after a failed save.
