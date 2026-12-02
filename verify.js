@@ -1038,14 +1038,14 @@ try {
   const notifyContext={db:{notifications},accountKey:x=>x,crypto:{randomUUID:()=> 'new'},Date,save:()=>{throw new Error('disk failure');},console:{error:()=>{},warn:()=>{}}};
   vm.createContext(notifyContext);vm.runInContext(notifyFn+';globalThis.run=notify;',notifyContext);
   const notifyRollback=notifyContext.run('member',{text:'new'})===false&&notifyContext.db.notifications.member===previousNotifications;
-  const roomList=[{name:'member',until:1}],roomContext={db:{roomBans:{public:roomList}},Date:{now:()=>100},keyName:x=>x,save:()=>{throw new Error('disk failure');},console:{error:()=>{},warn:()=>{}}};
+  const roomList=[{name:'member',until:1}],roomContext={db:{roomBans:{public:roomList}},Date:{now:()=>100},keyName:x=>x,scheduleDeferredMaintenanceSave:()=>{roomContext.scheduled=true;},save:()=>{throw new Error('must not synchronously save');},console:{error:()=>{},warn:()=>{}}};
   vm.createContext(roomContext);vm.runInContext(roomFn+';globalThis.run=roomBanned;',roomContext);
-  const roomRollback=roomContext.run('member','public')===false&&roomContext.db.roomBans.public===roomList;
-  const nameBan={until:1},ipBan={until:1},globalContext={db:{globalBans:{member:nameBan},globalIpBans:{'1.2.3.4':ipBan}},keyName:x=>x,normalizeIp:x=>x,save:()=>{throw new Error('disk failure');},console:{error:()=>{},warn:()=>{}}};
+  const roomDeferred=roomContext.run('member','public')===false&&roomContext.db.roomBans.public.length===0&&roomContext.scheduled===true;
+  const nameBan={until:1},ipBan={until:1},globalContext={db:{globalBans:{member:nameBan},globalIpBans:{'1.2.3.4':ipBan}},keyName:x=>x,normalizeIp:x=>x,scheduleDeferredMaintenanceSave:()=>{globalContext.scheduled=true;},save:()=>{throw new Error('must not synchronously save');},console:{error:()=>{},warn:()=>{}}};
   vm.createContext(globalContext);vm.runInContext(globalFn+';globalThis.run=globalBanStatus;',globalContext);
-  const globalRollback=globalContext.run('member','1.2.3.4',100)===null&&globalContext.db.globalBans.member===nameBan&&globalContext.db.globalIpBans['1.2.3.4']===ipBan;
-  if(sessionRollback&&notifyRollback&&roomRollback&&globalRollback)pass('session creation, notification writes, and expired room/global ban cleanup restore prior state on save failure');
-  else fail('auth/notification/ban rollback fixture',JSON.stringify({sessionRollback,notifyRollback,roomRollback,globalRollback}));
+  const globalDeferred=globalContext.run('member','1.2.3.4',100)===null&&!Object.hasOwn(globalContext.db.globalBans,'member')&&!Object.hasOwn(globalContext.db.globalIpBans,'1.2.3.4')&&globalContext.scheduled===true;
+  if(sessionRollback&&notifyRollback&&roomDeferred&&globalDeferred)pass('session and notification writes retain rollback safety while expired room/global bans defer persistence outside request paths');
+  else fail('auth/notification/ban deferred-maintenance fixture',JSON.stringify({sessionRollback,notifyRollback,roomDeferred,globalDeferred}));
 } catch(error) { fail('auth/notification/ban transaction checks',error.message); }
 
 
