@@ -277,7 +277,7 @@ try{
   assert(start>=0&&end>start,'account index helpers are present');
   const helpers=source.slice(start,end+"const findGuestKey=installAccountKeyIndex('guests');".length);
   const ownerStart=source.indexOf('function isOwnerName(name){',end);
-  const ownerEnd=source.indexOf('\\nfunction roleOf',ownerStart);
+  const ownerEnd=source.indexOf('\nfunction roleOf',ownerStart);
   assert(ownerStart>=0&&ownerEnd>ownerStart,'indexed owner lookup is present');
   const ownerLookup=source.slice(ownerStart,ownerEnd);
   const context={
