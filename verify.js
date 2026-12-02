@@ -1693,16 +1693,16 @@ try {
   const source=fs.readFileSync(server,'utf8');
   const add=source.match(/function addMessage\(m\)\s*\{[\s\S]*?\n\}/);
   const batch=source.match(/function scheduleMessageSave\(delay=100\)\s*\{[\s\S]*?\n\}/);
-  const flush=source.match(/function flushMessageWrites\(\)\s*\{[\s\S]*?\n\}/);
+  const flush=source.match(/async function flushMessageWrites\(\)\s*\{[\s\S]*?\n\}/);
   if(add&&batch&&flush&&add[0].includes('pendingMessageWrites.push({message:m,resolve,reject,enqueuedAt:Date.now()})')
     &&add[0].includes('MAX_PENDING_MESSAGE_WRITES')&&add[0].includes('shutdownStarted')
     &&batch[0].includes('flushMessageWrites()')&&batch[0].includes('shutdownStarted')
-    &&flush[0].includes('save()')&&flush[0].includes('db.messages=previousMessages')
+    &&flush[0].includes('saveAsync()')&&flush[0].includes('db.messages=previousMessages')
     &&flush[0].includes('pendingMessageWrites.splice(0,batch.length)')
     &&flush[0].includes('scheduleMessageSave(retryDelay)')
     &&flush[0].includes('const evictedMessages=nextMessages.slice(0,Math.max(0,nextMessages.length-1000))')
     &&flush[0].includes('for(const evicted of evictedMessages)if(evicted?.media?.url)removePublicUploadIfUnreferenced(evicted.media.url)')
-    &&flush[0].indexOf('save();')<flush[0].indexOf('removePublicUploadIfUnreferenced(evicted.media.url)')
+    &&flush[0].indexOf('saveAsync();')<flush[0].indexOf('removePublicUploadIfUnreferenced(evicted.media.url)')
     &&!flush[0].includes('pendingMessageWrites.splice(0)')
     &&!flush[0].includes('entry.reject(error)')
     &&source.includes('const MAX_PENDING_MESSAGE_WRITES=1000')
@@ -1731,17 +1731,17 @@ try {
       clearTimeout:()=>{},
       console:{error:()=>{},warn:()=>{}},
       db:{messages:[{id:'existing'}]},
-      save(){if(failures-->0)throw new Error('simulated disk failure');saved=context.db.messages.map(item=>item.id);}
+      saveAsync:async()=>{if(failures-->0)throw new Error('simulated disk failure');saved=context.db.messages.map(item=>item.id);}
     };
     vm.createContext(context);
     vm.runInContext(block+';globalThis.enqueue=addMessage;globalThis.flush=flushMessageWrites;',context);
     const committed=context.enqueue({id:'queued'});
     const overflow=await context.enqueue({id:'overflow'}).then(()=>false,error=>/queue is full/.test(error.message));
-    const first=context.flush();
+    const first=await context.flush();
     const retainedAfterFirst=first===false&&context.pendingMessageWrites.length===1&&context.db.messages.length===1;
-    const second=context.flush();
+    const second=await context.flush();
     const retainedAfterSecond=second===false&&context.pendingMessageWrites.length===1&&context.db.messages.length===1;
-    const third=context.flush();
+    const third=await context.flush();
     await committed;
     const retryWorks=overflow&&retainedAfterFirst&&retainedAfterSecond&&third===true
       &&context.pendingMessageWrites.length===0&&saved.join(',')==='existing,queued'
