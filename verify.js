@@ -935,15 +935,16 @@ try {
 // Likes, gifts, profile settings, and wall administration commit before notifying clients.
 try {
   const source=fs.readFileSync(server,'utf8');
+  const wallRoutes=fs.readFileSync(path.join(root,'lib/chat/wall-routes.js'),'utf8');
   const likeStart=source.indexOf("app.post('/api/like'");
   const grantStart=source.indexOf("app.post('/api/admin/grant-like'");
   const resetStart=source.indexOf("app.post('/api/admin/reset-likes'");
   const giftStart=source.indexOf("app.post('/api/admin/gift'");
   const giftDeleteStart=source.indexOf("app.post('/api/admin/gift/delete'");
-  const wallStart=source.indexOf("app.post('/api/admin/wall/control'");
+  const wallStart=wallRoutes.indexOf("app.post('/api/admin/wall/control'");
   const profileStart=source.indexOf("app.post('/api/profile',requireAuth");
   const avatarStart=source.indexOf("app.post('/api/profile/avatar'");
-  const like=source.slice(likeStart,grantStart),grant=source.slice(grantStart,resetStart),reset=source.slice(resetStart,giftStart),gift=source.slice(giftStart,giftDeleteStart),giftDelete=source.slice(giftDeleteStart,source.indexOf('\nfunction countGifImageFrames',giftDeleteStart)),wall=source.slice(wallStart,source.indexOf("\napp.post('/api/notify'",wallStart)),profile=source.slice(profileStart,avatarStart);
+  const like=source.slice(likeStart,grantStart),grant=source.slice(grantStart,resetStart),reset=source.slice(resetStart,giftStart),gift=source.slice(giftStart,giftDeleteStart),giftDelete=source.slice(giftDeleteStart,source.indexOf('\nfunction countGifImageFrames',giftDeleteStart)),wall=wallRoutes.slice(wallStart,wallRoutes.indexOf("\n  app.post('/api/notify'",wallStart)),profile=source.slice(profileStart,avatarStart);
   const notifyStart=source.indexOf('function notify(name,item)');
   const notifyEnd=source.indexOf('\nfunction protectedOwnerAccountName()',notifyStart);
   const notifyBlock=source.slice(notifyStart,notifyEnd);
@@ -990,6 +991,7 @@ try {
 // Upload replacement/deletion must not unlink a file while another database record still references it.
 try {
   const source=fs.readFileSync(server,'utf8');
+  const wallRoutes=fs.readFileSync(path.join(root,'lib/chat/wall-routes.js'),'utf8');
   const routes=[
     ["app.delete('/api/admin/avatar/:name'", "app.post('/api/admin/rank'"],
     ["app.delete('/api/admin/rank-art/:id'", "// Chat/rank banners"],
@@ -1008,9 +1010,9 @@ try {
   const chatBannerDeleteStart=source.indexOf("app.delete('/api/admin/chat-banners/:rank'");
   const chatBannerDelete=source.slice(chatBannerDeleteStart,source.indexOf("app.put('/api/admin/member-decoration'",chatBannerDeleteStart));
   const helper=source.slice(source.indexOf('function removePublicUploadIfUnreferenced('),source.indexOf('\n}',source.indexOf('function removePublicUploadIfUnreferenced('))+2);
-  const wallStart=source.indexOf("app.post('/api/admin/wall/control'");
-  const wallEnd=source.indexOf("\napp.post",wallStart);
-  const wallControl=source.slice(wallStart,wallEnd);
+  const wallStart=wallRoutes.indexOf("app.post('/api/admin/wall/control'");
+  const wallEnd=wallRoutes.indexOf("\n  });",wallStart);
+  const wallControl=wallRoutes.slice(wallStart,wallEnd);
   const chatToolsStart=source.indexOf("app.put('/api/admin/chat-tools'");
   const chatToolsEnd=source.indexOf("\napp.put",chatToolsStart);
   const chatTools=source.slice(chatToolsStart,chatToolsEnd);
@@ -3053,7 +3055,7 @@ try {
     ['private contacts use the same canonical online projection as the member list',source.includes('const online=new Map(getOnlineUsers(req.user).map(user=>[keyName(user.name),user]));')],
     ['opening the private list preserves unread counts instead of marking every conversation read',html.includes('privateUnread={};a.forEach(item=>{privateUnread[key(item.name)]=Math.max(0,Number(item.unread)||0)})')&&!html.slice(html.indexOf('async function openPrivateList()'),html.indexOf('function showBlockModal')).includes('/api/private/read-all')],
     ['private list displays per-conversation unread counts and updates while open without stale list responses',html.includes('unread?`<span class="unreadBadge">${unread}</span>')&&html.includes('class="privateLastText"')&&html.includes("if(activeOverlay==='privateList')openPrivateList()")&&html.includes('const requestId=++privateListRequest')&&html.includes('if(requestId!==privateListRequest)return;')],
-    ['wall unread count is calculated from a persisted per-account read cursor',source.includes('wallReadAt:{')&&source.includes("app.get('/api/wall/unread',requireAuth")&&source.includes("app.post('/api/wall/read',requireAuth")&&source.includes('Number(p.at||0)>readAt')],
+    ['wall unread count is calculated from a persisted per-account read cursor',source.includes('wallReadAt:{')&&wallRoutes.includes("app.get('/api/wall/unread',requireAuth")&&wallRoutes.includes("app.post('/api/wall/read',requireAuth")&&wallRoutes.includes('Number(p.at||0)>readAt')],
     ['wall opens mark only the latest post actually loaded as read and ignore stale async responses',html.includes('const throughAt=posts.reduce((max,post)=>Math.max(max,Number(post.at)||0),0)')&&html.includes("api('/api/wall/read'")&&html.includes('const requestId=++wallOpenRequest')&&html.includes('if(requestId!==wallOpenRequest)return;')],
     ['wall unread count initializes after reload and ignores the member own posts',html.includes("api('/api/wall/unread')")&&html.includes("key(post.from)!==key(me?.name||'')")],
     ['country flags are based on available country metadata rather than a hard-coded Iraqi flag',html.includes("countryFlag(x.countryCode||x.profile?.countryCode||x.profile?.country||'')")&&!html.includes("x.type==='guest'?'👤':'🇮🇶'")&&source.includes('function countryCodeFromSocket(so)')],
