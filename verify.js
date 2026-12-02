@@ -1021,18 +1021,19 @@ try {
 } catch(error) { fail('reference-aware upload cleanup checks',error.message); }
 
 
-// Authentication sessions and notification/ban expiry helpers must roll back when storage fails.
-try {
+// Authentication session creation is asynchronous; notification writes keep their rollback contract while expired bans defer cleanup.
+;(async()=>{
+ try {
   const source=fs.readFileSync(server,'utf8');
-  const sessionFn=source.match(/function makeSession\(name,type,visibility=\{\}\)\{[\s\S]*?\n\}/)?.[0];
+  const sessionFn=source.match(/async function makeSession\(name,type,visibility=\{\}\)\{[\s\S]*?\n\}/)?.[0];
   const notifyFn=source.match(/function notify\(name,item\)\{[\s\S]*?\n\}/)?.[0];
   const roomFn=source.match(/function roomBanned\(name,room\)\{[\s\S]*?\n\}/)?.[0];
   const globalFn=source.match(/function globalBanStatus\(name,ip,now=Date\.now\(\)\)\{[\s\S]*?\n\}/)?.[0];
   if(!sessionFn||!notifyFn||!roomFn||!globalFn)throw new Error('transaction helper source missing');
   let cleanupScheduled=false;
-  const sessionContext={sessions:new Map(),db:{sessions:{}},crypto:{randomBytes:()=>({toString:()=> 'sid-1'})},Date,getMemberNumber:()=>7,cancelPrivateConversationCleanup:()=>{},schedulePrivateConversationCleanup:()=>{cleanupScheduled=true;},save:()=>{throw new Error('disk failure');}};
+  const sessionContext={sessions:new Map(),db:{sessions:{}},crypto:{randomBytes:()=>({toString:()=> 'sid-1'})},Date,getMemberNumber:()=>7,cancelPrivateConversationCleanup:()=>{},schedulePrivateConversationCleanup:()=>{cleanupScheduled=true;},saveAsync:async()=>{throw new Error('disk failure');}};
   vm.createContext(sessionContext);vm.runInContext(sessionFn+';globalThis.run=makeSession;',sessionContext);
-  let sessionThrew=false;try{sessionContext.run('member','member');}catch{sessionThrew=true;}
+  let sessionThrew=false;try{await sessionContext.run('member','member');}catch{sessionThrew=true;}
   const sessionRollback=sessionThrew&&sessionContext.sessions.size===0&&!Object.hasOwn(sessionContext.db.sessions,'sid-1')&&cleanupScheduled;
   const notifications={member:[{id:'old'}]},previousNotifications=notifications.member;
   const notifyContext={db:{notifications},accountKey:x=>x,crypto:{randomUUID:()=> 'new'},Date,save:()=>{throw new Error('disk failure');},console:{error:()=>{},warn:()=>{}}};
@@ -1044,11 +1045,11 @@ try {
   const nameBan={until:1},ipBan={until:1},globalContext={db:{globalBans:{member:nameBan},globalIpBans:{'1.2.3.4':ipBan}},keyName:x=>x,normalizeIp:x=>x,scheduleDeferredMaintenanceSave:()=>{globalContext.scheduled=true;},save:()=>{throw new Error('must not synchronously save');},console:{error:()=>{},warn:()=>{}}};
   vm.createContext(globalContext);vm.runInContext(globalFn+';globalThis.run=globalBanStatus;',globalContext);
   const globalDeferred=globalContext.run('member','1.2.3.4',100)===null&&!Object.hasOwn(globalContext.db.globalBans,'member')&&!Object.hasOwn(globalContext.db.globalIpBans,'1.2.3.4')&&globalContext.scheduled===true;
-  if(sessionRollback&&notifyRollback&&roomDeferred&&globalDeferred)pass('session and notification writes retain rollback safety while expired room/global bans defer persistence outside request paths');
+  if(sessionRollback&&notifyRollback&&roomDeferred&&globalDeferred)pass('session creation and notification rollback remain safe while expired bans defer persistence outside request paths');
   else fail('auth/notification/ban deferred-maintenance fixture',JSON.stringify({sessionRollback,notifyRollback,roomDeferred,globalDeferred}));
-} catch(error) { fail('auth/notification/ban transaction checks',error.message); }
-
-
+ } catch(error) { fail('auth/notification/ban transaction checks',error.stack||error.message);process.exitCode=1; }
+})();
+ 
 // Profile expiry must never perform a durable write from a read/projection path.
 try{
   const source=fs.readFileSync(server,'utf8');
