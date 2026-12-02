@@ -24,6 +24,7 @@ const { createVoiceSignalSecurity } = require('./lib/chat/voice-signal-security'
 const { createChatMessagePolicy } = require('./lib/chat/message-policy');
 const { createPrivateMediaTicketStore } = require('./lib/chat/private-media-tickets');
 const { createTransactionQueue } = require('./lib/persistence/transaction-queue');
+const { createSocketMessageRequestCache } = require('./lib/chat/socket-message-request-cache');
 const { registerEntryRoutes } = require('./lib/auth/entry-routes');
 const { registerBotRoutes } = require('./lib/admin/bot-routes');
 const { registerWelcomeMessageRoutes } = require('./lib/admin/welcome-message-routes');
@@ -3301,9 +3302,7 @@ function blockedChatTerm(text){return chatMessagePolicy.blockedChatTerm(text);}
 function roomMessageRateLimitError(sid,text,now=Date.now()){return chatMessagePolicy.roomMessageRateLimitError(sid,text,now);}
 function allowPrivateMessage(sid,text,now=Date.now()){return chatMessagePolicy.allowPrivateMessage(sid,text,now);}
 function clearCompletedSocketMessageRequests(sid){
-  if(!sid)return;
-  const prefix=String(sid)+':';
-  for(const [key,entry] of socketMessageRequestCache)if(key.startsWith(prefix)&&!entry.pending)socketMessageRequestCache.delete(key);
+  socketMessageRequests.clearCompleted(sid);
 }
 function clearSessionTransientState(sid){
   if(!sid)return;
@@ -3349,40 +3348,21 @@ async function processBuiltInBotCommand(socket,user,room,text,onError=null){
 
 const SOCKET_MESSAGE_REQUEST_LIMIT=2048;
 const SOCKET_MESSAGE_REQUEST_TTL_MS=5*60*1000;
-const socketMessageRequestCache=new Map();
+const socketMessageRequests=createSocketMessageRequestCache({
+  sessions,
+  hashPayload:value=>crypto.createHash('sha256').update(String(value)).digest('hex'),
+  recordLatency:recordChatPathLatency,
+  logger:console,
+  maxEntries:SOCKET_MESSAGE_REQUEST_LIMIT,
+  ttlMs:SOCKET_MESSAGE_REQUEST_TTL_MS
+});
+const socketMessageRequestCache=socketMessageRequests.cache;
 function sendSocketMessageResponse(socket,acknowledge,result){
   if(typeof acknowledge==='function'){acknowledge(result);return;}
   if(!result?.ok)socket.emit('error-msg',{error:result?.error||'تعذر إرسال الرسالة، حاول مرة أخرى'});
 }
-async function executeSocketMessageRequest(sid,requestId,scope,task,payloadFingerprint=''){
-  const run=()=>{
-    const startedAt=Date.now();
-    return Promise.resolve().then(task).catch(error=>{
-      console.error('Socket message request failed:',error.message);
-      return {ok:false,error:'تعذر إرسال الرسالة، حاول مرة أخرى'};
-    }).finally(()=>{if((scope==='public'||scope==='private')&&typeof recordChatPathLatency==='function')recordChatPathLatency(scope,Date.now()-startedAt);});
-  };
-  const id=String(requestId||'');
-  if(!sid||!/^[A-Za-z0-9_-]{8,80}$/.test(id))return run();
-  const now=Date.now();
-  for(const [key,entry] of socketMessageRequestCache){if(entry.expiresAt<=now)socketMessageRequestCache.delete(key);}
-  const cacheKey=`${sid}:${scope}:${id}`;
-  const cached=socketMessageRequestCache.get(cacheKey);
-  const fingerprint=crypto.createHash('sha256').update(String(payloadFingerprint)).digest('hex');
-  if(cached){
-    if(cached.fingerprint!==fingerprint)return Promise.resolve({ok:false,error:'معرّف الطلب مستخدم لمحتوى مختلف'});
-    socketMessageRequestCache.delete(cacheKey);socketMessageRequestCache.set(cacheKey,cached);return cached.promise;
-  }
-  if(socketMessageRequestCache.size>=SOCKET_MESSAGE_REQUEST_LIMIT){
-    let evictableKey=null;
-    for(const [key,entry] of socketMessageRequestCache){if(!entry.pending){evictableKey=key;break;}}
-    if(evictableKey===null)return Promise.resolve({ok:false,error:'الخادم مشغول بمعالجة رسائل أخرى، حاول بعد قليل'});
-    socketMessageRequestCache.delete(evictableKey);
-  }
-  const entry={expiresAt:now+SOCKET_MESSAGE_REQUEST_TTL_MS,pending:true,fingerprint,promise:null};
-  entry.promise=run().then(result=>{entry.pending=false;entry.expiresAt=Date.now()+SOCKET_MESSAGE_REQUEST_TTL_MS;if(!sessions.has(sid)&&socketMessageRequestCache.get(cacheKey)===entry)socketMessageRequestCache.delete(cacheKey);return result;});
-  socketMessageRequestCache.set(cacheKey,entry);
-  return entry.promise;
+function executeSocketMessageRequest(sid,requestId,scope,task,payloadFingerprint=''){
+  return socketMessageRequests.execute(sid,requestId,scope,task,payloadFingerprint);
 }
 
 io.on('connection',socket=>{

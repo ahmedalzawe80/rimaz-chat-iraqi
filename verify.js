@@ -4497,7 +4497,7 @@ try {
   ['public Socket.IO acknowledgement follows durable save and broadcast',/await addMessage\(message\)[\s\S]*?io\.to\(room\)\.emit\('message',message\)[\s\S]*?return \{ok:true,messageId:message\.id\}/.test(source)],
   ['private Socket.IO acknowledgement follows accepted message delivery',/socket\.on\('private-message',async\(d,acknowledge\)=>[\s\S]*?socket\.emit\('private-message',message\)[\s\S]*?return \{ok:true,messageId:message\.id\}/.test(source)],
   ['public and private requests use separate bounded idempotency scopes',source.includes("d?.requestId,'public'")&&source.includes("d?.requestId,'private'")&&source.includes('socketMessageRequestCache')],
-  ['idempotency cache hard-caps pending entries and refuses admission when no settled entry can be evicted',/if\(socketMessageRequestCache\.size>=SOCKET_MESSAGE_REQUEST_LIMIT\)[\s\S]*?if\(evictableKey===null\)return Promise\.resolve\(\{ok:false,error:[^}]+\}\)[\s\S]*?socketMessageRequestCache\.delete\(evictableKey\)[\s\S]*?socketMessageRequestCache\.set\(cacheKey,entry\)/.test(source)&&!source.includes('while(socketMessageRequestCache.size>SOCKET_MESSAGE_REQUEST_LIMIT)')],
+   ['idempotency cache hard-caps pending entries and refuses admission when no settled entry can be evicted',source.includes('createSocketMessageRequestCache')&&source.includes('maxEntries:SOCKET_MESSAGE_REQUEST_LIMIT')&&fs.readFileSync(path.join(root,'lib/chat/socket-message-request-cache.js'),'utf8').includes('cache.size >= maxEntries')&&fs.readFileSync(path.join(root,'lib/chat/socket-message-request-cache.js'),'utf8').includes('if (evictableKey === null)')],
   ['shared public/private Socket.IO emitter forwards the composed message text with its idempotency key',client.includes('socket.timeout(15000).emit(event,{...payload,text,requestId},')&&client.includes("emitChatMessageWithAck('send-message',{room:currentRoom},input,text,currentRoom)")&&client.includes("emitChatMessageWithAck('private-message',{to:recipient},input,text,recipient)")],
   ['composers wait for acknowledgements and preserve drafts on timeout',client.includes('socket.timeout(15000).emit(event')&&client.includes('احتفظنا برسالتك')&&client.includes('احتفظنا برسالتك الخاصة')],
   ['private history merges live messages and rejects stale async results',client.includes('renderMergedPrivateHistory')&&client.includes('privateMessageBuffer.values()')&&client.includes('historyGeneration!==privateHistoryLoadGeneration')],
@@ -4508,45 +4508,41 @@ try {
 } catch(error) { fail('chat delivery protocol regression tests',error.message); }
 
 ;(async()=>{
- const runtimeSource=fs.readFileSync(server,'utf8');
- const helperStart=runtimeSource.indexOf('const SOCKET_MESSAGE_REQUEST_LIMIT=');
- const helperEnd=runtimeSource.indexOf("\nio.on('connection'",helperStart);
- const cleanupStart=runtimeSource.indexOf('function clearCompletedSocketMessageRequests(sid){');
- const cleanupEnd=runtimeSource.indexOf('\nfunction clearSessionTransientState',cleanupStart);
- if(helperStart<0||helperEnd<0||cleanupStart<0||cleanupEnd<0)throw new Error('request idempotency helper boundaries not found');
- const fixture={Map,Date,Promise,console,crypto:require('node:crypto'),sessions:new Map([['session-test',{}]])};
- vm.runInNewContext(runtimeSource.slice(helperStart,helperEnd)+runtimeSource.slice(cleanupStart,cleanupEnd)+';globalThis.execute=executeSocketMessageRequest;globalThis.cache=socketMessageRequestCache;globalThis.limit=SOCKET_MESSAGE_REQUEST_LIMIT;globalThis.clearCompleted=clearCompletedSocketMessageRequests;',fixture);
- const resolvers=[],pending=[];
- for(let i=0;i<fixture.limit;i++)pending.push(fixture.execute('session-test',`pending_${i}`,'public',()=>new Promise(resolve=>resolvers.push(resolve))));
- const overflow=await fixture.execute('session-test','overflow_000','public',()=>({ok:true}));
- if(overflow?.ok!==false||fixture.cache.size!==fixture.limit||resolvers.length!==fixture.limit)throw new Error('pending request admission exceeded its hard capacity instead of rejecting safely');
- for(const resolve of resolvers)resolve({ok:true});
- await Promise.all(pending);
- if(fixture.cache.size!==fixture.limit)throw new Error('request cache capacity changed after pending requests settled');
- let conflictingTaskRan=false;
- const firstResult=await fixture.execute('session-test','same_request_001','public',()=>({ok:true,value:'original'}),'payload-original');
- const conflictingResult=await fixture.execute('session-test','same_request_001','public',()=>{conflictingTaskRan=true;return {ok:true,value:'conflict'};},'payload-conflict');
- if(firstResult?.value!=='original'||conflictingResult?.ok!==false||conflictingTaskRan)throw new Error('reusing a request ID with a different payload was not rejected');
- const retryResult=await fixture.execute('session-test','same_request_001','public',()=>({ok:true,value:'unexpected'}),'payload-original');
- if(retryResult?.value!=='original')throw new Error('same-payload retry did not reuse the original result');
- fixture.sessions.set('cleanup-test',{});
- await fixture.execute('cleanup-test','completed_request_01','public',()=>({ok:true}));
- fixture.sessions.delete('cleanup-test');fixture.clearCompleted('cleanup-test');
- if([...fixture.cache.keys()].some(key=>key.startsWith('cleanup-test:')))throw new Error('completed request entries survived permanent session cleanup');
- fixture.sessions.set('pending-cleanup',{});
- let finishPendingCleanup;
- const pendingCleanup=fixture.execute('pending-cleanup','pending_request_01','public',()=>new Promise(resolve=>{finishPendingCleanup=resolve;}));
- await Promise.resolve();
- fixture.sessions.delete('pending-cleanup');fixture.clearCompleted('pending-cleanup');
- const pendingKey=[...fixture.cache.keys()].find(key=>key.startsWith('pending-cleanup:'));
- if(!pendingKey||!fixture.cache.get(pendingKey).pending)throw new Error('in-flight idempotency request was evicted before it settled');
- finishPendingCleanup({ok:true});await pendingCleanup;
- if(fixture.cache.has(pendingKey))throw new Error('in-flight request entry was retained after completion of a removed session');
- pass('idempotency request cache releases completed entries when their session is permanently removed');
- pass('idempotency request cache preserves in-flight deduplication and releases it after completion');
- pass('idempotency request cache binds each request ID to its payload fingerprint');
- pass('idempotency request cache enforces its hard cap under fully concurrent pending load');
-})().catch(error=>{fail('idempotency request cache hard-cap runtime test',error.message);process.exitCode=1;});
+ try{
+  const {createSocketMessageRequestCache}=require('./lib/chat/socket-message-request-cache');
+  const fixture={sessions:new Map([['session-test',{}]]),hashPayload:value=>require('node:crypto').createHash('sha256').update(String(value)).digest('hex'),logger:console};
+  const requests=createSocketMessageRequestCache(fixture),resolvers=[],pending=[];
+  for(let index=0;index<2048;index++)pending.push(requests.execute('session-test',`pending_${index}`,'public',()=>new Promise(resolve=>resolvers.push(resolve))));
+  const overflow=await requests.execute('session-test','overflow_000','public',()=>({ok:true}));
+  if(overflow?.ok!==false||requests.cache.size!==2048||resolvers.length!==2048)throw new Error('pending request admission exceeded its hard capacity instead of rejecting safely');
+  for(const resolve of resolvers)resolve({ok:true});
+  await Promise.all(pending);
+  if(requests.cache.size!==2048)throw new Error('request cache capacity changed after pending requests settled');
+  let conflictingTaskRan=false;
+  const firstResult=await requests.execute('session-test','same_request_001','public',()=>({ok:true,value:'original'}),'payload-original');
+  const conflictingResult=await requests.execute('session-test','same_request_001','public',()=>{conflictingTaskRan=true;return {ok:true,value:'conflict'};},'payload-conflict');
+  if(firstResult?.value!=='original'||conflictingResult?.ok!==false||conflictingTaskRan)throw new Error('reusing a request ID with a different payload was not rejected');
+  const retryResult=await requests.execute('session-test','same_request_001','public',()=>({ok:true,value:'unexpected'}),'payload-original');
+  if(retryResult?.value!=='original')throw new Error('same-payload retry did not reuse the original result');
+  fixture.sessions.set('cleanup-test',{});
+  await requests.execute('cleanup-test','completed_request_01','public',()=>({ok:true}));
+  fixture.sessions.delete('cleanup-test');requests.clearCompleted('cleanup-test');
+  if([...requests.cache.keys()].some(key=>key.startsWith('cleanup-test:')))throw new Error('completed request entries survived permanent session cleanup');
+  fixture.sessions.set('pending-cleanup',{});
+  let finishPendingCleanup;
+  const pendingCleanup=requests.execute('pending-cleanup','pending_request_01','public',()=>new Promise(resolve=>{finishPendingCleanup=resolve;}));
+  await Promise.resolve();
+  fixture.sessions.delete('pending-cleanup');requests.clearCompleted('pending-cleanup');
+  const pendingKey=[...requests.cache.keys()].find(key=>key.startsWith('pending-cleanup:'));
+  if(!pendingKey||!requests.cache.get(pendingKey).pending)throw new Error('in-flight idempotency request was evicted before it settled');
+  finishPendingCleanup({ok:true});await pendingCleanup;
+  if(requests.cache.has(pendingKey))throw new Error('in-flight request entry was retained after completion of a removed session');
+  pass('idempotency request cache releases completed entries when their session is permanently removed');
+  pass('idempotency request cache preserves in-flight deduplication and releases it after completion');
+  pass('idempotency request cache binds each request ID to its payload fingerprint');
+  pass('idempotency request cache enforces its hard cap under fully concurrent pending load');
+ }catch(error){fail('idempotency request cache hard-cap runtime test',error.message);process.exitCode=1;}
+})();
 
 
 // Database restore must discard timers from the previous announcement set and rebuild from committed data.
