@@ -3762,15 +3762,15 @@ try {
     const ok=makeContext();
     const committed=ok.context.enqueue({id:'new-message'});
     const hiddenBeforeCommit=ok.context.db.messages.length===1&&ok.context.state().pending===1;
-    ok.getTimer().fn();
+    await ok.getTimer().fn();
     await committed;
     const commitBeforeResolve=ok.context.db.messages.map(x=>x.id).join(',')==='committed,new-message'&&ok.getSaved().join(',')==='committed,new-message';
 
     const retry=makeContext(1);
     const retried=retry.context.enqueue({id:'retry-message'});
-    retry.getTimer().fn();
+    await retry.getTimer().fn();
     const rollbackOnFailure=retry.context.db.messages.length===1&&retry.context.state().pending===1&&retry.getTimer().delay===1000;
-    retry.getTimer().fn();
+    await retry.getTimer().fn();
     await retried;
     const retryCommit=retry.context.db.messages.map(x=>x.id).join(',')==='committed,retry-message'&&retry.getSaved().join(',')==='committed,retry-message';
 
