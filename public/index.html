@@ -1324,19 +1324,7 @@ async function openWall(){
 }
 function wallCard(p){let m='';if(p.media){const t=p.media.mime.startsWith('image/')?'image':'video',url=esc(p.media.url);m=`<div class="wallMediaCard wallMedia-${t}" data-media-type="${t}" data-media-url="${url}"><button type="button" class="wallMediaView" onclick="revealWallMedia(this)">${t==='image'?'▧ عرض الصورة':'▶ عرض الفيديو'}</button></div>`}return `<div class="wallPost"><img class="wallAvatar" onclick="openMemberProfile('${esc(p.from)}')" src="${esc(avatarFor(p.profile||{}))}"><div class="wallPostMain"><div class="wallText"><div class="rimazUnifiedName" data-from="${esc(p.from)}">${personalBannerIdentity(p.profile||{},p.displayName||p.from,`<span class="rimazRoleBadge">${memberBadge(p)}</span>`,false,'wallIdentity')}</div><div class="wallPostBody">${renderChatText(p.text||'')}</div>${m}</div><div class="wallActions"><button onclick="wallLike('${p.id}')">♥${p.likes||''}</button><button onclick="toast('التعليقات متاحة داخل المنشور')">💬</button></div></div></div>`}
 async function wallTextForSend(input){
- let text=readComposer(input).trim();
- if(!text||!canUseChatPermission('shortcuts_manage'))return text;
- try{
-  if(!window.chatShortcutCache||!window.chatSmileyCache){const data=await api('/api/chat-tools');window.chatShortcutCache=Array.isArray(data.shortcuts)?data.shortcuts:[];window.chatSmileyCache=Array.isArray(data.smileys)?data.smileys:[];}
-  const match=text.match(/(?:^|\s)([^\s]+)$/);if(!match)return text;
-  const token=match[1],normalized=normalizeSmileyShortcut(token);
-  const shortcut=(window.chatShortcutCache||[]).find(item=>normalizeSmileyShortcut(item.title)===normalized);
-  const smiley=(window.chatSmileyCache||[]).find(item=>normalizeSmileyShortcut(item.shortcut)===normalized);
-  if(!shortcut&&!smiley)return text;
-  const replacement=smiley?(()=>{const icon=String(smiley.icon||'');return (isSmileyImageIcon(icon)||/^https?:\/\//.test(icon))?'[[smiley:'+smiley.id+']]':icon})():normalizeShortcutText(shortcut.text);
-  const start=match.index+match[0].length-token.length;
-  return text.slice(0,start)+replacement+text.slice(start+token.length);
- }catch(error){console.warn('wall shortcut resolution failed',error);return text}
+ return resolveChatTextForSend(input,readComposer(input));
 }
 async function postWall(){const input=document.getElementById('wallText');if(!input)return;const text=await wallTextForSend(input);if(!text)return toast('اكتب شيئاً أولاً');try{await api('/api/wall',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text})});toast('تم النشر');openWall()}catch(e){toast(e.message)}}
 function uploadMediaWithProgress(url,formData,onProgress){return new Promise((resolve,reject)=>{const xhr=new XMLHttpRequest();xhr.open('POST',url);xhr.setRequestHeader('x-session',sid);xhr.responseType='json';xhr.upload.onprogress=e=>{if(e.lengthComputable&&onProgress)onProgress(Math.max(0,Math.min(100,Math.round(e.loaded/e.total*100))))};xhr.onload=()=>{const data=xhr.response||{};if(xhr.status>=200&&xhr.status<300)resolve(data);else reject(new Error(data.error||'تعذر رفع الوسائط'))};xhr.onerror=()=>reject(new Error('انقطع الاتصال أثناء رفع الوسائط'));xhr.onabort=()=>reject(new Error('تم إلغاء رفع الوسائط'));xhr.send(formData);window.currentMediaUploadXhr=xhr;});}
@@ -1657,21 +1645,26 @@ async function uploadSmiley(){if(!canUseChatPermission('smileys_manage'))return 
 async function deleteChatTool(type,id){if(!confirm('حذف هذا العنصر من القائمة؟'))return;try{const d=window.adminCachedData||{};const shortcuts=(d.chatShortcuts||[]).filter(x=>!(type==='shortcut'&&String(x.id)===String(id))),smileys=(d.customSmileys||[]).filter(x=>!(type==='smiley'&&String(x.id)===String(id)));await saveChatTools(shortcuts,smileys);toast('تم الحذف');adminTab(type==='shortcut'?'shortcuts':'smileys')}catch(e){toast(e.message)}}
 window.chatShortcutCache=window.chatShortcutCache||null;
 function expandChatShortcut(){/* Shortcuts are resolved from an immutable send snapshot, never by editing the composer. */}
-async function resolveChatTextForSend(input,sourceText){
- const original=String(sourceText??readComposer(input)).trim();
- if(!original||!canUseChatPermission('shortcuts_manage'))return original;
- const match=original.match(/(?:^|\\s)([^\\s]+)$/);
+function resolveChatShortcutText(sourceText,shortcuts,smileys){
+ const original=String(sourceText??'').trim();
+ if(!original)return original;
+ const match=original.match(/(?:^|\s)([^\s]+)$/);
  if(!match)return original;
  const token=match[1],normalized=normalizeSmileyShortcut(token);
- try{
-  if(!Array.isArray(window.chatShortcutCache)||!Array.isArray(window.chatSmileyCache))await ensureChatToolsLoaded();
- }catch(error){console.warn('chat shortcut catalogue unavailable during send:',error.message);return original;}
- const shortcut=(window.chatShortcutCache||[]).find(item=>normalizeSmileyShortcut(item.title)===normalized);
- const smiley=(window.chatSmileyCache||[]).find(item=>normalizeSmileyShortcut(item.shortcut)===normalized);
+ const shortcut=(Array.isArray(shortcuts)?shortcuts:[]).find(item=>normalizeSmileyShortcut(item.title)===normalized);
+ const smiley=(Array.isArray(smileys)?smileys:[]).find(item=>normalizeSmileyShortcut(item.shortcut)===normalized);
  if(!shortcut&&!smiley)return original;
  const replacement=smiley?(()=>{const icon=String(smiley.icon||'');return isSmileyImageIcon(icon)?'[[smiley:'+smiley.id+']]':icon})():normalizeShortcutText(shortcut.text);
  const start=match.index+match[0].length-token.length;
  return original.slice(0,start)+replacement+original.slice(start+token.length);
+}
+async function resolveChatTextForSend(input,sourceText){
+ const original=String(sourceText??readComposer(input)).trim();
+ if(!original)return original;
+ try{
+  if(!Array.isArray(window.chatShortcutCache)||!Array.isArray(window.chatSmileyCache))await ensureChatToolsLoaded();
+ }catch(error){console.warn('chat shortcut catalogue unavailable during send:',error.message);return original;}
+ return resolveChatShortcutText(original,window.chatShortcutCache||[],window.chatSmileyCache||[]);
 }
 function showMoveMemberRoom(){const s=document.getElementById('moveMemberTarget'),o=s?.selectedOptions?.[0],id=document.getElementById('moveMemberCurrentRoom');if(id)id.textContent='الغرفة الحالية: '+(o?.dataset?.room||'غير متصل أو غير محددة')}
 async function moveMemberToRoom(name){const rooms=window.adminCachedData?.rooms||[];if(!rooms.length)return toast('تعذر تحميل قائمة الغرف');const user=(window.adminCachedUsers||[]).find(u=>key(u.name)===key(name));const current=user?.room||'غير متصل أو غير محددة';const opts=rooms.map((r,i)=>`${i+1} - ${r.name}${r.id===current?' (الحالية)':''}`).join('\n');const answer=prompt('العضو: '+name+'\nغرفته الحالية: '+(rooms.find(r=>r.id===current)?.name||current)+'\n\nاختر رقم الغرفة الجديدة:\n'+opts,'1');if(answer===null)return;const room=rooms[Number(answer)-1];if(!room)return toast('اختيار الغرفة غير صحيح');if(room.id===current)return toast('العضو موجود بالفعل في هذه الغرفة');if(!confirm('نقل '+name+' من '+(rooms.find(r=>r.id===current)?.name||current)+' إلى '+room.name+'؟'))return;try{const r=await api('/api/admin/move-member',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name,to:room.id})});toast(r.moved?'تم إرسال طلب النقل إلى '+r.room:'العضو غير متصل حالياً؛ يمكن نقل المتصلين فقط');adminTab('users')}catch(e){toast(e.message)}}
