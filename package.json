@@ -5,7 +5,7 @@
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
-    "test": "node verify.js"
+    "test": "node verify.js && node --test"
   },
   "dependencies": {
     "@streamparser/json": "0.0.26",
