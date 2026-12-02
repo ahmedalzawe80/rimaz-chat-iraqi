@@ -1080,6 +1080,7 @@ try{
 try {
   const source=fs.readFileSync(server,'utf8');
   const permissionRoutes=fs.readFileSync(path.join(root,'lib/admin/rank-permission-routes.js'),'utf8');
+  const subscriptionRoutes=fs.readFileSync(path.join(root,'lib/admin/subscription-routes.js'),'utf8');
   const mapping=source.match(/function permissionForAdminPath\(req\)\{[\s\S]*?\n\}/)?.[0]||'';
   const guard=source.match(/function requireAdmin\(req,res,next\)\{[\s\S]*?\n\}/)?.[0]||'';
   const checks=[
@@ -1094,7 +1095,7 @@ try {
     ['reset-likes, gift and VIP award routes use the audited route guard',source.includes("app.post('/api/admin/reset-likes',requireAdmin,")&&source.includes("app.post('/api/admin/gift',requireAdmin,")&&source.includes("app.post('/api/admin/gift-vip',requireAdmin,")],
     ['member transfer and rank-permission management use audited guards',source.includes("app.post('/api/admin/move-member',requireAdmin,")&&permissionRoutes.includes("app.get('/api/admin/permissions',requireAdmin,")&&permissionRoutes.includes("app.put('/api/admin/permissions',requireAdmin,")],
     ['welcome message reads and writes use the audited welcome_manage guard',mapping.includes("if(p==='/api/admin/welcome-messages')return 'welcome_manage'")&&fs.readFileSync(path.join(root,'lib/admin/welcome-message-routes.js'),'utf8').includes("app.get('/api/admin/welcome-messages', requireAdmin,")&&fs.readFileSync(path.join(root,'lib/admin/welcome-message-routes.js'),'utf8').includes("app.put('/api/admin/welcome-messages', requireAdmin,")],
-    ['subscription management endpoints use the audited subscriptions_manage guard',mapping.includes("if(p.startsWith('/api/admin/subscriptions'))return 'subscriptions_manage'")&&source.includes("app.get('/api/admin/subscriptions',requireAdmin,")&&source.includes("app.post('/api/admin/subscriptions/plans',requireAdmin,")&&source.includes("app.delete('/api/admin/subscriptions/plans/:id',requireAdmin,")&&source.includes("app.post('/api/admin/subscriptions/assign',requireAdmin,")&&source.includes("app.post('/api/admin/subscriptions/cancel',requireAdmin,")],
+    ['subscription management endpoints use the audited subscriptions_manage guard',mapping.includes("if(p.startsWith('/api/admin/subscriptions'))return 'subscriptions_manage'")&&subscriptionRoutes.includes("app.get('/api/admin/subscriptions', requireAdmin,")&&subscriptionRoutes.includes("app.post('/api/admin/subscriptions/plans', requireAdmin,")&&subscriptionRoutes.includes("app.delete('/api/admin/subscriptions/plans/:id', requireAdmin,")&&subscriptionRoutes.includes("app.post('/api/admin/subscriptions/assign', requireAdmin,")&&subscriptionRoutes.includes("app.post('/api/admin/subscriptions/cancel', requireAdmin,")],
     ['ad campaign endpoints use the audited ads_manage guard',mapping.includes("if(p.startsWith('/api/admin/ads'))return 'ads_manage'")&&source.includes("app.get('/api/admin/ads',requireAdmin,")&&source.includes("app.post('/api/admin/ads',requireAdmin,")&&source.includes("app.patch('/api/admin/ads/:id',requireAdmin,")&&source.includes("app.delete('/api/admin/ads/:id',requireAdmin,")],
     ['control center endpoints use the audited control_center_manage guard',mapping.includes("if(p.startsWith('/api/admin/control-center'))return 'control_center_manage'")&&source.includes("app.get('/api/admin/control-center',requireAdmin,")&&source.includes("app.put('/api/admin/control-center',requireAdmin,")],
     ['central admin guard accepts any one of an explicitly mapped permission set',source.includes('const acceptedPermissions=Array.isArray(permission)?permission:[permission]')&&source.includes('acceptedPermissions.some(key=>hasPermission(req.user,key))')],
@@ -1116,16 +1117,17 @@ try {
 // Subscription, ad-campaign, and site-module administration must commit as one state change.
 try {
   const source=fs.readFileSync(server,'utf8');
-  const auditStart=source.indexOf('function subscriptionAudit('),auditEnd=source.indexOf("\napp.get('/api/admin/subscriptions'",auditStart),auditFn=source.slice(auditStart,auditEnd);
-  const plansStart=source.indexOf("app.post('/api/admin/subscriptions/plans'");
-  const deletePlanStart=source.indexOf("app.delete('/api/admin/subscriptions/plans/:id'");
-  const assignStart=source.indexOf("app.post('/api/admin/subscriptions/assign'");
-  const cancelStart=source.indexOf("app.post('/api/admin/subscriptions/cancel'");
+  const subscriptionRoutes=fs.readFileSync(path.join(root,'lib/admin/subscription-routes.js'),'utf8');
+  const auditStart=source.indexOf('function subscriptionAudit('),auditEnd=source.indexOf("\nregisterSubscriptionRoutes(app",auditStart),auditFn=source.slice(auditStart,auditEnd);
+  const plansStart=subscriptionRoutes.indexOf("app.post('/api/admin/subscriptions/plans'");
+  const deletePlanStart=subscriptionRoutes.indexOf("app.delete('/api/admin/subscriptions/plans/:id'");
+  const assignStart=subscriptionRoutes.indexOf("app.post('/api/admin/subscriptions/assign'");
+  const cancelStart=subscriptionRoutes.indexOf("app.post('/api/admin/subscriptions/cancel'");
   const adsStart=source.indexOf("app.post('/api/admin/ads'");
   const adsPatchStart=source.indexOf("app.patch('/api/admin/ads/:id'");
   const adsDeleteStart=source.indexOf("app.delete('/api/admin/ads/:id'");
   const controlStart=source.indexOf("app.put('/api/admin/control-center'");
-  const plans=source.slice(plansStart,deletePlanStart),deletePlan=source.slice(deletePlanStart,assignStart),assign=source.slice(assignStart,cancelStart),cancel=source.slice(cancelStart,adsStart),adsCreate=source.slice(adsStart,adsPatchStart),adsPatch=source.slice(adsPatchStart,adsDeleteStart),adsDelete=source.slice(adsDeleteStart,source.indexOf("\napp.get('/api/public/ads'",adsDeleteStart)),control=source.slice(controlStart,source.indexOf("\n\n// Existing site settings",controlStart));
+  const plans=subscriptionRoutes.slice(plansStart,deletePlanStart),deletePlan=subscriptionRoutes.slice(deletePlanStart,assignStart),assign=subscriptionRoutes.slice(assignStart,cancelStart),cancel=subscriptionRoutes.slice(cancelStart),adsCreate=source.slice(adsStart,adsPatchStart),adsPatch=source.slice(adsPatchStart,adsDeleteStart),adsDelete=source.slice(adsDeleteStart,source.indexOf("\napp.get('/api/public/ads'",adsDeleteStart)),control=source.slice(controlStart,source.indexOf("\n\n// Existing site settings",controlStart));
   const checks=[
     ['subscription audit entries are immutable so failed business writes can restore the prior audit history',auditFn.includes('const previous=db.adminAuditLogs')&&auditFn.includes('db.adminAuditLogs=[{id:crypto.randomUUID()')&&auditFn.includes('...(Array.isArray(previous)?previous:[])')],
     ['subscription plan create/delete restore both plans and audit logs on failed save',plans.includes('previousPlans=db.subscriptionPlans,previousAudit=db.adminAuditLogs')&&plans.includes('db.subscriptionPlans=previousPlans')&&plans.includes('withChatPersistenceTransaction(async()=>')&&plans.includes('await saveAsync()')&&deletePlan.includes('db.subscriptionPlans=previousPlans')&&deletePlan.includes('db.adminAuditLogs=previousAudit')&&deletePlan.includes('withChatPersistenceTransaction(async()=>')&&deletePlan.includes('await saveAsync()')],
@@ -1202,17 +1204,17 @@ try {
  
 // Subscription lifecycle record selection must be deterministic and avoid per-renewal row growth.
 try {
-  const source=fs.readFileSync(server,'utf8');
-  const start=source.indexOf('function prepareSubscriptionGrant(');
-  const end=source.indexOf("app.get('/api/admin/subscriptions'",start);
-  const helper=source.slice(start,end);
+  const subscriptionRoutes=fs.readFileSync(path.join(root,'lib/admin/subscription-routes.js'),'utf8');
+  const start=subscriptionRoutes.indexOf('function prepareSubscriptionGrant(');
+  const end=subscriptionRoutes.indexOf('\nfunction registerSubscriptionRoutes',start);
+  const helper=subscriptionRoutes.slice(start,end);
   assert.ok(start>=0&&end>start,'subscription grant helper must be present');
   let generated=0;
   const context={keyName:value=>String(value||'').trim().toLowerCase(),crypto:{randomUUID:()=> 'generated-'+(++generated)}};
   vm.createContext(context);
   vm.runInContext(helper+';globalThis.run=prepareSubscriptionGrant;',context);
   const activeHistory=[{at:10,action:'grant-or-renew'}],active={id:'active-1',name:'Alice',status:'active',expiresAt:500,updatedAt:20,history:activeHistory},unrelated={id:'other-1',name:'Bob',status:'cancelled',updatedAt:30,history:[{at:30}]};
-  const activeResult=context.run([active,unrelated],'ALICE',100);
+  const activeResult=context.run([active,unrelated],'ALICE',100,context.keyName,context.crypto);
   assert.equal(activeResult.subscriptions.length,2);
   assert.equal(activeResult.subscription.id,'active-1');
   assert.equal(activeResult.wasActive,true);
@@ -1220,17 +1222,17 @@ try {
   assert.equal(active.history.length,1);
   assert.equal(activeResult.subscriptions[1],unrelated);
   const old={id:'old-cancelled',name:'Alice',status:'cancelled',updatedAt:10,history:[{at:10}]},latest={id:'latest-expired',name:'alice',status:'active',expiresAt:50,updatedAt:20,history:[{at:20}]};
-  const reactivated=context.run([old,latest],'Alice',100);
+  const reactivated=context.run([old,latest],'Alice',100,context.keyName,context.crypto);
   assert.equal(reactivated.subscriptions.length,2);
   assert.equal(reactivated.subscription.id,'latest-expired');
   assert.equal(reactivated.wasActive,false);
-  const created=context.run([], 'Charlie', 100);
+  const created=context.run([], 'Charlie', 100, context.keyName, context.crypto);
   assert.equal(created.subscriptions.length,1);
   assert.equal(created.subscription.id,'generated-1');
   assert.equal(created.wasActive,false);
   pass('subscription grants reuse active or latest historical account records, preserve unrelated rows, and create only for new accounts');
-  const diagnosticStart=source.indexOf('function summarizeActiveSubscriptionDuplicates(');
-  const diagnosticEnd=source.indexOf('function prepareSubscriptionGrant(',diagnosticStart);
+  const diagnosticStart=subscriptionRoutes.indexOf('function summarizeActiveSubscriptionDuplicates(');
+  const diagnosticEnd=subscriptionRoutes.indexOf('function selectActiveSubscriptionForCancellation(',diagnosticStart);
   assert.ok(diagnosticStart>=0&&diagnosticEnd>diagnosticStart,'active subscription duplicate diagnostic must be present');
   const diagnosticContext={keyName:value=>String(value||'').trim().toLowerCase()};
   vm.createContext(diagnosticContext);
@@ -1241,7 +1243,7 @@ try {
     {id:'a3',name:'ALICE',status:'cancelled',expiresAt:900},
     {id:'b1',name:'Bob',status:'active',expiresAt:50},
     {id:'c1',name:'Charlie',status:'active',expiresAt:500}
-  ],100);
+  ],100,diagnosticContext.keyName);
   assert.equal(duplicates.length,1);
   assert.equal(duplicates[0].name,'Alice');
   assert.equal(duplicates[0].count,2);
@@ -1253,9 +1255,9 @@ try {
 
 // Subscription cancellation must select one exact, finite, active account record.
 try {
-  const source=fs.readFileSync(server,'utf8');
-  const start=source.indexOf('function selectActiveSubscriptionForCancellation(');
-  const end=source.indexOf('\nfunction prepareSubscriptionGrant',start);
+  const subscriptionRoutes=fs.readFileSync(path.join(root,'lib/admin/subscription-routes.js'),'utf8');
+  const start=subscriptionRoutes.indexOf('function selectActiveSubscriptionForCancellation(');
+  const end=subscriptionRoutes.indexOf('\nfunction prepareSubscriptionGrant',start);
   assert.ok(start>=0&&end>start,'subscription cancellation selector must be present');
   const context={keyName:value=>String(value||'').trim().toLowerCase()};
   vm.createContext(context);
@@ -1269,23 +1271,22 @@ try {
     {id:'alice-infinite',name:'Alice',status:'active',expiresAt:'Infinity'}
   ];
   const before=JSON.stringify(records);
-  assert.equal(context.run(records,'Alice','',100).status,'ambiguous','multiple active terms require an explicit ID');
-  const selected=context.run(records,'ALICE','alice-new',100);
+  assert.equal(context.run(records,'Alice','',100,context.keyName).status,'ambiguous','multiple active terms require an explicit ID');
+  const selected=context.run(records,'ALICE','alice-new',100,context.keyName);
   assert.equal(selected.status,'ok');
   assert.equal(selected.index,1);
   assert.equal(selected.subscription.id,'alice-new');
-  assert.equal(context.run(records,'Alice','missing-id',100).status,'not-found','an ID from another or nonexistent term cannot be substituted');
-  const unique=context.run(records,'Bob','',100);
+  assert.equal(context.run(records,'Alice','missing-id',100,context.keyName).status,'not-found','an ID from another or nonexistent term cannot be substituted');
+  const unique=context.run(records,'Bob','',100,context.keyName);
   assert.equal(unique.status,'ok');
   assert.equal(unique.index,4);
-  assert.equal(context.run(records,'Nobody','',100).status,'not-found');
-  assert.equal(context.run(records,'Alice','',800).status,'not-found','expired records are not cancellable');
+  assert.equal(context.run(records,'Nobody','',100,context.keyName).status,'not-found');
+  assert.equal(context.run(records,'Alice','',800,context.keyName).status,'not-found','expired records are not cancellable');
   assert.equal(JSON.stringify(records),before,'selection must not mutate subscription history or records');
   pass('subscription cancellation selector requires exact IDs for duplicates and ignores expired, cancelled, and non-finite terms');
-  const routeStart=source.indexOf("app.post('/api/admin/subscriptions/cancel'");
-  const routeEnd=source.indexOf('// Campaign ads:',routeStart);
-  const route=source.slice(routeStart,routeEnd);
-  assert.ok(route.includes('selectActiveSubscriptionForCancellation(db.subscriptions,name,subscriptionId,Date.now())'));
+  const routeStart=subscriptionRoutes.indexOf("app.post('/api/admin/subscriptions/cancel'");
+  const route=subscriptionRoutes.slice(routeStart);
+  assert.ok(route.includes('selectActiveSubscriptionForCancellation(db.subscriptions, name, subscriptionId, Date.now(), keyName)'));
   assert.ok(route.includes('index===selection.index')&&route.includes('db.subscriptions[selection.index]'));
   assert.ok(!route.includes('x.id===subExists.id'));
   pass('subscription cancellation updates only the selected array record, even if corrupt duplicate IDs exist');
@@ -2641,7 +2642,7 @@ try {
  const src=fs.readFileSync(server,'utf8'), html=fs.readFileSync(mainPath,'utf8'), pkgNow=JSON.parse(fs.readFileSync(path.join(root,'package.json'),'utf8'));
  const checks=[
   ['v46.76.0 one-time migration adds new permissions only to previously full-permission admin rank/accounts',src.includes('adminFeaturePermissionMigrationVersion')&&src.includes('previous.every(key=>(adminFull.permissions||[]).includes(key))')&&src.includes('previous.every(key=>permissions.includes(key))')],
-  ['v46.76.0 subscription endpoints require subscriptions_manage',src.includes("subscriptions_manage:'إدارة خطط")&&src.includes("app.get('/api/admin/subscriptions'")&&src.includes("app.post('/api/admin/subscriptions/assign'")&&src.includes("app.post('/api/admin/subscriptions/cancel'")],
+  ['v46.76.0 subscription endpoints require subscriptions_manage',src.includes("subscriptions_manage:'إدارة خطط")&&fs.readFileSync(path.join(root,'lib/admin/subscription-routes.js'),'utf8').includes("app.get('/api/admin/subscriptions'")&&fs.readFileSync(path.join(root,'lib/admin/subscription-routes.js'),'utf8').includes("app.post('/api/admin/subscriptions/assign'")&&fs.readFileSync(path.join(root,'lib/admin/subscription-routes.js'),'utf8').includes("app.post('/api/admin/subscriptions/cancel'")],
   ['subscription renewal extends from the later of now or current expiry',src.includes('start=Math.max(now,Number(sub.expiresAt)||now)')],
   ['subscription plan VIP expiry is linked to the subscription and removed on cancellation',src.includes('memberProfile.vipSubscriptionId=sub.id')&&src.includes('memberProfile.vipSubscriptionId===sub.id')],
   ['ad campaign management validates image and URL and supports scheduling',src.includes("app.post('/api/admin/ads'")&&src.includes('endsAt<=startsAt')&&src.includes("/^https?:\\/\\//i.test(url)")&&src.includes("app.get('/api/public/ads'")],
