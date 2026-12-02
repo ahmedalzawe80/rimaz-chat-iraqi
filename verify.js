@@ -1860,11 +1860,12 @@ try {
 // Public room and wall content have a 12-hour retention policy with media cleanup.
 try {
   const source = fs.readFileSync(server, 'utf8');
+  const retentionSource=fs.readFileSync(path.join(root,'lib/chat/public-retention.js'),'utf8');
   const ok = source.includes('const PUBLIC_RETENTION_MS=12*60*60*1000')
     && source.includes('async function cleanupExpiredPublicContent(now=Date.now())')
-    && source.includes("message?.room==='public'")
-    && source.includes('const expiredWallIds=new Set()')
-    && source.includes('removePublicUploadIfUnreferenced(url)')
+    && retentionSource.includes("message?.room === 'public'")
+    && retentionSource.includes('const expiredWallIds = new Set()')
+    && retentionSource.includes('removeMedia(url)')
     && source.includes('cleanupExpiredPublicContent().catch(error=>console.error(') && source.includes('},60*1000)');
   if (ok) pass('public room messages and wall posts expire after 12 hours with orphan media cleanup and a one-minute sweep');
   else fail('12-hour public and wall retention policy');
@@ -3356,7 +3357,7 @@ try {
  try{
   const source=fs.readFileSync(server,'utf8');
   const start=source.indexOf('const MAX_WALL_POSTS=300;');
-  const end=source.indexOf('async function cleanupExpiredPublicContentTransaction(now=Date.now()){',start);
+  const end=source.indexOf('const publicRetentionService=createPublicRetentionService({',start);
   if(start<0||end<0)throw new Error('bounded wall commit helper was not found');
   const helper=source.slice(start,end);
   const wall=Array.from({length:300},(_,index)=>({id:'post-'+(index+1),media:index===0?{url:'/uploads/evicted-wall.mp4'}:null}));
@@ -3381,7 +3382,7 @@ try {
  try{
   const source=fs.readFileSync(server,'utf8');
   const start=source.indexOf('const MAX_WALL_POSTS=300;');
-  const end=source.indexOf('async function cleanupExpiredPublicContentTransaction(now=Date.now()){',start);
+  const end=source.indexOf('const publicRetentionService=createPublicRetentionService({',start);
   if(start<0||end<0)throw new Error('bounded wall commit helper was not found');
   const helper=source.slice(start,end);
   const wall=Array.from({length:300},(_,index)=>({id:'post-'+(index+1),media:index===0?{url:'/uploads/keep-on-failure.mp4'}:null}));
