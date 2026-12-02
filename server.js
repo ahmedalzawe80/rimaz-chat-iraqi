@@ -27,6 +27,7 @@ const chatPathDiagnostics={public:{count:0,lastMs:0,maxMs:0,totalMs:0},private:{
 // Initialized before any startup migration can invoke the durable save path.
 let databaseSyncSaveGeneration=0;
 let databaseAsyncSaveQueue=Promise.resolve();
+let chatPersistenceQueue=Promise.resolve();
 function recordChatPathLatency(name,durationMs){
   const metric=chatPathDiagnostics[name];
   if(!metric)return;
@@ -402,6 +403,12 @@ function refreshLastKnownGoodDatabase(){
   }
 }
 
+
+function withChatPersistenceTransaction(work){
+  const operation=chatPersistenceQueue.then(work);
+  chatPersistenceQueue=operation.catch(()=>{});
+  return operation;
+}
 
 function cloneDatabaseSnapshot(value,seen=new WeakMap()){
   if(value===null||typeof value!=='object')return value;
@@ -806,7 +813,7 @@ function removePublicUploadIfUnreferenced(url){
   catch(error){if(error.code!=='ENOENT')console.warn('Expired public media cleanup failed:',error.message);}
 }
 const MAX_WALL_POSTS=300;
-async function appendWallPost(post){
+async function appendWallPostTransaction(post){
   const previousWall=db.wall;
   const previousWallLikes=db.wallLikes;
   const previousWallComments=db.wallComments;
@@ -839,7 +846,9 @@ async function appendWallPost(post){
   return removed;
 }
 
-async function cleanupExpiredPublicContent(now=Date.now()){
+function appendWallPost(post){return withChatPersistenceTransaction(()=>appendWallPostTransaction(post));}
+
+async function cleanupExpiredPublicContentTransaction(now=Date.now()){
   const cutoff=now-PUBLIC_RETENTION_MS;
   const expiredMessageIds=[];
   const expiredMedia=[];
@@ -883,6 +892,8 @@ async function cleanupExpiredPublicContent(now=Date.now()){
 const publicRetentionStartup=cleanupExpiredPublicContent();
 const publicRetentionTimer=setInterval(()=>{cleanupExpiredPublicContent().catch(error=>console.error('Unexpected 12-hour public retention failure:',error.message));},60*1000);
 publicRetentionTimer.unref?.();
+
+async function cleanupExpiredPublicContent(now=Date.now()){return withChatPersistenceTransaction(()=>cleanupExpiredPublicContentTransaction(now));}
 
 const sessions = new Map(); // sid -> {name,type,created}
 const adminBackupDownloadTickets = new Map(); // bounded, short-lived, one-use browser download tickets
@@ -1728,7 +1739,7 @@ function scheduleMessageSave(delay=100){
   messageSaveTimer=setTimeout(()=>{messageSaveTimer=null;flushMessageWrites().catch(error=>console.error('Unexpected asynchronous public-message flush failure:',error.message));},delay);
   messageSaveTimer.unref?.();
 }
-async function flushMessageWrites(){
+async function flushMessageWritesTransaction(){
   if(messageSaveTimer){clearTimeout(messageSaveTimer);messageSaveTimer=null;}
   if(!pendingMessageWrites.length)return true;
   const batch=pendingMessageWrites.slice();
@@ -1757,6 +1768,8 @@ async function flushMessageWrites(){
     return false;
   }finally{if(typeof recordChatPathLatency==='function')recordChatPathLatency('publicCommit',Date.now()-commitStartedAt);}
 }
+function flushMessageWrites(){return withChatPersistenceTransaction(()=>flushMessageWritesTransaction());}
+
 function addMessage(m){
   return new Promise((resolve,reject)=>{
     if(shutdownStarted)return reject(new Error('Server is shutting down'));
@@ -3392,7 +3405,7 @@ publicRetentionStartup.then(()=>server.listen(PORT,()=>{
   memorySamplerTimer.unref?.();
   console.log(`Rimaz server listening on ${PORT}; ${processLifecycleMemorySummary()}`);
 })).catch(error=>{console.error('FATAL: startup public-retention commit failed; server was not started:',error.message);process.exitCode=1;});
-async function persistPendingMessagesDuringShutdown(maxAttempts=8,retryDelayMs=250){
+async function persistPendingMessagesDuringShutdownTransaction(maxAttempts=8,retryDelayMs=250){
   if(messageSaveTimer){clearTimeout(messageSaveTimer);messageSaveTimer=null;}
   for(let attempt=1;pendingMessageWrites.length&&attempt<=maxAttempts;attempt++){
     const batch=pendingMessageWrites.slice();
@@ -3415,6 +3428,8 @@ async function persistPendingMessagesDuringShutdown(maxAttempts=8,retryDelayMs=2
   }
   return pendingMessageWrites.length===0;
 }
+function persistPendingMessagesDuringShutdown(maxAttempts=8,retryDelayMs=250){return withChatPersistenceTransaction(()=>persistPendingMessagesDuringShutdownTransaction(maxAttempts,retryDelayMs));}
+
 function gracefulShutdown(signal){
   if(shutdownStarted)return;
   if(typeof eventLoopDelayMonitor!=='undefined')eventLoopDelayMonitor.disable();
