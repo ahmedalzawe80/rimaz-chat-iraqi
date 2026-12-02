@@ -71,7 +71,7 @@ The repository root currently has 16 tracked files. Each has an identified runti
 | `server.js` | Application start command and Docker image expect this path |
 | `package.json` | npm and Docker build resolve dependencies from the project root |
 | `package-lock.json` | `npm ci` and the production Docker build use this exact dependency graph |
-| `index.html` | Main browser entry file and server SEO integration |
+| `index.html` | Main browser entry file; SEO metadata is applied by `lib/http/seo-routes.js` |
 | `Dockerfile` | Hosting and CI build from the repository root |
 | `verify.js` | Current npm test script runs this file |
 | `data.json` | Tracked warning placeholder retained for repository/workflow compatibility; it is not production data |
@@ -94,7 +94,7 @@ The repository root currently has 16 tracked files. Each has an identified runti
 - `lib/backup-temp-cleanup.js` removes only recognized backup temp artifacts older than seven days after an interrupted export; fresh and unrelated files are preserved.
 - `lib/client-ip.js` accepts forwarding headers only when the immediate peer matches explicitly configured trusted proxy CIDRs.
 - `lib/login-attempt-limiter.js` provides a bounded, testable failed-login window; the current policy is ten failures per client IP per fifteen minutes in one process.
-- `lib/auth/entry-routes.js` owns registration, guest entry, and normal/privileged login HTTP handlers and receives application services through dependency injection.
+- `lib/auth/entry-routes.js` owns registration, guest entry, and normal/privileged login HTTP handlers and receives application services through dependency injection.\n- `lib/http/seo-routes.js` owns public-origin validation, server-rendered homepage metadata, and crawler routes; it receives its filesystem, settings, and logging dependencies from the application composition root.
 - `tests/*.test.js` contains focused Node.js unit and route-behavior tests; `verify.js` remains the legacy broad regression suite while it is being decomposed.
 - `lib/cgroup-metrics.js` reads optional cgroup v2 memory/OOM/CPU counters for the owner health panel.
 - `scripts/chat-integration-smoke.js` runs authenticated server-side integration checks from CI against the constrained production container.
