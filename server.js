@@ -22,6 +22,7 @@ const bcrypt = require('bcryptjs');
 const { createLoginAttemptLimiter } = require('./lib/login-attempt-limiter');
 const { createVoiceSignalSecurity } = require('./lib/chat/voice-signal-security');
 const { createChatMessagePolicy } = require('./lib/chat/message-policy');
+const { createPrivateMediaTicketStore } = require('./lib/chat/private-media-tickets');
 const { registerEntryRoutes } = require('./lib/auth/entry-routes');
 const { registerBotRoutes } = require('./lib/admin/bot-routes');
 const { registerWelcomeMessageRoutes } = require('./lib/admin/welcome-message-routes');
@@ -836,26 +837,12 @@ const sessions = new Map(); // sid -> {name,type,created}
 const adminBackupDownloadTickets = new Map(); // bounded, short-lived, one-use browser download tickets
 const MAX_ADMIN_BACKUP_DOWNLOAD_TICKETS = 4;
 const ADMIN_BACKUP_DOWNLOAD_TTL_MS = 60 * 1000;
-const privateMediaPlaybackTickets = new Map(); // bounded, short-lived, account-bound stream tickets
 const MAX_PRIVATE_MEDIA_TICKETS=4096;
 const MAX_PRIVATE_MEDIA_TICKETS_PER_ACCOUNT=32;
-function createPrivateMediaPlaybackTicket(filename,account,now=Date.now()){
-  let accountTicketCount=0;
-  for(const [token,ticket] of privateMediaPlaybackTickets){
-    if(ticket.expiresAt<=now){privateMediaPlaybackTickets.delete(token);continue;}
-    if(ticket.account===account){
-      accountTicketCount++;
-      if(ticket.filename===filename){ticket.expiresAt=now+15*60*1000;return {token,ticket,reused:true};}
-    }
-  }
-  if(accountTicketCount>=MAX_PRIVATE_MEDIA_TICKETS_PER_ACCOUNT)return {error:'account-limit'};
-  if(privateMediaPlaybackTickets.size>=MAX_PRIVATE_MEDIA_TICKETS)return {error:'global-limit'};
-  const token=crypto.randomBytes(32).toString('hex');
-  const ticket={filename,account,expiresAt:now+15*60*1000};
-  privateMediaPlaybackTickets.set(token,ticket);
-  return {token,ticket,reused:false};
-}
-const privateMediaPlaybackTicketCleanup=setInterval(()=>{const now=Date.now();for(const [token,ticket] of privateMediaPlaybackTickets){if(ticket.expiresAt<=now)privateMediaPlaybackTickets.delete(token);}},5*60*1000);
+const privateMediaTicketStore=createPrivateMediaTicketStore({randomBytes:bytes=>crypto.randomBytes(bytes),maxTickets:MAX_PRIVATE_MEDIA_TICKETS,maxPerAccount:MAX_PRIVATE_MEDIA_TICKETS_PER_ACCOUNT});
+const privateMediaPlaybackTickets=privateMediaTicketStore.tickets;
+function createPrivateMediaPlaybackTicket(filename,account,now=Date.now()){return privateMediaTicketStore.issue(filename,account,now);}
+const privateMediaPlaybackTicketCleanup=setInterval(()=>privateMediaTicketStore.prune(),5*60*1000);
 privateMediaPlaybackTicketCleanup.unref?.();
 for (const [sid,s] of Object.entries(db.sessions||{})) sessions.set(sid,s);
 const roomSockets = new Map();

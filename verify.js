@@ -2903,7 +2903,7 @@ try {
     ['shortcut expansion is a pure outgoing-text transformation and never edits contenteditable nodes',html.includes('async function resolveChatTextForSend(input,sourceText)')&&html.includes('const original=String(sourceText??readComposer(input)).trim()')&&html.includes("return isSmileyImageIcon(icon)?'[[smiley:'+smiley.id+']]':icon")&&!/async function resolveChatTextForSend[\\s\\S]*?lastText\\.nodeValue=/.test(html)],
     ['public and private send clear the composer only when it still matches the exact pre-send snapshot',html.includes('readComposer(input).trim()===composerSnapshot')&&html.includes('privateOpen&&key(privateTo)===key(recipient)&&readComposer(input).trim()===composerSnapshot')],
     ['private video obtains a short-lived authorized stream URL instead of buffering the full file into a Blob',html.includes("fetch('/api/private/media-ticket'")&&html.includes("if(type==='video')")&&html.includes('src=\"${esc(streamUrl)}\"')],
-    ['private playback tickets are random, expire, and are bound to the requesting account and exact filename',source.includes('privateMediaPlaybackTickets = new Map()')&&source.includes('crypto.randomBytes(32).toString(\'hex\')')&&source.includes('expiresAt:now+15*60*1000')&&source.includes('createPrivateMediaPlaybackTicket(filename,keyName(req.user.name),now)')&&source.includes('MAX_PRIVATE_MEDIA_TICKETS=4096')&&source.includes('MAX_PRIVATE_MEDIA_TICKETS_PER_ACCOUNT=32')],
+     ['private playback tickets are random, expire, and are bound to the requesting account and exact filename',fs.readFileSync(path.join(root,'lib/chat/private-media-tickets.js'),'utf8').includes('randomBytes(32)')&&fs.readFileSync(path.join(root,'lib/chat/private-media-tickets.js'),'utf8').includes('expiresAt:at+ttlMs')&&source.includes('privateMediaTicketStore.issue(filename,account,now)')&&source.includes('MAX_PRIVATE_MEDIA_TICKETS=4096')&&source.includes('MAX_PRIVATE_MEDIA_TICKETS_PER_ACCOUNT=32')],
     ['stream endpoint rechecks participant authorization and serves byte ranges without exposing the private media directory',source.includes("app.get('/api/private/media-stream/:filename'")&&source.includes("'Accept-Ranges':'bytes'")&&source.includes('keyName(message.from)===ticket.account||keyName(message.to)===ticket.account')],
     ['private and wall inline media share the same 320px width and 210px height limits',html.includes('width:min(100%,320px)!important;max-width:320px!important;max-height:210px!important')&&html.includes('@media(max-width:600px){.privateInlineMedia,.wallInlineMedia{width:min(100%,320px)!important;max-width:320px!important;max-height:210px!important}}')],
     ['private media is structurally nested below sender identity, not below the full avatar row',html.includes('</div><div class=\"privateMediaArea\" id=\"${placeholderId}\">')&&html.includes('.pmsgIdentity>.privateMediaArea{margin-top:2px!important;margin-left:0!important;}')],
@@ -2913,37 +2913,23 @@ try {
   for(const [label,ok] of checks)ok?pass(label):fail(label);
 } catch(error) { fail('v46.93.52 private media streaming/layout checks',error.message); }
 
-// Private-media playback ticket helper is exercised behaviourally, not only by source-text assertions.
+// Private-media playback ticket store is exercised through its exported contract.
 try {
-  const source=fs.readFileSync(server,'utf8');
-  const start=source.indexOf('function createPrivateMediaPlaybackTicket(filename,account,now=Date.now()){');
-  const end=source.indexOf('const privateMediaPlaybackTicketCleanup=',start);
-  if(start<0||end<=start)throw new Error('private-media ticket helper boundaries not found');
-  const helper=source.slice(start,end);
-  const context={crypto,privateMediaPlaybackTickets:new Map(),MAX_PRIVATE_MEDIA_TICKETS:4096,MAX_PRIVATE_MEDIA_TICKETS_PER_ACCOUNT:32};
-  vm.createContext(context);
-  vm.runInContext(helper+';globalThis.issue=createPrivateMediaPlaybackTicket;',context);
-  const first=context.issue('video.mp4','alice',1000);
-  assert.equal(first.reused,false);
-  assert.match(first.token,/^[a-f0-9]{64}$/);
-  assert.equal(first.ticket.account,'alice');
-  assert.equal(first.ticket.filename,'video.mp4');
-  assert.equal(first.ticket.expiresAt,1000+15*60*1000);
-  const reused=context.issue('video.mp4','alice',2000);
-  assert.equal(reused.token,first.token);
-  assert.equal(reused.reused,true);
-  assert.equal(reused.ticket.expiresAt,2000+15*60*1000);
-  assert.notEqual(context.issue('video.mp4','bob',2000).token,first.token);
-  for(let n=1;n<32;n++)context.issue('file-'+n,'alice',3000);
-  assert.equal(context.issue('overflow','alice',3000).error,'account-limit');
-  context.issue('expired','stale-account',0);
-  const expiredToken=[...context.privateMediaPlaybackTickets.entries()].find(([,ticket])=>ticket.account==='stale-account')[0];
-  assert.equal(context.issue('new','fresh-account',15*60*1000+1).error,undefined);
-  assert.equal(context.privateMediaPlaybackTickets.has(expiredToken),false);
-  context.privateMediaPlaybackTickets.clear();
-  for(let n=0;n<4096;n++)context.privateMediaPlaybackTickets.set('t'+n,{filename:'f'+n,account:'account-'+n,expiresAt:999999999});
-  assert.equal(context.issue('global-overflow','another-account',1).error,'global-limit');
-  pass('private-media tickets enforce account/global caps, reuse same-file tickets, bind accounts, random token format and expiry cleanup');
+  const {createPrivateMediaTicketStore}=require('./lib/chat/private-media-tickets');
+  let randomCounter=0;
+  const store=createPrivateMediaTicketStore({randomBytes:()=>Buffer.alloc(32,++randomCounter)});
+  const first=store.issue('video.mp4','alice',1000);
+  assert.equal(first.reused,false);assert.match(first.token,/^[a-f0-9]{64}$/);assert.equal(first.ticket.account,'alice');assert.equal(first.ticket.filename,'video.mp4');assert.equal(first.ticket.expiresAt,901000);
+  const reused=store.issue('video.mp4','alice',2000);assert.equal(reused.token,first.token);assert.equal(reused.reused,true);assert.equal(reused.ticket.expiresAt,902000);
+  assert.notEqual(store.issue('video.mp4','bob',2000).token,first.token);
+  for(let n=1;n<32;n++)store.issue('file-'+n,'alice',3000);
+  assert.equal(store.issue('overflow','alice',3000).error,'account-limit');
+  store.issue('expired','stale-account',0);
+  const expiredToken=[...store.tickets.entries()].find(([,ticket])=>ticket.account==='stale-account')[0];
+  store.issue('new','fresh-account',15*60*1000+1);assert.equal(store.get(expiredToken),undefined);
+  store.clear();for(let n=0;n<4096;n++)store.tickets.set('t'+n,{filename:'f'+n,account:'account-'+n,expiresAt:999999999});
+  assert.equal(store.issue('global-overflow','another-account',1).error,'global-limit');
+  pass('private-media tickets enforce account/global caps, reuse, expiry, random tokens, and account binding');
 } catch(error) { fail('private-media playback ticket behavioural regression checks',error.message); }
 
 // v46.93.38: private media delivery must fan out to every active recipient session.
