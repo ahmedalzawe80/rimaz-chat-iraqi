@@ -1005,21 +1005,39 @@ function scheduleSessionDisconnectCleanup(sid,user){
   cancelSessionDisconnectCleanup(sid);
   const timer=setTimeout(async()=>{
     sessionDisconnectTimers.delete(sid);
-    if(socketUsers.has(sid))return;
-    const current=sessions.get(sid);if(!current)return;
-    const hadWelcome=welcomeSentSessions.has(sid),previousGuest=current.type==='guest'?db.guests[current.name]:undefined,previousProfile=current.type==='guest'?db.profiles[current.name]:undefined,guestKey=keyName(current.name),previousWallReadAt=db.wallReadAt?.[guestKey];
-    sessions.delete(sid);welcomeSentSessions.delete(sid);delete db.sessions[sid];
-    if(current.type==='guest'&&!hasConnectedSessionForUser(current.name)){delete db.guests[current.name];delete db.profiles[current.name];delete db.wallReadAt[guestKey];}
-    try{await saveAsync();}catch(error){
-      console.error('Disconnected session cleanup failed:',error.message);sessions.set(sid,current);db.sessions[sid]=current;
-      if(current.type==='guest'){if(previousGuest!==undefined)db.guests[current.name]=previousGuest;if(previousProfile!==undefined)db.profiles[current.name]=previousProfile;if(previousWallReadAt!==undefined)db.wallReadAt[guestKey]=previousWallReadAt;else delete db.wallReadAt[guestKey];}
-      if(hadWelcome)welcomeSentSessions.add(sid);
+    const result=await withChatPersistenceTransaction(async()=>{
+      if(socketUsers.has(sid))return {skipped:true};
+      const current=sessions.get(sid);if(!current)return {skipped:true};
+      const hadWelcome=welcomeSentSessions.has(sid);
+      const hadDbSession=Object.prototype.hasOwnProperty.call(db.sessions||{},sid),previousDbSession=db.sessions?.[sid];
+      const guestKey=keyName(current.name);
+      const guestSnapshot=current.type==='guest'?{
+        hadGuest:Object.prototype.hasOwnProperty.call(db.guests||{},current.name),guest:db.guests?.[current.name],
+        hadProfile:Object.prototype.hasOwnProperty.call(db.profiles||{},current.name),profile:db.profiles?.[current.name],
+        hadWallRead:Object.prototype.hasOwnProperty.call(db.wallReadAt||{},guestKey),wallRead:db.wallReadAt?.[guestKey]
+      }:null;
+      sessions.delete(sid);welcomeSentSessions.delete(sid);if(db.sessions)delete db.sessions[sid];
+      if(current.type==='guest'&&!hasConnectedSessionForUser(current.name)){if(db.guests)delete db.guests[current.name];if(db.profiles)delete db.profiles[current.name];if(db.wallReadAt)delete db.wallReadAt[guestKey];}
+      try{await saveAsync();return {committed:true,current};}
+      catch(error){
+        sessions.set(sid,current);
+        if(hadDbSession){db.sessions=db.sessions||{};db.sessions[sid]=previousDbSession;}
+        if(guestSnapshot){
+          if(guestSnapshot.hadGuest){db.guests=db.guests||{};db.guests[current.name]=guestSnapshot.guest;}
+          if(guestSnapshot.hadProfile){db.profiles=db.profiles||{};db.profiles[current.name]=guestSnapshot.profile;}
+          if(guestSnapshot.hadWallRead){db.wallReadAt=db.wallReadAt||{};db.wallReadAt[guestKey]=guestSnapshot.wallRead;}
+        }
+        if(hadWelcome)welcomeSentSessions.add(sid);
+        return {error,current,error};
+      }
+    });
+    if(result.error){
+      console.error('Disconnected session cleanup failed:',result.error.message);
       // Restore the exact pre-cleanup state and retry only after a failed durable commit.
-      scheduleSessionDisconnectCleanup(sid,current);
+      scheduleSessionDisconnectCleanup(sid,result.current);
       return;
     }
-    clearSessionTransientState(sid);
-    emitState();
+    if(result.committed){clearSessionTransientState(sid);emitState();}
   },SESSION_DISCONNECT_GRACE_MS);
   timer.unref?.();sessionDisconnectTimers.set(sid,timer);
 }
