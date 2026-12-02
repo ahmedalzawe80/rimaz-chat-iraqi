@@ -91,17 +91,8 @@ if (!INDEX_FILE) console.error('FATAL: index.html is missing. Expected /app/inde
 // One authoritative public origin is shared by canonical URLs, social metadata,
 // structured data, robots.txt and sitemap.xml. Set PUBLIC_SITE_URL if the site
 // is moved to a verified custom domain; never derive canonical URLs from Host.
-const PUBLIC_SITE_URL = (() => {
-  const configured = String(process.env.PUBLIC_SITE_URL || 'https://noble-horizon-5826.de.deplexo.com').trim();
-  try {
-    const parsed = new URL(configured);
-    if (!['http:', 'https:'].includes(parsed.protocol)) throw new Error('Unsupported protocol');
-    return parsed.origin;
-  } catch (error) {
-    console.error('Invalid PUBLIC_SITE_URL; using the deployment default:', error.message);
-    return 'https://noble-horizon-5826.de.deplexo.com';
-  }
-})();
+const { resolvePublicSiteUrl, createSeoIndexHandler, registerCrawlerRoutes } = require('./lib/http/seo-routes');
+const PUBLIC_SITE_URL = resolvePublicSiteUrl(process.env.PUBLIC_SITE_URL);
 // Prefer the persistent hosting mount even when an old DATA_DIR points to
 // an ephemeral container path. Never silently start a second empty member DB.
 const { isWithinPersistentRoot, resolveDataDirectory, canInitializeEmptyDatabase } = require('./lib/data-directory');
@@ -164,68 +155,19 @@ for (const [url, directory] of Object.entries(BUILTIN_ASSET_DIRS)) {
 }
 app.get(LEGACY_CLASSIC_SMILEY_PATH,(req,res,next)=>{const file=String(req.params[0]||''),target=SMILEY_FILE_ALIASES[file]||file;if(!BUILTIN_SMILEY_FILE_SET.has(target))return next();return res.set('Cache-Control','no-store').redirect(302,'/smileys/'+encodeURIComponent(target));});
 app.get('/smileys/:file', (req,res)=>{const target=SMILEY_FILE_ALIASES[String(req.params.file||'')];if(target)return res.set('Cache-Control','no-store').redirect(302,'/smileys/'+target);return res.sendStatus(404);});
-// Keep crawler directives and the sitemap on the same authoritative origin as
-// the canonical URL. API, socket transport and private media are intentionally
-// excluded; the public homepage and public uploads remain crawlable.
-app.get('/robots.txt', (req,res)=>{
-  res.type('text/plain; charset=utf-8').set('Cache-Control','public, max-age=3600');
-  res.send(`User-agent: *\nAllow: /\nDisallow: /api/\nDisallow: /socket.io/\nDisallow: /private-media/\n\nSitemap: ${PUBLIC_SITE_URL}/sitemap.xml\n`);
-});
-app.get('/sitemap.xml', (req,res)=>{
-  res.type('application/xml; charset=utf-8').set('Cache-Control','public, max-age=3600');
-  res.send(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n  <url><loc>${PUBLIC_SITE_URL}/</loc><changefreq>weekly</changefreq><priority>1.0</priority></url>\n</urlset>`);
-});
+// Keep crawler directives and the sitemap on the same authoritative origin.
+registerCrawlerRoutes(app, PUBLIC_SITE_URL);
 // Static assets must not serve index.html before the dynamic SEO-aware page handler.
 app.get('/index.html', (req,res)=>res.redirect(301,'/'));
 app.use(express.static(path.join(ROOT, 'public'), { index: false }));
 
-function escapeHtmlAttribute(value) {
-  return String(value ?? '').replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
-}
-function renderSeoIndex() {
-  if (!INDEX_FILE) return null;
-  let html = fs.readFileSync(INDEX_FILE, 'utf8');
-  const settings = db?.siteSettings || {};
-  const siteName = String(settings.siteName || 'دردشة ريماز العراقية').trim().slice(0,60);
-  const description = String(settings.tagline || 'دردشة ريماز العراقية - دردشة عراقية للتواصل والتعارف والغرف والمحادثات العامة والخاصة.').trim().slice(0,300);
-  const title = `${siteName} | دردشة عراقية وتعارف`;
-  const setMeta = (key, value, attr='name') => {
-    const escaped = escapeHtmlAttribute(value);
-    html = html.replace(/<meta\b[^>]*>/gi, tag => {
-      const match = tag.match(attr === 'property' ? /\bproperty=["']([^"']+)["']/i : /\bname=["']([^"']+)["']/i);
-      if (!match || match[1].toLowerCase() !== key.toLowerCase()) return tag;
-      if (/\bcontent=["'][^"']*["']/i.test(tag)) return tag.replace(/(\bcontent=["'])[^"']*(["'])/i, `$1${escaped}$2`);
-      return tag.replace(/\s*\/?>$/, ` content="${escaped}">`);
-    });
-  };
-  html = html.replace(/<title>[^<]*<\/title>/i, `<title>${escapeHtmlAttribute(title)}</title>`);
-  setMeta('description', description, 'name');
-  setMeta('og:site_name', siteName, 'property');
-  setMeta('og:title', siteName, 'property');
-  setMeta('og:description', description, 'property');
-  setMeta('twitter:title', siteName, 'name');
-  setMeta('twitter:description', description, 'name');
-  setMeta('og:url', PUBLIC_SITE_URL + '/', 'property');
-  setMeta('og:image', PUBLIC_SITE_URL + '/rimaz-hero.jpg', 'property');
-  setMeta('twitter:image', PUBLIC_SITE_URL + '/rimaz-hero.jpg', 'name');
-  html = html.replace(/<link\b[^>]*rel=["']canonical["'][^>]*>/i, `<link rel="canonical" href="${escapeHtmlAttribute(PUBLIC_SITE_URL + '/')}" />`);
-  html = html.replace(/(<script\s+type=["']application\/ld\+json["'][^>]*>)([\s\S]*?)(<\/script>)/i, (whole, open, body, close) => {
-    try { const schema = JSON.parse(body); schema.name = siteName; schema.description = description; schema.url = PUBLIC_SITE_URL + '/'; return open + JSON.stringify(schema).replace(/</g,'\\u003c') + close; }
-    catch { return whole; }
-  });
-  return html;
-}
-function sendSeoIndex(req,res) {
-  if (!INDEX_FILE) return res.status(500).send('Rimaz setup error: index.html is missing from the deployment package.');
-  try {
-    const html = renderSeoIndex();
-    res.set({ 'Content-Type':'text/html; charset=utf-8', 'Cache-Control':'no-store, no-cache, must-revalidate', 'X-Robots-Tag':'index, follow' });
-    return res.status(200).send(html);
-  } catch (error) {
-    console.error('SEO page rendering failed:', error);
-    return res.sendFile(INDEX_FILE);
-  }
-}
+const sendSeoIndex = createSeoIndexHandler({
+  fsImpl: fs,
+  indexFile: INDEX_FILE,
+  publicSiteUrl: PUBLIC_SITE_URL,
+  getSiteSettings: () => db?.siteSettings,
+  logger: console
+});
 // Render SEO metadata on the server so search engines receive the saved description in raw HTML.
 app.get('/', sendSeoIndex);
 
