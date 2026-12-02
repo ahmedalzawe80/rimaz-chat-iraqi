@@ -834,7 +834,7 @@ async function appendWallPost(post){
   return removed;
 }
 
-function cleanupExpiredPublicContent(now=Date.now()){
+async function cleanupExpiredPublicContent(now=Date.now()){
   const cutoff=now-PUBLIC_RETENTION_MS;
   const expiredMessageIds=[];
   const expiredMedia=[];
@@ -861,7 +861,7 @@ function cleanupExpiredPublicContent(now=Date.now()){
     if(store&&typeof store==='object'&&!Array.isArray(store))for(const id of expiredWallIds)delete store[id];
   }
   if(expiredMessageIds.length||expiredWallIds.size){
-    try{save();}catch(error){
+    try{await saveAsync();}catch(error){
       if(previousMessagesValue===undefined)delete db.messages;else db.messages=previousMessagesValue;
       if(previousWallValue===undefined)delete db.wall;else db.wall=previousWallValue;
       if(previousWallLikesValue===undefined)delete db.wallLikes;else db.wallLikes=previousWallLikesSnapshot;
@@ -875,8 +875,8 @@ function cleanupExpiredPublicContent(now=Date.now()){
     console.log(`12-hour cleanup removed ${expiredMessageIds.length} public message(s), ${expiredWallIds.size} wall post(s).`);
   }
 }
-cleanupExpiredPublicContent();
-const publicRetentionTimer=setInterval(()=>cleanupExpiredPublicContent(),60*1000);
+const publicRetentionStartup=cleanupExpiredPublicContent();
+const publicRetentionTimer=setInterval(()=>{cleanupExpiredPublicContent().catch(error=>console.error('Unexpected 12-hour public retention failure:',error.message));},60*1000);
 publicRetentionTimer.unref?.();
 
 const sessions = new Map(); // sid -> {name,type,created}
@@ -3355,7 +3355,7 @@ process.on('uncaughtExceptionMonitor',(error,origin)=>{
 process.once('exit',code=>{
   console.log(`Rimaz process exiting: code=${code}; ${processLifecycleMemorySummary()}`);
 });
-server.listen(PORT,()=>{
+publicRetentionStartup.then(()=>server.listen(PORT,()=>{
   try { memorySampler.capture(); }
   catch (error) { console.warn('Initial memory diagnostic sample failed:', error.message); }
   memorySamplerTimer=setInterval(()=>{
@@ -3364,7 +3364,7 @@ server.listen(PORT,()=>{
   },MEMORY_SAMPLE_INTERVAL_MS);
   memorySamplerTimer.unref?.();
   console.log(`Rimaz server listening on ${PORT}; ${processLifecycleMemorySummary()}`);
-});
+})).catch(error=>{console.error('FATAL: startup public-retention commit failed; server was not started:',error.message);process.exitCode=1;});
 async function persistPendingMessagesDuringShutdown(maxAttempts=8,retryDelayMs=250){
   if(messageSaveTimer){clearTimeout(messageSaveTimer);messageSaveTimer=null;}
   for(let attempt=1;pendingMessageWrites.length&&attempt<=maxAttempts;attempt++){
