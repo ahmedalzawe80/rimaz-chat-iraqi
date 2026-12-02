@@ -148,7 +148,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          export ARCHIVE="$RUNNER_TEMP/rimaz-final-deep-audit-46.93.73.zip"
+          export ARCHIVE="$RUNNER_TEMP/rimaz-release.zip"
           python3 - <<'PY'
           import os, re, stat, subprocess, zipfile
           archive=os.environ['ARCHIVE']
@@ -206,7 +206,7 @@ jobs:
           mkdir -p "$PROJECT"
           python3 - <<'PY'
           import os, re, stat, zipfile
-          archive=os.environ['RUNNER_TEMP']+'/rimaz-final-deep-audit-46.93.73.zip'
+          archive=os.environ['RUNNER_TEMP']+'/rimaz-release.zip'
           target=os.environ['RUNNER_TEMP']+'/rimaz-release-archive'
           with zipfile.ZipFile(archive) as z:
               if z.testzip():
@@ -244,6 +244,6 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: rimaz-release-archive
-          path: ${{ runner.temp }}/rimaz-final-deep-audit-46.93.73.zip
+          path: ${{ runner.temp }}/rimaz-release.zip
           if-no-files-found: error
           retention-days: 30
