@@ -20,6 +20,7 @@ This guide explains why each top-level area exists and which files must remain i
 │   │   ├── bot-routes.js
 │   │   ├── rank-permission-routes.js
 │   │   ├── site-settings-routes.js
+│   │   ├── subscription-routes.js
 │   │   └── welcome-message-routes.js
 │   ├── auth/
 │   │   └── entry-routes.js
@@ -46,6 +47,7 @@ This guide explains why each top-level area exists and which files must remain i
 │   ├── site-settings-routes.test.js
 │   ├── static-asset-routes.test.js
 │   ├── wall-routes.test.js
+│   ├── subscription-routes.test.js
 │   └── welcome-message-routes.test.js
 ├── public/
 │   ├── gifts/
