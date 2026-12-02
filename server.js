@@ -1021,6 +1021,28 @@ function cancelPrivateConversationCleanup(name){const key=keyName(name),timer=pr
 
 function cleanName(v){ return String(v||'').trim().replace(/\s+/g,' ').slice(0,32); }
 function keyName(n){ return cleanName(n).toLowerCase(); }
+
+// Maintain case-insensitive account indexes alongside the canonical objects.
+// Proxies keep them correct for direct writes, deletes, rollbacks and restore.
+function createAccountKeyIndex(source){
+  const buckets=new Map();
+  const add=key=>{const normalized=keyName(key);if(!normalized)return;let keys=buckets.get(normalized);if(!keys){keys=new Set();buckets.set(normalized,keys);}keys.add(String(key));};
+  const remove=key=>{const normalized=keyName(key),keys=buckets.get(normalized);if(!keys)return;keys.delete(String(key));if(!keys.size)buckets.delete(normalized);};
+  const target=source&&typeof source==='object'&&!Array.isArray(source)?source:{};
+  for(const key of Object.keys(target))add(key);
+  const accounts=new Proxy(target,{
+    set(object,key,value){const existed=Object.prototype.hasOwnProperty.call(object,key),result=Reflect.set(object,key,value);if(result&&typeof key==='string'&&!existed)add(key);return result;},
+    deleteProperty(object,key){const existed=Object.prototype.hasOwnProperty.call(object,key),result=Reflect.deleteProperty(object,key);if(result&&existed&&typeof key==='string')remove(key);return result;}
+  });
+  return {accounts,findKey(name){return buckets.get(keyName(name))?.values().next().value;}};
+}
+function installAccountKeyIndex(property){
+  let index=createAccountKeyIndex(db[property]);
+  Object.defineProperty(db,property,{configurable:true,enumerable:true,get(){return index.accounts;},set(value){index=createAccountKeyIndex(value);}});
+  return name=>index.findKey(name);
+}
+const findUserKey=installAccountKeyIndex('users');
+const findGuestKey=installAccountKeyIndex('guests');
 function memberNumberIdentity(name,type){return `${type==='guest'?'guest':'member'}:${keyName(name)}`;}
 let memberNumberIndexSource=null;
 let memberNumberCounts=new Map();
@@ -1078,16 +1100,15 @@ for(const [name,account] of Object.entries(db.guests||{})){
   if(Number(previousRegistryValue)!==assigned||Number(previousAccountValue)!==assigned)memberNumbersMigrated=true;
 }
 if(memberNumbersMigrated){try{save();}catch(error){console.error('Could not persist member-number migration:',error.message);}}
-function isOwnerName(name){ const n=keyName(name); if(n==='owner'||(!!process.env.OWNER_NAME&&n===keyName(process.env.OWNER_NAME)))return true; const userEntry=Object.entries(db.users||{}).find(([k])=>keyName(k)===n); if(userEntry&&String(userEntry[1]?.role||'')==='owner')return true; const guestEntry=Object.entries(db.guests||{}).find(([k])=>keyName(k)===n); return !!(guestEntry&&String(guestEntry[1]?.role||'')==='owner'); }
+function isOwnerName(name){ const n=keyName(name); if(n==='owner'||(!!process.env.OWNER_NAME&&n===keyName(process.env.OWNER_NAME)))return true; const userKey=findUserKey(n); if(userKey&&String(db.users[userKey]?.role||'')==='owner')return true; const guestKey=findGuestKey(n); return !!(guestKey&&String(db.guests[guestKey]?.role||'')==='owner'); }
 function roleOf(u){if(!u)return 'member';return isOwnerName(u.name)?'owner':'member';}
 function canMessageClosedPrivate(u){return !!(u&&(isOwner(u)||hasPermission(u,'private_chat_override')));}
 function isOwner(u){return !!u&&isOwnerName(u.name);}
 function isAdmin(u){return !!u&&(isOwner(u)||hasPermission(u,'panel_access'));}
 function isStaff(u){return !!u&&(isOwner(u)||['panel_access','presence_hidden_view','kick_room','ban_room','mute_room','global_kick','global_ban','rank_art_manage','member_decoration_manage'].some(p=>hasPermission(u,p)));}
-function findKey(obj,name){ const wanted=keyName(name); return Object.keys(obj||{}).find(k=>keyName(k)===wanted); }
-function getUser(name){ const k=findKey(db.users,name); return k ? db.users[k] : null; }
-function getGuest(name){ const k=findKey(db.guests,name); return k ? db.guests[k] : null; }
-function accountKey(name){ return findKey(db.users,name) || findKey(db.guests,name) || cleanName(name); }
+function getUser(name){ const k=findUserKey(name); return k ? db.users[k] : null; }
+function getGuest(name){ const k=findGuestKey(name); return k ? db.guests[k] : null; }
+function accountKey(name){ return findUserKey(name) || findGuestKey(name) || cleanName(name); }
 function userLikes(u){ if(!u)return 0;if(isOwner(u))return 999999;return Number(getUser(u.name)?.likes??getGuest(u.name)?.likes??u.likes??0); }
 const NOTICE_LIKES_REQUIRED=400;
 const ROOM_MIC_LIKES_REQUIRED=30;
@@ -1565,7 +1586,7 @@ function globalBanStatus(name,ip,now=Date.now()){
 }
 function globalBanResponse(res,name,ip){const ban=globalBanStatus(name,ip);if(!ban)return false;return res.status(403).json({error:`أنت محظور من الدردشة. الوقت المتبقي: ${ban.remainingText}. حاول الدخول بعد انتهاء الحظر.`,code:'GLOBAL_BAN_ACTIVE',...ban});}
 function globalBanned(name,ip){return !!globalBanStatus(name,ip);}
-function nameTaken(name){const n=keyName(name);if(!n)return false;return n==='owner'||(!!process.env.OWNER_NAME&&n===keyName(process.env.OWNER_NAME))||Object.keys(db.users||{}).some(x=>keyName(x)===n)||Object.keys(db.guests||{}).some(x=>keyName(x)===n);} 
+function nameTaken(name){const n=keyName(name);if(!n)return false;return n==='owner'||(!!process.env.OWNER_NAME&&n===keyName(process.env.OWNER_NAME))||!!findUserKey(n)||!!findGuestKey(n);} 
 function removeFromChat(name, banned){ const n=keyName(name); for(const so of io.sockets.sockets.values()){ const sid2=so.data?.sid, u2=so.data?.user||socketUsers.get(sid2); if(!u2||keyName(u2.name)!==n)continue; const oldRoom=u2.room||''; if(oldRoom){so.leave(oldRoom);removeSessionFromRoomRuntime(sid2,oldRoom);} if(so.data?.user)so.data.user.room=''; if(socketUsers.get(sid2))socketUsers.get(sid2).room=''; so.emit('kicked',{global:true,banned:!!banned,room:oldRoom,...(banned?(globalBanStatus(n,'')||{}):{})}); if(banned)so.disconnect(true); } emitState(); }
 let shutdownStarted=false;
 let messageSaveTimer=null;
@@ -1864,7 +1885,7 @@ app.post('/api/register',(req,res)=>{
   const ownerRequested = keyName(n)==='owner' || (!!process.env.OWNER_NAME && keyName(n)===keyName(process.env.OWNER_NAME));
   if(ownerRequested){
     const token=String(req.body.bootstrapToken||'');
-    const ownerExists=Object.keys(db.users).some(x=>keyName(x)==='owner' || (!!process.env.OWNER_NAME && keyName(x)===keyName(process.env.OWNER_NAME)));
+    const ownerExists=!!findUserKey('owner')||(!!process.env.OWNER_NAME&&!!findUserKey(process.env.OWNER_NAME));
     if(ownerExists || db.ownerSetupCompleted)return res.status(409).json({error:'حساب المالك موجود مسبقاً'});
     if(!process.env.OWNER_BOOTSTRAP_PASSWORD || token.length<24 || token!==process.env.OWNER_BOOTSTRAP_PASSWORD)return res.status(403).json({error:'رمز تهيئة المالك غير صحيح'});
     if(p.length<12)return res.status(400).json({error:'كلمة مرور المالك يجب أن تكون 12 حرفاً على الأقل'});
@@ -1887,15 +1908,15 @@ app.post('/api/register',(req,res)=>{
 app.post('/api/login',(req,res)=>{
   const n=cleanName(req.body.name), p=String(req.body.password||'');
   if(n && globalBanResponse(res,n,requestClientIp(req)))return;
-  const u=db.users[n] || Object.entries(db.users).find(([k])=>keyName(k)===keyName(n))?.[1];
+  const memberKey=findUserKey(n),u=memberKey?db.users[memberKey]:null;
   if(!u || !bcrypt.compareSync(p,u.hash))return res.status(401).json({error:'الاسم أو الباسورد غير صحيح'});
-  const real=Object.keys(db.users).find(k=>keyName(k)===keyName(n))||n; const sid=makeSession(real,'member'); recordLoginEvent(req,real,'member','normal'); res.json({sid,user:sessionUser(sid)});
+  const real=findUserKey(n)||n; const sid=makeSession(real,'member'); recordLoginEvent(req,real,'member','normal'); res.json({sid,user:sessionUser(sid)});
 });
 app.post('/api/login-privileged',(req,res)=>{
   const n=cleanName(req.body.name),p=String(req.body.password||''),mode=String(req.body.mode||'');
   if(!['hidden','ghost'].includes(mode))return res.status(400).json({error:'نوع الدخول غير صحيح'});
   if(n&&globalBanResponse(res,n,requestClientIp(req)))return;
-  const u=db.users[n]||Object.entries(db.users).find(([k])=>keyName(k)===keyName(n))?.[1];
+  const memberKey=findUserKey(n),u=memberKey?db.users[memberKey]:null;
   if(!u||!bcrypt.compareSync(p,u.hash))return res.status(401).json({error:'الاسم أو الباسورد غير صحيح'});
   const real=Object.keys(db.users).find(k=>keyName(k)===keyName(n))||n;
   const account={...u,name:real};
