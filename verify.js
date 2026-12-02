@@ -1049,6 +1049,28 @@ try {
 } catch(error) { fail('auth/notification/ban transaction checks',error.message); }
 
 
+// Profile expiry must never perform a durable write from a read/projection path.
+try{
+  const source=fs.readFileSync(server,'utf8');
+  const profileFn=source.match(/function profile\(name\)\{[\s\S]*?\n\}/)?.[0];
+  if(!profileFn)throw new Error('profile accessor was not found');
+  const context={
+    db:{profiles:{member:{displayName:'member',rank:'super-red',rankUntil:50,rankPreviousRole:'member',rankDurationDays:1}}},
+    cleanName:value=>String(value||'').trim(),
+    defaultStatus:()=> 'عضو',
+    rankDefinition:()=>null,
+    scheduleDeferredMaintenanceSave:reason=>{context.scheduled=(context.scheduled||[]).concat(reason);},
+    Date:{now:()=>100},String
+  };
+  vm.createContext(context);
+  vm.runInContext(profileFn+';globalThis.readProfile=profile;',context);
+  const result=context.readProfile('member');
+  const ok=result.rank==='none'&&!Object.hasOwn(result,'rankUntil')&&!Object.hasOwn(result,'rankPreviousRole')
+    &&context.scheduled?.length===1&&context.scheduled[0]==='expired profile rank'&&!profileFn.includes('save()');
+  if(ok)pass('expired rank cleanup is deferred and batched instead of synchronously saving during profile reads');
+  else fail('profile expiry deferred-persistence fixture',JSON.stringify({rank:result.rank,rankUntil:result.rankUntil,scheduled:context.scheduled,hasSyncSave:profileFn.includes('save()')}));
+}catch(error){fail('profile expiry deferred-persistence fixture',error.message);}
+
 // Central admin route permissions and audit history must remain fail-closed and rollback-safe.
 try {
   const source=fs.readFileSync(server,'utf8');
