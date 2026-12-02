@@ -3249,7 +3249,7 @@ try {
     saveAsync:async()=>{events.push(['save',db.messages.map(x=>x.id),db.wall.map(x=>x.id)]);},
     console:{log:()=>events.push(['log']),error:()=>{}},Date,Set};
   vm.createContext(context);
-  vm.runInContext(fn+'\\nglobalThis.runRetention=cleanupExpiredPublicContent;',context);
+  vm.runInContext(fn+'\nglobalThis.runRetention=cleanupExpiredPublicContent;',context);
   await context.runRetention(100000000);
   const savedFirst=events[0]?.[0]==='save';
   const removedCorrectly=db.messages.length===3&&!db.messages.some(x=>x.id==='old-message')&&db.messages.some(x=>x.id==='old-announcement')&&db.messages.some(x=>x.id==='old-private')&&db.wall.length===1&&db.wall[0].id==='recent-post'&&!Object.hasOwn(db.wallLikes,'old-post')&&!Object.hasOwn(db.wallComments,'old-post');
@@ -3278,7 +3278,7 @@ try {
     saveAsync:async()=>{throw new Error('simulated disk failure');},
     console:{log:()=>{},error:()=>events.push(['error'])},Date,Set};
   vm.createContext(context);
-  vm.runInContext(fn+'\\nglobalThis.runRetention=cleanupExpiredPublicContent;',context);
+  vm.runInContext(fn+'\nglobalThis.runRetention=cleanupExpiredPublicContent;',context);
   await context.runRetention(100000000);
   const ok=db.messages===messages&&db.wall===wall&&db.wallLikes['old-post'][0]==='x'&&db.wallComments['old-post'][0]==='y'&&events.length===1&&events[0][0]==='error';
   if(ok)pass('public retention rolls back memory and preserves media when the asynchronous durable save fails');
