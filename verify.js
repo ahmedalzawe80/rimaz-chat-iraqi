@@ -3577,6 +3577,7 @@ try {
         processLifecycleMemorySummary:()=> 'test-uptime=0s',
         clearInterval:()=>{},clearTimeout, setTimeout:(fn,delay)=>setTimeout(fn,delay===10000?10000:0),
         saveAsync:async()=>{events.push('save-attempt');if(failSave)throw new Error('simulated persistent disk failure');},
+        save(){if(failSave)throw new Error('simulated final save failure');},
         io:{close:callback=>{events.push('transport-close-started');closeCallback=()=>{events.push('transport-closed');callback();};if(!context.pendingMessageWrites.length)closeCallback();}},
         process:{exit:code=>events.push(['exit',code])},
         console:{error:()=>{},warn:()=>{}}
