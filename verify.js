@@ -40,7 +40,7 @@ try {
   const staticServerSource = fs.readFileSync(path.join(root, 'server.js'), 'utf8');
   const staticAssetModuleSource = fs.readFileSync(path.join(root, 'lib/http/static-asset-routes.js'), 'utf8');
   assert.ok(staticAssetModuleSource.includes("app.use('/smileys',staticMiddleware(assetDirs.smileys,{maxAge:0,fallthrough:true}))"));
-  assert.ok(staticServerSource.includes("if (url === 'smileys') continue"));
+  assert.ok(staticAssetModuleSource.includes("if(url==='smileys')continue"));
   pass('built-in smiley assets avoid immutable caching and allow cache revalidation');
 } catch (error) { fail('smiley cache policy regression', error.message); }
 
@@ -2251,7 +2251,7 @@ try {
     ['v46.67 sent gifts resolve image path from trusted server catalogue', serverText.includes("find(x=>String(x.id||'')===giftId)") && serverText.includes('giftImage')],
     ['v46.67 gift receipt animation renders the GIF image', html.includes('function showGiftAnimation(') && html.includes('giftArtLarge') && html.includes('d.giftImage||\'\'')],
     ['v46.81 manual gift uploads send the active session token', html.includes("fetch('/api/admin/gifts/catalog/upload',{method:'POST',headers:{'x-session':sid},body:form})")],
-    ['v46.81 VIP gift pack is served independently and has an authenticated manual upload/delete UI', serverText.includes("'/vip-gifts'") && html.includes('uploadVipGiftToCatalog()') && html.includes('deleteVipCatalogGift(') && html.includes("category:'vip'")],
+    ['v46.81 VIP gift pack is served independently and has an authenticated manual upload/delete UI', fs.readFileSync(path.join(root, 'lib/http/static-asset-routes.js'), 'utf8').includes("url==='vipGifts'?'/vip-gifts'") && html.includes('uploadVipGiftToCatalog()') && html.includes('deleteVipCatalogGift(') && html.includes("category:'vip'")],
     ['v46.81 one-time migration replaces old catalogues with supplied standard and VIP packs', serverText.includes('db.giftCatalogV4Initialized!==true') && serverText.includes('db.giftCatalogV4Initialized=true') && serverText.includes('db.vipGiftCatalog=')],
   ];
   for (const [label, ok] of checks) ok ? pass(label) : fail(label);
