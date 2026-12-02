@@ -3324,13 +3324,16 @@ io.on('connection',socket=>{
         }
       }
       if(hiddenChanged){
-        db.privateHidden=nextHidden;
-        try{await saveAsync();}
-        catch(error){
-          if(previousHidden===undefined)delete db.privateHidden;else db.privateHidden=previousHidden;
-          console.error('Private conversation unhide save failed:',error.message);
-          return {ok:false,error:'تعذر حفظ فتح المحادثة الخاصة؛ أعد المحاولة'};
-        }
+        const unhideResult=await withChatPersistenceTransaction(async()=>{
+          db.privateHidden=nextHidden;
+          try{await saveAsync();return {ok:true};}
+          catch(error){
+            if(previousHidden===undefined)delete db.privateHidden;else db.privateHidden=previousHidden;
+            console.error('Private conversation unhide save failed:',error.message);
+            return {ok:false,error:'تعذر حفظ فتح المحادثة الخاصة؛ أعد المحاولة'};
+          }
+        });
+        if(!unhideResult.ok)return unhideResult;
       }
       if(!allowPrivateMessage(sid,text))return {ok:false,error:'الرسائل الخاصة سريعة أو متكررة جداً؛ انتظر قليلاً ثم حاول مجدداً'};
       if(socket.data.privateTypingTimer){clearTimeout(socket.data.privateTypingTimer);socket.data.privateTypingTimer=null;}
