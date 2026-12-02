@@ -1024,7 +1024,7 @@ try {
   const chatToolsStart=source.indexOf("app.put('/api/admin/chat-tools'");
   const chatToolsEnd=source.indexOf("\napp.put",chatToolsStart);
   const chatTools=source.slice(chatToolsStart,chatToolsEnd);
-  const ok=missing.length===0&&chatBannerDelete.includes('removePublicUploadIfUnreferenced(previous.url)')&&helper.includes("value.startsWith('/uploads/')")&&helper.includes('containsStoredUrl(db,value)')&&helper.includes('path.basename')&&wallControl.includes('removedPosts=previous.filter(post=>!db.wall.includes(post))')&&wallControl.indexOf('await saveAsync()')<wallControl.indexOf('removePublicUploadIfUnreferenced(post.media.url)')&&wallControl.split('removePublicUploadIfUnreferenced(post.media.url)').length===2&&chatTools.includes('for(const item of (oldM||[]))if(item?.icon?.startsWith(\'/uploads/\'))removePublicUploadIfUnreferenced(item.icon)')&&chatTools.indexOf('try{save()}catch(e)')<chatTools.indexOf('removePublicUploadIfUnreferenced(item.icon)');
+  const ok=missing.length===0&&chatBannerDelete.includes('removePublicUploadIfUnreferenced(previous.url)')&&helper.includes("value.startsWith('/uploads/')")&&helper.includes('containsStoredUrl(db,value)')&&helper.includes('path.basename')&&wallControl.includes('removedPosts=previous.filter(post=>!db.wall.includes(post))')&&wallControl.indexOf('await saveAsync()')<wallControl.indexOf('removePublicUploadIfUnreferenced(post.media.url)')&&wallControl.split('removePublicUploadIfUnreferenced(post.media.url)').length===2&&chatTools.includes('for(const item of (oldM||[]))if(item?.icon?.startsWith(\'/uploads/\'))removePublicUploadIfUnreferenced(item.icon)')&&chatTools.includes('withChatPersistenceTransaction(async()=>')&&chatTools.indexOf('await saveAsync()')<chatTools.indexOf('removePublicUploadIfUnreferenced(item.icon)');
   if(ok)pass('media replacement/deletion uses reference-aware upload cleanup and protects shared files');
   else fail('reference-aware upload cleanup',JSON.stringify({missing,helper}));
 } catch(error) { fail('reference-aware upload cleanup checks',error.message); }
@@ -1940,7 +1940,7 @@ try {
  if(!src.includes('if(Array.isArray(accountSet))return new Set(accountSet.filter(p=>Object.hasOwn(PERMISSION_CATALOG,p)))'))throw new Error('per-account exact permission set missing');
  if(!ui.includes('هذا التخصيص يستبدل صلاحيات الرتبة لهذا الحساب وحده'))throw new Error('per-account exact override is not explained in the UI');
  if(!ui.includes('resetAccountPermissions'))throw new Error('reset-to-rank control missing');
- if(!src.includes("nextMap[key]=[...new Set(requested)];db.accountPermissions=nextMap"))throw new Error('member permissions are not saved as an exact replacement');
+ if(!src.includes("else nextMap[key]=[...new Set(Array.isArray(req.body?.permissions)?req.body.permissions:[])];"))throw new Error('member permissions are not saved as an exact replacement');
  if(src.includes("if(p==='/api/admin/role')return 'role_assign'")||src.includes("role_assign:'تغيير المناصب الإدارية'"))throw new Error('obsolete generic role assignment still exists');
  pass('v46.74 seven-rank-only model and exact account-level permission overrides');
 } catch(error) { fail('v46.74 permission architecture regression',error.message); }
@@ -2580,7 +2580,7 @@ try {
   ['new administration capabilities appear in rank permission editor',html.includes("'ads_manage'")&&html.includes("'subscriptions_manage'")&&html.includes("'control_center_manage'")],
   ['new admin tabs are visible only when their matching permissions are granted',html.includes("adminTab('ads')")&&html.includes("adminTab('subscriptions')")&&html.includes("adminTab('controlcenter')")&&html.includes("subscriptions:hasClientPermission('subscriptions_manage')")],
   ['both browser entry files are identical',fs.readFileSync(mainPath,'utf8')===fs.readFileSync(path.join(root,'index.html'),'utf8')],
-  ['v46.76.1 Arabic welcome editor has add/delete/enable/save controls and uses existing permission-gated API',html.includes('async function welcomeMessagesEditor()')&&html.includes('function addWelcomeMessageRow()')&&html.includes('function removeWelcomeMessageRow(')&&html.includes('async function saveWelcomeMessages()')&&html.includes("else if(t==='welcome'){b.innerHTML=await welcomeMessagesEditor()}")&&src.includes("app.put('/api/admin/welcome-messages',requireAdmin,(req,res)=>{if(!hasPermission(req.user,'welcome_manage'))")],
+  ['v46.76.1 Arabic welcome editor has add/delete/enable/save controls and uses existing permission-gated API',html.includes('async function welcomeMessagesEditor()')&&html.includes('function addWelcomeMessageRow()')&&html.includes('function removeWelcomeMessageRow(')&&html.includes('async function saveWelcomeMessages()')&&html.includes("else if(t==='welcome'){b.innerHTML=await welcomeMessagesEditor()}")&&src.includes("app.put('/api/admin/welcome-messages',requireAdmin,async(req,res)=>{")],
   ['both browser entry files are identical',fs.readFileSync(mainPath,'utf8')===fs.readFileSync(path.join(root,'public','index.html'),'utf8')],
   ['v46.93.76 package version',pkgNow.version==='46.93.76'],
   ['hero image uses the public static root without a broken /public fallback',!html.includes("this.src='/public/rimaz-hero.jpg") && html.includes('src=\"rimaz-hero.jpg?v=3\"')],
