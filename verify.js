@@ -3427,6 +3427,27 @@ try {
   ];
   for(const [label,ok] of checks)ok?pass(label):fail(label);
 } catch(error) { fail('v46.93.55 member-number regression checks',error.message); }
+// Runtime-only room membership must never trigger a full database rewrite on disconnect.
+try{
+  const source=fs.readFileSync(server,'utf8');
+  const leaveStart=source.indexOf("socket.on('leave-room'");
+  const leaveEnd=source.indexOf("socket.on('send-message'",leaveStart);
+  const leave=leaveStart>=0&&leaveEnd>leaveStart?source.slice(leaveStart,leaveEnd):'';
+  if(leave.includes('roomSockets.delete(room)')&&!/\bsave(?:Async)?\s*\(/.test(leave))pass('leaving a room clears ephemeral socket indexes without rewriting the database');
+  else fail('leaving a room clears ephemeral socket indexes without rewriting the database');
+}catch(error){fail('room leave persistence regression',error.message);}
+
+// Admin audit and guest-entry status writes are asynchronous and serialized.
+try{
+  const source=fs.readFileSync(server,'utf8');
+  const adminStart=source.indexOf('function requireAdmin('),adminEnd=source.indexOf('// Presence visibility',adminStart),admin=source.slice(adminStart,adminEnd);
+  const stateStart=source.indexOf("app.get('/api/state'"),stateEnd=source.indexOf("app.get('/api/history'",stateStart),state=source.slice(stateStart,stateEnd);
+  if(admin.includes('withChatPersistenceTransaction(async()=>')&&admin.includes('await saveAsync()')&&!admin.includes('try{save();}'))pass('admin audit logging commits asynchronously after successful responses');
+  else fail('admin audit logging commits asynchronously after successful responses');
+  if(state.includes('async(req,res)=>')&&state.includes('withChatPersistenceTransaction(async()=>')&&state.includes('await saveAsync()')&&state.includes('if(!hadProfile)delete db.profiles[u.name]'))pass('guest entry status commits asynchronously and restores absent profiles on failure');
+  else fail('guest entry status commits asynchronously and restores absent profiles on failure');
+}catch(error){fail('audit and guest entry persistence regression',error.message);}
+
 // Socket leave-room requests must be bound to the authenticated socket's current room.
 try {
   const source=fs.readFileSync(server,'utf8');
