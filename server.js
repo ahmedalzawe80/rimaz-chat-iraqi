@@ -2256,7 +2256,20 @@ app.post('/api/admin/member-action',requireAdmin,async(req,res)=>{
   if((isOwnerName(n)||isOwner({name:n,role:protectedTarget?.role}))&&!isOwner(actor)){notifyOwnerProtectedAttempt(actor,({ 'global-kick':'الطرد من الدردشة','global-ban':'الحظر من الدردشة',kick:'الطرد من الغرفة',ban:'الحظر من الغرفة',mute:'الكتم في الغرفة','grant-like':'تعديل اللايكات','reset-likes':'تصفير اللايكات','grant-vip':'تغيير عضوية VIP',gift:'إرسال هدية'}[action]||action));return res.status(403).json({error:'حساب صاحب الموقع محمي ولا يمكن للإداري تنفيذ هذا الإجراء'});}
   if(denyHigherRankTarget(actor,n,res))return;
   if(action==='global-kick'){ emitToUser(n,'admin-action-notice',{title:'🚪 طرد من الدردشة',text:'قام '+actor.name+' (admin) بطردك من الدردشة'}); removeFromChat(n,false); return res.json({ok:true}); }
-  if(action==='global-ban'){const previousGlobalBans=db.globalBans,previousGlobalIpBans=db.globalIpBans;db.globalBans={...(db.globalBans||{})};db.globalIpBans={...(db.globalIpBans||{})};const until=Date.now()+5*60*1000,targetIps=new Set();for(const so of io.sockets.sockets.values()){const sid2=so.data?.sid,u2=so.data?.user||socketUsers.get(sid2);if(u2&&keyName(u2.name)===keyName(n)){const ip=socketClientIp(so);if(ip)targetIps.add(ip);}}db.globalBans[keyName(n)]={name:keyName(n),until};for(const ip of targetIps)db.globalIpBans[ip]={ip,name:keyName(n),until};try{save();}catch(error){if(previousGlobalBans===undefined)delete db.globalBans;else db.globalBans=previousGlobalBans;if(previousGlobalIpBans===undefined)delete db.globalIpBans;else db.globalIpBans=previousGlobalIpBans;console.error('Global ban save failed:',error.message);return res.status(500).json({error:'تعذر حفظ الحظر العام'});}emitToUser(n,'admin-action-notice',{title:'⛔ حظر من الدردشة',text:'قام '+actor.name+' (admin) بحظرك من الدردشة لمدة 5 دقائق'});removeFromChat(n,true);return res.json({ok:true,until,ipCount:targetIps.size});}
+  if(action==='global-ban'){
+    const result=await withChatPersistenceTransaction(async()=>{
+      const previousGlobalBans=db.globalBans,previousGlobalIpBans=db.globalIpBans;
+      db.globalBans={...(db.globalBans||{})};db.globalIpBans={...(db.globalIpBans||{})};
+      const until=Date.now()+5*60*1000,targetIps=new Set();
+      for(const so of io.sockets.sockets.values()){const sid2=so.data?.sid,u2=so.data?.user||socketUsers.get(sid2);if(u2&&keyName(u2.name)===keyName(n)){const ip=socketClientIp(so);if(ip)targetIps.add(ip);}}
+      db.globalBans[keyName(n)]={name:keyName(n),until};for(const ip of targetIps)db.globalIpBans[ip]={ip,name:keyName(n),until};
+      try{await saveAsync();return {until,ipCount:targetIps.size};}
+      catch(error){if(previousGlobalBans===undefined)delete db.globalBans;else db.globalBans=previousGlobalBans;if(previousGlobalIpBans===undefined)delete db.globalIpBans;else db.globalIpBans=previousGlobalIpBans;console.error('Global ban save failed:',error.message);return {error};}
+    });
+    if(result.error)return res.status(500).json({error:'تعذر حفظ الحظر العام'});
+    emitToUser(n,'admin-action-notice',{title:'⛔ حظر من الدردشة',text:'قام '+actor.name+' (admin) بحظرك من الدردشة لمدة 5 دقائق'});
+    removeFromChat(n,true);return res.json({ok:true,until:result.until,ipCount:result.ipCount});
+  }
   const target=getUser(n)||getGuest(n);
   if(!target && !['kick','ban','mute'].includes(action))return res.status(404).json({error:'المستخدم غير موجود'});
   if(action==='grant-like'&&!hasPermission(actor,'grant_likes'))return res.status(403).json({error:'ما عندك صلاحية منح اللايكات'});
@@ -2264,11 +2277,58 @@ app.post('/api/admin/member-action',requireAdmin,async(req,res)=>{
   if(action==='grant-vip'&&!hasPermission(actor,'vip'))return res.status(403).json({error:'ما عندك صلاحية منح VIP'});
   if(action==='grant-like'){const amount=Math.max(1,Math.min(10000,Number(req.body.amount)||1));const result=await withChatPersistenceTransaction(async()=>{const previous=Number(target.likes||0);target.likes=previous+amount;try{await saveAsync();return {likes:target.likes};}catch(error){target.likes=previous;console.error('Member-action like grant save failed:',error.message);return {error};}});if(result.error)return res.status(500).json({error:'تعذر حفظ اللايكات'});const likes=result.likes;io.emit('likes-changed',{name:n,likes,level:level(likes)});const likeText='لقد استلمت '+amount+' إعجاب من '+displayName(actor.name);if(profile(n).notificationsOpen!==false){await notify(n,{type:'like-received',from:actor.name,text:likeText,amount,likes});emitToUser(n,'like-received',{from:actor.name,text:likeText,amount,likes});}return res.json({ok:true,likes,amount});}
   if(action==='reset-likes'){if(isOwner({name:n,role:target.role})&&!(isOwner(actor)&&keyName(actor.name)===keyName(n)))return res.status(403).json({error:'لا يمكن تعديل لايكات صاحب الموقع'});const result=await withChatPersistenceTransaction(async()=>{const previous=Number(target.likes||0);target.likes=0;try{await saveAsync();return true;}catch(error){target.likes=previous;console.error('Member-action like reset save failed:',error.message);return false;}});if(!result)return res.status(500).json({error:'تعذر حفظ تصفير اللايكات'});io.emit('likes-changed',{name:n,likes:0,level:1});return res.json({ok:true});}
-  if(action==='grant-vip'){const until=Date.now()+24*60*60*1000;const p=profile(n),previousVipUntil=p.vipManualUntil,hadVipUntil=Object.prototype.hasOwnProperty.call(p,'vipManualUntil'),previousGifts=p.gifts,hadGifts=Object.prototype.hasOwnProperty.call(p,'gifts');if(denyBadgeForRank(n,p,res))return;p.vipManualUntil=until;p.gifts=[];try{save();}catch(error){if(hadVipUntil)p.vipManualUntil=previousVipUntil;else delete p.vipManualUntil;if(hadGifts)p.gifts=previousGifts;else delete p.gifts;return res.status(500).json({error:'تعذر حفظ عضوية VIP'});}io.emit('profile-changed',{name:n,profile:p});emitToUser(n,'vip-changed',{name:n,vipUntil:until,from:actor.name});emitToUser(n,'admin-action-notice',{title:'👑 عضوية VIP',text:'منحك '+actor.name+' (admin) عضوية VIP لمدة 24 ساعة'});emitState();return res.json({ok:true,vipUntil:until});}
-  if(action==='gift'){const gift=cleanName(req.body.gift||'هدية');const giftId=String(req.body.giftId||'').trim().slice(0,120);const category=String(req.body.category||'gift')==='vip'?'vip':'gift';const catalog=category==='vip'?(db.vipGiftCatalog||[]):(db.giftCatalog||[]);const item=catalog.find(x=>String(x.id||'')===giftId);if(!item)return res.status(400).json({error:'الهدية غير موجودة في الكتالوج الحالي'});const giftIcon=String(item.icon||'🎁').slice(0,24),giftImage=String(item.image||'').startsWith('/')?item.image:'';const record={id:crypto.randomBytes(8).toString('hex'),gift,giftIcon,giftId,giftImage,category,from:actor.name,at:Date.now()};const p=profile(n),previousVipUntil=p.vipManualUntil,hadVipUntil=Object.prototype.hasOwnProperty.call(p,'vipManualUntil'),previousGifts=p.gifts,hadGifts=Object.prototype.hasOwnProperty.call(p,'gifts');if(denyBadgeForRank(n,p,res))return;delete p.vipManualUntil;if(!p.vipSubscriptionId)delete p.vipUntil;p.gifts=[record];try{save();}catch(error){if(hadVipUntil)p.vipManualUntil=previousVipUntil;else delete p.vipManualUntil;if(hadGifts)p.gifts=previousGifts;else delete p.gifts;return res.status(500).json({error:'تعذر حفظ الهدية'});}io.emit('profile-changed',{name:n,profile:p});emitToUser(n,'gift',{name:n,gift,giftIcon,giftId,giftImage,from:actor.name,fromDisplayName:displayName(actor.name),fromProfile:profile(actor.name),fromRole:roleOf(actor)});emitState();return res.json({ok:true,gift,giftIcon,giftId,giftImage});}
+  if(action==='grant-vip'){
+    const until=Date.now()+24*60*60*1000,p=profile(n);
+    if(denyBadgeForRank(n,p,res))return;
+    const committed=await withChatPersistenceTransaction(async()=>{
+      const previousVipUntil=p.vipManualUntil,hadVipUntil=Object.prototype.hasOwnProperty.call(p,'vipManualUntil'),previousGifts=p.gifts,hadGifts=Object.prototype.hasOwnProperty.call(p,'gifts');
+      p.vipManualUntil=until;p.gifts=[];
+      try{await saveAsync();return true;}
+      catch(error){if(hadVipUntil)p.vipManualUntil=previousVipUntil;else delete p.vipManualUntil;if(hadGifts)p.gifts=previousGifts;else delete p.gifts;console.error('Member-action VIP grant save failed:',error.message);return false;}
+    });
+    if(!committed)return res.status(500).json({error:'تعذر حفظ عضوية VIP'});
+    io.emit('profile-changed',{name:n,profile:p});emitToUser(n,'vip-changed',{name:n,vipUntil:until,from:actor.name});emitToUser(n,'admin-action-notice',{title:'👑 عضوية VIP',text:'منحك '+actor.name+' (admin) عضوية VIP لمدة 24 ساعة'});emitState();return res.json({ok:true,vipUntil:until});
+  }
+  if(action==='gift'){
+    const gift=cleanName(req.body.gift||'هدية'),giftId=String(req.body.giftId||'').trim().slice(0,120),category=String(req.body.category||'gift')==='vip'?'vip':'gift';
+    const catalog=category==='vip'?(db.vipGiftCatalog||[]):(db.giftCatalog||[]),item=catalog.find(x=>String(x.id||'')===giftId);
+    if(!item)return res.status(400).json({error:'الهدية غير موجودة في الكتالوج الحالي'});
+    const giftIcon=String(item.icon||'🎁').slice(0,24),giftImage=String(item.image||'').startsWith('/')?item.image:'';
+    const record={id:crypto.randomBytes(8).toString('hex'),gift,giftIcon,giftId,giftImage,category,from:actor.name,at:Date.now()},p=profile(n);
+    if(denyBadgeForRank(n,p,res))return;
+    const committed=await withChatPersistenceTransaction(async()=>{
+      const previousVipUntil=p.vipManualUntil,hadVipUntil=Object.prototype.hasOwnProperty.call(p,'vipManualUntil'),previousVipUntilField=p.vipUntil,hadVipUntilField=Object.prototype.hasOwnProperty.call(p,'vipUntil'),previousGifts=p.gifts,hadGifts=Object.prototype.hasOwnProperty.call(p,'gifts');
+      delete p.vipManualUntil;if(!p.vipSubscriptionId)delete p.vipUntil;p.gifts=[record];
+      try{await saveAsync();return true;}
+      catch(error){if(hadVipUntil)p.vipManualUntil=previousVipUntil;else delete p.vipManualUntil;if(hadVipUntilField)p.vipUntil=previousVipUntilField;else delete p.vipUntil;if(hadGifts)p.gifts=previousGifts;else delete p.gifts;console.error('Member-action gift save failed:',error.message);return false;}
+    });
+    if(!committed)return res.status(500).json({error:'تعذر حفظ الهدية'});
+    io.emit('profile-changed',{name:n,profile:p});emitToUser(n,'gift',{name:n,gift,giftIcon,giftId,giftImage,from:actor.name,fromDisplayName:displayName(actor.name),fromProfile:profile(actor.name),fromRole:roleOf(actor)});emitState();return res.json({ok:true,gift,giftIcon,giftId,giftImage});
+  }
   if(action==='kick'){emitToUser(n,'admin-action-notice',{title:'🚪 طرد من الغرفة',text:'قام '+actor.name+' (admin) بطردك من الغرفة'});for(const [sid2,u2] of socketUsers){if(keyName(u2.name)===keyName(n)&&u2.room===room){const so=socketBySession(sid2);so?.leave(room);removeSessionFromRoomRuntime(sid2,room);if(so?.data?.user)so.data.user.room='';if(socketUsers.get(sid2))socketUsers.get(sid2).room='';so?.emit('kicked',{room,banned:false});}}emitState();return res.json({ok:true});}
-  if(action==='ban'){const hadRoom=Object.prototype.hasOwnProperty.call(db.roomBans,room),previousRoom=Array.isArray(db.roomBans[room])?db.roomBans[room].slice():db.roomBans[room],until=Date.now()+15*60*1000;db.roomBans[room]=Array.isArray(db.roomBans[room])?db.roomBans[room]:[];db.roomBans[room]=db.roomBans[room].filter(x=>typeof x==='string'?keyName(x)!==keyName(n):keyName(x?.name)!==keyName(n));db.roomBans[room].push({name:keyName(n),until});try{save();}catch(error){if(hadRoom)db.roomBans[room]=previousRoom;else delete db.roomBans[room];return res.status(500).json({error:'تعذر حفظ حظر الغرفة'});}emitToUser(n,'admin-action-notice',{title:'⛔ حظر من الغرفة',text:'قام '+actor.name+' (admin) بحظرك من الغرفة لمدة 15 دقيقة'});for(const [sid2,u2] of socketUsers){if(keyName(u2.name)===keyName(n)&&u2.room===room){const so=socketBySession(sid2);so?.leave(room);removeSessionFromRoomRuntime(sid2,room);if(so?.data?.user)so.data.user.room='';if(socketUsers.get(sid2))socketUsers.get(sid2).room='';so?.emit('kicked',{room,banned:true,until});}}emitState();return res.json({ok:true,until});}
-  if(action==='mute'){const hadRoom=Object.prototype.hasOwnProperty.call(db.roomMutes,room),previousRoom=Array.isArray(db.roomMutes[room])?db.roomMutes[room].slice():db.roomMutes[room];db.roomMutes[room]=Array.isArray(db.roomMutes[room])?db.roomMutes[room]:[];const kn=keyName(n);if(!db.roomMutes[room].includes(kn))db.roomMutes[room].push(kn);try{save();}catch(error){if(hadRoom)db.roomMutes[room]=previousRoom;else delete db.roomMutes[room];return res.status(500).json({error:'تعذر حفظ كتم الغرفة'});}emitToUser(n,'error-msg',{error:'تم كتمك في هذه الغرفة'});emitState();return res.json({ok:true});}
+  if(action==='ban'){
+    const committed=await withChatPersistenceTransaction(async()=>{
+      const hadRoom=Object.prototype.hasOwnProperty.call(db.roomBans,room),previousRoom=Array.isArray(db.roomBans[room])?db.roomBans[room].slice():db.roomBans[room],until=Date.now()+15*60*1000;
+      db.roomBans[room]=Array.isArray(db.roomBans[room])?db.roomBans[room]:[];
+      db.roomBans[room]=db.roomBans[room].filter(x=>typeof x==='string'?keyName(x)!==keyName(n):keyName(x?.name)!==keyName(n));db.roomBans[room].push({name:keyName(n),until});
+      try{await saveAsync();return {until};}
+      catch(error){if(hadRoom)db.roomBans[room]=previousRoom;else delete db.roomBans[room];console.error('Member-action room ban save failed:',error.message);return {error};}
+    });
+    if(committed.error)return res.status(500).json({error:'تعذر حفظ حظر الغرفة'});
+    const until=committed.until;emitToUser(n,'admin-action-notice',{title:'⛔ حظر من الغرفة',text:'قام '+actor.name+' (admin) بحظرك من الغرفة لمدة 15 دقيقة'});
+    for(const [sid2,u2] of socketUsers){if(keyName(u2.name)===keyName(n)&&u2.room===room){const so=socketBySession(sid2);so?.leave(room);removeSessionFromRoomRuntime(sid2,room);if(so?.data?.user)so.data.user.room='';if(socketUsers.get(sid2))socketUsers.get(sid2).room='';so?.emit('kicked',{room,banned:true,until});}}
+    emitState();return res.json({ok:true,until});
+  }
+  if(action==='mute'){
+    const committed=await withChatPersistenceTransaction(async()=>{
+      const hadRoom=Object.prototype.hasOwnProperty.call(db.roomMutes,room),previousRoom=Array.isArray(db.roomMutes[room])?db.roomMutes[room].slice():db.roomMutes[room];
+      db.roomMutes[room]=Array.isArray(db.roomMutes[room])?db.roomMutes[room]:[];const kn=keyName(n);if(!db.roomMutes[room].includes(kn))db.roomMutes[room].push(kn);
+      try{await saveAsync();return true;}
+      catch(error){if(hadRoom)db.roomMutes[room]=previousRoom;else delete db.roomMutes[room];console.error('Member-action room mute save failed:',error.message);return false;}
+    });
+    if(!committed)return res.status(500).json({error:'تعذر حفظ كتم الغرفة'});
+    emitToUser(n,'error-msg',{error:'تم كتمك في هذه الغرفة'});emitState();return res.json({ok:true});
+  }
   return res.status(400).json({error:'إجراء غير معروف'});
 });
 app.post('/api/admin/broadcast',requireAdmin,(req,res)=>{
