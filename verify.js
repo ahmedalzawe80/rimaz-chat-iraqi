@@ -644,7 +644,8 @@ try {
 // Privileged login and role-aware presence visibility are enforced server-side.
 try {
   const source = fs.readFileSync(server, 'utf8');
-  const privileged = source.match(/app\.post\('\/api\/login-privileged',[\s\S]*?\n\}\);/);
+  const authSource = fs.readFileSync(path.join(root, 'lib/auth/login-routes.js'), 'utf8');
+  const privileged = authSource.slice(authSource.indexOf("app.post('/api/login-privileged'"));
   const html = fs.readFileSync(mainPath, 'utf8');
   const checks = [
 
@@ -658,8 +659,8 @@ try {
     ['shortcut editor height is fixed and independent of mobile viewport or keyboard resizing', html.includes('height:160px;min-height:160px;max-height:160px') && !html.includes('window.innerHeight||600)*0.52')],
     ['shortcut text is normalized to one logical line before persistence and insertion', html.includes('function normalizeShortcutText(value)') && html.includes('text=normalizeShortcutText(document.getElementById(\'shortcutText\')?.value||\'\')') && html.includes('normalizeShortcutText(shortcut.text)')],
     ['public Arabic shortcut messages stay on one RTL line with horizontal access and no forced wrap', html.includes('.msgtext{display:block;min-width:0;max-width:100%;direction:ltr;text-align:left;unicode-bidi:plaintext;white-space:nowrap;overflow-x:auto;overflow-y:hidden;word-break:normal;scrollbar-width:none;}') && !html.includes('.msg .msgtext{display:block!important;clear:both!important;white-space:pre!important;')],
-    ['ghost login is restricted to owner or explicitly authorized admin', privileged && privileged[0].includes("mode==='ghost'&&!isOwner(account)&&!hasPermission(account,'ghost_login')")],
-    ['hidden login remains restricted to staff or panel-authorized rank', privileged && privileged[0].includes("mode==='hidden'&&!isOwner(account)&&!hasPermission(account,'hidden_login')")],
+    ['ghost login is restricted to owner or explicitly authorized admin', privileged.includes("mode === 'ghost' && !isOwner(account) && !hasPermission(account, 'ghost_login')")],
+    ['hidden login remains restricted to staff or panel-authorized rank', privileged.includes("mode === 'hidden' && !isOwner(account) && !hasPermission(account, 'hidden_login')")],
     ['presence visibility is viewer-aware and ghost is invisible to others', source.includes('function canSeePresence(viewer,target,context=null)') && source.includes('if(target.ghost)return false')],
     ['hidden presence is visible only to staff and self', source.includes("if(target.hidden)return !!viewer&&(isOwner(viewer)||hasPermission(viewer,'presence_hidden_view'))")],
     ['live presence state is emitted individually per viewer', source.includes("const context=buildPresenceContext()") && source.includes("so.emit('live-state',{online:getOnlineUsers(viewer,context),rooms:visibleRooms(viewer,context)})")],
@@ -725,12 +726,13 @@ try {
 // Entry identity and five-minute global-ban feedback must be enforced consistently.
 try {
   const source = fs.readFileSync(server, 'utf8');
+  const authSource = fs.readFileSync(path.join(root, 'lib/auth/login-routes.js'), 'utf8');
   const html = fs.readFileSync(mainPath, 'utf8');
   const routes = ['/api/register','/api/login','/api/login-privileged','/api/guest'];
   const checks = [
     ['registration rejects names already held by registered members or guests', source.includes('function nameTaken(name)') && source.includes('!!findUserKey(n)||!!findGuestKey(n)') && source.includes('if(nameTaken(n)&&!ownerRequested)')],
     ['guest entry rejects names already held by members or guests', source.includes("app.post('/api/guest'") && source.includes('if(nameTaken(n))return res.status(409)')],
-    ['all entry routes return remaining global-ban time', routes.every(route => { const start=source.indexOf("app.post('"+route+"',"), end=source.indexOf('\n});',start); const block=start>=0&&end>start?source.slice(start,end):''; return !!block&&block.includes('globalBanResponse(res,n,requestClientIp(req))'); })],
+    ['all entry routes return remaining global-ban time', routes.every(route => { const routeSource=route.startsWith('/api/login')?authSource:source; const start=routeSource.indexOf("app.post('"+route+"',"), end=routeSource.indexOf('\n  });',start); const block=start>=0&&end>start?routeSource.slice(start,end):''; return !!block&&block.includes('globalBanResponse(res, name, requestClientIp(req))') || !!block&&block.includes('globalBanResponse(res,n,requestClientIp(req))'); })],
     ['global-ban response calculates remaining minutes and seconds from stored expiry', source.includes('function globalBanStatus(name,ip,now=Date.now())') && source.includes('remainingSeconds:totalSeconds') && source.includes('remainingText') && source.includes('GLOBAL_BAN_ACTIVE')],
     ['login forms show actionable errors without leaving the entry screen', html.includes('async function doRegister()') && html.includes('async function doLogin()') && html.includes('async function doGuest()') && html.includes("document.getElementById('ln')?.focus()") && html.includes('الوقت المتبقي|دقيقة|ثانية|الاسم موجود')],
     ['duplicate-name response uses the requested exact Arabic message', source.includes("error:'هذا الاسم موجود'") && !source.includes('هذا الاسم موجود بالفعل، اختار اسماً آخر')],
@@ -2051,9 +2053,10 @@ try {
 // v46.69 administration tools: persistent login history, owner-only settings and safe DB backup.
 try {
   const src=fs.readFileSync(server,'utf8');
+  const authSrc=fs.readFileSync(path.join(root,'lib/auth/login-routes.js'),'utf8');
   const html=fs.readFileSync(mainPath,'utf8');
   const checks=[
-    ['v46.69 stores bounded login history without raw full IP addresses',src.includes('db.loginHistory=[{id:crypto.randomUUID()')&&src.includes('].slice(0,1000)')&&src.includes("split('.').slice(0,3).join('.')+'.0'")&&src.includes("recordLoginEvent(req,real,'member','normal')")],
+    ['v46.69 stores bounded login history without raw full IP addresses',src.includes('db.loginHistory=[{id:crypto.randomUUID()')&&src.includes('].slice(0,1000)')&&src.includes("split('.').slice(0,3).join('.')+'.0'")&&authSrc.includes("recordLoginEvent(req, realName, 'member', 'normal')")],
     ['v46.69 site settings are owner/delegated-site-admin protected and registration/guest gates are server-enforced',src.includes("app.put('/api/admin/site-settings',requireAdmin")&&src.includes("hasPermission(req.user,'site_admin')")&&src.includes('db.siteSettings?.allowRegistration===false')&&src.includes('db.siteSettings?.allowGuests===false')],
     ['v46.69 site-settings rollback restores audit-log root on persistence failure',src.includes('const old=db.siteSettings,oldAudit=db.adminAuditLogs')&&src.includes('else db.adminAuditLogs=oldAudit')&&src.includes("app.put('/api/admin/site-settings',requireAdmin,async(req,res)=>{")&&src.includes('withChatPersistenceTransaction(async()=>')&&src.includes('await saveAsync()')],
     ['v46.69 database backup is protected and excludes active sessions',src.includes("app.get('/api/admin/backup/database',requireAdmin")&&src.includes('database:{...db,sessions:{},privateMessages:[]}')&&src.includes("app.get('/api/admin/login-history',requireAdmin")],
@@ -4747,6 +4750,7 @@ try {
 // Authentication lifecycle persistence must not synchronously block the Node event loop.
 try {
   const source=fs.readFileSync(server,'utf8');
+  const authSource=fs.readFileSync(path.join(root,'lib/auth/login-routes.js'),'utf8');
   const session=source.match(/async function makeSession\(name,type,visibility=\{\}\)\{[\s\S]*?\n\}/)?.[0]||'';
   const loginHistory=source.match(/async function recordLoginEvent\(req,name,type,mode='normal'\)\{[\s\S]*?\n\}/)?.[0]||'';
   assert.ok(session,'async makeSession is present');
@@ -4756,7 +4760,8 @@ try {
   assert.match(loginHistory,/await saveAsync\(\)/);
   assert.doesNotMatch(loginHistory,/\bsave\(\)/);
   for(const route of ['/api/register','/api/login','/api/login-privileged','/api/guest']){
-    const line=source.split('\n').find(value=>value.includes("app.post('"+route+"'"))||'';
+    const routeSource=route.startsWith('/api/login')?authSource:source;
+    const line=routeSource.split('\n').find(value=>value.includes("app.post('"+route+"'"))||'';
     assert.match(line,/async\s*\(/,route+' must be asynchronous');
   }
   assert.match(source,/const sid=await makeSession/);
