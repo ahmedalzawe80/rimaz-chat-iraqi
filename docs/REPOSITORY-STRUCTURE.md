@@ -18,6 +18,8 @@ This guide explains why each top-level area exists and which files must remain i
 ├── lib/
 │   ├── auth/
 │   │   └── entry-routes.js
+│   ├── http/
+│   │   └── seo-routes.js
 │   ├── backup-media-snapshot.js
 │   ├── backup-temp-cleanup.js
 │   ├── cgroup-metrics.js
@@ -28,8 +30,9 @@ This guide explains why each top-level area exists and which files must remain i
 │   ├── login-attempt-limiter.js
 │   └── restore-inspector.js
 ├── tests/
+│   ├── entry-routes.test.js
 │   ├── login-attempt-limiter.test.js
-│   └── login-routes.test.js
+│   └── seo-routes.test.js
 ├── public/
 │   ├── gifts/
 │   ├── smileys/
