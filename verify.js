@@ -1750,7 +1750,7 @@ try {
     const rejectsDuringShutdown=await context.enqueue({id:'late'}).then(()=>false,error=>/shutting down/.test(error.message));
     if(retryWorks&&rejectsDuringShutdown)pass('chat queue retains messages through repeated disk failures, retries with increasing delays, rejects overflow clearly, and blocks writes during shutdown');
     else fail('chat queue runtime retry and admission behavior',JSON.stringify({overflow,retainedAfterFirst,retainedAfterSecond,third,retryWorks,rejectsDuringShutdown,delays,saved}));
-  }catch(error){fail('chat queue runtime retry and admission behavior',error.message);}
+  }catch(error){fail('chat queue runtime retry and admission behavior',error.message);process.exitCode=1;}
 })();
 
 // Public room and wall content have a 12-hour retention policy with media cleanup.
