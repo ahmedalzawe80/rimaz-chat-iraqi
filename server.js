@@ -3638,7 +3638,6 @@ app.delete('/api/profile/banner',requireAuth,async(req,res)=>{
   return res.json({ok:true,banner:''});
 });
 
-app.post('/api/media'
 app.post('/api/media',requireAuth,upload.single('file'),validateUploadedContent('media'),async(req,res)=>{
   const u=req.user, to=cleanName(req.body.to||''), scope=String(req.body.scope||'private');
   if(!req.file)return res.status(400).json({error:'لم يتم اختيار ملف'});
