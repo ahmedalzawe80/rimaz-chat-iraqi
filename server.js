@@ -834,6 +834,20 @@ function pruneActiveVoicePairs(now=Date.now()){for(const [key,state] of activeVo
 const activeVoicePairCleanup=setInterval(()=>pruneActiveVoicePairs(),30000);
 activeVoicePairCleanup.unref?.();
 function voiceRoomPairKey(room,a,b){return String(room)+'::'+callPairKey(a,b);}
+const callSignalWindows = new Map();
+const voiceSignalWindows = new Map(); // Separate signaling budget: room microphones never consume private-call quota.
+const voiceSignalSecurity = createVoiceSignalSecurity({ callSignalWindows, voiceSignalWindows });
+function callPairKey(a,b){return voiceSignalSecurity.callPairKey(a,b);}
+function allowCallSignal(sid){return voiceSignalSecurity.allowCallSignal(sid);}
+function allowVoiceSignal(sid){return voiceSignalSecurity.allowVoiceSignal(sid);}
+function validSessionDescription(value,type){return voiceSignalSecurity.validSessionDescription(value,type);}
+function validIceCandidate(value){return voiceSignalSecurity.validIceCandidate(value);}
+const MAX_ACTIVE_VOICE_PAIRS=8192;
+const VOICE_PAIR_TTL_MS=120000;
+function pruneActiveVoicePairs(now=Date.now()){for(const [key,state] of activeVoicePairs){if(!state||!Number.isFinite(state.created)||now-state.created>VOICE_PAIR_TTL_MS)activeVoicePairs.delete(key);}}
+const activeVoicePairCleanup=setInterval(()=>pruneActiveVoicePairs(),30000);
+activeVoicePairCleanup.unref?.();
+function voiceRoomPairKey(room,a,b){return String(room)+'::'+callPairKey(a,b);}
 const roomRuntime=createRoomRuntime({
   roomSockets,
   socketUsers,
