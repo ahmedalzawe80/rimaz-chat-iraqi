@@ -842,12 +842,6 @@ function allowCallSignal(sid){return voiceSignalSecurity.allowCallSignal(sid);}
 function allowVoiceSignal(sid){return voiceSignalSecurity.allowVoiceSignal(sid);}
 function validSessionDescription(value,type){return voiceSignalSecurity.validSessionDescription(value,type);}
 function validIceCandidate(value){return voiceSignalSecurity.validIceCandidate(value);}
-const MAX_ACTIVE_VOICE_PAIRS=8192;
-const VOICE_PAIR_TTL_MS=120000;
-function pruneActiveVoicePairs(now=Date.now()){for(const [key,state] of activeVoicePairs){if(!state||!Number.isFinite(state.created)||now-state.created>VOICE_PAIR_TTL_MS)activeVoicePairs.delete(key);}}
-const activeVoicePairCleanup=setInterval(()=>pruneActiveVoicePairs(),30000);
-activeVoicePairCleanup.unref?.();
-function voiceRoomPairKey(room,a,b){return String(room)+'::'+callPairKey(a,b);}
 const roomRuntime=createRoomRuntime({
   roomSockets,
   socketUsers,
