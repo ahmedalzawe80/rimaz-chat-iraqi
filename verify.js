@@ -1312,7 +1312,7 @@ try {
     ['private read-all persists a bounded 500-contact cursor map and rolls back on failure',readAll.includes('withChatPersistenceTransaction')&&readAll.includes('await saveAsync()')&&readAll.includes('Object.fromEntries(Object.entries(mine).sort')&&readAll.includes('.slice(0,500)')&&readAll.includes('catch(error){if(previous===undefined)delete db.privateRead;else db.privateRead=previous')],
     ['private hide clones nested state before mutation and restores whole roots if save fails',hide.includes('previousHidden=db.privateHidden,previousRead=db.privateRead')&&hide.includes('hiddenRoot[me]=hiddenList')&&hide.includes('if(previousHidden===undefined)delete db.privateHidden;else db.privateHidden=previousHidden')&&hide.includes('if(previousRead===undefined)delete db.privateRead;else db.privateRead=previousRead')],
     ['private hide caps stored contacts, persists before reference-aware media cleanup, and never unlinks media directly',hide.includes('withChatPersistenceTransaction')&&hide.includes('hiddenList.length>=500')&&hide.indexOf('try{await saveAsync();}')<hide.indexOf('removePrivateMediaIfUnreferenced(message?.media?.url)')&&hide.includes('removePrivateMediaIfUnreferenced(message?.media?.url)')&&!hide.includes('fs.unlinkSync(path.join(PRIVATE_MEDIA_DIR,filename))')],
-    ['disconnect cleanup uses shared reference-aware private media deletion after durable save',source.includes('for(const message of removed)removePrivateMediaIfUnreferenced(message?.media?.url);')&&source.includes("function clearPrivateConversationForUser(name){")&&!source.slice(source.indexOf('function clearPrivateConversationForUser(name){'),source.indexOf('function schedulePrivateConversationCleanup',source.indexOf('function clearPrivateConversationForUser(name){'))).includes('fs.unlinkSync(path.join(PRIVATE_MEDIA_DIR,filename))')],
+    ['disconnect cleanup uses shared reference-aware private media deletion after durable save',source.includes('for(const message of removed)removePrivateMediaIfUnreferenced(message?.media?.url);')&&source.includes("function clearPrivateConversationForUser(name){")&&!source.slice(source.indexOf('async function clearPrivateConversationForUser(name){'),source.indexOf('function schedulePrivateConversationCleanup',source.indexOf('function clearPrivateConversationForUser(name){'))).includes('fs.unlinkSync(path.join(PRIVATE_MEDIA_DIR,filename))')],
     ['rank assignment clones audit history before mutation and rank permission rollback restores updatedAt',source.includes('db.rankAudit=Array.isArray(db.rankAudit)?db.rankAudit.slice():[]')&&source.includes('if(hadUpdatedAt)definition.updatedAt=previousUpdatedAt;else delete definition.updatedAt')&&source.includes("app.post('/api/admin/rank',requireAdmin,async(req,res)=>{")&&source.includes('withChatPersistenceTransaction(async()=>')&&source.includes('await saveAsync()')]
   ];
   for(const [label,ok] of checks)ok?pass(label):fail(label);
@@ -2903,6 +2903,7 @@ try {
 } catch(error) { fail('v46.93.38 media-delivery regression checks',error.message); }
 
 // Private conversation retention is pair-scoped: an online peer keeps the conversation alive.
+;(async()=>{
 try {
   const source=fs.readFileSync(server,'utf8');
   const start=source.indexOf('function clearPrivateConversationForUser(name){');
@@ -2934,7 +2935,7 @@ try {
   };
   vm.createContext(ctx);
   vm.runInContext(runtimeSource+';globalThis.cleanup=test=>clearPrivateConversationForUser(test);',ctx);
-  assert.equal(ctx.cleanup('Alice'),true);
+  assert.equal(await ctx.cleanup('Alice'),true);
   assert.equal(JSON.stringify(db.privateMessages.map(item=>item.id)),JSON.stringify(['ab-1']));
   assert.equal(JSON.stringify(db.privateRead.alice),JSON.stringify({bob:10}));
   assert.equal(JSON.stringify(db.privateRead.bob),JSON.stringify({alice:11}));
@@ -2947,7 +2948,7 @@ try {
   assert.deepEqual(ended.map(item=>item.peer).sort(),['cara','dan']);
   assert.equal(saves.length,1);
   online.clear();
-  assert.equal(ctx.cleanup('Alice'),true);
+  assert.equal(await ctx.cleanup('Alice'),true);
   assert.equal(db.privateMessages.length,0);
   assert.equal(Object.keys(db.privateRead).length,0);
   assert.equal(Object.keys(db.privateHidden).length,0);
@@ -2955,6 +2956,7 @@ try {
   assert.equal(saves.length,2);
   pass('private cleanup preserves conversations with online peers and removes only fully offline pairs');
 } catch(error) { fail('private conversation pair-retention regression',error.message); }
+})().catch(error=>{fail('async private conversation retention regression',error.message);process.exitCode=1;});
 
 // Private text and media share the existing hard 5,000-message RAM bound; uploads are disk-backed.
 try {
