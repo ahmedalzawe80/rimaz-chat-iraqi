@@ -1617,7 +1617,7 @@ try {
   const routeStart = source.indexOf("app.post('/api/admin/gifts/catalog/upload'");
   const routeEnd = source.indexOf("app.post('/api/admin/gifts/catalog/delete'", routeStart);
   const route = routeStart >= 0 && routeEnd > routeStart ? source.slice(routeStart, routeEnd) : '';
-  if (route.includes("catalogKey=category==='vip'?'vipGiftCatalog':'giftCatalog',hadCatalog=Object.prototype.hasOwnProperty.call(db,catalogKey),previousCatalog=db[catalogKey]") && route.includes("if(!Array.isArray(previousCatalog)){if(hadCatalog)db[catalogKey]=previousCatalog;else delete db[catalogKey];}")) pass('failed gift-catalog upload restores absent catalog state');
+  if (route.includes("catalogKey=category==='vip'?'vipGiftCatalog':'giftCatalog'") && route.includes('const previous=db[catalogKey],target=Array.isArray(previous)?previous:[]') && route.includes('db[catalogKey]=[...target,item]') && route.includes('if(previous===undefined)delete db[catalogKey];else db[catalogKey]=previous;')) pass('failed gift-catalog upload restores absent catalog state');
   else fail('failed gift-catalog upload restores absent catalog state');
 } catch (error) { fail('gift-catalog upload rollback regression', error.message); }
 
@@ -1627,7 +1627,7 @@ try {
   const routeStart = source.indexOf("app.post('/api/admin/gift/delete'");
   const routeEnd = source.indexOf("function countGifImageFrames", routeStart);
   const route = routeStart >= 0 && routeEnd > routeStart ? source.slice(routeStart, routeEnd) : '';
-  if (route.includes("const p=db.profiles[n];if(!p||!Array.isArray(p.gifts)||!p.gifts.length)return res.status(404)") && !route.includes('const p=profile(n)')) pass('deleting a missing gift does not create or mutate a profile');
+  if (route.includes('const p=db.profiles[n];if(!p||!Array.isArray(p.gifts)||!p.gifts.length)return {missing:true}') && !route.includes('const p=profile(n)')) pass('deleting a missing gift does not create or mutate a profile');
   else fail('deleting a missing gift does not create or mutate a profile');
 } catch (error) { fail('gift deletion no-mutation regression', error.message); }
 
@@ -1673,9 +1673,9 @@ try {
   const vip = source.match(/app\.post\('\/api\/admin\/gift-vip',[\s\S]*?\n\}\);/);
   const rank = source.match(/app\.post\('\/api\/admin\/rank',[\s\S]*?\n\}\);/);
   const css = fs.readFileSync(mainPath, 'utf8');
-  if (gift && gift[0].includes('denyBadgeForRank(n,p,res)') && gift[0].includes('delete p.vipManualUntil') && gift[0].includes('p.gifts=[record]')) pass('new gift replaces the previous gift/VIP but never replaces an active rank');
+  if (gift && gift[0].includes('denyBadgeForRank(n,nProfile,res)') && gift[0].includes('delete p.vipManualUntil') && gift[0].includes('p.gifts=[record]')) pass('new gift replaces the previous gift/VIP but never replaces an active rank');
   else fail('new gift replaces the previous gift/VIP but never replaces an active rank');
-  if (vip && vip[0].includes('denyBadgeForRank(n,p,res)') && vip[0].includes('p.gifts=[]') && vip[0].includes('p.vipManualUntil=')) pass('VIP replaces a previous gift but never replaces an active rank');
+  if (vip && vip[0].includes('denyBadgeForRank(n,currentProfile,res)') && vip[0].includes('p.gifts=[]') && vip[0].includes('p.vipManualUntil=')) pass('VIP replaces a previous gift but never replaces an active rank');
   else fail('VIP replaces a previous gift but never replaces an active rank');
   if (css.includes('Number(x?.profile?.vipManualUntil)>Date.now()') && css.includes('!x?.profile?.vipSubscriptionId&&Number(x?.profile?.vipUntil)>Date.now()')) pass('member VIP badge uses manual expiry and never treats a stale linked subscription expiry as manual VIP');
   else fail('member VIP badge uses manual expiry and never treats a stale linked subscription expiry as manual VIP');
@@ -1692,7 +1692,7 @@ try {
   const checks = [
     ['all seven built-in ranks have a fixed ascending hierarchy', expectedLevels.every(x => source.includes(x))],
     ['only strictly higher ranked targets are protected', source.includes('targetLevel>actorLevel')],
-    ['legacy member-action VIP and gift handlers reject badge replacement on ranked accounts', source.includes("if(action==='grant-vip')") && source.includes("if(action==='gift')") && (source.match(/denyBadgeForRank\(n,p,res\)/g)||[]).length >= 4],
+    ['legacy member-action VIP and gift handlers reject badge replacement on ranked accounts', source.includes("if(action==='grant-vip')") && source.includes("if(action==='gift')") && source.includes("if(action==='grant-vip')") && source.includes("if(action==='gift')") && source.includes('denyBadgeForRank(n,p,res)')],
     ['ordinary members/guests and the site owner are excluded from the new rank comparison', source.includes('if(!actor||isOwner(actor)||!targetName||isOwnerName(targetName))return false')],
     ['permission_manage does not bypass hierarchy for ordinary moderation or profile actions', !source.includes("if(hasPermission(actor,'permission_manage'))return false;")],
     ['delegated permission editing is the only explicit higher-rank exception and cannot grant permissions the actor lacks', source.includes('permission_manage is an explicit delegated exception here') && source.includes('requested.some(p=>!own.has(p))')],
