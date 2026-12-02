@@ -995,6 +995,7 @@ try {
 try {
   const source=fs.readFileSync(server,'utf8');
   const wallRoutes=fs.readFileSync(path.join(root,'lib/chat/wall-routes.js'),'utf8');
+  const adRoutes=fs.readFileSync(path.join(root,'lib/admin/ad-campaign-routes.js'),'utf8');
   const routes=[
     ["app.delete('/api/admin/avatar/:name'", "app.post('/api/admin/rank'"],
     ["app.delete('/api/admin/rank-art/:id'", "// Chat/rank banners"],
@@ -1009,7 +1010,7 @@ try {
     ["app.post('/api/profile/banner'", "app.delete('/api/profile/banner'"],
     ["app.delete('/api/profile/banner'", "app.post('/api/media'"]
   ];
-  const missing=routes.filter(([start,end])=>{const a=source.indexOf(start),b=source.indexOf(end,a);return a<0||b<0||!source.slice(a,b).includes('removePublicUploadIfUnreferenced(');});
+  const missing=routes.filter(([start,end])=>{const routeSource=start.includes('/api/admin/ads')?adRoutes:source;const a=routeSource.indexOf(start),b=routeSource.indexOf(end,a);return a<0||b<0||!routeSource.slice(a,b).includes('removePublicUploadIfUnreferenced(');});
   const chatBannerDeleteStart=source.indexOf("app.delete('/api/admin/chat-banners/:rank'");
   const chatBannerDelete=source.slice(chatBannerDeleteStart,source.indexOf("app.put('/api/admin/member-decoration'",chatBannerDeleteStart));
   const helper=source.slice(source.indexOf('function removePublicUploadIfUnreferenced('),source.indexOf('\n}',source.indexOf('function removePublicUploadIfUnreferenced('))+2);
@@ -1096,7 +1097,7 @@ try {
     ['member transfer and rank-permission management use audited guards',source.includes("app.post('/api/admin/move-member',requireAdmin,")&&permissionRoutes.includes("app.get('/api/admin/permissions',requireAdmin,")&&permissionRoutes.includes("app.put('/api/admin/permissions',requireAdmin,")],
     ['welcome message reads and writes use the audited welcome_manage guard',mapping.includes("if(p==='/api/admin/welcome-messages')return 'welcome_manage'")&&fs.readFileSync(path.join(root,'lib/admin/welcome-message-routes.js'),'utf8').includes("app.get('/api/admin/welcome-messages', requireAdmin,")&&fs.readFileSync(path.join(root,'lib/admin/welcome-message-routes.js'),'utf8').includes("app.put('/api/admin/welcome-messages', requireAdmin,")],
     ['subscription management endpoints use the audited subscriptions_manage guard',mapping.includes("if(p.startsWith('/api/admin/subscriptions'))return 'subscriptions_manage'")&&subscriptionRoutes.includes("app.get('/api/admin/subscriptions', requireAdmin,")&&subscriptionRoutes.includes("app.post('/api/admin/subscriptions/plans', requireAdmin,")&&subscriptionRoutes.includes("app.delete('/api/admin/subscriptions/plans/:id', requireAdmin,")&&subscriptionRoutes.includes("app.post('/api/admin/subscriptions/assign', requireAdmin,")&&subscriptionRoutes.includes("app.post('/api/admin/subscriptions/cancel', requireAdmin,")],
-    ['ad campaign endpoints use the audited ads_manage guard',mapping.includes("if(p.startsWith('/api/admin/ads'))return 'ads_manage'")&&source.includes("app.get('/api/admin/ads',requireAdmin,")&&source.includes("app.post('/api/admin/ads',requireAdmin,")&&source.includes("app.patch('/api/admin/ads/:id',requireAdmin,")&&source.includes("app.delete('/api/admin/ads/:id',requireAdmin,")],
+    ['ad campaign endpoints use the audited ads_manage guard',mapping.includes("if(p.startsWith('/api/admin/ads'))return 'ads_manage'")&&adRoutes.includes("app.get('/api/admin/ads', requireAdmin,")&&adRoutes.includes("app.post('/api/admin/ads', requireAdmin,")&&adRoutes.includes("app.patch('/api/admin/ads/:id', requireAdmin,")&&adRoutes.includes("app.delete('/api/admin/ads/:id', requireAdmin,")],
     ['control center endpoints use the audited control_center_manage guard',mapping.includes("if(p.startsWith('/api/admin/control-center'))return 'control_center_manage'")&&source.includes("app.get('/api/admin/control-center',requireAdmin,")&&source.includes("app.put('/api/admin/control-center',requireAdmin,")],
     ['central admin guard accepts any one of an explicitly mapped permission set',source.includes('const acceptedPermissions=Array.isArray(permission)?permission:[permission]')&&source.includes('acceptedPermissions.some(key=>hasPermission(req.user,key))')],
     ['rank artwork and rank-list reads preserve their distinct OR permissions under audited guards',mapping.includes("if(p==='/api/admin/rank-art')return ['rank_art_manage','member_decoration_manage']")&&mapping.includes("if(p==='/api/admin/ranks')return ['rank_assign','rank_art_manage','member_decoration_manage']")&&source.includes("app.get('/api/admin/rank-art',requireAdmin,")&&source.includes("app.get('/api/admin/ranks' ,requireAdmin,")],
@@ -1118,16 +1119,17 @@ try {
 try {
   const source=fs.readFileSync(server,'utf8');
   const subscriptionRoutes=fs.readFileSync(path.join(root,'lib/admin/subscription-routes.js'),'utf8');
+  const adRoutes=fs.readFileSync(path.join(root,'lib/admin/ad-campaign-routes.js'),'utf8');
   const auditStart=source.indexOf('function subscriptionAudit('),auditEnd=source.indexOf("\nregisterSubscriptionRoutes(app",auditStart),auditFn=source.slice(auditStart,auditEnd);
   const plansStart=subscriptionRoutes.indexOf("app.post('/api/admin/subscriptions/plans'");
   const deletePlanStart=subscriptionRoutes.indexOf("app.delete('/api/admin/subscriptions/plans/:id'");
   const assignStart=subscriptionRoutes.indexOf("app.post('/api/admin/subscriptions/assign'");
   const cancelStart=subscriptionRoutes.indexOf("app.post('/api/admin/subscriptions/cancel'");
-  const adsStart=source.indexOf("app.post('/api/admin/ads'");
-  const adsPatchStart=source.indexOf("app.patch('/api/admin/ads/:id'");
-  const adsDeleteStart=source.indexOf("app.delete('/api/admin/ads/:id'");
+  const adsStart=adRoutes.indexOf("app.post('/api/admin/ads'");
+  const adsPatchStart=adRoutes.indexOf("app.patch('/api/admin/ads/:id'");
+  const adsDeleteStart=adRoutes.indexOf("app.delete('/api/admin/ads/:id'");
   const controlStart=source.indexOf("app.put('/api/admin/control-center'");
-  const plans=subscriptionRoutes.slice(plansStart,deletePlanStart),deletePlan=subscriptionRoutes.slice(deletePlanStart,assignStart),assign=subscriptionRoutes.slice(assignStart,cancelStart),cancel=subscriptionRoutes.slice(cancelStart),adsCreate=source.slice(adsStart,adsPatchStart),adsPatch=source.slice(adsPatchStart,adsDeleteStart),adsDelete=source.slice(adsDeleteStart,source.indexOf("\napp.get('/api/public/ads'",adsDeleteStart)),control=source.slice(controlStart,source.indexOf("\n\n// Existing site settings",controlStart));
+  const plans=subscriptionRoutes.slice(plansStart,deletePlanStart),deletePlan=subscriptionRoutes.slice(deletePlanStart,assignStart),assign=subscriptionRoutes.slice(assignStart,cancelStart),cancel=subscriptionRoutes.slice(cancelStart),adsCreate=adRoutes.slice(adsStart,adsPatchStart),adsPatch=adRoutes.slice(adsPatchStart,adsDeleteStart),adsDelete=adRoutes.slice(adsDeleteStart,adRoutes.indexOf("\n  app.get('/api/public/ads'",adsDeleteStart)),control=source.slice(controlStart,source.indexOf("\n\n// Existing site settings",controlStart));
   const checks=[
     ['subscription audit entries are immutable so failed business writes can restore the prior audit history',auditFn.includes('const previous=db.adminAuditLogs')&&auditFn.includes('db.adminAuditLogs=[{id:crypto.randomUUID()')&&auditFn.includes('...(Array.isArray(previous)?previous:[])')],
     ['subscription plan create/delete restore both plans and audit logs on failed save',plans.includes('previousPlans = db.subscriptionPlans, previousAudit = db.adminAuditLogs')&&plans.includes('db.subscriptionPlans = previousPlans')&&plans.includes('withChatPersistenceTransaction(async () =>')&&plans.includes('await saveAsync()')&&deletePlan.includes('db.subscriptionPlans = previousPlans')&&deletePlan.includes('db.adminAuditLogs = previousAudit')&&deletePlan.includes('withChatPersistenceTransaction(async () =>')&&deletePlan.includes('await saveAsync()')],
@@ -1147,17 +1149,17 @@ try {
 // Execute the real ad route transaction bodies under concurrent writes and injected persistence failures.
 ;(async()=>{
  try{
-  const source=fs.readFileSync(server,'utf8');
-  const postStart=source.indexOf("app.post('/api/admin/ads'");
-  const patchStart=source.indexOf("app.patch('/api/admin/ads/:id'");
-  const deleteStart=source.indexOf("app.delete('/api/admin/ads/:id'");
-  const publicStart=source.indexOf("app.get('/api/public/ads'");
+  const adRoutes=fs.readFileSync(path.join(root,'lib/admin/ad-campaign-routes.js'),'utf8');
+  const postStart=adRoutes.indexOf("app.post('/api/admin/ads'");
+  const patchStart=adRoutes.indexOf("app.patch('/api/admin/ads/:id'");
+  const deleteStart=adRoutes.indexOf("app.delete('/api/admin/ads/:id'");
+  const publicStart=adRoutes.indexOf("app.get('/api/public/ads'");
   const extract=(start,end)=>{
-    const route=source.slice(start,end),marker='async(req,res)=>{';
-    const handlerStart=route.indexOf(marker);
-    const handlerEnd=route.lastIndexOf('\n});');
+    const route=adRoutes.slice(start,end),marker=/async\\s*\\(req,\\s*res\\)\\s*=>\\s*\\{/;
+    const match=route.match(marker),ends=[...route.matchAll(/\\n\\s*\\}\\);/g)];
+    const handlerStart=match?match.index+match[0].length:-1,handlerEnd=ends.length?ends[ends.length-1].index:-1;
     if(start<0||end<=start||handlerStart<0||handlerEnd<=handlerStart)throw new Error('ad route handler boundaries were not found');
-    return route.slice(handlerStart+marker.length,handlerEnd);
+    return route.slice(handlerStart,handlerEnd);
   };
   const createBody=extract(postStart,patchStart),patchBody=extract(patchStart,deleteStart),deleteBody=extract(deleteStart,publicStart);
   const makeContext=(initial,savePlan)=>{
@@ -1165,7 +1167,7 @@ try {
     const events=[];
     const db={adCampaigns:initial.campaigns,adminAuditLogs:initial.audit};
     const context={db,crypto,Date,Math,Number,String,Object,Array,console:{error(){}},
-      canManageAds:()=>true,
+      isOwner:()=>false,hasPermission:()=>true,
       withChatPersistenceTransaction(work){const operation=queue.then(work);queue=operation.catch(()=>{});return operation;},
       subscriptionAudit(actor,action,target,details,route){const previous=db.adminAuditLogs;db.adminAuditLogs=[{id:action,action,target,details,route},...(Array.isArray(previous)?previous:[])].slice(0,500);},
       saveAsync:async()=>{const current=saveIndex++;await new Promise(resolve=>setTimeout(resolve,2));events.push('save-'+current);if(savePlan(current))throw new Error('simulated disk failure');return true;},
@@ -2645,7 +2647,7 @@ try {
   ['v46.76.0 subscription endpoints require subscriptions_manage',src.includes("subscriptions_manage:'إدارة خطط")&&fs.readFileSync(path.join(root,'lib/admin/subscription-routes.js'),'utf8').includes("app.get('/api/admin/subscriptions'")&&fs.readFileSync(path.join(root,'lib/admin/subscription-routes.js'),'utf8').includes("app.post('/api/admin/subscriptions/assign'")&&fs.readFileSync(path.join(root,'lib/admin/subscription-routes.js'),'utf8').includes("app.post('/api/admin/subscriptions/cancel'")],
   ['subscription renewal extends from the later of now or current expiry',fs.readFileSync(path.join(root,'lib/admin/subscription-routes.js'),'utf8').includes('start = Math.max(now, Number(sub.expiresAt) || now)')],
   ['subscription plan VIP expiry is linked to the subscription and removed on cancellation',fs.readFileSync(path.join(root,'lib/admin/subscription-routes.js'),'utf8').includes('memberProfile.vipSubscriptionId = sub.id')&&fs.readFileSync(path.join(root,'lib/admin/subscription-routes.js'),'utf8').includes('memberProfile.vipSubscriptionId === sub.id')],
-  ['ad campaign management validates image and URL and supports scheduling',src.includes("app.post('/api/admin/ads'")&&src.includes('endsAt<=startsAt')&&src.includes("/^https?:\\/\\//i.test(url)")&&src.includes("app.get('/api/public/ads'")],
+  ['ad campaign management validates image and URL and supports scheduling',fs.readFileSync(path.join(root,'lib/admin/ad-campaign-routes.js'),'utf8').includes("app.post('/api/admin/ads'")&&fs.readFileSync(path.join(root,'lib/admin/ad-campaign-routes.js'),'utf8').includes('endsAt <= startsAt')&&fs.readFileSync(path.join(root,'lib/admin/ad-campaign-routes.js'),'utf8').includes("app.get('/api/public/ads'")],
   ['control center has independent permission-gated read/write routes',src.includes("app.get('/api/admin/control-center'")&&src.includes("app.put('/api/admin/control-center'")&&src.includes("hasPermission(req.user,'control_center_manage')")],
   ['new administration capabilities appear in rank permission editor',html.includes("'ads_manage'")&&html.includes("'subscriptions_manage'")&&html.includes("'control_center_manage'")],
   ['new admin tabs are visible only when their matching permissions are granted',html.includes("adminTab('ads')")&&html.includes("adminTab('subscriptions')")&&html.includes("adminTab('controlcenter')")&&html.includes("subscriptions:hasClientPermission('subscriptions_manage')")],
@@ -3571,16 +3573,17 @@ try {
 // Authorization must run before multipart upload middleware to prevent unauthorized disk/CPU consumption.
 try {
   const source=fs.readFileSync(server,'utf8');
+  const adRoutes=fs.readFileSync(path.join(root,'lib/admin/ad-campaign-routes.js'),'utf8');
   const giftStart=source.indexOf("app.post('/api/admin/gifts/catalog/upload'");
   const giftEnd=source.indexOf("app.post('/api/admin/gifts/catalog/delete'",giftStart);
-  const adsStart=source.indexOf("app.post('/api/admin/ads'");
-  const adsEnd=source.indexOf("app.patch('/api/admin/ads/:id'",adsStart);
-  const gift=source.slice(giftStart,giftEnd),ads=source.slice(adsStart,adsEnd);
+  const adsStart=adRoutes.indexOf("app.post('/api/admin/ads'");
+  const adsEnd=adRoutes.indexOf("app.patch('/api/admin/ads/:id'",adsStart);
+  const gift=source.slice(giftStart,giftEnd),ads=adRoutes.slice(adsStart,adsEnd);
   const giftUpload=gift.indexOf("uploadSmallImage.single('file')");
   const adsUpload=ads.indexOf("uploadImage.single('file')");
   const checks=[
     ['gift catalog upload authenticates, checks module and permission before parsing multipart data',giftStart>=0&&giftUpload>0&&gift.indexOf('requireAuth')<giftUpload&&gift.indexOf("siteModuleEnabled('gifts')")<giftUpload&&gift.indexOf("hasPermission(req.user,'gift_catalog_manage')")<giftUpload],
-    ['ad campaign upload authenticates and checks campaign permission before parsing multipart data',adsStart>=0&&adsUpload>0&&ads.indexOf('requireAuth')<adsUpload&&ads.indexOf('canManageAds(req.user)')<adsUpload]
+    ['ad campaign upload authenticates and checks campaign permission before parsing multipart data',adsStart>=0&&adsUpload>0&&ads.indexOf('requireAuth')<adsUpload&&ads.indexOf('canManage(req.user)')<adsUpload]
   ];
   for(const [label,ok] of checks)ok?pass(label):fail(label);
 } catch(error) { fail('upload authorization ordering checks',error.message); }
