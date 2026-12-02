@@ -16,8 +16,15 @@ This guide explains why each top-level area exists and which files must remain i
 │   ├── operations/
 │   └── project/
 ├── lib/
+│   ├── admin/
+│   │   ├── bot-routes.js
+│   │   ├── rank-permission-routes.js
+│   │   ├── site-settings-routes.js
+│   │   └── welcome-message-routes.js
 │   ├── auth/
 │   │   └── entry-routes.js
+│   ├── chat/
+│   │   └── wall-routes.js
 │   ├── http/
 │   │   ├── seo-routes.js
 │   │   └── static-asset-routes.js
@@ -33,6 +40,7 @@ This guide explains why each top-level area exists and which files must remain i
 ├── tests/
 │   ├── entry-routes.test.js
 │   ├── login-attempt-limiter.test.js
+│   ├── rank-permission-routes.test.js
 │   └── seo-routes.test.js
 ├── public/
 │   ├── gifts/
@@ -168,3 +176,5 @@ The historical archive and inventory notes were refreshed on exact head `e752b87
 
 
 - `lib/admin/rank-permission-routes.js`: isolated seven-rank and per-account permission routes with unchanged authorization and rollback semantics.
+
+- `lib/chat/wall-routes.js` owns the existing wall API handlers with injected persistence, authorization, and Socket.IO dependencies.
