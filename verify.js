@@ -1342,6 +1342,7 @@ try {
 } catch(error) { fail('member-target hierarchy and VIP transaction checks',error.message); }
 
 // Announcement publication/deletion must persist before emitting, and roll back on disk failure.
+;(async()=>{
 try {
   const source=fs.readFileSync(server,'utf8');
   const start=source.indexOf('async function publishAnnouncement(item){');
@@ -1411,6 +1412,7 @@ try {
   if(retryScheduled&&retryCommitted)pass('timed announcement expiry retries durable deletion after transient save failure');
   else fail('timed announcement expiry retry',JSON.stringify({retryScheduled,retryCommitted,saveAttempts,timerCount:timers.length,db}));
 } catch(error) { fail('timed announcement expiry retry',error.message); }
+})().catch(error=>{fail('asynchronous announcement persistence regression',error.message);process.exitCode=1;});
 
 // Scheduled announcements must not replay alongside welcome cards on room entry.
 try {
