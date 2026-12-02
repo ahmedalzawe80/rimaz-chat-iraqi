@@ -1146,6 +1146,64 @@ try {
 } catch(error) { fail('subscription and ad transaction checks',error.message); }
 
 
+// Execute the real ad route transaction bodies under concurrent writes and injected persistence failures.
+;(async()=>{
+ try{
+  const source=fs.readFileSync(server,'utf8');
+  const postStart=source.indexOf("app.post('/api/admin/ads'");
+  const patchStart=source.indexOf("app.patch('/api/admin/ads/:id'");
+  const deleteStart=source.indexOf("app.delete('/api/admin/ads/:id'");
+  const publicStart=source.indexOf("app.get('/api/public/ads'");
+  const extract=(start,end)=>{
+    const route=source.slice(start,end),marker='async(req,res)=>{';
+    const handlerStart=route.indexOf(marker);
+    const handlerEnd=route.lastIndexOf('\\n});');
+    if(start<0||end<=start||handlerStart<0||handlerEnd<=handlerStart)throw new Error('ad route handler boundaries were not found');
+    return route.slice(handlerStart+marker.length,handlerEnd);
+  };
+  const createBody=extract(postStart,patchStart),patchBody=extract(patchStart,deleteStart),deleteBody=extract(deleteStart,publicStart);
+  const makeContext=(initial,savePlan)=>{
+    let queue=Promise.resolve(),saveIndex=0;
+    const events=[];
+    const db={adCampaigns:initial.campaigns,adminAuditLogs:initial.audit};
+    const context={db,crypto,Date,Math,Number,String,Object,Array,console:{error(){}},
+      canManageAds:()=>true,
+      withChatPersistenceTransaction(work){const operation=queue.then(work);queue=operation.catch(()=>{});return operation;},
+      subscriptionAudit(actor,action,target,details,route){const previous=db.adminAuditLogs;db.adminAuditLogs=[{id:action,target,details,route},...(Array.isArray(previous)?previous:[])].slice(0,500);},
+      saveAsync:async()=>{const current=saveIndex++;await new Promise(resolve=>setTimeout(resolve,2));events.push('save-'+current);if(savePlan(current))throw new Error('simulated disk failure');return true;},
+      removeUploadedFile(file){events.push('remove-upload:'+file.filename);},
+      removePublicUploadIfUnreferenced(url){events.push('remove-public:'+url);}
+    };
+    vm.createContext(context);
+    vm.runInContext('globalThis.createAd=async function(req,res){'+createBody+'};globalThis.patchAd=async function(req,res){'+patchBody+'};globalThis.deleteAd=async function(req,res){'+deleteBody+'};',context);
+    const response=()=>({code:200,payload:null,status(code){this.code=code;return this;},json(payload){this.payload=payload;return payload;}});
+    return {context,db,events,response};
+  };
+  const originalCampaigns=[{id:'ad-1',title:'Original',enabled:false,image:'/uploads/ad-1.png'}],originalAudit=[{id:'existing-audit'}];
+  const concurrent=makeContext({campaigns:originalCampaigns,audit:originalAudit},index=>index===0);
+  const firstResponse=concurrent.response(),secondResponse=concurrent.response();
+  await Promise.all([
+    concurrent.context.patchAd({params:{id:'ad-1'},body:{title:'First update'},user:{name:'owner'}},firstResponse),
+    concurrent.context.patchAd({params:{id:'ad-1'},body:{enabled:true},user:{name:'owner'}},secondResponse)
+  ]);
+  const concurrencySafe=firstResponse.code===500&&secondResponse.code===200&&concurrent.db.adCampaigns.length===1
+    &&concurrent.db.adCampaigns[0].title==='Original'&&concurrent.db.adCampaigns[0].enabled===true
+    &&concurrent.db.adminAuditLogs.length===2&&concurrent.db.adminAuditLogs[0].action==='تعديل حملة إعلانية';
+  const create=makeContext({campaigns:originalCampaigns,audit:originalAudit},()=>true),createResponse=create.response();
+  await create.context.createAd({body:{title:'New campaign',url:'https://example.com'},file:{filename:'new-ad.png'},user:{name:'owner'}},createResponse);
+  const createRollback=createResponse.code===500&&create.db.adCampaigns===originalCampaigns&&create.db.adminAuditLogs===originalAudit&&create.events.includes('remove-upload:new-ad.png');
+  const del=makeContext({campaigns:originalCampaigns,audit:originalAudit},()=>true),deleteResponse=del.response();
+  await del.context.deleteAd({params:{id:'ad-1'},user:{name:'owner'}},deleteResponse);
+  const deleteRollback=deleteResponse.code===500&&del.db.adCampaigns===originalCampaigns&&del.db.adminAuditLogs===originalAudit&&!del.events.some(event=>event.startsWith('remove-public:'));
+  const delSuccess=makeContext({campaigns:originalCampaigns,audit:originalAudit},()=>false),deleteSuccessResponse=delSuccess.response();
+  await delSuccess.context.deleteAd({params:{id:'ad-1'},user:{name:'owner'}},deleteSuccessResponse);
+  const cleanupAfterCommit=deleteSuccessResponse.code===200&&delSuccess.events.indexOf('save-0')>=0&&delSuccess.events.indexOf('save-0')<delSuccess.events.indexOf('remove-public:/uploads/ad-1.png');
+  if(concurrencySafe&&createRollback&&deleteRollback&&cleanupAfterCommit)
+    pass('ad campaign writes serialize concurrent updates, roll back campaign/audit state on failed create/delete, and remove media only after a durable delete');
+  else fail('ad campaign runtime concurrency and rollback fixtures',JSON.stringify({concurrencySafe,createRollback,deleteRollback,cleanupAfterCommit,firstResponse,secondResponse,createResponse,deleteResponse,deleteSuccessResponse,concurrentCampaigns:concurrent.db.adCampaigns,concurrentAudit:concurrent.db.adminAuditLogs,events:{concurrent:concurrent.events,create:create.events,delete:del.events,deleteSuccess:delSuccess.events}}));
+ }catch(error){fail('ad campaign runtime concurrency and rollback fixtures',error.stack||error.message);process.exitCode=1;}
+})();
+ 
 // Subscription lifecycle record selection must be deterministic and avoid per-renewal row growth.
 try {
   const source=fs.readFileSync(server,'utf8');
