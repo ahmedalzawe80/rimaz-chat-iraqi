@@ -73,7 +73,7 @@ The Dockerfile installs production dependencies with `npm ci --omit=dev` from th
 
 ## Safe repository workflow
 
-Work on a feature or maintenance branch and open a pull request to the repository's designated integration branch. The current maintenance PRs target `safety/validate-and-backup-before-sync`; `main` is the production branch and remains unchanged during this review. Promote to `main` only through a separate reviewed change after CI, staging smoke tests, a verified persistent-volume backup, and explicit approval.
+Work on a feature or maintenance branch and open a pull request to the repository's designated integration branch. The current modernization candidate is isolated on `refactor/professional-two-phase` as draft PR #27, which currently targets `main`; `main` remains unchanged until the candidate passes the required review and release gates. Promote to production only after exact-head CI, a verified persistent-volume backup and restore drill, staging smoke tests, and explicit approval.
 
 Application changes are integrated through reviewed pull requests. On an explicit `workflow_dispatch`, `Validate Rimaz Project` first validates the source, then builds the release ZIP in runner temporary storage, checks safe paths and exact tracked-file parity, extracts and tests it, builds its Docker image, and uploads it as a 30-day workflow artifact. Ordinary pushes do not generate or commit ZIP files. The artifact workflow is read-only: it does not update `main`, merge branches, deploy to Deplexo, or change live data. You do not need to edit or upload the ZIP manually.
 
