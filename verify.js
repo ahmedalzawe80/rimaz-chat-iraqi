@@ -1887,7 +1887,7 @@ try {
   else fail('room lock rollback on persistence failure');
   if (unlock && unlock[0].includes('Room unlock save failed:') && unlock[0].includes('withChatPersistenceTransaction(async()=>') && unlock[0].includes('await saveAsync()') && unlock[0].includes('room.passwordHash=previous')) pass('room unlock commits asynchronously and rolls back if persistence fails');
   else fail('room unlock rollback on persistence failure');
-  if (update && update[0].includes('Room update save failed:') && update[0].includes('Object.assign(r,previous)') && update[0].includes('item.id!==r.id')) pass('room edits validate unique names and restore previous settings on save failure');
+  if (update && update[0].includes('Room update save failed:') && update[0].includes('Object.assign(room,previous)') && update[0].includes('item.id!==room.id') && update[0].includes('withChatPersistenceTransaction(async()=>') && update[0].includes('await saveAsync()')) pass('room edits validate unique names and restore previous settings on save failure');
   else fail('room update validation and rollback');
   if (remove && remove[0].includes('Room deletion save failed:') && remove[0].includes('db.rooms.splice(index,0,removed)') && remove[0].includes('oldBans') && remove[0].includes('oldMutes')) pass('room deletion restores room and moderation metadata if persistence fails');
   else fail('room deletion rollback on persistence failure');
@@ -3255,8 +3255,10 @@ try {
 
 try {
   const source=fs.readFileSync(server,'utf8');
-  const route=source.split('\n').find(line=>line.startsWith("app.delete('/api/admin/room/:id'"));
-  const ok=!!route&&route.includes('clearDeletedRoomRuntime(req.params.id)')&&route.indexOf('clearDeletedRoomRuntime(req.params.id)')>route.indexOf('try{save()}catch')&&route.includes("if(removed.image&&String(removed.image).startsWith('/uploads/'))removePublicUploadIfUnreferenced(removed.image)")&&route.indexOf('removePublicUploadIfUnreferenced(removed.image)')>route.indexOf('try{save()}catch');
+  const start=source.indexOf("app.delete('/api/admin/room/:id'");
+  const end=source.indexOf("app.post('/api/admin/unmute'",start);
+  const route=start>=0&&end>start?source.slice(start,end):'';
+  const ok=route.includes('clearDeletedRoomRuntime(req.params.id)')&&route.indexOf('clearDeletedRoomRuntime(req.params.id)')>route.indexOf('await saveAsync()')&&route.includes("if(result.removed.image&&String(result.removed.image).startsWith('/uploads/'))removePublicUploadIfUnreferenced(result.removed.image)")&&route.indexOf('removePublicUploadIfUnreferenced(result.removed.image)')>route.indexOf('await saveAsync()');
   if(ok)pass('room deletion invokes runtime cleanup only after the database save succeeds');
   else fail('room deletion cleanup ordering');
 } catch(error) { fail('room deletion cleanup ordering',error.message); }
