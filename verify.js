@@ -3628,7 +3628,7 @@ try {
     const shutdownStart=source.indexOf('function gracefulShutdown(signal){');
     const shutdownEnd=source.indexOf("\nprocess.once('SIGTERM'",shutdownStart);
     const shutdown=source.slice(shutdownStart,shutdownEnd);
-    if(shutdown.includes('shutdownStarted=true')&&shutdown.indexOf('io.close(')<shutdown.indexOf('persistPendingMessagesDuringShutdown')&&shutdown.includes('pendingMessageWrites.length===0?0:1'))pass('graceful shutdown stops new writes, closes transports, drains queued messages, and exits nonzero if any remain');
+    if(shutdown.includes('shutdownStarted=true')&&shutdown.indexOf('io.close(')<shutdown.indexOf('persistPendingMessagesDuringShutdown')&&shutdown.includes('await withChatPersistenceTransaction(()=>saveAsync())')&&!/\\bsave\\s*\\(/.test(shutdown)&&shutdown.includes('pendingMessageWrites.length===0?0:1'))pass('graceful shutdown stops new writes, closes transports, drains queued messages, and exits nonzero if any remain');
     else fail('graceful shutdown lifecycle ordering');
     const runShutdown=async failSave=>{
       const events=[];
@@ -3636,7 +3636,7 @@ try {
         shutdownStarted:false,memorySamplerTimer:null,messageSaveTimer:null,deferredMaintenanceSaveTimer:null,withChatPersistenceTransaction:work=>Promise.resolve().then(work),pendingMessageWrites:[],messageSaveAttempts:0,db:{messages:[]},
         processLifecycleMemorySummary:()=> 'test-uptime=0s',
         clearInterval:()=>{},clearTimeout:()=>{},setTimeout:()=>({}),
-        save(){if(failSave)throw new Error('simulated final save failure');},
+        saveAsync:async()=>{if(failSave)throw new Error('simulated final save failure');},
         io:{close:callback=>{events.push('transport-closed');callback();}},
         process:{exit:code=>events.push(['exit',code])},
         console:{error:()=>{},warn:()=>{}}
@@ -3664,7 +3664,7 @@ try {
         processLifecycleMemorySummary:()=> 'test-uptime=0s',
         clearInterval:()=>{},clearTimeout, setTimeout:(fn,delay)=>setTimeout(fn,delay===10000?10000:0),
         saveAsync:async()=>{events.push('save-attempt');if(failSave)throw new Error('simulated persistent disk failure');},
-        save(){if(failSave)throw new Error('simulated final save failure');},
+        saveAsync:async()=>{events.push('final-save-attempt');if(failSave)throw new Error('simulated final save failure');},
         io:{close:callback=>{events.push('transport-close-started');closeCallback=()=>{events.push('transport-closed');callback();};if(!context.pendingMessageWrites.length)closeCallback();}},
         process:{exit:code=>events.push(['exit',code])},
         console:{error:()=>{},warn:()=>{}}
