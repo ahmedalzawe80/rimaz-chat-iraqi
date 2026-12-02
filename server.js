@@ -1739,7 +1739,7 @@ let messageSaveAttempts=0;
 const MAX_PENDING_MESSAGE_WRITES=1000;
 function scheduleMessageSave(delay=100){
   if(messageSaveTimer||shutdownStarted)return;
-  messageSaveTimer=setTimeout(()=>{messageSaveTimer=null;flushMessageWrites().catch(error=>console.error('Unexpected asynchronous public-message flush failure:',error.message));},delay);
+  messageSaveTimer=setTimeout(()=>{messageSaveTimer=null;return flushMessageWrites().catch(error=>console.error('Unexpected asynchronous public-message flush failure:',error.message));},delay);
   messageSaveTimer.unref?.();
 }
 async function flushMessageWritesTransaction(){
