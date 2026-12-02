@@ -1757,7 +1757,7 @@ try {
 try {
   const source = fs.readFileSync(server, 'utf8');
   const ok = source.includes('const PUBLIC_RETENTION_MS=12*60*60*1000')
-    && source.includes('function cleanupExpiredPublicContent(now=Date.now())')
+    && source.includes('async function cleanupExpiredPublicContent(now=Date.now())')
     && source.includes("message?.room==='public'")
     && source.includes('const expiredWallIds=new Set()')
     && source.includes('removePublicUploadIfUnreferenced(url)')
@@ -1770,7 +1770,7 @@ try {
 ;(async()=>{
  try {
   const source=fs.readFileSync(server,'utf8');
-  const block=source.match(/const PUBLIC_RETENTION_MS=12\\*60\\*60\\*1000;[\\s\\S]*?(?=\\nconst publicRetentionStartup=cleanupExpiredPublicContent\\(\\);)/);
+  const block=source.match(/const PUBLIC_RETENTION_MS=12\*60\*60\*1000;[\s\S]*?(?=\nconst publicRetentionStartup=cleanupExpiredPublicContent\(\);)/);
   if(!block)throw new Error('retention functions not found');
   const now=2_000_000_000_000,removedFiles=[],events=[];
   const old=now-12*60*60*1000-1000,fresh=now-60_000;
@@ -1799,7 +1799,7 @@ try {
    console:{log:()=>{},error:()=>{},warn:()=>{}}
   };
   vm.createContext(context);
-  vm.runInContext(block[0]+'\\nglobalThis.runRetention=cleanupExpiredPublicContent;',context);
+  vm.runInContext(block[0]+'\nglobalThis.runRetention=cleanupExpiredPublicContent;',context);
   await context.runRetention(now);
   const msgIds=context.db.messages.map(x=>x.id).join(','),wallIds=context.db.wall.map(x=>x.id).join(',');
   const ok=msgIds==='new-public,old-other-room,old-announcement'&&wallIds==='new-post'
