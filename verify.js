@@ -1716,26 +1716,26 @@ try {
   }catch(error){fail('chat queue runtime retry and admission behavior',error.message);}
 })();
 
-// Public room and wall content have a 24-hour retention policy with media cleanup.
+// Public room and wall content have a 12-hour retention policy with media cleanup.
 try {
   const source = fs.readFileSync(server, 'utf8');
-  const ok = source.includes('const PUBLIC_RETENTION_MS=24*60*60*1000')
+  const ok = source.includes('const PUBLIC_RETENTION_MS=12*60*60*1000')
     && source.includes('function cleanupExpiredPublicContent(now=Date.now())')
     && source.includes("message?.room==='public'")
     && source.includes('const expiredWallIds=new Set()')
     && source.includes('removePublicUploadIfUnreferenced(url)')
-    && source.includes('setInterval(()=>cleanupExpiredPublicContent(),5*60*1000)');
-  if (ok) pass('public room messages and wall posts expire after 24 hours with orphan media cleanup');
-  else fail('24-hour public and wall retention policy');
-} catch (error) { fail('24-hour retention checks', error.message); }
+    && source.includes('setInterval(()=>cleanupExpiredPublicContent(),60*1000)');
+  if (ok) pass('public room messages and wall posts expire after 12 hours with orphan media cleanup and a one-minute sweep');
+  else fail('12-hour public and wall retention policy');
+} catch (error) { fail('12-hour retention checks', error.message); }
 
 // Exercise the actual retention functions with old/new public, wall, room, and avatar data.
 try {
   const source = fs.readFileSync(server, 'utf8');
-  const block = source.match(/const PUBLIC_RETENTION_MS=24\*60\*60\*1000;[\s\S]*?(?=\ncleanupExpiredPublicContent\(\);)/);
+  const block = source.match(/const PUBLIC_RETENTION_MS=12\*60\*60\*1000;[\s\S]*?(?=\ncleanupExpiredPublicContent\(\);)/);
   if (!block) throw new Error('retention functions not found');
   const now = 2_000_000_000_000, removedFiles = [], events = [];
-  const old = now - 24*60*60*1000 - 1000, fresh = now - 60_000;
+  const old = now - 12*60*60*1000 - 1000, fresh = now - 60_000;
   const oldMedia = '/uploads/old-wall.jpg';
   const context = {
     Date, Set, path,
@@ -2150,7 +2150,7 @@ try {
   const htmlText = fs.readFileSync(mainPath, 'utf8');
   const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
   const checks = [
-    ['v46.93.72 package version is current', pkg.version === '46.93.74'],
+    ['v46.93.72 package version is current', pkg.version === '46.93.76'],
     ['no dangling async-only lines remain in the browser entry script', !/^\s*async\s*$/m.test(html)],
     ['v46.93.23 name background is applied only to intrinsic name text, not the full message header', html.includes('background:transparent;--rimaz-name-highlight:') && html.includes('#msgs .msg .msghead .rimazIdentityName{display:inline-block!important;flex:0 0 auto!important;width:max-content!important') && html.includes('background:var(--rimaz-name-highlight,transparent)!important')],
     ['site module defaults preserve all existing features as enabled', serverText.includes("DEFAULT_SITE_MODULES={wall:true,privateChat:true,voiceRooms:true,videoCalls:true,gifts:true}") && serverText.includes('db.siteSettings.modules[key]=db.siteSettings.modules[key]!==false')],
@@ -2508,7 +2508,7 @@ try {
   ['both browser entry files are identical',fs.readFileSync(mainPath,'utf8')===fs.readFileSync(path.join(root,'index.html'),'utf8')],
   ['v46.76.1 Arabic welcome editor has add/delete/enable/save controls and uses existing permission-gated API',html.includes('async function welcomeMessagesEditor()')&&html.includes('function addWelcomeMessageRow()')&&html.includes('function removeWelcomeMessageRow(')&&html.includes('async function saveWelcomeMessages()')&&html.includes("else if(t==='welcome'){b.innerHTML=await welcomeMessagesEditor()}")&&src.includes("app.put('/api/admin/welcome-messages',requireAdmin,(req,res)=>{if(!hasPermission(req.user,'welcome_manage'))")],
   ['both browser entry files are identical',fs.readFileSync(mainPath,'utf8')===fs.readFileSync(path.join(root,'public','index.html'),'utf8')],
-  ['v46.93.72 package version',pkgNow.version==='46.93.74'],
+  ['v46.93.72 package version',pkgNow.version==='46.93.76'],
   ['hero image uses the public static root without a broken /public fallback',!html.includes("this.src='/public/rimaz-hero.jpg") && html.includes('src=\"rimaz-hero.jpg?v=3\"')],
   ['v46.82 standard gift catalogue keeps the generic unnumbered label',src.includes("name:'هدية'")],
   ['v46.84 VIP catalogue is reset with a new migration version and the supplied asset',src.includes('vipGiftCatalogV7Initialized')&&src.includes("image:'/vip-gifts/vip-special.gif'")],
@@ -2751,7 +2751,7 @@ try {
   const html=fs.readFileSync(mainPath,'utf8');
   const pkgNow=JSON.parse(fs.readFileSync(path.join(root,'package.json'),'utf8'));
   const checks=[
-    ['v46.93.72 package version is current',pkgNow.version==='46.93.74'],
+    ['v46.93.72 package version is current',pkgNow.version==='46.93.76'],
   ['private text is nested under sender identity, not avatar row',html.includes('pmsgTitle') && html.includes('pmsgIdentity') && /<div class=\"pmsgIdentity\"><div class=\"pmsgTitle\"[\s\S]*?<div class=\"pmsgText\">/.test(html)],
   ['wall post shortcut resolver does not mutate composer and postWall does not call expansion mutator',html.includes('async function wallTextForSend(input)') && /async function postWall\(\)\{[^}]*wallTextForSend\(input\)[^}]*\}/.test(html) && !/async function postWall\(\)\{[^}]*expandChatShortcut\(input,true\)[^}]*\}/.test(html)],
     ['public and private chat resolve shortcuts from a send snapshot without mutating the composer',html.includes('async function resolveChatTextForSend(input,sourceText)')&&html.includes('const composerSnapshot=readComposer(input).trim()')&&html.includes('await resolveChatTextForSend(input,composerSnapshot)')&&!html.includes('expandChatShortcut(input,true)')],
@@ -2807,7 +2807,7 @@ try {
   const pkgNow=JSON.parse(fs.readFileSync(path.join(root,'package.json'),'utf8'));
   const route=source.slice(source.indexOf("app.post('/api/media'"),source.indexOf('function normalizeChatFilterText'));
   const checks=[
-    ['v46.93.72 package version is current (private-media regression suite)',pkgNow.version==='46.93.74'],
+    ['v46.93.72 package version is current (private-media regression suite)',pkgNow.version==='46.93.76'],
     ['private media verifies an active recipient account and fans out to all its active sessions',route.includes('hasConnectedSessionForUser(to)')&&route.includes("emitToUser(to,'private-media',m)")&&!route.includes('targetSocket[0]')],
     ['private media fan-out uses the same account-wide helper as private text delivery',source.includes('function emitToUser(name,event,payload)')&&source.includes("emitToUser(to,'private-message',message)")&&source.includes("emitToUser(to,'private-media',m)")],
     ['private media upload enforces the private-chat module switch and removes rejected uploads',route.includes("if(scope==='private'&&!siteModuleEnabled('privateChat')){removeUploadedFile(req.file);return res.status(403)")&&route.indexOf("if(scope==='private'&&!siteModuleEnabled('privateChat'))")<route.indexOf("db.privateMessages=[...")],
@@ -2819,6 +2819,71 @@ try {
   for(const [label,ok] of checks)ok?pass(label):fail(label);
 } catch(error) { fail('v46.93.38 media-delivery regression checks',error.message); }
 
+// Private conversation retention is pair-scoped: an online peer keeps the conversation alive.
+try {
+  const source=fs.readFileSync(server,'utf8');
+  const start=source.indexOf('function clearPrivateConversationForUser(name){');
+  const end=source.indexOf('\nfunction schedulePrivateConversationCleanup',start);
+  if(start<0||end<0)throw new Error('private conversation cleanup function not found');
+  const runtimeSource=source.slice(start,end);
+  const db={
+    privateMessages:[
+      {id:'ab-1',from:'Alice',to:'Bob',text:'keep'},
+      {id:'ac-1',from:'Alice',to:'Cara',text:'remove',media:{url:'/api/private/media/cara.jpg'}},
+      {id:'da-1',from:'Dan',to:'Alice',text:'remove'}
+    ],
+    privateRead:{alice:{bob:10,cara:20,dan:30},bob:{alice:11},cara:{alice:21},dan:{alice:31}},
+    privateHidden:{alice:['Bob','Cara','Dan'],bob:['Alice'],cara:['Alice'],dan:['Alice']},
+    notifications:{
+      alice:[{type:'private-message',from:'Bob'},{type:'private-message',from:'Cara'}],
+      bob:[{type:'private-message',from:'Alice'}],
+      cara:[{type:'private-message',from:'Alice'}],
+      dan:[{type:'private-message',from:'Alice'}],
+      eve:[{type:'private-message',from:'Cara'}]
+    }
+  };
+  const online=new Set(['bob']),removedMedia=[],ended=[],saves=[];
+  const ctx={db,keyName:value=>String(value||'').trim().toLowerCase(),
+    hasConnectedSessionForUser:name=>online.has(String(name||'').toLowerCase()),
+    save:()=>saves.push('save'),removePrivateMediaIfUnreferenced:url=>{if(url)removedMedia.push(url);},
+    emitToUser:(peer,event,payload)=>ended.push({peer,event,payload}),
+    console:{error:()=>{}}
+  };
+  vm.createContext(ctx);
+  vm.runInContext(runtimeSource+';globalThis.cleanup=test=>clearPrivateConversationForUser(test);',ctx);
+  assert.equal(ctx.cleanup('Alice'),true);
+  assert.equal(JSON.stringify(db.privateMessages.map(item=>item.id)),JSON.stringify(['ab-1']));
+  assert.equal(JSON.stringify(db.privateRead.alice),JSON.stringify({bob:10}));
+  assert.equal(JSON.stringify(db.privateRead.bob),JSON.stringify({alice:11}));
+  assert.equal(JSON.stringify(db.privateHidden.alice),JSON.stringify(['Bob']));
+  assert.equal(JSON.stringify(db.privateHidden.bob),JSON.stringify(['Alice']));
+  assert.equal(JSON.stringify(db.notifications.alice.map(item=>item.from)),JSON.stringify(['Bob']));
+  assert.equal(JSON.stringify(db.notifications.bob.map(item=>item.from)),JSON.stringify(['Alice']));
+  assert.equal(db.notifications.eve.length,1);
+  assert.deepEqual(removedMedia,['/api/private/media/cara.jpg']);
+  assert.deepEqual(ended.map(item=>item.peer).sort(),['cara','dan']);
+  assert.equal(saves.length,1);
+  online.clear();
+  assert.equal(ctx.cleanup('Alice'),true);
+  assert.equal(db.privateMessages.length,0);
+  assert.equal(Object.keys(db.privateRead).length,0);
+  assert.equal(Object.keys(db.privateHidden).length,0);
+  assert.equal(db.notifications.eve.length,1);
+  assert.equal(saves.length,2);
+  pass('private cleanup preserves conversations with online peers and removes only fully offline pairs');
+} catch(error) { fail('private conversation pair-retention regression',error.message); }
+
+// Private text and media share the existing hard 5,000-message RAM bound; uploads are disk-backed.
+try {
+  const source=fs.readFileSync(server,'utf8');
+  const checks=[
+    ['private text history remains globally capped at 5,000 messages',source.includes('previousPrivateMessages.length+1-5000')&&source.includes('db.privateMessages=[...previousPrivateMessages,message].slice(-5000)')],
+    ['private media history uses the same 5,000-message cap',source.includes('db.privateMessages=[...previousPrivateMessages,m].slice(-5000)')],
+    ['private uploads are disk-backed rather than Multer memory buffers',source.includes('const uploadStorage = multer.diskStorage')&&source.includes('storage:uploadStorage')&&!source.includes('multer.memoryStorage()')]
+  ];
+  for(const [label,ok] of checks)ok?pass(label):fail(label);
+} catch(error) { fail('private memory-bound regression checks',error.message); }
+
 // v46.93.37: authoritative presence ownership and reliable private/wall unread counters.
 try {
   const source=fs.readFileSync(server,'utf8');
@@ -2827,7 +2892,7 @@ try {
   const checks=[
     ['presence only counts the socket that currently owns a login session',source.includes('function isCurrentSessionSocket(socket)')&&source.includes('active?.socketId===socket.id')&&source.includes('if(!sid||!active||active.socketId!==socket.id)return;')],
     ['late disconnect events cannot remove a newer socket for the same session',source.includes('A late disconnect from a superseded socket must never evict the new live session')&&source.includes('active.socketId!==socket.id)return;')],
-    ['disconnected login sessions use a five-minute reconnect grace while transient private chats retain their separate bounded 60-second cleanup with rollback-safe behavior',source.includes('SESSION_DISCONNECT_GRACE_MS=5*60*1000')&&source.includes('PRIVATE_DISCONNECT_GRACE_MS=60000')&&source.includes('scheduleSessionDisconnectCleanup(sid,u)')&&source.includes('cancelSessionDisconnectCleanup(sid)')&&source.includes('previousGuestWallReadAt')],
+    ['session and private conversation cleanup both use a five-minute grace, and private cleanup waits for both participants to be offline',source.includes('SESSION_DISCONNECT_GRACE_MS=5*60*1000')&&source.includes('PRIVATE_DISCONNECT_GRACE_MS=5*60*1000')&&source.includes('eligiblePeers=new Set([...peers].filter(peer=>!hasConnectedSessionForUser(peer)))')&&source.includes('scheduleSessionDisconnectCleanup(sid,u)')&&source.includes('cancelSessionDisconnectCleanup(sid)')&&source.includes('previousGuestWallReadAt')],
     ['online projection ignores disconnected or superseded sockets',source.includes('if (!so?.connected || so.data?.sid !== sid || !user || so.id !== active.socketId) continue;')],
     ['online count and per-room count deduplicate multiple sessions before building the public projection',source.includes('const arr=[],seen=new Set();')&&source.includes('for(const [sid,u] of context.activeEntries)')&&source.includes('const seen=new Set();')&&source.includes('return seen.size;')],
     ['room capacity is enforced server-side using distinct accounts',source.includes('const roomAccounts=new Set(')&&source.includes('roomAccounts.size>=capacity')],
@@ -3139,7 +3204,7 @@ try {
   const recentPost={id:'recent-post',at:100000000-1000};
   const db={messages:[oldMessage,announcement,recentMessage,oldPrivate],wall:[oldPost,recentPost],wallLikes:{'old-post':['x'],'recent-post':['y']},wallComments:{'old-post':['z']}};
   const events=[];
-  const context={db,PUBLIC_RETENTION_MS:86400000,io:{emit:(name,payload)=>events.push(['emit',name,payload])},
+  const context={db,PUBLIC_RETENTION_MS:43200000,io:{emit:(name,payload)=>events.push(['emit',name,payload])},
     removePublicUploadIfUnreferenced:url=>events.push(['unlink',url]),
     save:()=>{events.push(['save',db.messages.map(x=>x.id),db.wall.map(x=>x.id)]);},
     console:{log:()=>events.push(['log']),error:()=>{}},Date,Set};
@@ -3166,7 +3231,7 @@ try {
   const messages=[oldMessage],wall=[oldPost],wallLikes={'old-post':['x']},wallComments={'old-post':['y']};
   const db={messages,wall,wallLikes,wallComments};
   const events=[];
-  const context={db,PUBLIC_RETENTION_MS:86400000,io:{emit:(name,payload)=>events.push(['emit',name,payload])},
+  const context={db,PUBLIC_RETENTION_MS:43200000,io:{emit:(name,payload)=>events.push(['emit',name,payload])},
     removePublicUploadIfUnreferenced:url=>events.push(['unlink',url]),
     save:()=>{throw new Error('simulated disk failure');},
     console:{log:()=>{},error:()=>events.push(['error'])},Date,Set};
