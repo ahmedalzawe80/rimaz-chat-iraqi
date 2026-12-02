@@ -2845,7 +2845,7 @@ try {
   const online=new Set(['bob']),removedMedia=[],ended=[],saves=[];
   const ctx={db,keyName:value=>String(value||'').trim().toLowerCase(),
     hasConnectedSessionForUser:name=>online.has(String(name||'').toLowerCase()),
-    save:()=>saves.push('save'),removePrivateMediaIfUnreferenced:url=>removedMedia.push(url),
+    save:()=>saves.push('save'),removePrivateMediaIfUnreferenced:url=>{if(url)removedMedia.push(url);},
     emitToUser:(peer,event,payload)=>ended.push({peer,event,payload}),
     console:{error:()=>{}}
   };
