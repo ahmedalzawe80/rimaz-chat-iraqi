@@ -2384,15 +2384,19 @@ app.post('/api/admin/broadcast',requireAdmin,(req,res)=>{
   res.json({ok:true,announcement:item});
 });
 app.delete('/api/admin/announcement/:id',requireAdmin,(req,res)=>{const id=String(req.params.id);const existed=(db.announcements||[]).some(x=>String(x.id)===id);let removed;try{removed=removeAnnouncement(id);}catch(error){console.error('Announcement deletion transaction failed:',error.message);return res.status(500).json({error:'تعذر حفظ حذف الإعلان'});}res.json({ok:true,removedMessages:removed.length,existed});});
-app.delete('/api/admin/message/:id',requireAdmin,(req,res)=>{
-  const id=req.params.id,previousMessages=db.messages;
-  const removed=(db.messages||[]).filter(message=>String(message.id)===String(id));
-  db.messages=(db.messages||[]).filter(message=>String(message.id)!==String(id));
-  try{save();}catch(error){db.messages=previousMessages;console.error('Admin message deletion save failed:',error.message);return res.status(500).json({error:'تعذر حفظ حذف الرسالة'});}
-  for(const message of removed)if(message?.media?.url)removePublicUploadIfUnreferenced(message.media.url);
-  io.emit('message-deleted',{id});res.json({ok:true});
+app.delete('/api/admin/message/:id',requireAdmin,async(req,res)=>{
+  const id=req.params.id;
+  const result=await withChatPersistenceTransaction(async()=>{
+    const previousMessages=db.messages,removed=(db.messages||[]).filter(message=>String(message.id)===String(id));
+    db.messages=(db.messages||[]).filter(message=>String(message.id)!==String(id));
+    try{await saveAsync();return {removed};}
+    catch(error){db.messages=previousMessages;console.error('Admin message deletion save failed:',error.message);return {error};}
+  });
+  if(result.error)return res.status(500).json({error:'تعذر حفظ حذف الرسالة'});
+  for(const message of result.removed)if(message?.media?.url)removePublicUploadIfUnreferenced(message.media.url);
+  io.emit('message-deleted',{id});return res.json({ok:true});
 });
-app.patch('/api/admin/profile/:name',requireAdmin,(req,res)=>{
+app.patch('/api/admin/profile/:name',requireAdmin,async(req,res)=>{
   const n=accountKey(req.params.name),protectedTarget=getUser(n)||getGuest(n);
   if((isOwnerName(n)||isOwner({name:n,role:protectedTarget?.role}))&&!isOwner(req.user)){
     const action=req.body?.displayName!==undefined?'تغيير زخرفة اسمك':(req.body?.nameColor!==undefined||req.body?.fontColor!==undefined||req.body?.bgColor!==undefined?'تغيير ألوان ملفك':'تعديل ملفك');
@@ -2408,17 +2412,16 @@ app.patch('/api/admin/profile/:name',requireAdmin,(req,res)=>{
     if(!/^#[0-9a-fA-F]{6}$/.test(color))return res.status(400).json({error:label+' غير صحيح'});
     updates[field]=color;
   }
-  const p=profile(n),previous={...p};
-  Object.assign(p,updates);
-  try{save();}catch(error){
-    for(const key of Object.keys(p))delete p[key];Object.assign(p,previous);
-    console.error('Admin profile update save failed:',error.message);
-    return res.status(500).json({error:'تعذر حفظ تعديلات الملف الشخصي'});
-  }
-  io.emit('profile-changed',{name:n,profile:p,displayName:p.displayName||cleanName(n)});
-  res.json({ok:true,profile:p,displayName:p.displayName||cleanName(n)});
+  const result=await withChatPersistenceTransaction(async()=>{
+    const p=profile(n),previous={...p};Object.assign(p,updates);
+    try{await saveAsync();return {profile:p};}
+    catch(error){for(const key of Object.keys(p))delete p[key];Object.assign(p,previous);console.error('Admin profile update save failed:',error.message);return {error};}
+  });
+  if(result.error)return res.status(500).json({error:'تعذر حفظ تعديلات الملف الشخصي'});
+  io.emit('profile-changed',{name:n,profile:result.profile,displayName:result.profile.displayName||cleanName(n)});
+  return res.json({ok:true,profile:result.profile,displayName:result.profile.displayName||cleanName(n)});
 });
-app.patch('/api/admin/member-stats/:name',requireAdmin,(req,res)=>{
+app.patch('/api/admin/member-stats/:name',requireAdmin,async(req,res)=>{
   const n=accountKey(req.params.name);
   if(denyHigherRankTarget(req.user,n,res))return;
   const field=String(req.body.field||''),value=Number(req.body.value),user=getUser(n),guest=getGuest(n),target=user||guest;
@@ -2428,21 +2431,29 @@ app.patch('/api/admin/member-stats/:name',requireAdmin,(req,res)=>{
   if(field!=='likes'&&field!=='points')return res.status(400).json({error:'نوع القيمة غير معروف'});
   if(field==='likes'&&!hasPermission(req.user,'grant_likes'))return res.status(403).json({error:'ما عندك صلاحية تعديل اللايكات'});
   if(field==='points'&&!hasPermission(req.user,'panel_access'))return res.status(403).json({error:'ما عندك صلاحية تعديل النقاط'});
-  const previous=target[field];target[field]=value;
-  try{save();}catch(error){target[field]=previous;console.error('Member stats save failed:',error.message);return res.status(500).json({error:'تعذر حفظ بيانات العضو'});}
+  const result=await withChatPersistenceTransaction(async()=>{
+    const previous=target[field];target[field]=value;
+    try{await saveAsync();return {ok:true};}
+    catch(error){target[field]=previous;console.error('Member stats save failed:',error.message);return {error};}
+  });
+  if(result.error)return res.status(500).json({error:'تعذر حفظ بيانات العضو'});
   if(field==='likes')io.emit('likes-changed',{name:n,likes:value,level:level(value)});
   else io.emit('member-stats-changed',{name:n,points:value});
   emitState();return res.json({ok:true,field,[field]:value});
 });
-app.delete('/api/admin/avatar/:name',requireAdmin,(req,res)=>{
+app.delete('/api/admin/avatar/:name',requireAdmin,async(req,res)=>{
   const n=accountKey(req.params.name),target=getUser(n)||getGuest(n),ownerNames=new Set(['owner',keyName(process.env.OWNER_NAME||'owner')]);
   if((ownerNames.has(keyName(n))||isOwnerName(n)||isOwner({name:n,role:target?.role}))&&!isOwner(req.user)){notifyOwnerProtectedAttempt(req.user,'حذف صورتك الشخصية');return res.status(403).json({error:'صورة صاحب الموقع محمية من الإداريين'});}
   if(denyHigherRankTarget(req.user,n,res))return;
   if(!target)return res.status(404).json({error:'العضو غير موجود'});
-  const p=profile(n),previous=p.avatar||'';p.avatar='';
-  try{save();}catch(error){p.avatar=previous;console.error('Admin avatar deletion save failed:',error.message);return res.status(500).json({error:'تعذر حفظ حذف الصورة'});}
-  if(previous.startsWith('/uploads/'))removePublicUploadIfUnreferenced(previous);
-  io.emit('profile-changed',{name:n,profile:p});res.json({ok:true});
+  const result=await withChatPersistenceTransaction(async()=>{
+    const p=profile(n),previous=p.avatar||'';p.avatar='';
+    try{await saveAsync();return {previous,profile:p};}
+    catch(error){p.avatar=previous;console.error('Admin avatar deletion save failed:',error.message);return {error};}
+  });
+  if(result.error)return res.status(500).json({error:'تعذر حفظ حذف الصورة'});
+  if(result.previous.startsWith('/uploads/'))removePublicUploadIfUnreferenced(result.previous);
+  io.emit('profile-changed',{name:n,profile:result.profile});return res.json({ok:true});
 });
 app.post('/api/admin/rank',requireAdmin,(req,res)=>{
   const actor=req.user,n=accountKey(cleanName(req.body.name)),rank=String(req.body.rank||'');
