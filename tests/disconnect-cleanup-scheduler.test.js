@@ -66,3 +66,31 @@ test('constructor rejects invalid dependencies and delays', () => {
     isSessionEligible(){}, isUserConnected(){}, cleanupSession(){}, cleanupPrivateConversation(){}, sessionGraceMs: -1
   }), /sessionGraceMs/);
 });
+
+test('a cancelled stale session callback cannot delete or execute ahead of its replacement', async () => {
+  let cleanups = 0;
+  const state = fixture({ cleanupSession: async () => { cleanups++; return { committed: true }; } });
+  state.scheduler.scheduleSession('sid', { name: 'Guest' });
+  const stale = state.tasks[0];
+  state.scheduler.scheduleSession('sid', { name: 'Guest' });
+  const current = state.tasks[1];
+  await stale.fn();
+  assert.equal(cleanups, 0);
+  assert.equal(state.scheduler.sessionTimers.get('sid'), current);
+  await current.fn();
+  assert.equal(cleanups, 1);
+});
+
+test('a cancelled stale private callback cannot bypass reconnection or replace its newer timer', async () => {
+  let cleanups = 0;
+  const state = fixture({ cleanupPrivateConversation: async () => { cleanups++; return true; } });
+  state.scheduler.schedulePrivate('Guest');
+  const stale = state.tasks[0];
+  state.scheduler.schedulePrivate('Guest');
+  const current = state.tasks[1];
+  await stale.fn();
+  assert.equal(cleanups, 0);
+  assert.equal(state.scheduler.privateTimers.get('guest'), current);
+  await current.fn();
+  assert.equal(cleanups, 1);
+});
