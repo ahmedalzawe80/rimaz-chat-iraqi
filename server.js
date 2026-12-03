@@ -753,12 +753,10 @@ const roomSockets = new Map();
 const socketUsers = new Map();
 // WebRTC signaling is relayed only between peers with a recent, server-authorized offer.
 const activeCallPairs = new Map();
-function clearActiveCallPair(pair){
-  const state=activeCallPairs.get(pair);
-  if(!state)return false;
-  if(state.timeout){clearTimeout(state.timeout);state.timeout=null;}
-  return activeCallPairs.delete(pair);
-}
+const { createPrivateCallState } = require('./lib/chat/private-call-state');
+const privateCallState = createPrivateCallState({ activeCallPairs, socketBySession });
+function clearActiveCallPair(pair){return privateCallState.clearPair(pair);}
+function clearActiveCallPairsForSession(sid,name){return privateCallState.clearForSession(sid,name);}
 const activeVoicePairs = new Map(); // Authorized room-scoped speaker/listener negotiations.
 const MAX_ACTIVE_VOICE_PAIRS=8192;
 const VOICE_PAIR_TTL_MS=120000;
@@ -3266,7 +3264,7 @@ io.on('connection',socket=>{
       if(oldMembers.size===0)roomSockets.delete(previousRoom);
     }
     if(replacingSocket&&previousRoom===room){removeSessionFromRoomRuntime(sid,previousRoom);}
-    cancelSessionDisconnectCleanup(sid);cancelPrivateConversationCleanup(u.name);socket.data.sid=sid;socket.data.user={...u,room};socketUsers.set(sid,{...u,room,socketId:socket.id,joinedAt:Date.now()});
+    cancelSessionDisconnectCleanup(sid);cancelPrivateConversationCleanup(u.name);if(replacingSocket)clearActiveCallPairsForSession(sid,u.name);socket.data.sid=sid;socket.data.user={...u,room};socketUsers.set(sid,{...u,room,socketId:socket.id,joinedAt:Date.now()});
     if(replacingSocket)previousSocket.disconnect(true);
     socket.join(room); if(!roomSockets.has(room))roomSockets.set(room,new Set());roomSockets.get(room).add(sid);
     socket.emit('room-joined',{room});
@@ -3440,7 +3438,7 @@ io.on('connection',socket=>{
     if(!sid||!active||active.socketId!==socket.id)return;
     const room=active.room||u?.room||'';
     socketUsers.delete(sid);
-    for(const [pair,state] of activeCallPairs){if(state.caller===sid||state.callee===sid){const other=state.caller===sid?state.callee:state.caller;clearActiveCallPair(pair);socketBySession(other)?.emit('call-ended',{from:u?.name||''});}}
+    clearActiveCallPairsForSession(sid,u?.name||'');
     for(const [pair,state] of activeVoicePairs){if(state.a===sid||state.b===sid)activeVoicePairs.delete(pair);}
     callSignalWindows.delete(sid);voiceSignalWindows.delete(sid);
     if(room){
