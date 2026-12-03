@@ -4695,3 +4695,18 @@ try {
 
 
 })().catch(error=>{console.error('chat-tools catalogue refresh concurrency regression failed:',error.message);process.exitCode=1;});
+
+
+// Built-in bot commands are isolated from the Socket.IO composition root.
+try {
+  const source = fs.readFileSync(server, 'utf8');
+  const botSource = fs.readFileSync(path.join(root, 'lib/chat/bot-commands.js'), 'utf8');
+  assert.match(source, /createBuiltInBotCommandHandler/);
+  assert.match(source, /const processBuiltInBotCommand = createBuiltInBotCommandHandler/);
+  assert.match(source, /getDatabaseStats: \(\) =>/);
+  assert.match(botSource, /emitRoomEvent\(room, 'admin-notice'/);
+  assert.doesNotMatch(source, /async function processBuiltInBotCommand\(/);
+  pass('built-in bot command parsing, permission checks, statistics, and announcements are isolated behind injected dependencies');
+} catch (error) {
+  fail('built-in bot command module boundary', error.message);
+}
