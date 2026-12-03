@@ -1,3 +1,9 @@
+## Authentication session creator extraction — 2026-12-03 (no application version change)
+
+- Moved authenticated session ID creation, member-number capture, visibility flags, durable persistence, rollback, and private-conversation cleanup scheduling into `lib/auth/session-creator.js`.
+- Kept `server.js` as the composition root and injected all session, database, ID, clock, persistence, and cleanup dependencies.
+- Added focused tests for successful creation, persisted session shape, failed-save rollback, cleanup restoration, and dependency validation. The full CI run is pending for this exact candidate; no production release is claimed.
+
 ## Authentication rate-limit semantics — 2026-12-03
 
 - Reset failed-password counters immediately after credentials are verified, before session/audit persistence. A transient login-history storage failure no longer leaves a correctly authenticated member locked out.
