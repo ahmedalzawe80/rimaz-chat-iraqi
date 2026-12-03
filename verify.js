@@ -2937,6 +2937,7 @@ try {
 // v46.93.52: private video streams progressively with short-lived, participant-bound authorization.
 try {
   const source=fs.readFileSync(server,'utf8');
+  const privateMediaRoutes=fs.readFileSync(path.join(root,'lib/chat/private-media-routes.js'),'utf8');
   const html=fs.readFileSync(mainPath,'utf8');
   const pkgNow=JSON.parse(fs.readFileSync(path.join(root,'package.json'),'utf8'));
   const checks=[
@@ -2947,11 +2948,11 @@ try {
     ['shortcut expansion is a pure outgoing-text transformation and never edits contenteditable nodes',html.includes('async function resolveChatTextForSend(input,sourceText)')&&html.includes('const original=String(sourceText??readComposer(input)).trim()')&&html.includes("return isSmileyImageIcon(icon)?'[[smiley:'+smiley.id+']]':icon")&&!/async function resolveChatTextForSend[\\s\\S]*?lastText\\.nodeValue=/.test(html)],
     ['public and private send clear the composer only when it still matches the exact pre-send snapshot',html.includes('readComposer(input).trim()===composerSnapshot')&&html.includes('privateOpen&&key(privateTo)===key(recipient)&&readComposer(input).trim()===composerSnapshot')],
     ['private video obtains a short-lived authorized stream URL instead of buffering the full file into a Blob',html.includes("fetch('/api/private/media-ticket'")&&html.includes("if(type==='video')")&&html.includes('src=\"${esc(streamUrl)}\"')],
-     ['private playback tickets are random, expire, and are bound to the requesting account and exact filename',fs.readFileSync(path.join(root,'lib/chat/private-media-tickets.js'),'utf8').includes('randomBytes(32)')&&fs.readFileSync(path.join(root,'lib/chat/private-media-tickets.js'),'utf8').includes('expiresAt: at + ttlMs')&&source.includes('privateMediaTicketStore.issue(filename,account,now)')&&source.includes('MAX_PRIVATE_MEDIA_TICKETS=4096')&&source.includes('MAX_PRIVATE_MEDIA_TICKETS_PER_ACCOUNT=32')],
-    ['stream endpoint rechecks participant authorization and serves byte ranges without exposing the private media directory',source.includes("app.get('/api/private/media-stream/:filename'")&&source.includes("'Accept-Ranges':'bytes'")&&source.includes('keyName(message.from)===ticket.account||keyName(message.to)===ticket.account')],
+     ['private playback tickets are random, expire, and are bound to the requesting account and exact filename',fs.readFileSync(path.join(root,'lib/chat/private-media-tickets.js'),'utf8').includes('randomBytes(32)')&&fs.readFileSync(path.join(root,'lib/chat/private-media-tickets.js'),'utf8').includes('expiresAt: at + ttlMs')&&privateMediaRoutes.includes('privateMediaTicketStore.issue(filename, account, now())')&&source.includes('MAX_PRIVATE_MEDIA_TICKETS=4096')&&source.includes('MAX_PRIVATE_MEDIA_TICKETS_PER_ACCOUNT=32')],
+    ['stream endpoint rechecks participant authorization and serves byte ranges without exposing the private media directory',privateMediaRoutes.includes("app.get('/api/private/media-stream/:filename'")&&privateMediaRoutes.includes("'Accept-Ranges': 'bytes'")&&privateMediaRoutes.includes('keyName(message.from) === account || keyName(message.to) === account')],
     ['private and wall inline media share the same 320px width and 210px height limits',html.includes('width:min(100%,320px)!important;max-width:320px!important;max-height:210px!important')&&html.includes('@media(max-width:600px){.privateInlineMedia,.wallInlineMedia{width:min(100%,320px)!important;max-width:320px!important;max-height:210px!important}}')],
     ['private media is structurally nested below sender identity, not below the full avatar row',html.includes('</div><div class=\"privateMediaArea\" id=\"${placeholderId}\">')&&html.includes('.pmsgIdentity>.privateMediaArea{margin-top:2px!important;margin-left:0!important;}')],
-    ['private ticket route no longer references an undefined ticket before creation',source.includes("app.post('/api/private/media-ticket'")&&!source.includes('  ticket.expiresAt=Date.now()+15*60*1000;')],
+    ['private ticket route no longer references an undefined ticket before creation',source.includes('registerPrivateMediaRoutes(app,')&&!privateMediaRoutes.includes('ticket.expiresAt=Date.now()+15*60*1000;')],
     ['both browser entry files remain identical',fs.readFileSync(mainPath,'utf8')===fs.readFileSync(publicPath,'utf8')]
   ];
   for(const [label,ok] of checks)ok?pass(label):fail(label);
@@ -4027,6 +4028,7 @@ try {
 // Private-media playback tickets must remain bounded, reusable, expiring, and account-bound.
 try {
   const source=fs.readFileSync(server,'utf8');
+  const privateMediaRoutes=fs.readFileSync(path.join(root,'lib/chat/private-media-routes.js'),'utf8');
   const {createPrivateMediaTicketStore}=require('./lib/chat/private-media-tickets');
   let randomCounter=0;
   const makeStore=()=>createPrivateMediaTicketStore({randomBytes:()=>Buffer.alloc(32,++randomCounter)});
@@ -4041,11 +4043,9 @@ try {
   const globalStore=createPrivateMediaTicketStore({randomBytes:()=>Buffer.alloc(32,8)});
   for(let i=0;i<4096;i++)globalStore.tickets.set('existing-'+i,{filename:'f-'+i,account:'user-'+i,expiresAt:999999});
   const globalLimited=globalStore.issue('overflow.mp4','new-user',1000);
-  const routeStart=source.indexOf("app.get('/api/private/media-stream/:filename'");
-  const routeEnd=source.indexOf("\n});",routeStart);
-  const route=routeStart>=0&&routeEnd>routeStart?source.slice(routeStart,routeEnd):'';
-  const ticketDeclaration=route.indexOf('const ticket=privateMediaPlaybackTickets.get(token)'),ticketUse=route.indexOf('ticket.expiresAt');
-  const routeOk=ticketDeclaration>=0&&ticketUse>ticketDeclaration&&route.includes('ticket.filename!==filename')&&route.includes('keyName(message.from)===ticket.account||keyName(message.to)===ticket.account');
+  const route=privateMediaRoutes;
+  const ticketDeclaration=route.indexOf('const ticket = privateMediaTicketStore.get(token)'),ticketUse=route.indexOf('ticket.expiresAt');
+  const routeOk=source.includes('registerPrivateMediaRoutes(app,')&&ticketDeclaration>=0&&ticketUse>ticketDeclaration&&route.includes('ticket.filename !== filename')&&route.includes('keyName(message.from) === account || keyName(message.to) === account');
   const checks=[
     ['private-media playback tickets reuse same account/file tokens and refresh the 15-minute expiry',reuseOk],
     ['private-media playback tickets enforce 32 active tickets per account without blocking another account',accountOk],
