@@ -134,3 +134,10 @@ This branch and its draft pull request are not a deployment. No production datab
 - The route registrar receives upload middleware, rank/owner policy, account lookup, persistence transactions, cleanup, and Socket.IO/state emitters explicitly.
 - Durable-save rollback and reference-aware upload cleanup remain in the domain module; the seven-rank allowlist and separate permissions are preserved.
 - Focused behavior and route-registration coverage lives in `tests/member-decoration-routes.test.js`.
+
+
+## Chat tools administration boundary
+
+- `lib/admin/chat-tools-routes.js` owns the authenticated chat-tools feed, smiley uploads, and shortcut/smiley catalogue updates.
+- The module keeps the gifts-permission filter, per-section management checks, upload validation, catalogue limits, explicit empty-catalogue confirmation, durable-save rollback, and reference-aware cleanup.
+- Focused route behavior coverage lives in `tests/chat-tools-routes.test.js`.
