@@ -764,9 +764,8 @@ try {
   const socketStart=source.indexOf("socket.on('send-message',async(d,acknowledge)=>");
   const socketEnd=source.indexOf("registerPrivateTyping(socket",socketStart);
   const socketRoute=socketStart>=0&&socketEnd>socketStart?[source.slice(socketStart,socketEnd)]:null;
-  const privateStart=source.indexOf("socket.on('private-message',async(d,acknowledge)=>");
-  const privateEnd=source.indexOf("registerPrivateCallSignaling(socket",privateStart);
-  const privateRoute=privateStart>=0&&privateEnd>privateStart?[source.slice(privateStart,privateEnd)]:null;
+  const privateMessageSource=fs.readFileSync(path.join(root,'lib/chat/private-message-handler.js'),'utf8');
+  const privateRoute=[privateMessageSource];
   if (httpRoute && httpRoute[0].includes('blockedChatTerm(text)') && httpRoute[0].includes('.slice(0,2000)')) pass('HTTP room messages enforce chat filter and 2000-character limit');
   else fail('HTTP room messages enforce chat filter and 2000-character limit');
   if (httpRoute && httpRoute[0].includes('globalBanResponse(res,u.name,requestClientIp(req))') && httpRoute[0].indexOf('globalBanResponse') < httpRoute[0].indexOf('const room=')) pass('HTTP room messages reject global bans before room checks or message creation');
@@ -2339,7 +2338,7 @@ try {
     ['site module defaults preserve all existing features as enabled', serverText.includes("DEFAULT_SITE_MODULES={wall:true,privateChat:true,voiceRooms:true,videoCalls:true,gifts:true}") && serverText.includes('db.siteSettings.modules[key]=db.siteSettings.modules[key]!==false')],
     ['site settings API is owner/delegated-site-admin protected and persists only known module switches', fs.readFileSync(path.join(root,'lib/admin/site-settings-routes.js'),'utf8').includes("!isOwner(req.user) && !hasPermission(req.user, 'site_admin')") && fs.readFileSync(path.join(root,'lib/admin/site-settings-routes.js'),'utf8').includes('Object.keys(DEFAULT_SITE_MODULES)') && fs.readFileSync(path.join(root,'lib/admin/site-settings-routes.js'),'utf8').includes('modules[key] = body.modules[key] === true')],
     ['wall module is enforced on read, write, and like endpoints', wallRoutes.includes("app.get('/api/wall',requireAuth,(req,res)=>{if(!siteModuleEnabled('wall'))") && wallRoutes.includes("app.post('/api/wall',requireAuth,async(req,res)=>{if(!siteModuleEnabled('wall'))") && wallRoutes.includes("if(!siteModuleEnabled('wall'))return res.status(403)")],
-    ['private chat module is enforced on history, contacts, media, and Socket.IO send', fs.readFileSync(path.join(root,'lib/chat/private-conversation-routes.js'),'utf8').includes("app.get('/api/private/history', requireAuth") && fs.readFileSync(path.join(root,'lib/chat/private-conversation-routes.js'),'utf8').includes("app.get('/api/private/contacts', requireAuth") && fs.readFileSync(path.join(root,'lib/chat/private-media-routes.js'),'utf8').includes("siteModuleEnabled('privateChat')") && serverText.includes("socket.on('private-message',async(d,acknowledge)=>{") && serverText.includes("if(!siteModuleEnabled('privateChat'))")],
+    ['private chat module is enforced on history, contacts, media, and Socket.IO send', fs.readFileSync(path.join(root,'lib/chat/private-conversation-routes.js'),'utf8').includes("app.get('/api/private/history', requireAuth") && fs.readFileSync(path.join(root,'lib/chat/private-conversation-routes.js'),'utf8').includes("app.get('/api/private/contacts', requireAuth") && fs.readFileSync(path.join(root,'lib/chat/private-media-routes.js'),'utf8').includes("siteModuleEnabled('privateChat')") && fs.readFileSync(path.join(root,'lib/chat/private-message-handler.js'),'utf8').includes("socket.on('private-message'") && fs.readFileSync(path.join(root,'lib/chat/private-message-handler.js'),'utf8').includes("siteModuleEnabled('privateChat')")],
     ['voice room module is enforced on join, mic requests, and peer signaling', fs.readFileSync(path.join(root,'lib/chat/room-membership.js'),'utf8').includes("targetRoom.kind === 'voice' && !siteModuleEnabled('voiceRooms')") && micControlSource.includes("socket.on('request-mic', ({ room, raised, seatIndex } = {}) => {") && micControlSource.includes("if (!siteModuleEnabled('voiceRooms'))") && voicePeerRoutes.includes("socket.on('voice-peer-offer',d=>{\n    if(!isCurrentSessionSocket(socket)||!siteModuleEnabled('voiceRooms'))")],
     ['video-call module is enforced on call offer and answer', fs.readFileSync(path.join(root,'lib/chat/private-call-signaling.js'),'utf8').includes("socket.on('call-offer', d => {\n    if (!isCurrentSessionSocket(socket)) return;\n    if (!siteModuleEnabled('videoCalls'))") && fs.readFileSync(path.join(root,'lib/chat/private-call-signaling.js'),'utf8').includes("socket.on('call-answer', d => {\n    if (!isCurrentSessionSocket(socket)) return;\n    if (!siteModuleEnabled('videoCalls')) return")],
     ['gift module is enforced on send, upload, and catalogue deletion', serverText.includes("app.post('/api/admin/gift',requireAdmin,requireAuth,async(req,res)=>{") && serverText.includes("app.post('/api/admin/gifts/catalog/upload',requireAdmin,(req,res,next)=>requireAuth(req,res,()=>{if(!siteModuleEnabled('gifts'))") && serverText.includes("if(!hasPermission(req.user,'gift_catalog_manage'))return res.status(403)") && serverText.includes("}),uploadSmallImage.single('file'),validateUploadedContent('image')") && serverText.includes("app.post('/api/admin/gifts/catalog/delete',requireAdmin,async(req,res)=>{")],
@@ -2821,7 +2820,7 @@ const offerStart=callSource.indexOf("socket.on('call-offer'"), answerStart=callS
     ['call answer exempts the recipient and revalidates only the original caller', answerLine.includes('if (!canMedia(target[1]))') && !answerLine.includes('!canMedia(u)') && answerLine.includes('state.callee !== sid')],
     ['retired staff/media/mic bypass permissions are absent from catalog and UI', !source.includes("staff_notice:'") && !source.includes("staff_media:'") && !source.includes("voice_mic_override:'") && !client.includes("'staff_notice'") && !client.includes("'staff_media'") && !client.includes("'voice_mic_override'")],
     ['permission schema version reflects the retired bypass capabilities', source.includes('permissionSchemaVersion:10') && client.includes('permissionSchemaVersion:compatibility.permissionSchemaVersion||10')],
-    ['private text messages remain independent of likes restrictions', source.includes("socket.on('private-message',async(d,acknowledge)=>") && (()=>{const start=source.indexOf("socket.on('private-message',async(d,acknowledge)=>");const end=source.indexOf("registerPrivateCallSignaling(socket",start);return start>=0&&end>start&&!source.slice(start,end).includes('canMedia(');})()]
+    ['private text messages remain independent of likes restrictions', fs.readFileSync(path.join(root,'lib/chat/private-message-handler.js'),'utf8').includes("socket.on('private-message'") && !fs.readFileSync(path.join(root,'lib/chat/private-message-handler.js'),'utf8').includes('canMedia(')]
   ];
   for (const [label, ok] of checks) ok ? pass(label) : fail(label);
 
@@ -4012,9 +4011,7 @@ try {
   const distinct=[policy.allowPrivateMessage('sid','one',1004),policy.allowPrivateMessage('sid','two',1005),policy.allowPrivateMessage('sid','three',1006),policy.allowPrivateMessage('sid','four',1007)];
   const reset=policy.allowPrivateMessage('sid','after-window',6001);
   const empty=policy.allowPrivateMessage('sid','   ',6002);
-  const start=source.indexOf("socket.on('private-message'");
-  const end=source.indexOf("registerPrivateCallSignaling(socket",start);
-  const route=source.slice(start,end);
+  const route=fs.readFileSync(path.join(root,'lib/chat/private-message-handler.js'),'utf8');
   const rate=route.indexOf('allowPrivateMessage(sid,text)');
   const checks=[
     ['private-message limiter allows three identical messages and rejects the fourth',repeated.join(',')==='true,true,true,false'],
