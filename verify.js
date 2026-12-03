@@ -2982,10 +2982,11 @@ try {
   const source=fs.readFileSync(server,'utf8');
   const pkgNow=JSON.parse(fs.readFileSync(path.join(root,'package.json'),'utf8'));
   const route=source.slice(source.indexOf("app.post('/api/media'"),source.indexOf('function normalizeChatFilterText'));
+  const privateMessageSource=fs.readFileSync(path.join(root,'lib/chat/private-message-handler.js'),'utf8');
   const checks=[
     ['v46.93.76 package version is current (private-media regression suite)',pkgNow.version==='46.93.76'],
     ['private media verifies an active recipient account and fans out to all its active sessions',route.includes('hasConnectedSessionForUser(to)')&&route.includes("emitToUser(to,'private-media',m)")&&!route.includes('targetSocket[0]')],
-    ['private media fan-out uses the same account-wide helper as private text delivery',source.includes('function emitToUser(name,event,payload)')&&source.includes("emitToUser(to,'private-message',message)")&&source.includes("emitToUser(to,'private-media',m)")],
+    ['private media fan-out uses the same account-wide helper as private text delivery',source.includes('function emitToUser(name,event,payload)')&&privateMessageSource.includes("emitToUser(to, 'private-message', message)")&&route.includes("emitToUser(to,'private-media',m)")],
     ['private media upload enforces the private-chat module switch and removes rejected uploads',route.includes("if(scope==='private'&&!siteModuleEnabled('privateChat')){removeUploadedFile(req.file);return res.status(403)")&&route.indexOf("if(scope==='private'&&!siteModuleEnabled('privateChat'))")<route.indexOf("db.privateMessages=[...")],
     ['failed private-media moves clean up both upload and protected paths through guarded helpers',route.includes("removeUploadedFile(req.file);\n      removePrivateMediaIfUnreferenced('/api/private/media/'+privateFilename);")&&route.includes("console.error('Private media durable move failed:'")],
     ['wall media upload enforces the wall module switch and uses the shared bounded wall commit',route.includes("if(scope==='wall'&&!siteModuleEnabled('wall')){removeUploadedFile(req.file);return res.status(403)")&&route.indexOf("if(scope==='wall'&&!siteModuleEnabled('wall'))")<route.indexOf('appendWallPost(post)')&&route.includes('appendWallPost(post)')&&!route.includes('db.wall.push(post)')],
@@ -3111,7 +3112,7 @@ try {
 try {
   const source=fs.readFileSync(server,'utf8');
   const checks=[
-    ['private text history remains globally capped at 5,000 messages',source.includes('previousPrivateMessages.length+1-5000')&&source.includes('db.privateMessages=[...previousPrivateMessages,message].slice(-5000)')],
+    ['private text history remains globally capped at 5,000 messages',fs.readFileSync(path.join(root,'lib/chat/private-message-handler.js'),'utf8').includes('previousPrivateMessages.length + 1 - 5000')&&fs.readFileSync(path.join(root,'lib/chat/private-message-handler.js'),'utf8').includes('db.privateMessages = [...previousPrivateMessages, message].slice(-5000)')],
     ['private media history uses the same 5,000-message cap',source.includes('db.privateMessages=[...previousPrivateMessages,m].slice(-5000)')],
     ['private uploads are disk-backed rather than Multer memory buffers',source.includes('const uploadStorage = multer.diskStorage')&&source.includes('storage:uploadStorage')&&!source.includes('multer.memoryStorage()')]
   ];
@@ -3494,7 +3495,7 @@ try {
     ['member serial separates Arabic digits and hash into ordered RTL inline elements without changing the flag container',html.includes('<bdi dir="rtl"><span class="memberNumberDigits">')&&html.includes('<span class="memberNumberHash">#</span></bdi>')&&html.includes('formatMemberNumber(x.memberNumber).replace(/#$/')&&html.includes('.memberNumber bdi{display:inline-flex!important;flex-direction:row!important')&&html.includes('direction:rtl!important;unicode-bidi:isolate!important')&&html.includes('align-items:flex-end!important;justify-content:flex-start!important')],
   ['member search changes only the input text direction and left alignment',html.includes('id=\"memberSearch\" dir=\"ltr\"')&&html.includes('text-align:left')],
   ['private typing indicator is three animated dots in its own visible row with no text label',html.includes('id="privateTypingIndicator" class="privateTypingIndicator"')&&html.includes('class="privateTypingDots"')&&html.includes('width:5px;height:5px')&&!html.includes('privateTypingLabel')&&!html.includes('جاري الكتابة')&&html.includes('function showPrivateTyping(d){')&&html.includes("indicator.classList.toggle('is-typing'")],
-  ['private typing indicator has a client and server relay with authenticated recipient checks and cleanup',html.includes("socket.on('private-typing',showPrivateTyping)")&&html.includes("socket.emit('private-typing',{to:target,typing:true})")&&fs.readFileSync(path.join(root,'lib/chat/private-typing.js'),'utf8').includes("socket.on('private-typing', d => {")&&fs.readFileSync(path.join(root,'lib/chat/private-typing.js'),'utf8').includes("emitToUser(recipient, 'private-typing', { from: user.name, typing: true })")&&fs.readFileSync(server,'utf8').includes("registerPrivateTyping(socket")&&fs.readFileSync(server,'utf8').includes("socket.data.privateTypingTo")],
+  ['private typing indicator has a client and server relay with authenticated recipient checks and cleanup',html.includes("socket.on('private-typing',showPrivateTyping)")&&html.includes("socket.emit('private-typing',{to:target,typing:true})")&&fs.readFileSync(path.join(root,'lib/chat/private-typing.js'),'utf8').includes("socket.on('private-typing', d => {")&&fs.readFileSync(path.join(root,'lib/chat/private-typing.js'),'utf8').includes("emitToUser(recipient, 'private-typing', { from: user.name, typing: true })")&&fs.readFileSync(server,'utf8').includes("registerPrivateTyping(socket")&&fs.readFileSync(path.join(root,'lib/chat/private-message-handler.js'),'utf8').includes("socket.data.privateTypingTo")],
   ['private typing supports the reference self-chat test while preserving authenticated account routing',!fs.readFileSync(path.join(root,'lib/chat/private-typing.js'),'utf8').includes("keyName(recipient)===keyName(user.name))return")&&fs.readFileSync(path.join(root,'lib/chat/private-typing.js'),'utf8').includes("if (recipient) emitToUser(recipient, 'private-typing', { from: user.name, typing: false })")],
   ['incoming private text and media immediately hide the remote typing indicator',html.includes("if(!mine){const typingIndicator=document.getElementById('privateTypingIndicator');if(typingIndicator)typingIndicator.classList.remove('is-typing');}")&&html.includes('let privateTypingActive=false;function setPrivateTyping(active)')&&!html.includes('privateTypingTimer')&&!html.includes('onblur=\"stopPrivateTyping()\"')&&html.includes('width:5px;height:5px')&&html.includes("const targets=new Set(matches.slice(0,3))")],
   ['admin and rank like grants persist amount and sender in recipient notifications',fs.readFileSync(server,'utf8').includes("notify(n,{type:'like-received',from:req.user.name,text:likeText,amount,likes})")&&fs.readFileSync(server,'utf8').includes("await notify(n,{type:'like-received',from:actor.name,text:likeText,amount,likes})")],
@@ -4012,13 +4013,13 @@ try {
   const reset=policy.allowPrivateMessage('sid','after-window',6001);
   const empty=policy.allowPrivateMessage('sid','   ',6002);
   const route=fs.readFileSync(path.join(root,'lib/chat/private-message-handler.js'),'utf8');
-  const rate=route.indexOf('allowPrivateMessage(sid,text)');
+  const rate=route.indexOf('allowPrivateMessage(sid, text)');
   const checks=[
     ['private-message limiter allows three identical messages and rejects the fourth',repeated.join(',')==='true,true,true,false'],
     ['private-message limiter enforces seven messages per five-second window across distinct content',distinct.slice(0,3).every(Boolean)&&distinct[3]===false],
     ['private-message limiter resets after its five-second window and rejects empty messages',reset===true&&empty===false],
-    ['private-message limiter runs after blocked-term, recipient, privacy, ignore, and online checks',rate>route.indexOf('blockedChatTerm(text)')&&rate>route.indexOf('getUser(to)')&&rate>route.indexOf('tp.privateOpen===false')&&rate>route.indexOf('ignored)return')&&rate>route.indexOf('hasConnectedSessionForUser(to)')],
-    ['private-message limiter runs before the accepted message is appended and delivered',rate>=0&&rate<route.indexOf('db.privateMessages=[...')&&rate<route.indexOf("emitToUser(to,'private-message',message)")]
+    ['private-message limiter runs after blocked-term, recipient, privacy, ignore, and online checks',rate>route.indexOf('blockedChatTerm(text)')&&rate>route.indexOf('getUser(to)')&&rate>route.indexOf('targetProfile.privateOpen === false')&&rate>route.indexOf('if (ignored)')&&rate>route.indexOf('hasConnectedSessionForUser(to)')],
+    ['private-message limiter runs before the accepted message is appended and delivered',rate>=0&&rate<route.indexOf('db.privateMessages = [...')&&rate<route.indexOf("emitToUser(to, 'private-message', message)")]
   ];
   for(const [label,ok] of checks)ok?pass(label):fail(label);
 } catch(error) { fail('private-message rate-limit ordering regression checks',error.message); }
@@ -4496,8 +4497,8 @@ try {
  const client=fs.readFileSync(path.join(root,'public','index.html'),'utf8');
  const checks=[
   ['public Socket.IO acknowledgement follows durable save and broadcast',/await addMessage\(message\)[\s\S]*?io\.to\(room\)\.emit\('message',message\)[\s\S]*?return \{ok:true,messageId:message\.id\}/.test(source)],
-  ['private Socket.IO acknowledgement follows accepted message delivery',/socket\.on\('private-message',async\(d,acknowledge\)=>[\s\S]*?socket\.emit\('private-message',message\)[\s\S]*?return \{ok:true,messageId:message\.id\}/.test(source)],
-  ['public and private requests use separate bounded idempotency scopes',source.includes("d?.requestId,'public'")&&source.includes("d?.requestId,'private'")&&source.includes('socketMessageRequestCache')],
+  ['private Socket.IO acknowledgement follows accepted message delivery',/emitToUser\(to, 'private-message', message\)[\s\S]*?socket\.emit\('private-message', message\)[\s\S]*?return \{ ok: true, messageId: message\.id \}/.test(fs.readFileSync(path.join(root,'lib/chat/private-message-handler.js'),'utf8'))],
+  ['public and private requests use separate bounded idempotency scopes',source.includes("d?.requestId,'public'")&&fs.readFileSync(path.join(root,'lib/chat/private-message-handler.js'),'utf8').includes("data?.requestId")&&fs.readFileSync(path.join(root,'lib/chat/private-message-handler.js'),'utf8').includes("'private'")&&source.includes('socketMessageRequestCache')],
    ['idempotency cache hard-caps pending entries and refuses admission when no settled entry can be evicted',source.includes('createSocketMessageRequestCache')&&source.includes('maxEntries:SOCKET_MESSAGE_REQUEST_LIMIT')&&fs.readFileSync(path.join(root,'lib/chat/socket-message-request-cache.js'),'utf8').includes('cache.size >= maxEntries')&&fs.readFileSync(path.join(root,'lib/chat/socket-message-request-cache.js'),'utf8').includes('if (evictableKey === null)')],
   ['shared public/private Socket.IO emitter forwards the composed message text with its idempotency key',client.includes('socket.timeout(15000).emit(event,{...payload,text,requestId},')&&client.includes("emitChatMessageWithAck('send-message',{room:currentRoom},input,text,currentRoom)")&&client.includes("emitChatMessageWithAck('private-message',{to:recipient},input,text,recipient)")],
   ['composers wait for acknowledgements and preserve drafts on timeout',client.includes('socket.timeout(15000).emit(event')&&client.includes('احتفظنا برسالتك')&&client.includes('احتفظنا برسالتك الخاصة')],
@@ -4615,7 +4616,7 @@ try {
     ['private media shared elsewhere in database is preserved',sharedPreserved],
     ['unreferenced evicted private media is removed from protected storage',orphanRemoved],
     ['private media cleanup rejects traversal and nested paths',invalidPreserved],
-    ['both private media and text message retention paths invoke reference-aware cleanup',source.includes('for(const oldMessage of evictedPrivateMessages)if(oldMessage?.media?.url)removePrivateMediaIfUnreferenced(oldMessage.media.url);')&&source.split('removePrivateMediaIfUnreferenced(oldMessage.media.url)').length===3]
+    ['both private media and text message retention paths invoke reference-aware cleanup',fs.readFileSync(path.join(root,'lib/chat/private-message-handler.js'),'utf8').includes('removePrivateMediaIfUnreferenced(mediaUrl)')&&source.includes('removePrivateMediaIfUnreferenced(oldMessage.media.url)')]
   ];
   for(const [label,ok] of checks)ok?pass(label):fail(label);
 } catch(error) { fail('private-media retention cleanup regression checks',error.message); }
