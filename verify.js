@@ -223,7 +223,7 @@ try{
 try{
   const source=fs.readFileSync(server,'utf8');
   const start=source.indexOf('function refreshLastKnownGoodDatabase(){');
-  const end=source.indexOf('\nfunction save(){',start);
+  const end=source.indexOf('\nconst databaseAsyncSaver=',start);
   if(start<0||end<0)throw new Error('last-known-good rotation function not found');
   const fn=source.slice(start,end);
   const tempDir=fs.mkdtempSync(path.join(os.tmpdir(),'rimaz-last-known-good-'));
