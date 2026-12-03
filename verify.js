@@ -803,11 +803,12 @@ try {
 // apply smaller image limits, and clean files rejected by post-upload policy checks.
 try {
   const source = fs.readFileSync(server, 'utf8');
+  const personalBannerRoutes = fs.readFileSync(path.join(root, 'lib/profile/personal-banner-routes.js'), 'utf8');
   const checks = [
     ['upload extension lookup normalizes MIME casing exactly like the allow-list filter', source.includes("SAFE_UPLOAD_TYPES[String(file.mimetype||'').toLowerCase()]") && source.includes('Object.hasOwn(SAFE_UPLOAD_TYPES,String(file.mimetype||\'\').toLowerCase())') && !source.includes("path.extname(file.originalname||'')")],
     ['general upload size is capped at 50 MB', source.includes('fileSize:50*1024*1024')],
     ['image upload size is capped at 8 MB', source.includes('fileSize:8*1024*1024')],
-    ['image endpoints use image-only upload middleware', (source.match(/uploadImage\.single\('file'\)/g)||[]).length >= 3],
+    ['image endpoints use image-only upload middleware', ((source.match(/uploadImage\.single\('file'\)/g)||[]).length+(personalBannerRoutes.match(/uploadImage\.single\('file'\)/g)||[]).length) >= 3],
     ['rejected uploads are removed from disk', source.includes('function removeUploadedFile(file)') && source.includes('removeUploadedFile(req.file)')],
     ['upload errors return controlled JSON responses', source.includes('err instanceof multer.MulterError') && source.includes('status(415)')]
   ];
@@ -1017,9 +1018,9 @@ try {
     ["app.post('/api/rooms/:id/image'", "async function clearRoomImage"],
     ["async function clearRoomImage", "app.delete('/api/admin/room/:id/image'"],
     ["app.post('/api/profile/avatar'", "app.delete('/api/profile/avatar'"],
-    ["app.delete('/api/profile/avatar'", "// Personal banners"],
+    ["app.delete('/api/profile/avatar'", "registerPersonalBannerRoutes(app,"],
     ["app.post('/api/profile/banner'", "app.delete('/api/profile/banner'"],
-    ["app.delete('/api/profile/banner'", "app.post('/api/media'"]
+    ["app.delete('/api/profile/banner'", "module.exports"]
   ];
   const missing=routes.filter(([start,end])=>{const routeSource=start.includes('/api/admin/ads')?adRoutes:(start.includes('/api/profile/banner')?personalBannerRoutes:(start.includes('/api/admin/room')||start.includes('/api/rooms/:id/image')||start.includes('clearRoomImage')?roomRoutes:source));const a=routeSource.indexOf(start),b=routeSource.indexOf(end,a);return a<0||b<0||!routeSource.slice(a,b).includes('removePublicUploadIfUnreferenced(');});
   const chatBannerDeleteStart=source.indexOf("app.delete('/api/admin/chat-banners/:rank'");
@@ -2732,6 +2733,8 @@ try {
 // v46.93.2: personal banners are independent and permission-gated.
 try {
  const src=fs.readFileSync(server,'utf8'), html=fs.readFileSync(mainPath,'utf8');
+ const bannerRoutes=fs.readFileSync(path.join(root,'lib/profile/personal-banner-routes.js'),'utf8');
+ const bannerSource=bannerRoutes.replace(/\s+/g,'');
  const checks=[
   ['v46.93.33 personal banner has its own permission section and explicit label',html.includes("['البنر الشخصي',['personal_banner']]")&&src.includes("personal_banner:'إدارة البنر الشخصي — رفع وحذف بنر الحساب نفسه'")],
   ['v46.93.33 disabling personal_banner hides settings controls and server rejects direct changes',html.includes("hasClientPermission('personal_banner')||me.owner")&&bannerSource.includes("if(!hasPermission(req.user,'personal_banner'))returnres.status(403)")],
