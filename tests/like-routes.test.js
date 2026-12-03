@@ -49,7 +49,7 @@ function harness(overrides = {}) {
   };
   registerLikeRoutes(app, dependencies);
 
-  async function call(path, { body = {}, user, next = false } = {}) {
+  async function call(path, { body = {}, user } = {}) {
     const handlers = routes.get(path);
     assert.ok(handlers, 'route should be registered: ' + path);
     const result = { statusCode: 200, body: null };
