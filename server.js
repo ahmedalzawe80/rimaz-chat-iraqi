@@ -1178,6 +1178,15 @@ async function makeSession(name,type,visibility={}){
   try{await saveAsync();}catch(error){sessions.delete(sid);delete db.sessions[sid];schedulePrivateConversationCleanup(name);console.error('Session creation save failed:',error.message);throw error;}
   return sid;
 }
+async function revokeUncommittedSession(sid,name){
+  if(!sid)return false;
+  sessions.delete(sid);
+  if(db.sessions)delete db.sessions[sid];
+  try{await saveAsync();}
+  catch(error){console.error('Uncommitted session revocation save failed:',error.message);}
+  if(name)schedulePrivateConversationCleanup(name);
+  return true;
+}
 function requireAuth(req,res,next){
   const u=sessionUser(req.get('x-session')); if(!u)return res.status(401).json({error:'يجب تسجيل الدخول'}); req.user=u; next();
 }
@@ -1895,6 +1904,7 @@ registerEntryRoutes(app, {
   allocateMemberNumber,
   profile,
   makeSession,
+  revokeSession: revokeUncommittedSession,
   sessionUser,
   recordLoginEvent,
   isOwner,

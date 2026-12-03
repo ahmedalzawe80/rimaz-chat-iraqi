@@ -7,7 +7,7 @@ const { createLoginAttemptLimiter } = require('../lib/login-attempt-limiter');
 
 function createHarness(overrides = {}) {
   const routes = new Map();
-  const state = { events: [], sessionCalls: [], permissions: new Set(), logs: [], nextMemberNumber: 1 };
+  const state = { events: [], sessionCalls: [], revokedSessions: [], permissions: new Set(), logs: [], nextMemberNumber: 1 };
   const user = { hash: 'stored-hash', role: 'member' };
   const db = { users: { member: user }, guests: {}, profiles: {}, siteSettings: {}, memberNumbers: {} };
   const app = { post(path, ...handlers) { routes.set(path, handlers); } };
@@ -30,8 +30,9 @@ function createHarness(overrides = {}) {
     },
     profile: name => db.profiles[name] || (db.profiles[name] = {}),
     makeSession: async (...args) => { state.sessionCalls.push(args); if (state.failSession) throw new Error('session unavailable'); return 'session-id'; },
+    revokeSession: async (...args) => { state.revokedSessions.push(args); },
     sessionUser: sid => ({ sid }),
-    recordLoginEvent: async (...args) => { state.events.push(args); },
+    recordLoginEvent: async (...args) => { if (state.failLoginEvent) throw new Error('login event unavailable'); state.events.push(args); },
     isOwner: () => false,
     hasPermission: (_account, permission) => state.permissions.has(permission),
     loginAttemptLimiter: createLoginAttemptLimiter({ maxAttempts: 2, windowMs: 60000 }),
@@ -141,6 +142,17 @@ test('registration rolls back account, profile, and member-number changes if ses
   assert.equal(Object.hasOwn(h.dependencies.db.memberNumbers, 'new-member'), false);
 });
 
+test('registration revokes a created session and rolls back account state when login-event persistence fails', async () => {
+  const h = createHarness();
+  h.state.failLoginEvent = true;
+  const result = await h.invoke('/api/register', { name: 'event-failure', password: 'abc' });
+  assert.equal(result.statusCode, 500);
+  assert.deepEqual(h.state.revokedSessions, [['session-id', 'event-failure']]);
+  assert.equal(Object.hasOwn(h.dependencies.db.users, 'event-failure'), false);
+  assert.equal(Object.hasOwn(h.dependencies.db.profiles, 'event-failure'), false);
+  assert.equal(Object.hasOwn(h.dependencies.db.memberNumbers, 'event-failure'), false);
+});
+
 test('guest entry creates a guest profile and session', async () => {
   const h = createHarness();
   const result = await h.invoke('/api/guest', { name: 'visitor' });
@@ -148,6 +160,16 @@ test('guest entry creates a guest profile and session', async () => {
   assert.equal(h.dependencies.db.guests.visitor.memberNumber, 1);
   assert.equal(h.dependencies.db.profiles.visitor.status, '(غير مسجل)');
   assert.equal(h.state.events[0][2], 'guest');
+});
+
+test('guest entry revokes its session and restores guest/profile state when login-event persistence fails', async () => {
+  const h = createHarness();
+  h.state.failLoginEvent = true;
+  const result = await h.invoke('/api/guest', { name: 'visitor-event-failure' });
+  assert.equal(result.statusCode, 500);
+  assert.deepEqual(h.state.revokedSessions, [['session-id', 'visitor-event-failure']]);
+  assert.equal(Object.hasOwn(h.dependencies.db.guests, 'visitor-event-failure'), false);
+  assert.equal(Object.hasOwn(h.dependencies.db.profiles, 'visitor-event-failure'), false);
 });
 
 test('guest entry rejects duplicate names and can be disabled by site settings', async () => {
@@ -163,6 +185,15 @@ test('normal login creates a session and records the successful login', async ()
   assert.equal(result.statusCode, 200);
   assert.equal(result.body.sid, 'session-id');
   assert.equal(h.state.events.length, 1);
+});
+
+test('normal login revokes its session and returns a controlled error when login-event persistence fails', async () => {
+  const h = createHarness();
+  h.state.failLoginEvent = true;
+  const result = await h.invoke('/api/login', { name: 'member', password: 'correct' });
+  assert.equal(result.statusCode, 500);
+  assert.deepEqual(h.state.revokedSessions, [['session-id', 'member']]);
+  assert.equal(h.dependencies.loginAttemptLimiter.getRemainingMs('203.0.113.7'), 0);
 });
 
 test('failed normal logins are counted and the next request is rate limited', async () => {
@@ -192,6 +223,15 @@ test('privileged login enforces the requested permission', async () => {
   const h = createHarness();
   const result = await h.invoke('/api/login-privileged', { name: 'member', password: 'correct', mode: 'ghost' });
   assert.equal(result.statusCode, 403);
+});
+
+test('privileged login revokes its session when login-event persistence fails', async () => {
+  const h = createHarness();
+  h.state.permissions.add('ghost_login');
+  h.state.failLoginEvent = true;
+  const result = await h.invoke('/api/login-privileged', { name: 'member', password: 'correct', mode: 'ghost' });
+  assert.equal(result.statusCode, 500);
+  assert.deepEqual(h.state.revokedSessions, [['session-id', 'member']]);
 });
 
 test('privileged login creates a ghost session when permission is granted', async () => {
