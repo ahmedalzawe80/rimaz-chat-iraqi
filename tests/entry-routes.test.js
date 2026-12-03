@@ -93,6 +93,44 @@ test('registration can bootstrap the owner only with the configured token and st
   assert.equal(h.dependencies.db.ownerSetupCompleted, true);
 });
 
+test('concurrent registrations for the same normalized account are serialized', async () => {
+  let releaseHash;
+  const hashGate = new Promise(resolve => { releaseHash = resolve; });
+  const h = createHarness({
+    bcrypt: {
+      hash: async password => { await hashGate; return 'hash:' + password; },
+      compare: async () => false
+    }
+  });
+  const first = h.invoke('/api/register', { name: 'New-Member', password: 'abc' });
+  const second = await h.invoke('/api/register', { name: 'new-member', password: 'def' });
+  assert.equal(second.statusCode, 409);
+  releaseHash();
+  const firstResult = await first;
+  assert.equal(firstResult.statusCode, 200);
+  assert.equal(Object.keys(h.dependencies.db.users).filter(name => name.toLowerCase() === 'new-member').length, 1);
+  assert.equal(h.state.sessionCalls.length, 1);
+});
+
+test('owner bootstrap reservations are shared across configured owner aliases', async () => {
+  let releaseHash;
+  const hashGate = new Promise(resolve => { releaseHash = resolve; });
+  const h = createHarness({
+    env: { OWNER_NAME: 'site-owner', OWNER_BOOTSTRAP_PASSWORD: 'a-secure-bootstrap-token-123456' },
+    bcrypt: {
+      hash: async password => { await hashGate; return 'hash:' + password; },
+      compare: async () => false
+    }
+  });
+  const token = 'a-secure-bootstrap-token-123456';
+  const first = h.invoke('/api/register', { name: 'owner', password: 'long-enough-password', bootstrapToken: token });
+  const second = await h.invoke('/api/register', { name: 'site-owner', password: 'long-enough-password', bootstrapToken: token });
+  assert.equal(second.statusCode, 409);
+  releaseHash();
+  assert.equal((await first).statusCode, 200);
+  assert.equal(Object.keys(h.dependencies.db.users).filter(name => name === 'owner' || name === 'site-owner').length, 1);
+});
+
 test('registration rolls back account, profile, and member-number changes if session creation fails', async () => {
   const h = createHarness();
   h.state.failSession = true;
