@@ -27,6 +27,7 @@ const { createTransactionQueue } = require('./lib/persistence/transaction-queue'
 const { createSocketMessageRequestCache } = require('./lib/chat/socket-message-request-cache');
 const { createPublicRetentionService } = require('./lib/chat/public-retention');
 const { createRoomRuntime } = require('./lib/chat/room-runtime');
+const { createSessionTransientState } = require('./lib/chat/session-transient-state');
 const { registerVoicePeerSignaling } = require('./lib/chat/voice-peer-signaling');
 const { registerEntryRoutes } = require('./lib/auth/entry-routes');
 const { registerBotRoutes } = require('./lib/admin/bot-routes');
@@ -3253,23 +3254,13 @@ function normalizeChatFilterText(value){return chatMessagePolicy.normalizeChatFi
 function blockedChatTerm(text){return chatMessagePolicy.blockedChatTerm(text);}
 function roomMessageRateLimitError(sid,text,now=Date.now()){return chatMessagePolicy.roomMessageRateLimitError(sid,text,now);}
 function allowPrivateMessage(sid,text,now=Date.now()){return chatMessagePolicy.allowPrivateMessage(sid,text,now);}
-function clearCompletedSocketMessageRequests(sid){
-  socketMessageRequests.clearCompleted(sid);
-}
-function clearSessionTransientState(sid){
-  if(!sid)return;
-  clearCompletedSocketMessageRequests(sid);
-  chatMessagePolicy.clearSession(sid);
-  callSignalWindows.delete(sid);
-  voiceSignalWindows.delete(sid);
-  welcomeSentSessions.delete(sid);
-}
-function pruneOrphanedSessionState(){
-  chatMessagePolicy.pruneOrphanedSessions(sessions,socketUsers,sessionDisconnectTimers);
-  for(const sid of callSignalWindows.keys())if(!socketUsers.has(sid))callSignalWindows.delete(sid);
-  for(const sid of voiceSignalWindows.keys())if(!socketUsers.has(sid))voiceSignalWindows.delete(sid);
-  for(const sid of welcomeSentSessions)if(!sessions.has(sid))welcomeSentSessions.delete(sid);
-}
+const sessionTransientState=createSessionTransientState({
+  sessions,socketUsers,sessionDisconnectTimers,callSignalWindows,voiceSignalWindows,welcomeSentSessions,
+  chatMessagePolicy,socketMessageRequests
+});
+function clearCompletedSocketMessageRequests(sid){return sessionTransientState.clearCompletedSocketMessageRequests(sid);}
+function clearSessionTransientState(sid){return sessionTransientState.clearSession(sid);}
+function pruneOrphanedSessionState(){return sessionTransientState.pruneOrphanedSessions();}
 const sessionTransientCleanupTimer=setInterval(pruneOrphanedSessionState,5*60*1000);
 sessionTransientCleanupTimer.unref?.();
 async function emitRoomBotMessage(room,text){const message={id:crypto.randomUUID(),room,from:'رماز بوت',displayName:'🤖 رماز بوت',type:'text',text:String(text||'').slice(0,1000),at:Date.now(),role:'bot',bot:true};try{await addMessage(message);io.to(room).emit('message',message);}catch(error){console.warn('Chat bot response failed:',error.message);}}

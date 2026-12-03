@@ -233,3 +233,8 @@ At exact candidate head `1f0e6ed56aa4c5e0316aaa538589eadb6d658276`, the recursiv
 Five cohesive services were separated into `lib/` with matching focused tests: Arabic message policy, private-media ticket storage, Socket.IO message-request idempotency, public retention transactions, and FIFO persistence queueing. These are purpose-specific implementation/test pairs, not duplicate project copies or unused files. The root and public asset counts did not increase, and no existing runtime assets were removed.
 
 The exact-head validation is GitHub Actions run [#46981567116](https://github.com/ahmedalzawe80/rimaz-chat-iraqi/actions/runs/46981567116), which passed syntax checks, the complete regression suite, the production Docker build, and the constrained HTTP/Socket.IO smoke test. This still does not replace live-volume backup/restore and staging gates described in the final review.
+
+
+## Session transient-state extraction — 2026-12-03
+
+`lib/chat/session-transient-state.js` owns cleanup of session-scoped ephemeral state: completed Socket.IO request-cache entries, chat-policy windows, WebRTC signal windows, welcome-delivery flags, and orphan pruning. It receives the live session/socket indexes and collaborators explicitly. It does not delete durable session records, schedule disconnect timers, or perform persistence. Focused behavior tests live in `tests/session-transient-state.test.js`.
