@@ -223,3 +223,12 @@ This is another completed service boundary, not final application-wide decomposi
 - Added four failure-path regression tests. This addresses the orphan-session edge case found during the targeted auth review.
 - `server.js` is 3,346 lines, down from 3,543 at the start of this continuation. PR #27 remains draft and open with 285 commits ahead, 0 behind, and 83 changed files (8,974 additions / 1,878 deletions in the aggregate PR diff).
 - No merge or production deployment/restart was performed. Remaining release gates: independent persistent-volume backup and isolated restore; staging validation including actual TURN/WebRTC; Deplexo memory/restart/OOM telemetry; trusted-proxy CIDR/header verification; complete remaining manual diff review; explicit release approval.
+
+
+## Authentication rate-limit semantics checkpoint — 2026-12-03
+
+- Exact tested code head: `1bf6e390b16fc555872e7ebf5b72b27b172ad29c`.
+- GitHub Actions run [#1873](https://github.com/ahmedalzawe80/rimaz-chat-iraqi/actions/runs/47151693327) passed on that exact head, including `npm audit --omit=dev --audit-level=high`, syntax checks, full regression tests, production Docker build, and HTTP/Socket.IO smoke tests.
+- Login-attempt counters now reset as soon as valid credentials are confirmed, even if the subsequent login-event persistence fails. The newly created session is still revoked and the request returns a controlled server error; valid credentials are not incorrectly treated as a failed password attempt.
+- PR #27 remains open and draft, targeting `main`; current compare is 288 commits ahead, 0 behind, with 83 changed files (8,993 additions / 1,878 deletions). `server.js` remains 3,346 lines versus 3,543 at the start of this continuation.
+- No merge or production deployment/restart was performed. Remaining release gates: independent persistent-volume backup and isolated restore; staging validation including actual TURN/WebRTC; Deplexo memory/restart/OOM telemetry; trusted-proxy CIDR/header verification; complete remaining manual diff review; explicit release approval.

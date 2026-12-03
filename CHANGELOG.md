@@ -1,3 +1,9 @@
+## Authentication rate-limit semantics — 2026-12-03
+
+- Reset failed-password counters immediately after credentials are verified, before session/audit persistence. A transient login-history storage failure no longer leaves a correctly authenticated member locked out.
+- Added tests that verify the limiter reset occurs even when the login-event record fails, for both normal and privileged login.
+- Exact candidate head `1bf6e390b16fc555872e7ebf5b72b27b172ad29c` passed [GitHub Actions run #1873](https://github.com/ahmedalzawe80/rimaz-chat-iraqi/actions/runs/47151693327), including production dependency audit, regression tests, Docker build, and HTTP/Socket.IO smoke tests.
+
 ## Authentication session cleanup on login-event failure — 2026-12-03
 
 - Added a tracked-session creation boundary for registration, guest, normal, and privileged login.
