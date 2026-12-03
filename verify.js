@@ -2079,9 +2079,10 @@ try {
 try {
   const src=fs.readFileSync(server,'utf8');
   const authSrc=fs.readFileSync(path.join(root,'lib/auth/entry-routes.js'),'utf8');
+  const auditSrc=fs.readFileSync(path.join(root,'lib/auth/login-audit-recorder.js'),'utf8');
   const html=fs.readFileSync(mainPath,'utf8');
   const checks=[
-    ['v46.69 stores bounded login history without raw full IP addresses',src.includes('db.loginHistory=[{id:crypto.randomUUID()')&&src.includes('].slice(0,1000)')&&src.includes("split('.').slice(0,3).join('.')+'.0'")&&authSrc.includes('async function createTrackedSession')&&authSrc.includes('await recordLoginEvent(req, name, type, eventKind)')&&authSrc.includes('await revokeSession(sessionId, name)')],
+    ['v46.69 stores bounded login history without raw full IP addresses',auditSrc.includes('database.loginHistory = [{')&&auditSrc.includes('].slice(0, 1000)')&&auditSrc.includes("split('.').slice(0, 3).join('.') + '.0'")&&authSrc.includes('async function createTrackedSession')&&authSrc.includes('await recordLoginEvent(req, name, type, eventKind)')&&authSrc.includes('await revokeSession(sessionId, name)')],
     ['v46.69 site settings are owner/delegated-site-admin protected and registration/guest gates are server-enforced',fs.readFileSync(path.join(root,'lib/admin/site-settings-routes.js'),'utf8').includes("app.put('/api/admin/site-settings', requireAdmin,")&&fs.readFileSync(path.join(root,'lib/admin/site-settings-routes.js'),'utf8').includes("hasPermission(req.user, 'site_admin')")&&authSrc.includes('allowRegistration === false')&&authSrc.includes('allowGuests === false')],
     ['v46.69 site-settings rollback restores audit-log root on persistence failure',fs.readFileSync(path.join(root,'lib/admin/site-settings-routes.js'),'utf8').includes('const previousSettings = db.siteSettings')&&fs.readFileSync(path.join(root,'lib/admin/site-settings-routes.js'),'utf8').includes('if (previousAudit === undefined) delete db.adminAuditLogs')&&fs.readFileSync(path.join(root,'lib/admin/site-settings-routes.js'),'utf8').includes("app.put('/api/admin/site-settings', requireAdmin,")&&fs.readFileSync(path.join(root,'lib/admin/site-settings-routes.js'),'utf8').includes('withChatPersistenceTransaction(async () =>')&&fs.readFileSync(path.join(root,'lib/admin/site-settings-routes.js'),'utf8').includes('await saveAsync()')],
     ['v46.69 database backup is protected and excludes active sessions',src.includes("app.get('/api/admin/backup/database',requireAdmin")&&src.includes('database:{...db,sessions:{},privateMessages:[]}')&&src.includes("app.get('/api/admin/login-history',requireAdmin")],
@@ -4692,8 +4693,9 @@ try {
 try {
   const source=fs.readFileSync(server,'utf8');
   const authSource=fs.readFileSync(path.join(root,'lib/auth/entry-routes.js'),'utf8');
+  const auditSource=fs.readFileSync(path.join(root,'lib/auth/login-audit-recorder.js'),'utf8');
   const session=source.match(/async function makeSession\(name,type,visibility=\{\}\)\{[\s\S]*?\n\}/)?.[0]||'';
-  const loginHistory=source.match(/async function recordLoginEvent\(req,name,type,mode='normal'\)\{[\s\S]*?\n\}/)?.[0]||'';
+  const loginHistory=auditSource.match(/async function recordLoginEvent\(req, name, type, mode = 'normal'\)\{[\s\S]*?\n  \}/)?.[0]||'';
   assert.ok(session,'async makeSession is present');
   assert.match(session,/await saveAsync\(\)/);
   assert.doesNotMatch(session,/\bsave\(\)/);
