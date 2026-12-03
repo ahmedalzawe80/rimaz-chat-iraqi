@@ -1792,9 +1792,9 @@ try {
   const vipStart=giftRoutesSource.indexOf("app.post('/api/admin/gift-vip',"),vipEnd=giftRoutesSource.indexOf("app.post('/api/admin/vip/:name/revoke'",vipStart);const vip=vipStart>=0&&vipEnd>vipStart?giftRoutesSource.slice(vipStart,vipEnd):'';
   const rank = source.match(/app\.post\('\/api\/admin\/rank',[\s\S]*?\n\}\);/);
   const css = fs.readFileSync(mainPath, 'utf8');
-  if (gift && gift[0].includes('denyBadgeForRank(n,nProfile,res)') && gift[0].includes('delete p.vipManualUntil') && gift[0].includes('p.gifts=[record]')) pass('new gift replaces the previous gift/VIP but never replaces an active rank');
+  if (gift && gift.includes('denyBadgeForRank(n,nProfile,res)') && gift.includes('delete p.vipManualUntil') && gift.includes('p.gifts=[record]')) pass('new gift replaces the previous gift/VIP but never replaces an active rank');
   else fail('new gift replaces the previous gift/VIP but never replaces an active rank');
-  if (vip && vip[0].includes('denyBadgeForRank(n,currentProfile,res)') && vip[0].includes('p.gifts=[]') && vip[0].includes('p.vipManualUntil=')) pass('VIP replaces a previous gift but never replaces an active rank');
+  if (vip && vip.includes('denyBadgeForRank(n,currentProfile,res)') && vip.includes('p.gifts=[]') && vip.includes('p.vipManualUntil=')) pass('VIP replaces a previous gift but never replaces an active rank');
   else fail('VIP replaces a previous gift but never replaces an active rank');
   if (css.includes('Number(x?.profile?.vipManualUntil)>Date.now()') && css.includes('!x?.profile?.vipSubscriptionId&&Number(x?.profile?.vipUntil)>Date.now()')) pass('member VIP badge uses manual expiry and never treats a stale linked subscription expiry as manual VIP');
   else fail('member VIP badge uses manual expiry and never treats a stale linked subscription expiry as manual VIP');
