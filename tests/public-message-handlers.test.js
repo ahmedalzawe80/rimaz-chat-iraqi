@@ -137,6 +137,7 @@ test('HTTP route rejects empty text and unknown rooms and caps message length', 
   h.roomSocket.data.user.room = 'missing';
   h.roomSocket.rooms.add('missing');
   assert.equal((await h.invokeHttp({ body: { room: 'missing', text: 'hello' } })).statusCode, 404);
+  h.roomSocket.data.user.room = 'public';
   const capped = await h.invokeHttp({ body: { room: 'public', text: 'x'.repeat(2100) } });
   assert.equal(capped.statusCode, 200);
   assert.equal(capped.body.message.text.length, 2000);
