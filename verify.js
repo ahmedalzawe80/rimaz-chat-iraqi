@@ -23,6 +23,7 @@ const { isWithinPersistentRoot, resolveDataDirectory, canInitializeEmptyDatabase
 const root = __dirname;
 const giftRoutesSource = fs.readFileSync(path.join(root, 'lib/admin/gift-routes.js'), 'utf8');
 const giftRoutesCompact = giftRoutesSource.replace(/\\s+/g, '');
+const memberActionRoutesSource = fs.readFileSync(path.join(root, 'lib/admin/member-action-routes.js'), 'utf8');
 const failures = [];
 const pass = (label) => console.log(`✓ ${label}`);
 const fail = (label, detail) => { failures.push(label); console.error(`✗ ${label}${detail ? `: ${detail}` : ''}`); };
@@ -990,9 +991,7 @@ try {
 // Member-card moderation actions persist bans, mutes, likes, VIP and gifts before side effects.
 try {
   const source=fs.readFileSync(server,'utf8');
-  const start=source.indexOf("app.post('/api/admin/member-action'");
-  const end=source.indexOf("\napp.post('/api/admin/broadcast'",start);
-  const route=source.slice(start,end);
+  const route=memberActionRoutesSource;
   const globalBan=route.slice(route.indexOf("if(action==='global-ban')"),route.indexOf("\n  const target="));
   const grant=route.slice(route.indexOf("if(action==='grant-like')"),route.indexOf("if(action==='reset-likes')"));
   const reset=route.slice(route.indexOf("if(action==='reset-likes')"),route.indexOf("if(action==='grant-vip')"));
@@ -1122,7 +1121,7 @@ try {
     ['admin route permission map separates message deletion, announcement deletion, profile, avatar, and room operations',mapping.includes("if(p.startsWith('/api/admin/message/'))return 'messages_delete'")&&mapping.includes("if(p.startsWith('/api/admin/announcement/'))return 'announcement_delete'")&&mapping.includes("if(p.startsWith('/api/admin/profile/'))return 'profile_edit'")&&mapping.includes("if(p.startsWith('/api/admin/avatar/'))return 'avatar_delete'")&&mapping.includes("return 'room_delete'")&&mapping.includes("return 'room_lock'")],
     ['admin guard rejects missing route permission before calling the handler',guard.includes('acceptedPermissions.some(key=>hasPermission(req.user,key))')&&guard.includes('return next();')],
     ['room kick, mute, ban, unmute and unban resolve their exact permission through the central guard',mapping.includes("if(p==='/api/admin/kick')return 'kick_room'")&&mapping.includes("if(p==='/api/admin/mute')return 'mute_room'")&&mapping.includes("if(p==='/api/admin/ban')return 'ban_room'")&&roomModerationCompact.includes("app.post('/api/admin/kick',requireAdmin,")&&roomModerationCompact.includes("app.post('/api/admin/mute',requireAdmin,")&&roomModerationCompact.includes("app.post('/api/admin/ban',requireAdmin,")&&roomModerationCompact.includes("app.post('/api/admin/unmute',requireAdmin,")&&roomModerationCompact.includes("app.post('/api/admin/unban',requireAdmin,")],
-    ['member-card action route selects the exact permission by action and uses the audited admin guard',mapping.includes("if(p==='/api/admin/member-action')return ({'global-kick':'global_kick'")&&mapping.includes("'grant-vip':'vip',gift:'gifts'")&&source.includes("app.post('/api/admin/member-action',requireAdmin,")],
+    ['member-card action route selects the exact permission by action and uses the audited admin guard',mapping.includes("if(p==='/api/admin/member-action')return ({'global-kick':'global_kick'")&&mapping.includes("'grant-vip':'vip',gift:'gifts'")&&source.includes("registerMemberActionRoutes(app,")&&memberActionRoutesSource.includes("app.post('/api/admin/member-action',requireAdmin,")],
     ['smiley upload uses the central permission map and audited admin guard',mapping.includes("if(p==='/api/admin/chat-tools/smiley-upload')return 'smileys_manage'")&&source.includes("app.post('/api/admin/chat-tools/smiley-upload',requireAdmin,")&&!source.includes("app.post('/api/admin/chat-tools/smiley-upload',requirePermission(")],
     ['member likes and points edits use audited field-specific permissions',mapping.includes("if(p.startsWith('/api/admin/member-stats/'))return req.body?.field==='likes'?'grant_likes'")&&source.includes("app.patch('/api/admin/member-stats/:name',requireAdmin,async(req,res)=>{")],
     ['member IP inspection uses the audited member_ip guard',mapping.includes("if(p.startsWith('/api/admin/member-ip/'))return 'member_ip'")&&source.includes("app.get('/api/admin/member-ip/:name' ,requireAdmin,(req,res)=>{")],
@@ -1815,18 +1814,18 @@ try {
   const checks = [
     ['all seven built-in ranks have a fixed ascending hierarchy', expectedLevels.every(x => source.includes(x))],
     ['only strictly higher ranked targets are protected', source.includes('targetLevel>actorLevel')],
-    ['legacy member-action VIP and gift handlers reject badge replacement on ranked accounts', source.includes("if(action==='grant-vip')") && source.includes("if(action==='gift')") && source.includes("if(action==='grant-vip')") && source.includes("if(action==='gift')") && source.includes('denyBadgeForRank(n,p,res)')],
+    ['legacy member-action VIP and gift handlers reject badge replacement on ranked accounts', memberActionRoutesSource.includes("if(action==='grant-vip')") && memberActionRoutesSource.includes("if(action==='gift')") && memberActionRoutesSource.includes('denyBadgeForRank(n,p,res)')],
     ['ordinary members/guests and the site owner are excluded from the new rank comparison', source.includes('if(!actor||isOwner(actor)||!targetName||isOwnerName(targetName))return false')],
     ['permission_manage does not bypass hierarchy for ordinary moderation or profile actions', !source.includes("if(hasPermission(actor,'permission_manage'))return false;")],
     ['delegated permission editing is the only explicit higher-rank exception and cannot grant permissions the actor lacks', !source.includes("if(hasPermission(actor,'permission_manage'))return false;") && permissionRoutes.includes("if(!isOwner(req.user)&&!hasPermission(req.user,'permission_manage'))") && permissionRoutes.includes('requested.some(p=>!own.has(p))')],
     ['rank guard returns the requested Arabic permission message', source.includes('صلاحية هذه الرتبة أعلى منك') && source.includes('HIGHER_RANK_PROTECTED')],
-    ['central member actions enforce hierarchy before moderation and global bans', source.includes("app.post('/api/admin/member-action'") && source.includes('denyHigherRankTarget(actor,n,res)')],
+    ['central member actions enforce hierarchy before moderation and global bans', source.includes('registerMemberActionRoutes(app,') && memberActionRoutesSource.includes('denyHigherRankTarget(actor,n,res)')],
     ['room ban/mute helper enforces hierarchy server-side and commits asynchronously', roomModerationCompact.includes('asyncfunctionroomAction(type,req,res)') && roomModerationCompact.includes('denyHigherRankTarget(req.user,name,res)') && roomModerationCompact.includes('awaitsaveAsync()')],
     ['profile name/color edits and avatar deletion enforce hierarchy after owner-protection handling', source.includes("app.patch('/api/admin/profile/:name',requireAdmin,async(req,res)=>{") && source.includes("app.delete('/api/admin/avatar/:name',requireAdmin,async(req,res)=>{") && source.includes('notifyOwnerProtectedAttempt(req.user,action)') && source.includes('if(denyHigherRankTarget(req.user,name,res))return')],
     ['direct rank assignment enforces hierarchy and generic role route is retired', source.includes("app.post('/api/admin/rank'") && source.includes('if(denyHigherRankTarget(actor,n,res))return') && !source.includes("app.post('/api/admin/role'") && !source.includes('role_assign')],
     ['additional member edits and removals enforce hierarchy', source.includes("app.patch('/api/admin/member-stats/:name',requireAdmin,async(req,res)=>{") && permissionRoutes.includes("app.put('/api/admin/account-permissions/:name'") && wallRoutes.includes("if(action==='clear'||action==='delete-user')") && roomModerationCompact.includes("app.post('/api/admin/unban'") && roomModerationCompact.includes('if(denyHigherRankTarget(req.user,name,res))return')],
     ['rank badge cannot be replaced by gift or VIP', source.includes('function denyBadgeForRank(name,p,res)') && source.includes('if(!hasActiveVisualRank(p))return false') && source.includes('لا يمكن استبدالها بهدية أو VIP')],
-    ['member-action gifts replace rather than accumulate', source.includes("if(action==='gift')") && source.includes('p.gifts=[record]') && !source.includes('p.gifts.unshift(record)')]
+    ['member-action gifts replace rather than accumulate', memberActionRoutesSource.includes("if(action==='gift')") && memberActionRoutesSource.includes('p.gifts=[record]') && !memberActionRoutesSource.includes('p.gifts.unshift(record)')]
   ];
   for (const [label, ok] of checks) ok ? pass(label) : fail(label);
   const levels = { 'super-red':400, 'super-white':500, 'super-black':600, 'crown-silver':700, 'crown-gold':800, 'admin-shield':900, 'admin-full':1000 };
