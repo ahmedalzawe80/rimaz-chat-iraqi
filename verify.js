@@ -1034,7 +1034,7 @@ try {
     ["app.post('/api/profile/banner'", "app.delete('/api/profile/banner'"],
     ["app.delete('/api/profile/banner'", "module.exports"]
   ];
-  const missing=routes.filter(([start,end])=>{const routeSource=start.includes('/api/admin/ads')?adRoutes:(start.includes('/api/profile/banner')?personalBannerRoutes:(start.includes('/api/profile/avatar')?selfProfileRoutes:(start.includes('/api/admin/room')||start.includes('/api/rooms/:id/image')||start.includes('clearRoomImage')?roomRoutes:source)));const a=routeSource.indexOf(start),b=routeSource.indexOf(end,a);return a<0||b<0||!routeSource.slice(a,b).includes('removePublicUploadIfUnreferenced(');});
+  const missing=routes.filter(([start,end])=>{const routeSource=start.includes('/api/admin/ads')?adRoutes:(start.includes('/api/admin/gifts/catalog')?giftRoutesSource:(start.includes('/api/profile/banner')?personalBannerRoutes:(start.includes('/api/profile/avatar')?selfProfileRoutes:(start.includes('/api/admin/room')||start.includes('/api/rooms/:id/image')||start.includes('clearRoomImage')?roomRoutes:source)));const a=routeSource.indexOf(start),b=routeSource.indexOf(end,a);return a<0||b<0||!routeSource.slice(a,b).includes('removePublicUploadIfUnreferenced(');});
   const chatBannerDeleteStart=source.indexOf("app.delete('/api/admin/chat-banners/:rank'");
   const chatBannerDelete=source.slice(chatBannerDeleteStart,source.indexOf("app.put('/api/admin/member-decoration'",chatBannerDeleteStart));
   const helper=source.slice(source.indexOf('function removePublicUploadIfUnreferenced('),source.indexOf('\n}',source.indexOf('function removePublicUploadIfUnreferenced('))+2);
@@ -2029,7 +2029,7 @@ try {
   }
   if (!permissionHtml.includes("welcome:hasClientPermission('welcome_manage')")) throw new Error('welcome tab is not aligned with its permission');
   if (!permissionHtml.includes("can('profile_edit')") || !permissionHtml.includes("can('member_ip')")) throw new Error('member action buttons are not individually filtered');
-  if (!permissionServer.includes('fromDisplayName:displayName(req.user.name)') || !permissionServer.includes('fromProfile:profile(req.user.name)')) throw new Error('gift sender identity is incomplete');
+  if (!giftRoutesSource.includes('fromDisplayName:displayName(req.user.name)') || !giftRoutesSource.includes('fromProfile:profile(req.user.name)')) throw new Error('gift sender identity is incomplete');
   if (permissionServer.includes("req.user.name+' (admin) هدية:")) throw new Error('gift sender name can still be duplicated');
   if (!permissionHtml.includes('rimaz-gift-alert-title') || !permissionHtml.includes('rimaz-gift-sender')) throw new Error('reference gift alert layout is missing');
   pass('v46.28 role-specific admin buttons and reference gift notice');
@@ -2102,7 +2102,7 @@ try {
     ['v46.69 site-settings rollback restores audit-log root on persistence failure',fs.readFileSync(path.join(root,'lib/admin/site-settings-routes.js'),'utf8').includes('const previousSettings = db.siteSettings')&&fs.readFileSync(path.join(root,'lib/admin/site-settings-routes.js'),'utf8').includes('if (previousAudit === undefined) delete db.adminAuditLogs')&&fs.readFileSync(path.join(root,'lib/admin/site-settings-routes.js'),'utf8').includes("app.put('/api/admin/site-settings', requireAdmin,")&&fs.readFileSync(path.join(root,'lib/admin/site-settings-routes.js'),'utf8').includes('withChatPersistenceTransaction(async () =>')&&fs.readFileSync(path.join(root,'lib/admin/site-settings-routes.js'),'utf8').includes('await saveAsync()')],
     ['v46.69 database backup is protected and excludes active sessions',src.includes("app.get('/api/admin/backup/database',requireAdmin")&&src.includes('database:{...db,sessions:{},privateMessages:[]}')&&src.includes("app.get('/api/admin/login-history',requireAdmin")],
     ['v46.69 delegated health diagnostics report database and uploads sizes without destructive actions',src.includes("app.get('/api/admin/health',requireAdmin")&&src.includes('const uploads=walk(UP_DIR)')&&src.includes('heapUsed:memory.heapUsed')],
-    ['v46.69 VIP grants support bounded durations and explicit revocation',src.includes('days<1||days>365')&&src.includes("app.post('/api/admin/vip/:name/revoke',requireAdmin")&&src.includes('delete p.vipGrantedAt')],
+    ['v46.69 VIP grants support bounded durations and explicit revocation',giftRoutesSource.includes('days<1||days>365')&&giftRoutesSource.includes("app.post('/api/admin/vip/:name/revoke',requireAdmin")&&giftRoutesSource.includes('delete p.vipGrantedAt')],
     ['v46.69 owner admin UI includes settings, login history export and database backup',html.includes("adminTab('site')")&&html.includes('saveSiteSettings()')&&html.includes('exportLoginHistory()')&&html.includes('downloadDatabaseBackup()')&&html.includes('loadPublicSiteSettings()')],
   ];
   for(const [label,ok] of checks) ok?pass(label):fail(label);
@@ -2302,7 +2302,7 @@ try {
     ['v46.67 replaces old built-in gift arrays with server-managed catalogue', html.includes('const RIMAZ_GIFTS=[];const RIMAZ_EXTRA_GIFTS=[];const RIMAZ_NEW_GIFTS=[];') && html.includes('function giftCatalogAll(extra=[])')],
     ['v46.67 admin panel supports GIF upload and catalogue deletion', html.includes('uploadGiftToCatalog()') && html.includes('/api/admin/gifts/catalog/upload') && html.includes('deleteCatalogGift(${jsq(g.id)})')],
     ['built-in gifts and smileys are streamed from disk and no packed JSON remains', serverText.includes('BUILTIN_GIFT_FILES') && serverText.includes('BUILTIN_SMILEY_FILES') && fs.existsSync(path.join(root,'public','gifts')) && !fs.existsSync(path.join(root,'public','gifts-pack.json'))],
-    ['v46.67 server accepts only animated GIF gift uploads and validates frame count', serverText.includes("req.file.mimetype!=='image/gif'") && serverText.includes('gifFrames<2')],
+    ['v46.67 server accepts only animated GIF gift uploads and validates frame count', giftRoutesSource.includes("req.file.mimetype!=='image/gif'") && giftRoutesSource.includes('gifFrames<2')],
     ['v46.67 sent gifts resolve image path from trusted server catalogue', serverText.includes("find(x=>String(x.id||'')===giftId)") && serverText.includes('giftImage')],
     ['v46.67 gift receipt animation renders the GIF image', html.includes('function showGiftAnimation(') && html.includes('giftArtLarge') && html.includes('d.giftImage||\'\'')],
     ['v46.81 manual gift uploads send the active session token', html.includes("fetch('/api/admin/gifts/catalog/upload',{method:'POST',headers:{'x-session':sid},body:form})")],
@@ -2712,7 +2712,7 @@ try {
   ['v46.93.19 default profile avatar uses its square intrinsic ratio with no side gutters and leaves custom avatars unchanged', html.includes('#layer .profileOverlay .profilePhoto[src*="rimaz-default-avatar.png"]{width:100%!important;height:auto!important;min-height:0!important;max-height:none!important;aspect-ratio:1/1!important;object-fit:cover!important;object-position:center center!important;padding:0!important;box-sizing:border-box!important;}') && html.includes('return custom||DEFAULT_AVATAR_URL') && !html.includes('profilePhoto[src*="rimaz-default-avatar.png"]{object-fit:contain')],
   ['v46.84 VIP badge uses the supplied VIP artwork instead of the legacy crown-and-text badge',html.includes('class=\"vipRankArt\" src=\"/vip-gifts/vip-special.gif\"')&&!html.includes('class=\"vipCrown\" aria-hidden=\"true\">👑</span><b>VIP</b>')],
   ['v46.83 VIP gift disk asset has a valid GIF signature',(()=>{const file=path.join(root,'public/vip-gifts','vip-special.gif');return fs.existsSync(file)&&fs.readFileSync(file).subarray(0,6).toString('ascii').startsWith('GIF8')})()],
-  ['v46.83 server validates gift IDs against the selected standard or VIP catalogue',src.includes("const sourceCatalog=category==='vip'?(db.vipGiftCatalog||[]):(db.giftCatalog||[])")],
+  ['v46.83 server validates gift IDs against the selected standard or VIP catalogue',giftRoutesSource.includes("const sourceCatalog=category==='vip'?(db.vipGiftCatalog||[]):(db.giftCatalog||[])")],
   ['v46.84 member badge frames are removed across online, private, chat, wall and profile surfaces',html.includes('rimaz-v46-84-flat-badges-everywhere')&&html.includes('.memberBadge,.memberBadges .memberBadge')&&html.includes('.wallPost .memberBadge')&&html.includes('border:0!important')],
 
   ['v46.80.6 member spacing has one final shared rule',html.includes('rimaz-member-avatar-rank-name-spacing-final-v1')],
