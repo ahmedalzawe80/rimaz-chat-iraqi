@@ -295,3 +295,16 @@ This is another completed service boundary, not final application-wide decomposi
 - Push smoke cgroup-v2 memory: current 58,003,456 bytes; peak 91,848,704 bytes; hard limit 134,217,728 bytes; anonymous 53,805,056 bytes, file 106,496 bytes, kernel 3,387,392 bytes; `oom_kill=0`.
 - Pull-request smoke cgroup-v2 memory: current 57,724,928 bytes; peak 89,108,480 bytes; same hard limit; anonymous 53,764,096 bytes, file 110,592 bytes, kernel 3,268,608 bytes; `oom_kill=0`.
 - PR #27 remains open, draft, and unmerged. No deployment, production data mutation, Deplexo change, or old-repository deletion was performed. These isolated CI memory measurements do not replace the required live-volume backup/restore and representative Deplexo staging verification.
+
+
+## Member like route extraction — 2026-12-03
+
+- Exact validated candidate head: `0f9ce6a5f9c8340208c47842b85097fc12f1855e`.
+- Moved `POST /api/like`, `POST /api/admin/grant-like`, and `POST /api/admin/reset-likes` into `lib/profile/like-routes.js`. The module receives auth/admin guards, rank/owner protections, account lookup, the serialized persistence transaction, notification/profile adapters, and the Socket.IO emitter.
+- Preserved the ten-second member-like rate window and owner bypass; member/guest lookup; 100,000 grant cap; owner-account protection; reset permission; threshold notifications at 400 and 500 likes; notification privacy; and rollback of both the target count and last-like timestamp on failed saves. Socket.IO notifications remain post-commit.
+- Added `tests/like-routes.test.js` covering route registration, rate limiting and owner bypass, member and guest likes, invalid targets, notification privacy and unlock thresholds, grant/reset caps and permissions, owner protections, and durable-save rollback.
+- Updated legacy regression checks to follow the new profile-domain route boundary. `server.js` remains 3,287 lines after consolidating three handlers behind one registrar.
+- Exact-head push validation [#47204389750](https://github.com/ahmedalzawe80/rimaz-chat-iraqi/actions/runs/47204389750) and pull-request validation [#47204402568](https://github.com/ahmedalzawe80/rimaz-chat-iraqi/actions/runs/47204402568) both passed: dependency install/tree verification, production dependency audit, JavaScript syntax, full regression suite (including the new like-route tests), production Docker build, and constrained HTTP/Socket.IO smoke test.
+- Push smoke cgroup-v2 memory: current 42,311,680 bytes; peak 80,166,912 bytes; hard limit 134,217,728 bytes; anonymous 38,514,688 bytes, file 110,592 bytes, kernel 3,268,608 bytes; `oom_kill=0`.
+- Pull-request smoke cgroup-v2 memory: current 97,419,264 bytes; peak 109,080,576 bytes; same hard limit; anonymous 92,721,152 bytes, file 110,592 bytes, kernel 3,866,624 bytes; `oom_kill=0`. The PR run's peak remains below the hard limit but is notably higher than the push run, so provider-side memory telemetry and realistic concurrent-load staging remain necessary.
+- PR #27 remains open, draft, and unmerged. No production deployment, live data mutation, Deplexo change, or old-repository deletion occurred.
