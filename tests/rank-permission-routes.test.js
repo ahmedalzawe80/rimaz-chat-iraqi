@@ -64,6 +64,14 @@ test('rank permission reads require owner or exact permission_manage', async () 
   assert.equal((await h.invoke('GET', '/api/admin/permissions', { user: { owner: true } })).statusCode, 200);
 });
 
+test('rank permission update rejects a null request body without throwing', async () => {
+  const h = harness();
+  const result = await h.invoke('PUT', '/api/admin/permissions', { body: null });
+  assert.equal(result.statusCode, 400);
+  assert.equal(h.state.saves, 0);
+  assert.equal(h.state.events.length, 0);
+});
+
 test('rank permission updates reject unknown ranks, unknown keys and privilege escalation', async () => {
   const h = harness();
   assert.equal((await h.invoke('PUT', '/api/admin/permissions', { body: { rank: 'admin', permissions: [] } })).statusCode, 400);
