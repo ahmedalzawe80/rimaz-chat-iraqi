@@ -1855,8 +1855,8 @@ try {
     &&!flush[0].includes('pendingMessageWrites.splice(0)')
     &&!flush[0].includes('entry.reject(error)')
     &&source.includes('const MAX_PENDING_MESSAGE_WRITES=1000')
-    &&source.includes("res.status(queueFull?503:500)")
-    &&source.includes("الخادم مشغول بحفظ الرسائل، حاول بعد قليل")
+    &&fs.readFileSync(path.join(root,'lib/chat/public-message-handlers.js'),'utf8').includes('res.status(queueFull ? 503 : 500)')
+    &&fs.readFileSync(path.join(root,'lib/chat/public-message-handlers.js'),'utf8').includes('الخادم مشغول بحفظ الرسائل، حاول بعد قليل')
     &&source.includes('function gracefulShutdown(signal)'))
     pass('chat message writes retain the pending queue across repeated save failures, use capped backoff and a bounded admission limit, and flush during graceful shutdown');
   else fail('chat message write batching, durable retry queue, and shutdown flush');
@@ -3976,17 +3976,12 @@ try {
 // HTTP fallback and Socket.IO public messages must expose the same role/VIP metadata.
 try {
   const publicHandlers=fs.readFileSync(path.join(root,'lib/chat/public-message-handlers.js'),'utf8');
-  const httpStart=publicHandlers.indexOf("app.post('/api/message'");
-  const httpEnd=publicHandlers.indexOf('return { routes: 1 }',httpStart);
-  const socketStart=publicHandlers.indexOf("socket.on('send-message'");
-  const socketEnd=publicHandlers.indexOf('return { registered: true }',socketStart);
-  const http=publicHandlers.slice(httpStart,httpEnd);
-  const socket=publicHandlers.slice(socketStart,socketEnd);
+  const messageFactory=publicHandlers.slice(publicHandlers.indexOf('function createPublicMessage'),publicHandlers.indexOf('function registerPublicMessageRoutes'));
   const checks=[
-    ['HTTP and Socket.IO public messages both include effective role metadata',http.includes('role: dependencies.roleOf(user)')&&socket.includes('role: dependencies.roleOf(user)')],
-    ['HTTP and Socket.IO public messages both include effective VIP state',http.includes('vip: dependencies.vipActive(user.name)')&&socket.includes('vip: dependencies.vipActive(user.name)')],
-    ['both transports retain the same likes and profile metadata',http.includes('likes: dependencies.userLikes(user)')&&socket.includes('likes: dependencies.userLikes(user)')&&http.includes('profile: dependencies.profile(user.name)')&&socket.includes('profile: dependencies.profile(user.name)')],
-    ['HTTP and Socket.IO both identify ordinary public chat messages as text',http.includes("type: 'text'")&&socket.includes("type: 'text'")]
+    ['HTTP and Socket.IO public messages both include effective role metadata',messageFactory.includes('role: dependencies.roleOf(user)')],
+    ['HTTP and Socket.IO public messages both include effective VIP state',messageFactory.includes('vip: dependencies.vipActive(user.name)')],
+    ['both transports retain the same likes and profile metadata',messageFactory.includes('likes: dependencies.userLikes(user)')&&messageFactory.includes('profile: dependencies.profile(user.name)')],
+    ['HTTP and Socket.IO both identify ordinary public chat messages as text',messageFactory.includes("type: 'text'")]
   ];
   for(const [label,ok] of checks)ok?pass(label):fail(label);
 } catch(error) { fail('HTTP and Socket.IO public message payload parity checks',error.message); }
@@ -4502,7 +4497,7 @@ try {
  const checks=[
   ['public Socket.IO acknowledgement follows durable save and broadcast',/await addMessage\(message\)[\s\S]*?io\.to\(room\)\.emit\('message',message\)[\s\S]*?return \{ok:true,messageId:message\.id\}/.test(source)],
   ['private Socket.IO acknowledgement follows accepted message delivery',/emitToUser\(to, 'private-message', message\)[\s\S]*?socket\.emit\('private-message', message\)[\s\S]*?return \{ ok: true, messageId: message\.id \}/.test(fs.readFileSync(path.join(root,'lib/chat/private-message-handler.js'),'utf8'))],
-  ['public and private requests use separate bounded idempotency scopes',source.includes("d?.requestId,'public'")&&fs.readFileSync(path.join(root,'lib/chat/private-message-handler.js'),'utf8').includes("data?.requestId")&&fs.readFileSync(path.join(root,'lib/chat/private-message-handler.js'),'utf8').includes("'private'")&&source.includes('socketMessageRequestCache')],
+  ['public and private requests use separate bounded idempotency scopes',publicHandlers.includes('data?.requestId')&&publicHandlers.includes("'public'")&&fs.readFileSync(path.join(root,'lib/chat/private-message-handler.js'),'utf8').includes('data?.requestId')&&fs.readFileSync(path.join(root,'lib/chat/private-message-handler.js'),'utf8').includes("'private'")&&source.includes('socketMessageRequestCache')],
    ['idempotency cache hard-caps pending entries and refuses admission when no settled entry can be evicted',source.includes('createSocketMessageRequestCache')&&source.includes('maxEntries:SOCKET_MESSAGE_REQUEST_LIMIT')&&fs.readFileSync(path.join(root,'lib/chat/socket-message-request-cache.js'),'utf8').includes('cache.size >= maxEntries')&&fs.readFileSync(path.join(root,'lib/chat/socket-message-request-cache.js'),'utf8').includes('if (evictableKey === null)')],
   ['shared public/private Socket.IO emitter forwards the composed message text with its idempotency key',client.includes('socket.timeout(15000).emit(event,{...payload,text,requestId},')&&client.includes("emitChatMessageWithAck('send-message',{room:currentRoom},input,text,currentRoom)")&&client.includes("emitChatMessageWithAck('private-message',{to:recipient},input,text,recipient)")],
   ['composers wait for acknowledgements and preserve drafts on timeout',client.includes('socket.timeout(15000).emit(event')&&client.includes('احتفظنا برسالتك')&&client.includes('احتفظنا برسالتك الخاصة')],
