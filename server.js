@@ -1217,29 +1217,7 @@ registerPrivateConversationRoutes(app, {
   saveAsync,
   removePrivateMediaIfUnreferenced
 });
-registerPublicMessageRoutes(app, {
-  requireAuth,
-  globalBanResponse,
-  requestClientIp,
-  io,
-  isCurrentSessionSocket,
-  keyName,
-  roomBanned,
-  roomMuted,
-  blockedChatTerm,
-  roomMessageRateLimitError,
-  processBuiltInBotCommand,
-  db,
-  createId: () => crypto.randomUUID(),
-  now: () => Date.now(),
-  displayName,
-  userLikes,
-  roleOf,
-  vipActive,
-  profile,
-  addMessage,
-  logger: console
-});
+
 registerPrivateMediaRoutes(app, {
   requireAuth,
   siteModuleEnabled,
@@ -1992,6 +1970,29 @@ app.post('/api/notifications/read',requireAuth,async(req,res)=>{const key=accoun
 
 
 
+registerPublicMessageRoutes(app, {
+  requireAuth,
+  globalBanResponse,
+  requestClientIp,
+  io,
+  isCurrentSessionSocket,
+  keyName,
+  roomBanned,
+  roomMuted,
+  blockedChatTerm,
+  roomMessageRateLimitError,
+  processBuiltInBotCommand,
+  db,
+  createId: () => crypto.randomUUID(),
+  now: () => Date.now(),
+  displayName,
+  userLikes,
+  roleOf,
+  vipActive,
+  profile,
+  addMessage,
+  logger: console
+});
 app.post('/api/like',requireAuth,async(req,res)=>{
   const from=req.user,to=cleanName(req.body.to);if(!to)return res.status(400).json({error:'العضو غير موجود'});
   const canonical=accountKey(to),target=getUser(canonical),guestTarget=getGuest(canonical);if(!target&&!guestTarget)return res.status(404).json({error:'العضو غير موجود'});
