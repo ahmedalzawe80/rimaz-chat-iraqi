@@ -25,6 +25,7 @@ const { createChatMessagePolicy } = require('./lib/chat/message-policy');
 const { createPrivateMediaTicketStore } = require('./lib/chat/private-media-tickets');
 const { registerPrivateMediaRoutes } = require('./lib/chat/private-media-routes');
 const { registerPrivateConversationRoutes } = require('./lib/chat/private-conversation-routes');
+const { registerPrivateMessageHandler } = require('./lib/chat/private-message-handler');
 const { createTransactionQueue } = require('./lib/persistence/transaction-queue');
 const { cloneDatabaseSnapshot } = require('./lib/persistence/database-snapshot');
 const { createDatabaseSaveDiagnostics } = require('./lib/persistence/save-diagnostics');
@@ -3096,57 +3097,29 @@ io.on('connection',socket=>{
     getIgnoredUsers: name => db.ignored?.[keyName(name)] || [],
     emitToUser
   });
-  socket.on('private-message',async(d,acknowledge)=>{
-    const sid=socket.data.sid;
-    const result=await executeSocketMessageRequest(sid,d?.requestId,'private',async()=>{
-      const u=socket.data.user;
-      if(!u||!isCurrentSessionSocket(socket))return {ok:false,error:'انتهت جلسة الاتصال، أعد الدخول إلى الدردشة'};
-      if(!d?.to)return {ok:false,error:'اختر العضو أولاً'};
-      if(!siteModuleEnabled('privateChat'))return {ok:false,error:'المحادثات الخاصة متوقفة من إدارة الموقع'};
-      if(globalBanned(u.name,socketClientIp(socket)))return {ok:false,error:'لا يمكنك المراسلة أثناء الحظر العام'};
-      const toKey=keyName(d.to),to=accountKey(d.to),text=String(d.text||'').trim().slice(0,2000);
-      if(!text)return {ok:false,error:'اكتب رسالة أولاً'};
-      if(blockedChatTerm(text))return {ok:false,error:'رسالتك تحتوي على كلمة غير مسموح بها'};
-      if(!getUser(to)&&!getGuest(to))return {ok:false,error:'هذا المستخدم غير موجود'};
-      const targetProfile=profile(to);
-      if(targetProfile.privateOpen===false&&!canMessageClosedPrivate(u))return {ok:false,error:`لقد أغلق ${displayName(to)} المحادثة الخاصة`};
-      const ignored=(db.ignored?.[toKey]||[]).some(x=>keyName(x)===keyName(u.name));
-      if(ignored)return {ok:false,error:`لقد قام ${displayName(to)} بتجاهلك`};
-      if(!hasConnectedSessionForUser(to))return {ok:false,error:'العضو غير متصل؛ المحادثات الخاصة مؤقتة بين المتصلين فقط'};
-      const fromKey=keyName(u.name),previousHidden=db.privateHidden,nextHidden={...(db.privateHidden||{})};
-      let hiddenChanged=false;
-      for(const [owner,other] of [[toKey,fromKey],[fromKey,toKey]]){
-        if(Array.isArray(nextHidden[owner])){
-          const filtered=nextHidden[owner].filter(x=>keyName(x)!==other);
-          if(filtered.length!==nextHidden[owner].length){nextHidden[owner]=filtered;hiddenChanged=true;}
-        }
-      }
-      if(hiddenChanged){
-        const unhideResult=await withChatPersistenceTransaction(async()=>{
-          db.privateHidden=nextHidden;
-          try{await saveAsync();return {ok:true};}
-          catch(error){
-            if(previousHidden===undefined)delete db.privateHidden;else db.privateHidden=previousHidden;
-            console.error('Private conversation unhide save failed:',error.message);
-            return {ok:false,error:'تعذر حفظ فتح المحادثة الخاصة؛ أعد المحاولة'};
-          }
-        });
-        if(!unhideResult.ok)return unhideResult;
-      }
-      if(!allowPrivateMessage(sid,text))return {ok:false,error:'الرسائل الخاصة سريعة أو متكررة جداً؛ انتظر قليلاً ثم حاول مجدداً'};
-      if(socket.data.privateTypingTimer){clearTimeout(socket.data.privateTypingTimer);socket.data.privateTypingTimer=null;}
-      if(socket.data.privateTypingTo){emitToUser(socket.data.privateTypingTo,'private-typing',{from:u.name,typing:false});socket.data.privateTypingTo='';}
-      const message={id:crypto.randomUUID(),from:u.name,fromDisplayName:displayName(u.name),to,toDisplayName:displayName(to),type:'text',text,at:Date.now(),profile:profile(u.name),role:roleOf(u),vip:vipActive(u.name),likes:userLikes(u)};
-      const previousPrivateMessages=Array.isArray(db.privateMessages)?db.privateMessages:[];
-      const privateMessageOverflow=Math.max(0,previousPrivateMessages.length+1-5000);
-      const evictedPrivateMessages=privateMessageOverflow?previousPrivateMessages.slice(0,privateMessageOverflow):[];
-      db.privateMessages=[...previousPrivateMessages,message].slice(-5000);
-      for(const oldMessage of evictedPrivateMessages)if(oldMessage?.media?.url)removePrivateMediaIfUnreferenced(oldMessage.media.url);
-      emitToUser(to,'private-message',message);
-      socket.emit('private-message',message);
-      return {ok:true,messageId:message.id};
-    },JSON.stringify([keyName(d?.to||''),String(d?.text||'').trim().slice(0,2000)]));
-    sendSocketMessageResponse(socket,acknowledge,result);
+  registerPrivateMessageHandler(socket, {
+    isCurrentSessionSocket,
+    siteModuleEnabled,
+    globalBanned,
+    socketClientIp,
+    keyName,
+    accountKey,
+    getUser,
+    getGuest,
+    profile,
+    canMessageClosedPrivate,
+    displayName,
+    allowPrivateMessage,
+    emitToUser,
+    db,
+    withChatPersistenceTransaction,
+    saveAsync,
+    removePrivateMediaIfUnreferenced,
+    executeSocketMessageRequest,
+    sendSocketMessageResponse,
+    createId: () => crypto.randomUUID(),
+    now: () => Date.now(),
+    clearTimeoutImpl: clearTimeout
   });
   registerPrivateCallSignaling(socket, {
     isCurrentSessionSocket,
