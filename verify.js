@@ -4695,7 +4695,7 @@ try {
   const authSource=fs.readFileSync(path.join(root,'lib/auth/entry-routes.js'),'utf8');
   const auditSource=fs.readFileSync(path.join(root,'lib/auth/login-audit-recorder.js'),'utf8');
   const session=source.match(/async function makeSession\(name,type,visibility=\{\}\)\{[\s\S]*?\n\}/)?.[0]||'';
-  const loginHistory=auditSource.match(/async function recordLoginEvent\(req, name, type, mode = 'normal'\)\{[\s\S]*?\n  \}/)?.[0]||'';
+  const loginHistory=auditSource.match(/async function recordLoginEvent\(req, name, type, mode = 'normal'\)\s*\{[\s\S]*?\n  \}/)?.[0]||'';
   assert.ok(session,'async makeSession is present');
   assert.match(session,/await saveAsync\(\)/);
   assert.doesNotMatch(session,/\bsave\(\)/);
