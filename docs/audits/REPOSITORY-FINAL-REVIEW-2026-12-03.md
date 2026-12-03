@@ -182,3 +182,13 @@ This is another completed service boundary, not final application-wide decomposi
 - `server.js` decreased from 3,543 to 3,432 lines. The full source tree remains a staged modernization; remaining route families and browser-side responsibilities still require review and decomposition.
 - At this checkpoint PR #27 remains open and draft, with 254 commits ahead of `main`, 0 behind, and 73 changed files. No merge, production deployment, restart, persistent-volume mutation, or old-repository deletion was performed.
 - This CI run did not include an npm vulnerability audit; the follow-up candidate adds a production dependency audit to CI. Operational release blockers remain: independent persistent-volume backup and isolated restore, staging checks including actual TURN/WebRTC, provider memory/restart/OOM telemetry, trusted-proxy CIDR/header verification, full-diff review, and explicit release approval.
+
+
+## Room moderation extraction checkpoint — 2026-12-03
+
+- Exact tested code head: `aa85405b9d36f1cc9b131f9d7a1a28a89b834d22`.
+- GitHub Actions run [#1826](https://github.com/ahmedalzawe80/rimaz-chat-iraqi/actions/runs/47143149111) passed on that exact head. The run included locked dependency installation/tree verification, `npm audit --omit=dev --audit-level=high`, JavaScript syntax checks, the full regression suite, production Docker build, and constrained HTTP/Socket.IO smoke tests.
+- Extracted room moderation endpoints into `lib/admin/room-moderation-routes.js`. The module uses injected owner/hierarchy guards, persistence, active-socket lookup, and room-runtime cleanup; mute/ban list rollback is tested, and connected-session effects happen after a successful save.
+- `server.js` is now 3,385 lines, down from 3,543 lines before the latest room-route extractions. PR #27 remains open and draft, targets `main`, and at this checkpoint contains 265 commits ahead, 0 behind, and 78 changed files.
+- No merge, production deployment/restart, persistent-volume mutation, or old-repository deletion was performed. The modernization is still staged, not a completed production release.
+- Remaining release gates: independent live-volume backup and isolated restore, staging checks including actual TURN/WebRTC, hosting memory/restart/OOM telemetry under representative load, trusted-proxy CIDR/header verification, full remaining PR diff review, and explicit release approval.

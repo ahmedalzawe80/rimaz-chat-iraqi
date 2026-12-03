@@ -1,3 +1,9 @@
+## Room moderation route boundary — 2026-12-03 (no application version change)
+
+- Extracted room mute, ban, unmute, unban, and kick endpoints into `lib/admin/room-moderation-routes.js`.
+- Kept owner protection, higher-rank checks, durable rollback, active socket lookup, and room-runtime cleanup behind explicit dependencies. Moderation effects on connected members occur only after the database commit succeeds.
+- Added focused tests for successful mute/ban/kick behavior, rollback after persistence failures, and owner/hierarchy rejection. The exact source candidate passed [GitHub Actions run #1826](https://github.com/ahmedalzawe80/rimaz-chat-iraqi/actions/runs/47143149111), including production dependency audit, regression tests, Docker build, and HTTP/Socket.IO smoke tests.
+
 ## Room administration architecture boundary — 2026-12-03 (no application version change)
 
 - Extracted public room creation and administrative room create/edit/delete, password lock, and image routes from the server composition root into `lib/admin/room-administration-routes.js`.
