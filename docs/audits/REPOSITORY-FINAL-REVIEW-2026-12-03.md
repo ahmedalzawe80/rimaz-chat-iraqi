@@ -150,3 +150,13 @@ This is another completed service boundary, not final application-wide decomposi
 - Updated the legacy regression guard to inspect the extracted module rather than relying on implementation text remaining inside `server.js`.
 - Exact candidate head `600473d6a66c4301ca911d7b52eb87512b996584` passed GitHub Actions run [#1756](https://github.com/ahmedalzawe80/rimaz-chat-iraqi/actions/runs/47088852454): locked dependency installation/tree verification, JavaScript syntax, full `npm test`, production Docker build, and constrained HTTP/Socket.IO smoke tests.
 - No production database, uploads, persistent volume, hosting configuration, merge, deployment, or old-repository deletion was changed. The PR remains draft pending the documented live-volume backup/restore, staging, telemetry, and trusted-proxy release gates.
+
+
+## Voice-room microphone control extraction — 2026-12-03
+
+- Added `lib/chat/room-microphone-controls.js` to own the Socket.IO `request-mic` handler, including raise/lower behavior, seat validation, speaker eligibility, room capacity, occupied seats, peer roster, and voice-state broadcasts.
+- The module receives the authoritative room lookup and microphone limit through dependency injection; it does not read server globals or infer room configuration from socket state.
+- Added `tests/room-microphone-controls.test.js` for session/module gates, non-voice and missing rooms, eligibility, seat bounds, occupied seats, capacity changes, idempotent same-seat requests, seat-switch rejection, lowering, and dependency validation.
+- Updated regression guards to verify the extracted module boundary and the existing fixed likes policy.
+- Exact candidate head `ec0136e0dd52eea5db53e72cb52a3a65a5173a9b` passed GitHub Actions run [#1758](https://github.com/ahmedalzawe80/rimaz-chat-iraqi/actions/runs/47089901327): locked dependency installation/tree verification, syntax, full `npm test`, production Docker build, and constrained HTTP/Socket.IO smoke tests.
+- No production database, uploads, persistent volume, hosting configuration, merge, deployment, or old-repository deletion was changed. Release gates remain mandatory.
