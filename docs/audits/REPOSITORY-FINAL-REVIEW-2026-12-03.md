@@ -1,68 +1,91 @@
-# Repository final review — 2026-12-03
+# Repository candidate review — 2026-12-03
 
 ## Reviewed candidate
 
 - Repository: `ahmedalzawe80/rimaz-chat-iraqi`
 - Branch: `refactor/professional-two-phase`
-- Exact head: `1f0e6ed56aa4c5e0316aaa538589eadb6d658276`
+- Exact reviewed head: `a13a961d29b51e0f714c4e54fa219e1fdc526565`
 - Pull request: [#27 — Two-phase modernization](https://github.com/ahmedalzawe80/rimaz-chat-iraqi/pull/27)
-- PR state at review: open, draft, unmerged; base `main`; GitHub reports mergeable and clean.
-- The PR remains based on the unchanged `main` commit `6f15bc5282e51427a34b05c2c571b96eb663d74c` and currently changes 45 files. The draft PR has not been merged.
-- Review discussion: no submitted reviews or issue comments were present at the time of inspection.
+- PR state: open, draft, unmerged; GitHub reports mergeable.
+- Base branch: `main`, exact base SHA `6f15bc5282e51427a34b05c2c571b96eb663d74c`.
+- Compare result: 178 commits ahead, 0 behind; 61 changed files.
+- No merge, deployment, production restart, persistent-volume mutation, or old-repository deletion was performed.
 
-## Exact-head CI
+## Exact-head CI evidence
 
-[GitHub Actions run #46981567116](https://github.com/ahmedalzawe80/rimaz-chat-iraqi/actions/runs/46981567116) completed successfully on the exact head above.
+[GitHub Actions run #1684](https://github.com/ahmedalzawe80/rimaz-chat-iraqi/actions/runs/47063066639) completed successfully for the exact head above.
 
-The `validate` job passed:
-- Locked dependency installation and top-level dependency-tree verification.
-- JavaScript syntax checks.
-- `npm test` (the legacy `verify.js` regression suite followed by Node's focused test suite).
+Every step in the `validate` job passed:
+- Checkout and Node.js 24 setup.
+- Locked dependency installation and dependency-tree verification.
+- JavaScript syntax validation.
+- `npm test` (`node verify.js && node --test`).
 - Production Docker image build.
-- Constrained production-container HTTP and Socket.IO smoke checks, including the authenticated integration smoke script and concurrent requests under the configured memory/CPU limits.
+- Production-container HTTP and Socket.IO smoke tests, including authenticated chat integration and concurrent request workload.
+- Container memory assertions and final running-container state checks.
 
-The optional `build-release-archive` job was **skipped**, not failed: the run was triggered by a pull-request event, while archive generation is intentionally limited to explicit `workflow_dispatch`. No downloadable release archive was produced by this run. The workflow does not run `npm audit`; this review therefore makes no zero-vulnerability claim.
+### Constrained-container memory result
 
-## Source and module review
+The smoke test configured a 128 MiB memory limit (134,217,728 bytes) and required both current and peak usage to remain at or below 120 MiB (125,829,120 bytes).
 
-The candidate extracts authentication entry routes, selected admin route groups, wall routes, SEO and static-asset routes, login-attempt limiting, voice-signaling validation, Arabic chat filtering/anti-spam, private-media ticket lifecycle, bounded Socket.IO request idempotency, public-content retention, and FIFO persistence transaction ordering behind explicit dependency-injected module boundaries. Each newly extracted service has a focused test file; the legacy regression suite remains in place. The pull-request workflow now also triggers when `tests/**` changes.
+Observed after the concurrent workload:
+- Current cgroup memory: **87,298,048 bytes**.
+- Peak cgroup memory: **114,036,736 bytes**.
+- Configured hard limit: **134,217,728 bytes**.
+- Container state assertion passed: not OOM-killed and still running, with the configured memory and CPU limits.
 
-`server.js` remains the composition root and is still 3,676 lines. The largest Socket.IO event-registration areas, session lifecycle, and large browser/CSS areas have not been fully decomposed. The architecture guide correctly describes these as remaining modernization work; this PR must not be described as a complete rewrite of the whole application.
+This is a successful CI workload measurement, not proof of production behavior under all traffic patterns. Hosting-provider RSS, restart, OOM, and representative-load telemetry remain external release gates.
 
-No application assets or runtime data were deleted during this final review. No candidate files were identified as safe to remove solely because their content appeared duplicated.
+## Source review performed
+
+The current candidate's changed domain boundaries and their focused tests were reviewed, including:
+
+- Persistence: asynchronous snapshot writer, generation fence, atomic replacement, last-known-good refresh, FIFO transaction queue, and rollback behavior.
+- Disconnect lifecycle: session/private-conversation cleanup leases, reconnect invalidation, and private conversation retention while either participant remains online.
+- Calls and room voice: private-call pair cleanup on replacement/disconnect, room membership cleanup, speaker authorization, pair expiry/capacity, and ICE/SDP validation.
+- Private media: authenticated ticket issuance, account/filename binding, TTL and capacity limits, stream-time expiry and conversation-reference checks, and path confinement.
+- Authentication: registration/guest/login/privileged-login route boundaries, owner bootstrap guard, permission checks, and bounded process-local login-attempt limiting.
+- Admin and wall routes: explicit permission gates, transaction rollback on thrown save failures, and event/media side effects after persistence.
+- Public retention: serialized transaction integration, rollback, and post-commit event/media cleanup.
+
+The private cleanup path explicitly treats a superseded `saveAsync()` result as not committed for that cleanup operation, restores prior in-memory roots, retries persistence, and falls back to the synchronous durable saver if needed. The synchronous saver increments the generation only after atomic replacement. The async saver returns `false` when a newer synchronous generation supersedes its snapshot; this return contract must remain documented and respected when adding new call sites.
 
 ## Repository-tree inspection
 
-The recursive Git tree at the exact head was complete (not truncated):
-- 467 entries: 448 files and 19 directories.
-- 16 tracked files at the repository root.
-- 23 Markdown documentation files.
+The recursive Git tree at the exact reviewed head was complete (not truncated):
+- 483 tree entries: 464 files and 19 directories.
+- 16 tracked files at repository root.
+- 19 files under `docs/`.
 - 360 files under `public/`.
-- No tracked symlinks and no tracked files larger than 5 MiB.
-- No nested duplicate project directory or committed ZIP release archive.
-- `index.html` and `public/index.html` have the same Git blob; the two Google domain-verification files also have the same Git blob.
-- Three additional identical-media pairs have distinct logical filenames and are retained because asset IDs/catalog references may depend on those names.
-- Root `data.json` is a 138-byte warning placeholder, not the live database.
+- No tracked symlinks.
+- No tracked files larger than 5 MiB.
 
-## Release and production blockers
+The project keeps synchronized browser entry files and named media assets; apparent byte-identical assets are not safe to delete without proving that catalog IDs, persisted records, or external links do not depend on their paths. No asset or runtime-data deletion was performed in this review.
 
-A successful CI run validates the source and an isolated container. It does not establish production readiness. The following remain external release gates:
+## Architecture status
+
+`server.js` remains the application composition root and is still **3,590 lines**. Several route, persistence, authentication, room, media, and signaling boundaries have been extracted and tested, but the remaining Socket.IO event handlers and browser-side code are not fully decomposed. This candidate is a staged modernization, not a complete rewrite.
+
+The workflow does **not** run `npm audit`; this review makes no zero-vulnerability or dependency-audit claim. CI tests and an isolated Docker build also do not replace real TURN/WebRTC testing.
+
+## Remaining release blockers
 
 1. Create an independent, consistent backup of the live persistent volume and verify it by restoring a clone in isolation.
-2. Complete staging tests for login/reconnect, public and private chat, rooms, moderation/member-card actions, uploads, backup/restore, multiple devices, and browser/device WebRTC with the actual TURN path.
-3. Review hosting memory, restart, and OOM telemetry under representative load; the historical 128 MiB incident is not proven resolved by CI alone.
-4. Confirm the hosting provider's exact trusted-proxy CIDRs and that the selected client-IP header is sanitized by the provider.
-5. Review the exact PR diff and obtain explicit approval before production promotion.
+2. Complete staging tests for login/reconnect, public/private chat, rooms, moderation/member-card actions, uploads/private media, backup/restore, multiple devices, and WebRTC through the actual production TURN path.
+3. Review hosting memory, restart, and OOM telemetry under representative load; the CI memory result is not a substitute.
+4. Confirm the hosting provider's exact trusted-proxy CIDRs and that the client-IP header used by the application is sanitized/overwritten by that provider.
+5. Complete the remaining full-diff review and any required dependency/security audit; obtain explicit approval before production promotion.
 
-The connected GitHub workflow cannot inspect or back up the live hosting volume, run the isolated production restore, or verify provider-side telemetry and proxy configuration.
+The connected GitHub workflow cannot inspect or back up the live hosting volume, perform an isolated production-data restore, test real TURN infrastructure, or verify provider-side telemetry and proxy configuration.
 
 ## Final disposition
 
-- Exact-head source CI at run #1649: **passed** (locked install, syntax, full regression suite, Docker build, and constrained HTTP/Socket.IO smoke test).
-- Repository tree inspection at exact head `1f0e6ed56aa4c5e0316aaa538589eadb6d658276`: **completed**.
-- Safe duplicate cleanup: **no additional deletions justified**.
-- Pull request: **keep open and draft** pending the remaining modernization review and external release gates.
+- Exact-head CI run #1684: **passed**.
+- Constrained 128 MiB smoke workload: **passed**, peak 114,036,736 bytes.
+- Repository tree inspection at `a13a961d29b51e0f714c4e54fa219e1fdc526565`: **completed**.
+- Targeted module and regression review: **completed for the areas listed above**; remaining full-diff and operational gates are still open.
+- Pull request #27: **keep open and draft**.
 - Production `main`: **unchanged**.
-- Merge, deployment, restart, persistent-volume changes, and old-repository deletion: **not performed**.
+- Merge, deployment, restart, live-volume changes, and old-repository deletion: **not performed**.
 
-This report records the reviewed source candidate; it is not a production release approval.
+This report is a source-candidate review checkpoint, not production release approval.
