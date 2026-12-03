@@ -126,3 +126,11 @@ This branch and its draft pull request are not a deployment. No production datab
 - Eligibility, recipient lookup, profile privacy, notification persistence, and user delivery are injected from the composition root.
 - The read-all route retains serialized durable persistence and restores the exact prior notification list when saving fails.
 - `tests/notification-routes.test.js` covers endpoint contracts, eligibility/privacy gates, feed filtering/cache policy, and persistence rollback.
+
+
+## Rank artwork, chat banners and member decoration boundary
+
+- `lib/admin/member-decoration-routes.js` owns rank-art catalog reads/uploads/assignment/deletion, rank-level chat banner management, and per-member decoration assignment.
+- The route registrar receives upload middleware, rank/owner policy, account lookup, persistence transactions, cleanup, and Socket.IO/state emitters explicitly.
+- Durable-save rollback and reference-aware upload cleanup remain in the domain module; the seven-rank allowlist and separate permissions are preserved.
+- Focused behavior and route-registration coverage lives in `tests/member-decoration-routes.test.js`.
