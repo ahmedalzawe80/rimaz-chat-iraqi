@@ -761,3 +761,11 @@
 - Extracted the authenticated Socket.IO `private-message` event into `lib/chat/private-message-handler.js`, keeping recipient eligibility, privacy/ignore/online checks, anti-spam, hidden-conversation reopening, transient history retention, typing cleanup, idempotent acknowledgements, and recipient/sender delivery in one cohesive unit.
 - Added focused tests for authorization and policy rejection, private-inbox override, durable unhide rollback, rate-limit ordering, typing cleanup, 5,000-message retention, and reference-aware cleanup of evicted media.
 - Updated regression guards to inspect the extracted handler rather than expecting the Socket.IO callback to remain inline in `server.js`.
+
+
+## 2026-12-03 — Public and private message transport boundaries
+
+- Extracted the public room-message HTTP fallback and Socket.IO send handler into `lib/chat/public-message-handlers.js`, with a shared message payload factory and explicit session, room-membership, moderation, filtering, anti-spam, bot-command, persistence, and room-emitter dependencies.
+- Preserved HTTP membership checks against the active authenticated socket, public/private idempotency scopes, bot-command response parity, 2,000-character limits, and acknowledgement/broadcast only after durable message persistence. The bot-command dependency is passed lazily to preserve the server's existing initialization order.
+- Added focused tests for HTTP and Socket.IO authorization, room membership, global and room moderation, blocked terms, anti-spam, bot commands, persistence queue saturation/failure, payload limits, idempotency, and durable delivery order.
+- Documented the public message module and the concurrently extracted notification route module in the architecture and repository structure.
