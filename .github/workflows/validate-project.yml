@@ -12,6 +12,7 @@ on:
       - fix/bound-private-media-ticket-cache
       - fix/persistent-data-symlink-boundary
       - review/rimaz-clean-integration-2026-11-27
+      - refactor/professional-two-phase
   pull_request:
     # Push validation runs on every candidate commit. Only validate PR lifecycle
     # events here; bot archive commits must not trigger approval-gated sync runs.
