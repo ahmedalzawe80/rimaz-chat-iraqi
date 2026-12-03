@@ -3182,7 +3182,7 @@ try {
 try {
   const source=fs.readFileSync(server,'utf8');
   const start=source.indexOf('const startupSessionDatabase=db;');
-  const end=source.indexOf('async function clearPrivateConversationForUser(name){',start);
+  const end=source.indexOf('async function clearPrivateConversationForUser(name,isCleanupCurrent=()=>true){',start);
   const block=source.slice(start,end);
   const user={name:'reconnected',type:'member'};
   const sessions=new Map([['reconnected-sid',user]]);
@@ -3215,7 +3215,7 @@ try {
 try {
   const source=fs.readFileSync(server,'utf8');
   const start=source.indexOf('const startupSessionDatabase=db;');
-  const end=source.indexOf('async function clearPrivateConversationForUser(name){',start);
+  const end=source.indexOf('async function clearPrivateConversationForUser(name,isCleanupCurrent=()=>true){',start);
   const block=source.slice(start,end);
   const guest={name:'rollback-guest',type:'guest'};
   const sessions=new Map([['guest-session',guest]]);
