@@ -2205,7 +2205,8 @@ app.post('/api/admin/rank',requireAdmin,async(req,res)=>{
   });
   return res.json({ok:true,rank,rankName:definition?.name||'بدون رتبة إضافية',rankUntil:result.profile.rankUntil||null,name:n,type:guest?'guest':'member',cardQueued:!!definition,notificationId:result.inboxItem.id});
 });
-app.get('/api/admin/member-ip/:name' ,requireAdmin,(req,res)=>{const n=keyName(req.params.name);if(isOwnerName(n))return res.status(403).json({error:'معلومات اتصال صاحب الموقع محمية'});if(denyHigherRankTarget(req.user,n,res))return;const matches=[];for(const so of io.sockets.sockets.values()){const sid2=so.data?.sid,u2=so.data?.user||socketUsers.get(sid2);if(u2&&keyName(u2.name)===n){matches.push({ip:socketClientIp(so),rfunction canManageRankArt(user){return isOwner(user)||hasPermission(user,'rank_art_manage')||hasPermission(user,'member_decoration_manage');}
+app.get('/api/admin/member-ip/:name' ,requireAdmin,(req,res)=>{const n=keyName(req.params.name);if(isOwnerName(n))return res.status(403).json({error:'معلومات اتصال صاحب الموقع محمية'});if(denyHigherRankTarget(req.user,n,res))return;const matches=[];for(const so of io.sockets.sockets.values()){const sid2=so.data?.sid,u2=so.data?.user||socketUsers.get(sid2);if(u2&&keyName(u2.name)===n){matches.push({ip:socketClientIp(so),room:u2.room||'',connected:true});}}res.json({name:req.params.name,connections:matches});});
+function canManageRankArt(user){return isOwner(user)||hasPermission(user,'rank_art_manage')||hasPermission(user,'member_decoration_manage');}
 registerMemberDecorationRoutes(app, {
   requireAdmin, isOwner, hasPermission, canManageRankArt,
   RANK_PERMISSION_PROFILES, rankDefinition, db, cleanName, removeUploadedFile,
@@ -2213,8 +2214,6 @@ registerMemberDecorationRoutes(app, {
   saveAsync, logger: console, io, removePublicUploadIfUnreferenced, emitState,
   uploadImage, accountKey, getUser, getGuest, isOwnerName,
   notifyOwnerProtectedAttempt, denyHigherRankTarget, profile
-});
-ile.customDecorationImage||'',decorationName:result.profile.customDecorationName||''});
 });
 // Built-in chat bots: durable settings, normalized defaults and permission-checked writes.
 const BOT_DEFAULTS=Object.freeze({welcome:{enabled:false,text:'أهلاً وسهلاً بك في دردشة رماز ❤️'},antiSpam:{enabled:true},games:{enabled:false},stats:{enabled:false},adminCommands:{enabled:false}});
