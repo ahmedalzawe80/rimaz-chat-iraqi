@@ -92,8 +92,12 @@ test('plan validation and failed durable saves preserve the original plan and au
     deps: { saveAsync: async () => { throw new Error('disk unavailable'); } }
   });
   const user = { name: 'admin', permissions: ['subscriptions_manage'] };
-  const invalid = await call('POST', '/api/admin/subscriptions/plans', { user, body: { name: 'x', days: 0 } });
-  assert.equal(invalid.statusCode, 400);
+  for (const days of [0, -1, 1.5, 3651, 'not-a-number']) {
+    const invalid = await call('POST', '/api/admin/subscriptions/plans', { user, body: { name: 'Valid plan', days } });
+    assert.equal(invalid.statusCode, 400, `invalid plan duration should be rejected: ${days}`);
+  }
+  assert.equal(db.subscriptionPlans, originalPlans);
+  assert.equal(db.adminAuditLogs, originalAudit);
   const failed = await call('POST', '/api/admin/subscriptions/plans', { user, body: { name: 'Monthly', days: 30 } });
   assert.equal(failed.statusCode, 500);
   assert.equal(db.subscriptionPlans, originalPlans);
@@ -118,6 +122,21 @@ test('assignment renews the existing account record and applies the plan VIP ent
   assert.equal(res.body.subscription.id, 'sub-1');
   assert.equal(res.body.subscription.expiresAt > now + 30 * 86400000, true);
   assert.equal(db.profiles.Alice.vipSubscriptionId, 'sub-1');
+});
+
+test('assignment rejects invalid explicit durations without changing subscriptions or VIP state', async () => {
+  const { call, db } = setup({
+    db: { subscriptionPlans: [{ id: 'monthly', name: 'شهري', days: 30, enabled: true, grantsVip: true }] }
+  });
+  const user = { name: 'admin', permissions: ['subscriptions_manage'] };
+  for (const days of [0, -1, 1.5, 3651, 'not-a-number']) {
+    const result = await call('POST', '/api/admin/subscriptions/assign', {
+      user, body: { name: 'Alice', planId: 'monthly', days }
+    });
+    assert.equal(result.statusCode, 400, `invalid assignment duration should be rejected: ${days}`);
+  }
+  assert.deepEqual(db.subscriptions, []);
+  assert.deepEqual(db.profiles, {});
 });
 
 test('cancellation requires an exact ID for duplicate active terms and clears only its linked VIP grant', async () => {
