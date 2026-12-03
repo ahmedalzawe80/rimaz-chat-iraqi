@@ -59,6 +59,7 @@ const { registerRoomModerationRoutes } = require('./lib/admin/room-moderation-ro
 const { registerSelfProfileRoutes } = require('./lib/profile/self-profile-routes');
 const { registerPersonalBannerRoutes } = require('./lib/profile/personal-banner-routes');
 const { registerNotificationRoutes } = require('./lib/profile/notification-routes');
+const { registerLikeRoutes } = require('./lib/profile/like-routes');
 const loginAttemptLimiter = createLoginAttemptLimiter();
 const multer = require('multer');
 const { Server } = require('socket.io');
@@ -2008,31 +2009,30 @@ registerPublicMessageRoutes(app, {
   addMessage,
   logger: console
 });
-app.post('/api/like',requireAuth,async(req,res)=>{
-  const from=req.user,to=cleanName(req.body.to);if(!to)return res.status(400).json({error:'العضو غير موجود'});
-  const canonical=accountKey(to),target=getUser(canonical),guestTarget=getGuest(canonical);if(!target&&!guestTarget)return res.status(404).json({error:'العضو غير موجود'});
-  const k=keyName(from.name)+'::'+keyName(canonical),now=Date.now();
-  const result=await withChatPersistenceTransaction(async()=>{
-    const last=Number(db.lastLike[k]||0),remain=Math.max(0,10000-(now-last));
-    if(!isOwner(from)&&remain>0)return {rateLimited:Math.max(1,Math.ceil(remain/1000))};
-    const previousLastLike=last,previousLikes=Number((target||guestTarget).likes||0);
-    db.lastLike[k]=now;if(target)target.likes=previousLikes+1;else guestTarget.likes=previousLikes+1;
-    try{await saveAsync();return {likes:previousLikes+1};}
-    catch(error){if(target)target.likes=previousLikes;else guestTarget.likes=previousLikes;if(previousLastLike)db.lastLike[k]=previousLastLike;else delete db.lastLike[k];console.error('Like save failed:',error.message);return {error};}
-  });
-  if(result.rateLimited)return res.status(429).json({error:`يسمح لك بعد ${result.rateLimited} ثانية لإرسال اللايك`,remaining:result.rateLimited});
-  if(result.error)return res.status(500).json({error:'تعذر حفظ الإعجاب'});
-  const l=result.likes,likeText=`لقد استلمت إعجاب من ${displayName(from.name)}`;
-  if(profile(canonical).notificationsOpen!==false){
-    await notify(canonical,{type:'like-received',from:from.name,text:likeText,likes:l});
-    if(l===400)await notify(canonical,{type:'unlock',text:'مبروك، تم فتح التنبيهات عند 400 إعجاب'});
-    if(l===500)await notify(canonical,{type:'unlock',text:'مبروك، تم فتح الصور والفيديو والصوت والاتصال عند 500 إعجاب'});
-    emitToUser(canonical,'like-received',{from:from.name,text:likeText,amount:1,likes:l});
-  }
-  io.emit('likes-changed',{name:canonical,likes:l,level:level(l)});res.json({ok:true,likes:l,level:level(l)});
+registerLikeRoutes(app, {
+  requireAuth,
+  requireAdmin,
+  hasPermission,
+  accountKey,
+  cleanName,
+  denyHigherRankTarget,
+  getUser,
+  getGuest,
+  isOwnerName,
+  isOwner,
+  keyName,
+  db,
+  withChatPersistenceTransaction,
+  saveAsync,
+  displayName,
+  profile,
+  notify,
+  emitToUser,
+  io,
+  level,
+  now: () => Date.now(),
+  logger: console
 });
-app.post('/api/admin/grant-like',requireAdmin,async(req,res)=>{const n=accountKey(req.body.name),amount=Math.max(1,Math.min(100000,Number(req.body.amount)||1)),u=getUser(n),g=getGuest(n);if(denyHigherRankTarget(req.user,n,res))return;if(!u&&!g)return res.status(404).json({error:'المستخدم غير موجود'});if((isOwnerName(n)||isOwner({name:n,role:(u||g).role}))&&!(isOwner(req.user)&&keyName(req.user.name)===keyName(n)))return res.status(403).json({error:'صاحب الموقع محمي من تعديل اللايكات'});const target=u||g;const result=await withChatPersistenceTransaction(async()=>{const previous=Number(target.likes||0);target.likes=previous+amount;try{await saveAsync();return {likes:target.likes};}catch(error){target.likes=previous;console.error('Admin like grant save failed:',error.message);return {error};}});if(result.error)return res.status(500).json({error:'تعذر حفظ اللايكات'});const likes=result.likes;io.emit('likes-changed',{name:n,likes,level:level(likes)});const likeText='لقد استلمت '+amount+' إعجاب من '+displayName(req.user.name);if(profile(n).notificationsOpen!==false){await notify(n,{type:'like-received',from:req.user.name,text:likeText,amount,likes});emitToUser(n,'like-received',{from:req.user.name,text:likeText,amount,likes});}res.json({ok:true,likes,amount});});
-app.post('/api/admin/reset-likes',requireAdmin,(req,res,next)=>{requireAuth(req,res,async()=>{if(!hasPermission(req.user,'reset_likes'))return res.status(403).json({error:'ما عندك صلاحية تصفير اللايكات'});const n=accountKey(req.body.name),u=getUser(n),g=getGuest(n);if(denyHigherRankTarget(req.user,n,res))return;if(!u&&!g)return res.status(404).json({error:'المستخدم غير موجود'});if(isOwner({name:n,role:(u||g).role})&&!(isOwner(req.user)&&keyName(req.user.name)===keyName(n)))return res.status(403).json({error:'لا يمكن تعديل لايكات صاحب الموقع'});const target=u||g;const committed=await withChatPersistenceTransaction(async()=>{const previous=Number(target.likes||0);target.likes=0;try{await saveAsync();return true;}catch(error){target.likes=previous;console.error('Admin like reset save failed:',error.message);return false;}});if(!committed)return res.status(500).json({error:'تعذر حفظ تصفير اللايكات'});io.emit('likes-changed',{name:n,likes:0,level:1});res.json({ok:true});});});
 app.post('/api/admin/gift',requireAdmin,requireAuth,async(req,res)=>{
   if(!siteModuleEnabled('gifts'))return res.status(403).json({error:'الهدايا متوقفة من إدارة الموقع'});
   if(!hasPermission(req.user,'gifts'))return res.status(403).json({error:'ما عندك صلاحية إرسال الهدايا'});
