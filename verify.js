@@ -956,7 +956,7 @@ try {
   const disconnectSource=fs.readFileSync(path.join(root,'lib/chat/session-disconnect.js'),'utf8');
   const wallRoutes=fs.readFileSync(path.join(root,'lib/chat/wall-routes.js'),'utf8');
   const likeRoutes=fs.readFileSync(path.join(root,'lib/profile/like-routes.js'),'utf8');
-  const likeRoutesCompact=likeRoutes.replace(/\\s+/g,'');
+  const likeRoutesCompact=likeRoutes.replace(/\s+/g,'');
   const likeStart=likeRoutesCompact.indexOf("app.post('/api/like'");
   const grantStart=likeRoutesCompact.indexOf("app.post('/api/admin/grant-like'");
   const resetStart=likeRoutesCompact.indexOf("app.post('/api/admin/reset-likes'");
