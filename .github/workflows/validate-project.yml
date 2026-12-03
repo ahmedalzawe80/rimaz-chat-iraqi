@@ -117,6 +117,7 @@ jobs:
           MEMORY_LIMIT="$(docker exec rimaz-smoke cat /sys/fs/cgroup/memory.max)"
           MEMORY_CURRENT="$(docker exec rimaz-smoke cat /sys/fs/cgroup/memory.current)"
           MEMORY_PEAK="$(docker exec rimaz-smoke cat /sys/fs/cgroup/memory.peak)"
+          echo "Container cgroup-v2 memory before assertions: current=$MEMORY_CURRENT bytes peak=$MEMORY_PEAK bytes limit=$MEMORY_LIMIT bytes"
           test "$MEMORY_LIMIT" = "134217728"
           [[ "$MEMORY_CURRENT" =~ ^[0-9]+$ && "$MEMORY_PEAK" =~ ^[0-9]+$ ]]
           test "$MEMORY_CURRENT" -le 125829120
