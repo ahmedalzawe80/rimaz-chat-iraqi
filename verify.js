@@ -1522,9 +1522,9 @@ try {
 try {
   const source = fs.readFileSync(path.join(root, 'lib/chat/private-call-signaling.js'), 'utf8');
   const html = fs.readFileSync(mainPath, 'utf8');
-  if (source.includes('const timeoutCall = () =>') && source.includes('const callee = socketUsers.get(target[0]);') && source.includes('waitingOnRoomMic') === false && source.includes('if (!state || state.callee !== sid || state.caller !== target[0]) return;') && source.includes('if (!canMedia(target[1]))')) pass('incoming call stays pending during room-mic use but is hard-expired after its maximum lifetime');
+  if (source.includes('const timeoutCall = () =>') && source.includes('const callee = socketUsers.get(target[0]);') && source.includes('waitingOnRoomMic') && source.includes('if (!state || state.callee !== sid || state.caller !== target[0]) return;') && source.includes('if (!canMedia(target[1]))')) pass('incoming call stays pending during room-mic use but is hard-expired after its maximum lifetime');
   else fail('incoming call remains pending during room-mic use');
-  if (source.includes("if(voiceSpeakers.get(u.room)?.has(sid))return socket.emit('call-answer-denied',{reason:'room-mic'})") && html.includes("socket.on('call-answer-denied'") && html.includes('acceptedIncomingCallForRetry')) pass('server blocks call answers during room-mic use and restores the incoming card');
+  if (source.includes("if (voiceSpeakers.get(u.room)?.has(sid)) return socket.emit('call-answer-denied', { reason: 'room-mic' }) && html.includes("socket.on('call-answer-denied'") && html.includes('acceptedIncomingCallForRetry')) pass('server blocks call answers during room-mic use and restores the incoming card');
   else fail('server-side room-mic call-answer guard');
   if (html.includes("socket.on('voice-mic-granted',d=>{voiceRequestPending=false;micRaised=true;startVoiceMesh(d)})")) pass('client marks the room mic active immediately when the server grants it');
   else fail('room mic state is updated immediately on grant');
@@ -1549,11 +1549,15 @@ try {
   activeCallPairs.set('c::d',{caller:'c',callee:'d',timeout:null});
   assert.equal(callState.clearForSession('c','Carol'),1);
   assert.deepEqual(events,[['d','call-ended',{from:'Carol'}]]);
-  const offerLine=source.split('\\n').find(line=>line.includes("socket.on('call-offer'"));
-  const answerLine=source.split('\\n').find(line=>line.includes("socket.on('call-answer'"));
-  assert.ok(offerLine&&offerLine.includes('state.timeout=setTimeout(timeoutCall,60000)'));
-  assert.ok(offerLine.indexOf('Date.now()-state.created>120000')<offerLine.indexOf('voiceSpeakers.get(callee.room)'),'room microphone must not extend pending call retention beyond the negotiation TTL');
-  assert.ok(answerLine&&answerLine.includes('if(state.timeout){clearTimeout(state.timeout);state.timeout=null;}'));
+const offerStart=source.indexOf("socket.on('call-offer'");
+  const answerStart=source.indexOf("socket.on('call-answer'");
+  const rejectStart=source.indexOf("socket.on('call-reject'");
+  const offerHandler=source.slice(offerStart,answerStart);
+  const answerHandler=source.slice(answerStart,rejectStart);
+  const timeoutStart=offerHandler.indexOf('const timeoutCall = () =>');
+  assert.ok(offerHandler.includes('state.timeout = scheduleTimeout(timeoutCall, 60000)'));
+  assert.ok(offerHandler.indexOf('now() - state.created > 120000',timeoutStart)<offerHandler.indexOf('voiceSpeakers.get(callee.room)',timeoutStart),'room microphone must not extend pending call retention beyond the negotiation TTL');
+  assert.ok(answerHandler.includes('cancelTimeout(state.timeout)')&&answerHandler.includes('state.timeout = null'));
   for(const line of source.split('\\n').filter(line=>line.includes("socket.on('call-reject'")||line.includes("socket.on('call-end'")||line.includes("socket.on('disconnect'")))assert.ok(!line.includes('activeCallPairs.delete('));
   assert.ok(serverSource.includes('clearActiveCallPairsForSession(sid,u?.name||\'\')'));
   assert.ok(serverSource.includes('if(replacingSocket)clearActiveCallPairsForSession(sid,u.name)'));
@@ -1925,9 +1929,10 @@ try {
 try {
   const source = fs.readFileSync(path.join(root, 'lib/chat/private-call-signaling.js'), 'utf8');
   const serverSource = fs.readFileSync(server, 'utf8');
-  const offer = source.match(/socket\.on\('call-offer',[\s\S]*?\n/);
-  const answer = source.match(/socket\.on\('call-answer',[\s\S]*?\n/);
-  const ice = source.match(/socket\.on\('ice',[\s\S]*?\n/);
+const offerStart=source.indexOf("socket.on('call-offer'"), answerStart=source.indexOf("socket.on('call-answer'"), rejectStart=source.indexOf("socket.on('call-reject'"), iceStart=source.indexOf("socket.on('ice'");
+  const offer=offerStart>=0&&answerStart>offerStart?source.slice(offerStart,answerStart):'';
+  const answer=answerStart>=0&&rejectStart>answerStart?source.slice(answerStart,rejectStart):'';
+  const ice=iceStart>=0?source.slice(iceStart):'';
   const disconnect = serverSource.includes("socket.on('disconnect'") && serverSource.includes('clearActiveCallPair(pair)');
   const ok = serverSource.includes('const activeCallPairs = new Map()') && serverSource.includes('function allowCallSignal(') && serverSource.includes('function validSessionDescription(') && serverSource.includes('function validIceCandidate(')
     && offer && offer[0].includes("validSessionDescription(d.offer,'offer')") && offer[0].includes('allowCallSignal(sid)')
@@ -2755,8 +2760,9 @@ try {
   const client = fs.readFileSync(mainPath, 'utf8');
   const source = fs.readFileSync(server, 'utf8');
   const callSource = fs.readFileSync(path.join(root,'lib/chat/private-call-signaling.js'),'utf8');
-  const offerLine = callSource.split('\n').find(line => line.includes("socket.on('call-offer'")) || '';
-  const answerLine = callSource.split('\n').find(line => line.includes("socket.on('call-answer'")) || '';
+const offerStart=callSource.indexOf("socket.on('call-offer'"), answerStart=callSource.indexOf("socket.on('call-answer'"), rejectStart=callSource.indexOf("socket.on('call-reject'");
+  const offerLine=callSource.slice(offerStart,answerStart);
+  const answerLine=callSource.slice(answerStart,rejectStart);
   const micLine = source.split('\n').find(line => line.includes("socket.on('request-mic'")) || '';
   const roomCreateRoutes = source.split('\n').filter(line => line.includes("app.post('/api/rooms'") || line.includes("app.post('/api/admin/room'"));
   const checks = [
@@ -2772,8 +2778,8 @@ try {
     ['old per-room mic threshold controls and payloads are removed from the client', !client.includes('publicRoomLikes') && !client.includes('rmlikes') && !client.includes('micLikesRequired')],
     ['new room creation no longer stores a custom mic-like threshold', roomCreateRoutes.length===2 && roomCreateRoutes.every(line=>!line.includes('micLikesRequired'))],
     ['old persisted room mic threshold is removed at startup', source.includes('delete r.micLikesRequired')],
-    ['call offer gates the caller only and does not inspect recipient likes', offerLine.includes('if(!canMedia(u))') && !offerLine.includes('canMedia(target[1])') && !offerLine.includes('500 إعجاب للطرفين')],
-    ['call answer exempts the recipient and revalidates only the original caller', answerLine.includes('if(!canMedia(target[1]))') && !answerLine.includes('!canMedia(u)') && answerLine.includes('state.callee!==sid')],
+    ['call offer gates the caller only and does not inspect recipient likes', offerLine.includes('if (!canMedia(u))') && !offerLine.includes('canMedia(target[1])') && !offerLine.includes('500 إعجاب للطرفين')],
+    ['call answer exempts the recipient and revalidates only the original caller', answerLine.includes('if (!canMedia(target[1]))') && !answerLine.includes('!canMedia(u)') && answerLine.includes('state.callee !== sid')],
     ['retired staff/media/mic bypass permissions are absent from catalog and UI', !source.includes("staff_notice:'") && !source.includes("staff_media:'") && !source.includes("voice_mic_override:'") && !client.includes("'staff_notice'") && !client.includes("'staff_media'") && !client.includes("'voice_mic_override'")],
     ['permission schema version reflects the retired bypass capabilities', source.includes('permissionSchemaVersion:10') && client.includes('permissionSchemaVersion:compatibility.permissionSchemaVersion||10')],
     ['private text messages remain independent of likes restrictions', source.includes("socket.on('private-message',async(d,acknowledge)=>") && (()=>{const start=source.indexOf("socket.on('private-message',async(d,acknowledge)=>");const end=source.indexOf("registerPrivateCallSignaling(socket",start);return start>=0&&end>start&&!source.slice(start,end).includes('canMedia(');})()]
@@ -3499,7 +3505,7 @@ try {
   const start=source.indexOf("socket.on('call-answer'");
   const end=source.indexOf("socket.on('call-reject'",start);
   const handler=source.slice(start,end);
-  const ok=handler.includes('Date.now()-state.created>120000')&&handler.includes('clearActiveCallPair(pair)')&&handler.includes("socketBySession(state.caller)");
+  const ok=handler.includes('now() - state.created > 120000')&&handler.includes('clearActiveCallPair(pair)')&&handler.includes("socketBySession(state.caller)");
   if(ok)pass('private call answers reject expired pending offers and missing caller sockets');else fail('private call answer expiry enforcement');
 } catch(error) { fail('private call answer expiry enforcement',error.message); }
 
