@@ -98,8 +98,8 @@ test('registers private-message once and sends a validated message to both parti
   });
   assert.equal(h.db.privateMessages.length, 1);
   assert.equal(h.db.privateMessages[0].text, 'hello');
-  assert.equal(h.state.userEvents[0].event, 'private-message');
-  assert.equal(h.state.userEvents[0].name, 'bob');
+  const delivered = h.state.userEvents.find(event => event.event === 'private-message');
+  assert.equal(delivered.name, 'bob');
   assert.equal(h.state.socketEvents[0].name, 'private-message');
 });
 
