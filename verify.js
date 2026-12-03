@@ -21,6 +21,8 @@ const { syncFileAndDirectory, syncDirectory } = require('./lib/durable-file');
 const { isWithinPersistentRoot, resolveDataDirectory, canInitializeEmptyDatabase } = require('./lib/data-directory');
 
 const root = __dirname;
+const giftRoutesSource = fs.readFileSync(path.join(root, 'lib/admin/gift-routes.js'), 'utf8');
+const giftRoutesCompact = giftRoutesSource.replace(/\\s+/g, '');
 const failures = [];
 const pass = (label) => console.log(`✓ ${label}`);
 const fail = (label, detail) => { failures.push(label); console.error(`✗ ${label}${detail ? `: ${detail}` : ''}`); };
@@ -960,8 +962,8 @@ try {
   const likeStart=likeRoutesCompact.indexOf("app.post('/api/like'");
   const grantStart=likeRoutesCompact.indexOf("app.post('/api/admin/grant-like'");
   const resetStart=likeRoutesCompact.indexOf("app.post('/api/admin/reset-likes'");
-  const giftStart=source.indexOf("app.post('/api/admin/gift'");
-  const giftDeleteStart=source.indexOf("app.post('/api/admin/gift/delete'");
+  const giftStart=giftRoutesSource.indexOf("app.post('/api/admin/gift'");
+  const giftDeleteStart=giftRoutesSource.indexOf("app.post('/api/admin/gift/delete'");
   const wallStart=wallRoutes.indexOf("app.post('/api/admin/wall/control'");
   const profileStart=selfProfileCompact.indexOf("app.post('/api/profile',requireAuth,async(req,res)=>{");
   const avatarStart=selfProfileCompact.indexOf("app.post('/api/profile/avatar',requireAuth,");
@@ -977,7 +979,7 @@ try {
     ['member likes serialize their rate-limit and count mutation before durable async commit',like.includes('withChatPersistenceTransaction(async()=>')&&like.includes('awaitsaveAsync()')&&like.includes('if(previousLastLike)db.lastLike[key]=previousLastLike')&&like.includes('if(result.error)returnres.status(500)')],
     ['admin like grants persist asynchronously and restore the previous count on failure',grant.includes('withChatPersistenceTransaction(async()=>')&&grant.includes('awaitsaveAsync()')&&grant.includes('target.likes=previous')],
     ['admin like resets restore the previous count when saving fails',reset.includes('catch(error){target.likes=previous')],
-    ['sending and deleting gifts restore the prior gift/VIP state when saving fails',gift.includes('previousGifts=p.gifts')&&gift.includes("console.error('Admin gift send save failed:'")&&giftDelete.includes('catch(error){p.gifts=previousGifts')&&giftDelete.includes('withChatPersistenceTransaction(async()=>')&&giftDelete.includes('await saveAsync()')],
+    ['sending and deleting gifts restore the prior gift/VIP state when saving fails',gift.includes('previousGifts=p.gifts')&&gift.includes("logger.error('Admin gift send save failed:'")&&giftDelete.includes('catch(error){p.gifts=previousGifts')&&giftDelete.includes('withChatPersistenceTransaction(async()=>')&&giftDelete.includes('await saveAsync()')],
     ['wall stop/restart/clear/delete serialize durable commits and restore previous state on failure',wall.includes('withChatPersistenceTransaction(async()=>')&&wall.includes('await saveAsync()')&&wall.includes('db.wallEnabled=previous')&&wall.includes('db.wall=previous')&&wall.includes('تعذر حفظ حالة الحائط')],
     ['member profile settings validate before mutation and restore the profile on save failure',profile.includes('constuser=req.user;constcurrent=profile(user.name);constupdates={}')&&profile.indexOf('constprevious={...current};Object.assign(current,updates)')>profile.indexOf('if(req.body.displayName!==undefined)')&&profile.includes('catch(error){for(constkeyofObject.keys(current))deletecurrent[key];Object.assign(current,previous)')]
   ];
@@ -1418,12 +1420,12 @@ try {
   const artStart=source.indexOf("app.get('/api/admin/rank-art'");
   const decorStart=source.indexOf("app.put('/api/admin/member-decoration'");
   const botStart=source.indexOf('registerBotRoutes(app,');
-  const vipStart=source.indexOf("app.post('/api/admin/gift-vip'");
-  const revokeStart=source.indexOf("app.post('/api/admin/vip/:name/revoke'");
-  const moveStart=source.indexOf("app.post('/api/admin/move-member'");
+  const vipStart=giftRoutesSource.indexOf("app.post('/api/admin/gift-vip'");
+  const revokeStart=giftRoutesSource.indexOf("app.post('/api/admin/vip/:name/revoke'");
+  const moveStart=giftRoutesSource.indexOf("module.exports");
   const statusStart=source.indexOf("app.post('/api/admin/profile/status'");
   const muteStart=source.indexOf("registerRoomModerationRoutes(app,",statusStart);
-  const ip=source.slice(ipStart,artStart),decor=source.slice(decorStart,botStart),vip=source.slice(vipStart,revokeStart),revoke=source.slice(revokeStart,moveStart),status=source.slice(statusStart,muteStart);
+  const ip=source.slice(ipStart,artStart),decor=source.slice(decorStart,botStart),vip=giftRoutesSource.slice(vipStart,revokeStart),revoke=giftRoutesSource.slice(revokeStart,moveStart),status=source.slice(statusStart,muteStart);
   const checks=[
     ['member IP disclosure blocks lower-ranked staff from inspecting higher-ranked accounts',ip.includes('if(denyHigherRankTarget(req.user,n,res))return')],
     ['per-member decoration changes enforce higher-rank protection',decor.includes('if(denyHigherRankTarget(req.user,n,res))return')],
@@ -1701,8 +1703,8 @@ try {
 // Deleting from a missing catalog must not initialize or mutate catalog state.
 try {
   const source = fs.readFileSync(server, 'utf8');
-  const routeStart = source.indexOf("app.post('/api/admin/gifts/catalog/delete'");
-  const routeEnd = source.indexOf("app.", routeStart + 8);
+  const routeStart = giftRoutesSource.indexOf("app.post('/api/admin/gifts/catalog/delete'");
+  const routeEnd = giftRoutesSource.indexOf("  app.post('/api/admin/gift-vip'", routeStart + 8);
   const route = routeStart >= 0 ? source.slice(routeStart, routeEnd > routeStart ? routeEnd : routeStart + 1800) : '';
   if (route.includes('const catalog=db[catalogKey];if(!Array.isArray(catalog))return {missing:true}') && !route.includes('db.giftCatalog=Array.isArray') && !route.includes('db.vipGiftCatalog=Array.isArray')) pass('missing gift catalog deletion does not initialize catalog state');
   else fail('missing gift catalog deletion does not initialize catalog state');
@@ -1713,8 +1715,8 @@ try {
 // Failed admin gift send must remove a profile that the route created only for this attempted mutation.
 try {
   const source = fs.readFileSync(server, 'utf8');
-  const routeStart = source.indexOf("app.post('/api/admin/gift',requireAdmin,requireAuth,async(req,res)=>{");
-  const routeEnd = source.indexOf("app.post('/api/admin/gift/delete'", routeStart);
+  const routeStart = giftRoutesSource.indexOf("app.post('/api/admin/gift',requireAdmin,requireAuth,async(req,res)=>{");
+  const routeEnd = giftRoutesSource.indexOf("app.post('/api/admin/gift/delete'", routeStart);
   const route = routeStart >= 0 && routeEnd > routeStart ? source.slice(routeStart, routeEnd) : '';
   if (route.includes('const hadProfile=Object.prototype.hasOwnProperty.call(db.profiles,n),p=profile(n)') && route.includes("if(!hadProfile)delete db.profiles[n];")) pass('failed admin gift send removes newly created profile');
   else fail('failed admin gift send removes newly created profile');
@@ -1723,8 +1725,8 @@ try {
 // Failed gift-catalog upload must roll back a newly initialized catalog property as well as the item/file.
 try {
   const source = fs.readFileSync(server, 'utf8');
-  const routeStart = source.indexOf("app.post('/api/admin/gifts/catalog/upload'");
-  const routeEnd = source.indexOf("app.post('/api/admin/gifts/catalog/delete'", routeStart);
+  const routeStart = giftRoutesSource.indexOf("app.post('/api/admin/gifts/catalog/upload'");
+  const routeEnd = giftRoutesSource.indexOf("app.post('/api/admin/gifts/catalog/delete'", routeStart);
   const route = routeStart >= 0 && routeEnd > routeStart ? source.slice(routeStart, routeEnd) : '';
   if (route.includes("catalogKey=category==='vip'?'vipGiftCatalog':'giftCatalog'") && route.includes('const previous=db[catalogKey],target=Array.isArray(previous)?previous:[]') && route.includes('db[catalogKey]=[...target,item]') && route.includes('if(previous===undefined)delete db[catalogKey];else db[catalogKey]=previous;')) pass('failed gift-catalog upload restores absent catalog state');
   else fail('failed gift-catalog upload restores absent catalog state');
@@ -1733,8 +1735,8 @@ try {
 // Deleting a nonexistent gift must not create a profile or trigger profile() expiry mutations.
 try {
   const source = fs.readFileSync(server, 'utf8');
-  const routeStart = source.indexOf("app.post('/api/admin/gift/delete'");
-  const routeEnd = source.indexOf("function countGifImageFrames", routeStart);
+  const routeStart = giftRoutesSource.indexOf("app.post('/api/admin/gift/delete'");
+  const routeEnd = giftRoutesSource.indexOf("  app.post('/api/admin/gifts/catalog/upload'", routeStart);
   const route = routeStart >= 0 && routeEnd > routeStart ? source.slice(routeStart, routeEnd) : '';
   if (route.includes('const p=db.profiles[n];if(!p||!Array.isArray(p.gifts)||!p.gifts.length)return {missing:true}') && !route.includes('const p=profile(n)')) pass('deleting a missing gift does not create or mutate a profile');
   else fail('deleting a missing gift does not create or mutate a profile');
@@ -2348,7 +2350,7 @@ try {
     ['private chat module is enforced on history, contacts, media, and Socket.IO send', fs.readFileSync(path.join(root,'lib/chat/private-conversation-routes.js'),'utf8').includes("app.get('/api/private/history', requireAuth") && fs.readFileSync(path.join(root,'lib/chat/private-conversation-routes.js'),'utf8').includes("app.get('/api/private/contacts', requireAuth") && fs.readFileSync(path.join(root,'lib/chat/private-media-routes.js'),'utf8').includes("siteModuleEnabled('privateChat')") && fs.readFileSync(path.join(root,'lib/chat/private-message-handler.js'),'utf8').includes("socket.on('private-message'") && fs.readFileSync(path.join(root,'lib/chat/private-message-handler.js'),'utf8').includes("siteModuleEnabled('privateChat')")],
     ['voice room module is enforced on join, mic requests, and peer signaling', fs.readFileSync(path.join(root,'lib/chat/room-membership.js'),'utf8').includes("targetRoom.kind === 'voice' && !siteModuleEnabled('voiceRooms')") && micControlSource.includes("socket.on('request-mic', ({ room, raised, seatIndex } = {}) => {") && micControlSource.includes("if (!siteModuleEnabled('voiceRooms'))") && voicePeerRoutes.includes("socket.on('voice-peer-offer',d=>{\n    if(!isCurrentSessionSocket(socket)||!siteModuleEnabled('voiceRooms'))")],
     ['video-call module is enforced on call offer and answer', fs.readFileSync(path.join(root,'lib/chat/private-call-signaling.js'),'utf8').includes("socket.on('call-offer', d => {\n    if (!isCurrentSessionSocket(socket)) return;\n    if (!siteModuleEnabled('videoCalls'))") && fs.readFileSync(path.join(root,'lib/chat/private-call-signaling.js'),'utf8').includes("socket.on('call-answer', d => {\n    if (!isCurrentSessionSocket(socket)) return;\n    if (!siteModuleEnabled('videoCalls')) return")],
-    ['gift module is enforced on send, upload, and catalogue deletion', serverText.includes("app.post('/api/admin/gift',requireAdmin,requireAuth,async(req,res)=>{") && serverText.includes("app.post('/api/admin/gifts/catalog/upload',requireAdmin,(req,res,next)=>requireAuth(req,res,()=>{if(!siteModuleEnabled('gifts'))") && serverText.includes("if(!hasPermission(req.user,'gift_catalog_manage'))return res.status(403)") && serverText.includes("}),uploadSmallImage.single('file'),validateUploadedContent('image')") && serverText.includes("app.post('/api/admin/gifts/catalog/delete',requireAdmin,async(req,res)=>{")],
+    ['gift module is enforced on send, upload, and catalogue deletion', giftRoutesSource.includes("app.post('/api/admin/gift',requireAdmin,requireAuth,async(req,res)=>{") && giftRoutesSource.includes("app.post('/api/admin/gifts/catalog/upload',requireAdmin,(req,res,next)=>requireAuth(req,res,()=>{if(!siteModuleEnabled('gifts'))") && serverText.includes("if(!hasPermission(req.user,'gift_catalog_manage'))return res.status(403)") && giftRoutesSource.includes("}),uploadSmallImage.single('file'),validateUploadedContent('image')") && giftRoutesSource.includes("app.post('/api/admin/gifts/catalog/delete',requireAdmin,async(req,res)=>{")],
     ['admin UI exposes all five module switches and saves them', ['moduleWall','modulePrivateChat','moduleVoiceRooms','moduleVideoCalls','moduleGifts'].every(id=>htmlText.includes(id)) && htmlText.includes('saveSiteSettings()') && htmlText.includes('إدارة الإضافات والوحدات المدمجة')],
     ['mobile admin navigation has larger touch targets and bounded sticky scrolling', htmlText.includes('position:sticky;top:0;z-index:5;max-height:32vh;overflow-y:auto') && htmlText.includes('min-height:34px')],
     ['module flags are included in public settings and server health diagnostics', fs.readFileSync(path.join(root,'lib/admin/site-settings-routes.js'),'utf8').includes('modules: { ...(settings.modules || {}) }') && serverText.includes('modules:{...DEFAULT_SITE_MODULES,...(db.siteSettings?.modules||{})}')],
@@ -2368,7 +2370,7 @@ try {
     ['room create, edit, delete, lock, and image permissions are separate catalog entries', ['room_create','room_edit','room_delete','room_lock','room_image_manage'].every(k=>serverText.includes(k+':'))],
     ['legacy room umbrella migrates to all individual room permissions', serverText.includes("if(set.has('rooms_manage')){for(const key of ['room_create','room_edit','room_delete','room_lock','room_image_manage'])set.add(key);set.delete('rooms_manage');}")],
     ['room route permission resolver distinguishes each operation', serverText.includes("if(p==='/api/admin/room'&&req.method==='POST')return 'room_create'") && serverText.includes("if(/\\/lock$/.test(p))return 'room_lock'") && serverText.includes("if(req.method==='PATCH')return 'room_edit'") && serverText.includes("return 'room_delete'")],
-    ['gift catalogue upload and deletion require gift_catalog_manage separately from gift sending', serverText.includes("hasPermission(req.user,'gift_catalog_manage')") && serverText.includes("if(!hasPermission(req.user,'gifts'))return res.status(403)")],
+    ['gift catalogue upload and deletion require gift_catalog_manage separately from gift sending', giftRoutesSource.includes("hasPermission(req.user,'gift_catalog_manage')") && giftRoutesSource.includes("if(!hasPermission(req.user,'gifts'))return res.status(403)")],
     ['legacy gift permission migrates to preserve catalogue management access', serverText.includes("if(set.has('gifts'))set.add('gift_catalog_manage')")],
     ['room UI hides create/edit/delete/lock/image actions without their matching permissions', htmlText.includes("hasClientPermission('room_create')") && htmlText.includes("hasClientPermission('room_image_manage')") && htmlText.includes("hasClientPermission('room_lock')") && htmlText.includes("hasClientPermission('room_edit')") && htmlText.includes("hasClientPermission('room_delete')")],
     ['gift catalogue UI visibility uses its own permission', htmlText.includes("hasClientPermission('gift_catalog_manage')")],
