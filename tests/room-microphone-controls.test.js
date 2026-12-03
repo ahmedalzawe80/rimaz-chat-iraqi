@@ -77,7 +77,7 @@ test('eligibility, seat bounds, occupied seats and room capacity produce explici
   occupied.handlers.get('request-mic')({ room: 'voice', raised: true, seatIndex: 0 });
   assert.match(occupied.events[0].payload.error, /المقعد مشغول/);
 
-  const full = fixture({ mics: 1, initialSpeakers: [['sid-2', { sid: 'sid-2', seatIndex: 0 }]] });
+  const full = fixture({ mics: 1, initialSpeakers: [['sid-2', { sid: 'sid-2', seatIndex: 7 }]] });
   full.handlers.get('request-mic')({ room: 'voice', raised: true, seatIndex: 0 });
   assert.match(full.events[0].payload.error, /اكتمل عدد المايكات/);
 });
