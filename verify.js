@@ -757,7 +757,7 @@ try {
   const source = fs.readFileSync(server, 'utf8');
   const httpRoute = source.match(/app\.post\('\/api\/message',[\s\S]*?\n\}\);/);
   const socketStart=source.indexOf("socket.on('send-message',async(d,acknowledge)=>");
-  const socketEnd=source.indexOf("socket.on('private-typing'",socketStart);
+  const socketEnd=source.indexOf("registerPrivateTyping(socket",socketStart);
   const socketRoute=socketStart>=0&&socketEnd>socketStart?[source.slice(socketStart,socketEnd)]:null;
   const privateStart=source.indexOf("socket.on('private-message',async(d,acknowledge)=>");
   const privateEnd=source.indexOf("registerPrivateCallSignaling(socket",privateStart);
@@ -3449,8 +3449,8 @@ try {
     ['member serial separates Arabic digits and hash into ordered RTL inline elements without changing the flag container',html.includes('<bdi dir="rtl"><span class="memberNumberDigits">')&&html.includes('<span class="memberNumberHash">#</span></bdi>')&&html.includes('formatMemberNumber(x.memberNumber).replace(/#$/')&&html.includes('.memberNumber bdi{display:inline-flex!important;flex-direction:row!important')&&html.includes('direction:rtl!important;unicode-bidi:isolate!important')&&html.includes('align-items:flex-end!important;justify-content:flex-start!important')],
   ['member search changes only the input text direction and left alignment',html.includes('id=\"memberSearch\" dir=\"ltr\"')&&html.includes('text-align:left')],
   ['private typing indicator is three animated dots in its own visible row with no text label',html.includes('id="privateTypingIndicator" class="privateTypingIndicator"')&&html.includes('class="privateTypingDots"')&&html.includes('width:5px;height:5px')&&!html.includes('privateTypingLabel')&&!html.includes('جاري الكتابة')&&html.includes('function showPrivateTyping(d){')&&html.includes("indicator.classList.toggle('is-typing'")],
-  ['private typing indicator has a client and server relay with authenticated recipient checks and cleanup',html.includes("socket.on('private-typing',showPrivateTyping)")&&html.includes("socket.emit('private-typing',{to:target,typing:true})")&&fs.readFileSync(server,'utf8').includes("socket.on('private-typing',d=>{")&&fs.readFileSync(server,'utf8').includes("emitToUser(recipient,'private-typing',{from:user.name,typing:true})")&&fs.readFileSync(server,'utf8').includes("socket.data.privateTypingTo")],
-  ['private typing supports the reference self-chat test while preserving authenticated account routing',!fs.readFileSync(server,'utf8').includes("keyName(recipient)===keyName(user.name))return")&&fs.readFileSync(server,'utf8').includes("if(recipient)emitToUser(recipient,'private-typing',{from:user.name,typing:false})")],
+  ['private typing indicator has a client and server relay with authenticated recipient checks and cleanup',html.includes("socket.on('private-typing',showPrivateTyping)")&&html.includes("socket.emit('private-typing',{to:target,typing:true})")&&fs.readFileSync(path.join(root,'lib/chat/private-typing.js'),'utf8').includes("socket.on('private-typing', d => {")&&fs.readFileSync(path.join(root,'lib/chat/private-typing.js'),'utf8').includes("emitToUser(recipient, 'private-typing', { from: user.name, typing: true })")&&fs.readFileSync(server,'utf8').includes("registerPrivateTyping(socket")&&fs.readFileSync(server,'utf8').includes("socket.data.privateTypingTo")],
+  ['private typing supports the reference self-chat test while preserving authenticated account routing',!fs.readFileSync(path.join(root,'lib/chat/private-typing.js'),'utf8').includes("keyName(recipient)===keyName(user.name))return")&&fs.readFileSync(path.join(root,'lib/chat/private-typing.js'),'utf8').includes("if (recipient) emitToUser(recipient, 'private-typing', { from: user.name, typing: false })")],
   ['incoming private text and media immediately hide the remote typing indicator',html.includes("if(!mine){const typingIndicator=document.getElementById('privateTypingIndicator');if(typingIndicator)typingIndicator.classList.remove('is-typing');}")&&html.includes('let privateTypingActive=false;function setPrivateTyping(active)')&&!html.includes('privateTypingTimer')&&!html.includes('onblur=\"stopPrivateTyping()\"')&&html.includes('width:5px;height:5px')&&html.includes("const targets=new Set(matches.slice(0,3))")],
   ['admin and rank like grants persist amount and sender in recipient notifications',fs.readFileSync(server,'utf8').includes("notify(n,{type:'like-received',from:req.user.name,text:likeText,amount,likes})")&&fs.readFileSync(server,'utf8').includes("await notify(n,{type:'like-received',from:actor.name,text:likeText,amount,likes})")],
   ['private typing indicator is a dedicated sibling row between the message scroller and minimize button',html.includes('id="privateBody" class="privateBody"><div id="privateMessages" class="privateMessages"></div></div><div id="privateTypingIndicator" class="privateTypingIndicator"')&&html.includes('flex:0 0 20px')&&!html.includes('body.appendChild(el)')&&!html.includes('body.appendChild(typingIndicator)')],
@@ -3843,7 +3843,7 @@ try {
   const source=fs.readFileSync(server,'utf8');
   const http=source.match(/app\.post\('\/api\/message',[\s\S]*?\n\}\);/);
   const socketStart=source.indexOf("socket.on('send-message',async(d,acknowledge)=>");
-  const socketEnd=source.indexOf("socket.on('private-typing'",socketStart);
+  const socketEnd=source.indexOf("registerPrivateTyping(socket",socketStart);
   const socket=socketStart>=0&&socketEnd>socketStart?source.slice(socketStart,socketEnd):'';
   const checks=[
     ['HTTP room messages await the disk commit before broadcast and success response',!!http&&http[0].indexOf('await addMessage(m)')<http[0].indexOf("io.to(room).emit('message',m)")&&http[0].indexOf('await addMessage(m)')<http[0].indexOf('res.json({ok:true,message:m})')],
@@ -3861,7 +3861,7 @@ try {
   const httpStart=source.indexOf("app.post('/api/message'");
   const httpEnd=source.indexOf("\n});",httpStart);
   const socketStart=source.indexOf("socket.on('send-message',async(d,acknowledge)=>");
-  const socketEnd=source.indexOf("socket.on('private-typing'",socketStart);
+  const socketEnd=source.indexOf("registerPrivateTyping(socket",socketStart);
   const http=httpStart>=0&&httpEnd>httpStart?source.slice(httpStart,httpEnd):'';
   const socket=socketStart>=0&&socketEnd>socketStart?source.slice(socketStart,socketEnd):'';
   const commandStart=source.indexOf('async function processBuiltInBotCommand(');
@@ -3919,7 +3919,7 @@ try {
   const httpStart=source.indexOf("app.post('/api/message'");
   const httpEnd=source.indexOf("\n});",httpStart);
   const socketStart=source.indexOf("socket.on('send-message',async(d,acknowledge)=>");
-  const socketEnd=source.indexOf("socket.on('private-typing'",socketStart);
+  const socketEnd=source.indexOf("registerPrivateTyping(socket",socketStart);
   const http=httpStart>=0&&httpEnd>httpStart?source.slice(httpStart,httpEnd):'';
   const socket=socketStart>=0&&socketEnd>socketStart?source.slice(socketStart,socketEnd):'';
   const checks=[
