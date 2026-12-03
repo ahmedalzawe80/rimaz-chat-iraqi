@@ -24,6 +24,7 @@ const { createVoiceSignalSecurity } = require('./lib/chat/voice-signal-security'
 const { createChatMessagePolicy } = require('./lib/chat/message-policy');
 const { createPrivateMediaTicketStore } = require('./lib/chat/private-media-tickets');
 const { registerPrivateMediaRoutes } = require('./lib/chat/private-media-routes');
+const { registerPrivateConversationRoutes } = require('./lib/chat/private-conversation-routes');
 const { createTransactionQueue } = require('./lib/persistence/transaction-queue');
 const { cloneDatabaseSnapshot } = require('./lib/persistence/database-snapshot');
 const { createDatabaseSaveDiagnostics } = require('./lib/persistence/save-diagnostics');
@@ -1196,6 +1197,24 @@ const { revokeUncommittedSession } = createSessionRevoker({
 function requireAuth(req,res,next){
   const u=sessionUser(req.get('x-session')); if(!u)return res.status(401).json({error:'يجب تسجيل الدخول'}); req.user=u; next();
 }
+registerPrivateConversationRoutes(app, {
+  requireAuth,
+  siteModuleEnabled,
+  db,
+  keyName,
+  cleanName,
+  getUser,
+  getGuest,
+  displayName,
+  profile,
+  roleOf,
+  vipActive,
+  userLikes,
+  getOnlineUsers,
+  withChatPersistenceTransaction,
+  saveAsync,
+  removePrivateMediaIfUnreferenced
+});
 registerPrivateMediaRoutes(app, {
   requireAuth,
   siteModuleEnabled,
@@ -1943,49 +1962,6 @@ registerWallRoutes(app, {
   removePublicUploadIfUnreferenced
 });
 app.post('/api/notify',requireAuth,async(req,res)=>{if(!canNotice(req.user))return res.status(403).json({error:`التنبيهات تفتح عند ${NOTICE_LIKES_REQUIRED} إعجاب`});const requested=cleanName(req.body.to),to=accountKey(requested);if(!getUser(to)&&!getGuest(to))return res.status(404).json({error:'العضو غير موجود'});const p=profile(to);if(p.notificationsOpen===false&&!isOwner(req.user))return res.status(403).json({error:'هذا الشخص أغلق التنبيه'});const text=String(req.body.text||'').trim().slice(0,500);if(!text)return res.status(400).json({error:'اكتب التنبيه'});if(!await notify(to,{type:'notice',from:req.user.name,text}))return res.status(500).json({error:'تعذر حفظ التنبيه'});emitToUser(to,'notification',{from:req.user.name,text});res.json({ok:true});});
-app.get('/api/private/history',requireAuth,(req,res)=>{if(!siteModuleEnabled('privateChat'))return res.status(403).json({error:'المحادثات الخاصة متوقفة من إدارة الموقع'});const to=cleanName(req.query.to||'');if(!to)return res.status(400).json({error:'اختر عضوًا'});const meKey=keyName(req.user.name),toKey=keyName(to);const items=(db.privateMessages||[]).filter(m=>((keyName(m.from)===meKey&&keyName(m.to)===toKey)||(keyName(m.from)===toKey&&keyName(m.to)===meKey))).slice(-200).map(m=>{const acct=getUser(m.from)||getGuest(m.from);const sender={name:m.from,type:getUser(m.from)?'member':'guest'};return {...m,fromDisplayName:m.fromDisplayName||displayName(m.from),profile:profile(m.from),role:acct?roleOf(sender):'member',vip:vipActive(m.from),likes:userLikes(sender)};});res.set('Cache-Control','no-store');res.json(items);});
-app.post('/api/private/read',requireAuth,(req,res)=>withChatPersistenceTransaction(async()=>{if(!siteModuleEnabled('privateChat'))return res.status(403).json({error:'المحادثات الخاصة متوقفة من إدارة الموقع'});const from=keyName(req.body.from||''),me=keyName(req.user.name);if(!from)return res.status(400).json({error:'المحادثة غير محددة'});if(!getUser(from)&&!getGuest(from))return res.status(404).json({error:'العضو غير موجود'});const previous=db.privateRead,next={...(db.privateRead||{})},mine={...(next[me]||{})};mine[from]=Date.now();next[me]=Object.fromEntries(Object.entries(mine).sort((a,b)=>Number(b[1])-Number(a[1])).slice(0,500));db.privateRead=next;try{await saveAsync();}catch(error){if(previous===undefined)delete db.privateRead;else db.privateRead=previous;return res.status(500).json({error:'تعذر حفظ حالة قراءة المحادثة'});}res.json({ok:true});}));
-app.post('/api/private/read-all',requireAuth,(req,res)=>withChatPersistenceTransaction(async()=>{if(!siteModuleEnabled('privateChat'))return res.status(403).json({error:'المحادثات الخاصة متوقفة من إدارة الموقع'});const me=keyName(req.user.name),previous=db.privateRead,next={...(db.privateRead||{})},mine={...(next[me]||{})};for(const m of (db.privateMessages||[])){if(keyName(m.to)!==me)continue;const from=keyName(m.from),at=Number(m.at)||0;if(at>Number(mine[from]||0))mine[from]=at;}next[me]=Object.fromEntries(Object.entries(mine).sort((a,b)=>Number(b[1])-Number(a[1])).slice(0,500));db.privateRead=next;try{await saveAsync();}catch(error){if(previous===undefined)delete db.privateRead;else db.privateRead=previous;return res.status(500).json({error:'تعذر حفظ قراءة جميع المحادثات'});}res.json({ok:true});}));
-app.post('/api/private/hide',requireAuth,(req,res)=>withChatPersistenceTransaction(async()=>{if(!siteModuleEnabled('privateChat'))return res.status(403).json({error:'المحادثات الخاصة متوقفة من إدارة الموقع'});
-  const other=keyName(req.body.name||''),me=keyName(req.user.name);
-  if(!other||other===me)return res.status(400).json({error:'اسم غير صحيح'});
-  if(!getUser(other)&&!getGuest(other))return res.status(404).json({error:'العضو غير موجود'});
-  const previousMessages=db.privateMessages,previousHidden=db.privateHidden,previousRead=db.privateRead;
-  const hiddenRoot={...(db.privateHidden||{})},hiddenList=Array.isArray(hiddenRoot[me])?hiddenRoot[me].slice():[];
-  if(!hiddenList.includes(other)&&hiddenList.length>=500)return res.status(400).json({error:'وصلت إلى الحد الأعلى للمحادثات المخفية'});
-  if(!hiddenList.includes(other))hiddenList.push(other);
-  hiddenRoot[me]=hiddenList;
-  const readRoot={...(db.privateRead||{})};
-  if(readRoot[me]){readRoot[me]={...readRoot[me]};delete readRoot[me][other];}
-  if(readRoot[other]){readRoot[other]={...readRoot[other]};delete readRoot[other][me];}
-  const removed=(db.privateMessages||[]).filter(m=>(keyName(m.from)===me&&keyName(m.to)===other)||(keyName(m.from)===other&&keyName(m.to)===me));
-  db.privateHidden=hiddenRoot;db.privateRead=readRoot;
-  db.privateMessages=(db.privateMessages||[]).filter(m=>!((keyName(m.from)===me&&keyName(m.to)===other)||(keyName(m.from)===other&&keyName(m.to)===me)));
-  try{await saveAsync();}catch(error){
-    if(previousMessages===undefined)delete db.privateMessages;else db.privateMessages=previousMessages;
-    if(previousHidden===undefined)delete db.privateHidden;else db.privateHidden=previousHidden;
-    if(previousRead===undefined)delete db.privateRead;else db.privateRead=previousRead;
-    console.error('Private conversation hide failed:',error.message);
-    return res.status(500).json({error:'تعذر حفظ إنهاء المحادثة'});
-  }
-  for(const message of removed)removePrivateMediaIfUnreferenced(message?.media?.url);
-  res.json({ok:true});
-}));
-app.get('/api/private/contacts',requireAuth,(req,res)=>{
-  if(!siteModuleEnabled('privateChat'))return res.status(403).json({error:'المحادثات الخاصة متوقفة من إدارة الموقع'});
-  const meKey=keyName(req.user.name),hidden=new Set((db.privateHidden?.[meKey]||[]).map(keyName)),read=db.privateRead?.[meKey]||{},map=new Map();
-  for(const message of (db.privateMessages||[])){
-    const from=keyName(message.from),to=keyName(message.to),other=from===meKey?message.to:to===meKey?message.from:null;
-    if(!other||hidden.has(keyName(other)))continue;
-    const key=keyName(other),row=map.get(key)||{name:other,last:'',at:0,unread:0};
-    if(Number(message.at)>=row.at){row.name=other;row.last=message.text||'';row.at=Number(message.at)||0;}
-    if(to===meKey&&Number(message.at)>Number(read[key]||0))row.unread++;
-    map.set(key,row);
-  }
-  const online=new Map(getOnlineUsers(req.user).map(user=>[keyName(user.name),user]));
-  const rows=[...map.values()].sort((a,b)=>b.at-a.at).map(row=>({name:row.name,profile:profile(row.name),online:online.has(keyName(row.name)),last:row.last,at:row.at,unread:row.unread}));
-  res.set('Cache-Control','no-store');res.json(rows);
-});
 app.get('/api/notifications',requireAuth,(req,res)=>{const started=Number(req.user.created)||0;res.set('Cache-Control','no-store');res.json((db.notifications[accountKey(req.user.name)]||db.notifications[req.user.name]||[]).filter(x=>Number(x.at||0)>=started).slice(0,50));});
 app.post('/api/notifications/read',requireAuth,async(req,res)=>{const key=accountKey(req.user.name);const committed=await withChatPersistenceTransaction(async()=>{const had=Object.prototype.hasOwnProperty.call(db.notifications,key),previous=db.notifications[key];db.notifications[key]=[];try{await saveAsync();return true;}catch(error){if(had)db.notifications[key]=previous;else delete db.notifications[key];console.error('Notification read-state save failed:',error.message);return false;}});if(!committed)return res.status(500).json({error:'تعذر حفظ حالة الإشعارات'});res.json({ok:true});});
 
