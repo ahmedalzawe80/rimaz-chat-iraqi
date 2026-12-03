@@ -275,3 +275,8 @@ The exact-head validation is GitHub Actions run [#46981567116](https://github.co
 ## Session transient-state extraction — 2026-12-03
 
 `lib/chat/session-transient-state.js` owns cleanup of session-scoped ephemeral state: completed Socket.IO request-cache entries, chat-policy windows, WebRTC signal windows, welcome-delivery flags, and orphan pruning. It receives the live session/socket indexes and collaborators explicitly. It does not delete durable session records, schedule disconnect timers, or perform persistence. Focused behavior tests live in `tests/session-transient-state.test.js`.
+
+
+## Notification route ownership
+
+`lib/profile/notification-routes.js` owns the three notification HTTP endpoints (`/api/notify`, `/api/notifications`, and `/api/notifications/read`). Its focused regression coverage lives in `tests/notification-routes.test.js`. The module receives authentication, recipient/profile policy, persistence, and delivery adapters from `server.js`; it does not own database or Socket.IO globals.
