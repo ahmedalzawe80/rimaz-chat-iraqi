@@ -94,3 +94,20 @@ test('a cancelled stale private callback cannot bypass reconnection or replace i
   await current.fn();
   assert.equal(cleanups, 1);
 });
+
+
+test('failed session cleanup does not retry after the user reconnects during persistence', async () => {
+  let connected = false;
+  const state = fixture({
+    isUserConnected: () => connected,
+    cleanupSession: async () => {
+      connected = true;
+      return { error: new Error('disk temporarily unavailable') };
+    }
+  });
+  state.scheduler.scheduleSession('sid', { name: 'Guest' });
+  await state.tasks[0].fn();
+  assert.equal(state.errors.length, 1);
+  assert.equal(state.scheduler.sessionTimers.size, 0);
+  assert.equal(state.tasks.length, 1, 'no retry timer is created for a connected user');
+});
