@@ -1,0 +1,76 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { createLoginAuditRecorder } = require('../lib/auth/login-audit-recorder');
+
+function fixture({ history, failSave = false, ip = '203.0.113.47', agent = 'test-agent' } = {}) {
+  const database = {};
+  if (history !== undefined) database.loginHistory = history;
+  const calls = { saves: 0, errors: [] };
+  const service = createLoginAuditRecorder({
+    getDatabase: () => database,
+    saveAsync: async () => {
+      calls.saves++;
+      if (failSave) throw new Error('disk unavailable');
+    },
+    resolveRequestIp: () => ip,
+    randomUUID: () => 'event-id',
+    now: () => 123456,
+    logger: { error: (...args) => calls.errors.push(args) }
+  });
+  const req = { get: name => name === 'user-agent' ? agent : undefined };
+  return { database, calls, service, req };
+}
+
+test('records a successful login with privacy-reduced IPv4 and bounded fields', async () => {
+  const old = [{ id: 'older' }];
+  const state = fixture({ history: old, agent: 'a'.repeat(220) });
+  await state.service.recordLoginEvent(state.req, 'm'.repeat(40), 'member', 'normal');
+  assert.equal(state.database.loginHistory.length, 2);
+  assert.deepEqual(state.database.loginHistory[0], {
+    id: 'event-id',
+    at: 123456,
+    name: 'm'.repeat(32),
+    type: 'member',
+    mode: 'normal',
+    ip: '203.0.113.0',
+    agent: 'a'.repeat(180)
+  });
+  assert.equal(state.database.loginHistory[1], old[0]);
+  assert.equal(state.calls.saves, 1);
+});
+
+test('reduces IPv6 addresses before persisting the audit event', async () => {
+  const state = fixture({ ip: '2001:db8:abcd:1234:5678::1' });
+  await state.service.recordLoginEvent(state.req, 'member', 'member');
+  assert.equal(state.database.loginHistory[0].ip, '2001:db8:abcd:1234::');
+});
+
+test('caps login history at one thousand entries', async () => {
+  const state = fixture({ history: Array.from({ length: 1000 }, (_, id) => ({ id })) });
+  await state.service.recordLoginEvent(state.req, 'member', 'member');
+  assert.equal(state.database.loginHistory.length, 1000);
+  assert.equal(state.database.loginHistory[0].id, 'event-id');
+});
+
+test('rolls back login history when durable persistence fails', async () => {
+  const previous = [{ id: 'previous' }];
+  const state = fixture({ history: previous, failSave: true });
+  await assert.rejects(
+    state.service.recordLoginEvent(state.req, 'member', 'member'),
+    /disk unavailable/
+  );
+  assert.equal(state.database.loginHistory, previous);
+  assert.equal(state.calls.errors.length, 1);
+});
+
+test('removes newly created history when persistence fails without prior history', async () => {
+  const state = fixture({ failSave: true });
+  await assert.rejects(state.service.recordLoginEvent(state.req, 'member', 'member'));
+  assert.equal(Object.hasOwn(state.database, 'loginHistory'), false);
+});
+
+test('requires the collaborators needed for durable audit recording', () => {
+  assert.throws(() => createLoginAuditRecorder(), /login audit dependencies/);
+});
