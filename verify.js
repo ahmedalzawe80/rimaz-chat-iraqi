@@ -920,23 +920,20 @@ try {
   const source=fs.readFileSync(server,'utf8');
   const roomModeration=fs.readFileSync(path.join(root,'lib/admin/room-moderation-routes.js'),'utf8');
   const roomModerationCompact=roomModeration.replace(/\s+/g,'');
-  const roomStart=roomModeration.indexOf('async function roomAction(type,req,res){');
-  const roomEnd=roomModeration.indexOf("\n  app.post('/api/admin/kick'",roomStart);
-  const room=roomModeration.slice(roomStart,roomEnd);
-  const roomCompact=room.replace(/\s+/g,'');
-  const unmuteStart=roomModeration.indexOf("app.post('/api/admin/unmute'");
-  const unmute=roomModeration.slice(unmuteStart,roomStart);
-  const unmuteCompact=unmute.replace(/\s+/g,'');
-  const unbanStart=roomModeration.indexOf("app.post('/api/admin/unban'");
-  const unban=roomModeration.slice(unbanStart);
-  const unbanCompact=unban.replace(/\s+/g,'');
+  const roomStart=roomModerationCompact.indexOf('asyncfunctionroomAction(type,req,res){');
+  const roomEnd=roomModerationCompact.indexOf("apppost('/api/admin/kick'",roomStart);
+  const room=roomModerationCompact.slice(roomStart,roomEnd);
+  const unmuteStart=roomModerationCompact.indexOf("apppost('/api/admin/unmute'");
+  const unmute=roomModerationCompact.slice(unmuteStart,roomStart);
+  const unbanStart=roomModerationCompact.indexOf("apppost('/api/admin/unban'");
+  const unban=roomModerationCompact.slice(unbanStart);
   const ignoreStart=source.indexOf("app.post('/api/ignore'");
   const ignore=source.slice(ignoreStart,source.indexOf("\napp.post('/api/profile'",ignoreStart));
   const notifyStart=source.indexOf("app.post('/api/notifications/read'");
   const notify=source.slice(notifyStart,source.indexOf("\n\napp.post('/api/message'",notifyStart));
   const checks=[
-    ['room mute/ban operations serialize durable commits, restore original lists on failure, and disconnect only after commit',roomCompact.includes('withChatPersistenceTransaction(async()=>')&&roomCompact.includes('previousRoom=Array.isArray(db[type][room])?db[type][room].slice():db[type][room]')&&roomCompact.includes('catch(error){if(hadRoom)db[type][room]=previousRoom;else delete db[type][room]')&&roomCompact.includes('awaitsaveAsync()')&&roomCompact.indexOf('awaitsaveAsync()')<roomCompact.indexOf('for(const[sid,user]ofsocketUsers)')],
-    ['unmute and unban serialize durable commits and preserve the previous list when saving fails',unmuteCompact.includes('withChatPersistenceTransaction(async()=>')&&unmuteCompact.includes('awaitsaveAsync()')&&unmuteCompact.includes('if(had)db.roomMutes[room]=previous')&&unbanCompact.includes('withChatPersistenceTransaction(async()=>')&&unbanCompact.includes('awaitsaveAsync()')&&unbanCompact.includes('if(had)db.roomBans[room]=previous')],
+    ['room mute/ban operations serialize durable commits, restore original lists on failure, and disconnect only after commit',room.includes('withChatPersistenceTransaction(async()=>')&&room.includes('previousRoom=Array.isArray(db[type][room])?db[type][room].slice():db[type][room]')&&room.includes('catch(error){if(hadRoom)db[type][room]=previousRoom;else delete db[type][room]')&&room.includes('awaitsaveAsync()')&&room.indexOf('awaitsaveAsync()')<room.indexOf('for(const[sid,user]ofsocketUsers)')],
+    ['unmute and unban serialize durable commits and preserve the previous list when saving fails',unmute.includes('withChatPersistenceTransaction(async()=>')&&unmute.includes('awaitsaveAsync()')&&unmute.includes('if(had)db.roomMutes[room]=previous')&&unban.includes('withChatPersistenceTransaction(async()=>')&&unban.includes('awaitsaveAsync()')&&unban.includes('if(had)db.roomBans[room]=previous')],
     ['ignore-list toggles replace a copied map and restore the original map on save failure',ignore.includes('previous=db.ignored,next={...(db.ignored||{})')&&ignore.includes('catch(error){if(previous===undefined)delete db.ignored;else db.ignored=previous')],
     ['notification read-all restores the previous unread list if save fails',notify.includes('had=Object.prototype.hasOwnProperty.call(db.notifications,key),previous=db.notifications[key]')&&notify.includes('catch(error){if(had)db.notifications[key]=previous;else delete db.notifications[key]')]
   ];
@@ -1098,6 +1095,7 @@ try {
   const adRoutes=fs.readFileSync(path.join(root,'lib/admin/ad-campaign-routes.js'),'utf8');
   const controlCenterRoutes=fs.readFileSync(path.join(root,'lib/admin/control-center-routes.js'),'utf8');
   const roomModeration=fs.readFileSync(path.join(root,'lib/admin/room-moderation-routes.js'),'utf8');
+  const roomModerationCompact=roomModeration.replace(/\s+/g,'');
   const mapping=source.match(/function permissionForAdminPath\(req\)\{[\s\S]*?\n\}/)?.[0]||'';
   const guard=source.match(/function requireAdmin\(req,res,next\)\{[\s\S]*?\n\}/)?.[0]||'';
   const checks=[
@@ -2887,7 +2885,7 @@ try {
     ['private-window close still performs cleanup but no longer relies on a success toast', html.includes("function closePrivateConversation(){") && html.includes('clearPrivateMediaObjectUrls();closeLayer();toast(')],
     ['admin action notice uses the incoming notice without a redundant top toast', html.includes("socket.on('admin-action-notice',d=>{const title=d?.title||'تنبيه من الإدارة',text=d?.text||'';showIncomingNotice(title,text);});")],
     ['owner protection attempts are persisted, delivered live, and surfaced once after a later login', source.includes('function protectedOwnerAccountName()') && source.includes('function notifyOwnerProtectedAttempt(actor,action)') && source.includes("notify(ownerName,{type:'admin-protected-attempt',title,from:actorName,text})") && source.includes("emitToUser(ownerName,'admin-action-notice',{title,text})") && html.includes("notifications.find(item=>item?.type==='admin-protected-attempt'") && html.includes('rimaz_owner_alert_seen_')],
-    ['owner avatar deletion, kick/ban, profile colors/name and member decoration attempts trigger owner alerts', source.includes("notifyOwnerProtectedAttempt(req.user,'حذف صورتك الشخصية')") && roomModerationCompact.includes("notifyOwnerProtectedAttempt(req.user,'طردك من الغرفة')") && roomModerationCompact.includes("type==='roomBans'?'حظرك في الغرفة':'كتمك في الغرفة'") && source.includes("'تغيير زخرفة اسمك'") && source.includes("'تغيير ألوان ملفك'") && source.includes("'تغيير زخرفة/شعار حسابك'")],
+    ['owner avatar deletion, kick/ban, profile colors/name and member decoration attempts trigger owner alerts', source.includes("notifyOwnerProtectedAttempt(req.user,'حذف صورتك الشخصية')") && roomModerationCompact.includes("notifyOwnerProtectedAttempt(req.user,'طردكمنالغرفة')") && roomModerationCompact.includes("type==='roomBans'?'حظركفيالغرفة':'كتمكفيالغرفة'") && source.includes("'تغيير زخرفة اسمك'") && source.includes("'تغيير ألوان ملفك'") && source.includes("'تغيير زخرفة/شعار حسابك'")],
     ['both browser entry files remain identical', html === publicHtml]
   ];
   for (const [label, ok] of checks) ok ? pass(label) : fail(label);
