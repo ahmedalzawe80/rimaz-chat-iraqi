@@ -26,6 +26,7 @@ const { createPrivateMediaTicketStore } = require('./lib/chat/private-media-tick
 const { createTransactionQueue } = require('./lib/persistence/transaction-queue');
 const { cloneDatabaseSnapshot } = require('./lib/persistence/database-snapshot');
 const { createDatabaseSaveDiagnostics } = require('./lib/persistence/save-diagnostics');
+const { createDatabaseAsyncSaver } = require('./lib/persistence/database-async-saver');
 const { createSocketMessageRequestCache } = require('./lib/chat/socket-message-request-cache');
 const { createPublicRetentionService } = require('./lib/chat/public-retention');
 const { createRoomRuntime } = require('./lib/chat/room-runtime');
@@ -48,7 +49,6 @@ const { databaseSaveDiagnostics, recordDatabaseSaveDiagnostic } = createDatabase
 const chatPathDiagnostics={public:{count:0,lastMs:0,maxMs:0,totalMs:0},private:{count:0,lastMs:0,maxMs:0,totalMs:0},wallSave:{count:0,lastMs:0,maxMs:0,totalMs:0},publicQueueWait:{count:0,lastMs:0,maxMs:0,totalMs:0},publicCommit:{count:0,lastMs:0,maxMs:0,totalMs:0}};
 // Initialized before any startup migration can invoke the durable save path.
 let databaseSyncSaveGeneration=0;
-let databaseAsyncSaveQueue=Promise.resolve();
 const chatPersistenceQueue=createTransactionQueue();
 function recordChatPathLatency(name,durationMs){
   const metric=chatPathDiagnostics[name];
@@ -369,73 +369,21 @@ async function refreshLastKnownGoodDatabaseAsync(syncGeneration){
   }
 }
 
-async function persistDatabaseSnapshotAsync(snapshot,syncGeneration,startedAt,phases){
-  const tempFile=`${DB_FILE}.${process.pid}.${crypto.randomBytes(6).toString('hex')}.tmp`;
-  let handle=null,bytes=0,error=null;
-  try{
-    if(syncGeneration!==databaseSyncSaveGeneration)return false;
-    await fs.promises.mkdir(DATA_DIR,{recursive:true});
-    handle=await fs.promises.open(tempFile,'wx',0o600);
-    let phaseAt=Date.now();
-    bytes=await writeJsonAsync(handle,snapshot);
-    phases.serializeAndWriteMs=Date.now()-phaseAt;
-    phaseAt=Date.now();
-    await handle.sync();
-    phases.fileSyncMs=Date.now()-phaseAt;
-    await handle.close();handle=null;
-    phaseAt=Date.now();
-    await validateJsonFileAsync(tempFile);
-    phases.validationMs=Date.now()-phaseAt;
-    phaseAt=Date.now();
-    await refreshLastKnownGoodDatabaseAsync(syncGeneration);
-    phases.backupMs=Date.now()-phaseAt;
-    if(syncGeneration!==databaseSyncSaveGeneration){await fs.promises.unlink(tempFile).catch(()=>{});return false;}
-    phaseAt=Date.now();
-    // The generation check and atomic rename must stay in one event-loop turn.
-    fs.renameSync(tempFile,DB_FILE);
-    try{const dir=await fs.promises.open(DATA_DIR,'r');try{await dir.sync();}finally{await dir.close();}}
-    catch(syncError){console.error('Database directory sync unavailable after asynchronous atomic replacement:',syncError.message);}
-    phases.renameAndDirectorySyncMs=Date.now()-phaseAt;
-    return true;
-  }catch(caught){
-    if(handle){try{await handle.close();}catch(_){}}
-    try{await fs.promises.unlink(tempFile);}catch(_){}
-    // A later synchronous commit has already durably captured the current state;
-    // an older asynchronous attempt must not trigger rollback against that commit.
-    if(syncGeneration!==databaseSyncSaveGeneration)return false;
-    error=caught;
-    throw caught;
-  }finally{
-    if(typeof recordDatabaseSaveDiagnostic==='function')recordDatabaseSaveDiagnostic(startedAt,phases,bytes,error);
-  }
-}
-
-function saveAsync(){
-  const startedAt=Date.now(),phases={};
-  const syncGeneration=databaseSyncSaveGeneration;
-  const queuedAt=Date.now();
-  const operation=databaseAsyncSaveQueue.then(()=>{
-    phases.queueWaitMs=Date.now()-queuedAt;
-    // A later synchronous commit already contains the current in-memory state.
-    if(syncGeneration!==databaseSyncSaveGeneration){
-      recordDatabaseSaveDiagnostic(startedAt,phases,0,null);
-      return false;
-    }
-    let snapshot;
-    try{
-      const cloneStartedAt=Date.now();
-      snapshot=cloneDatabaseSnapshot({...db,privateMessages:[]});
-      phases.snapshotCloneMs=Date.now()-cloneStartedAt;
-    }catch(error){
-      recordDatabaseSaveDiagnostic(startedAt,phases,0,error);
-      throw error;
-    }
-    return persistDatabaseSnapshotAsync(snapshot,syncGeneration,startedAt,phases);
-  });
-  databaseAsyncSaveQueue=operation.catch(()=>{});
-  return operation;
-}
-
+const databaseAsyncSaver=createDatabaseAsyncSaver({
+  fsImpl:fs,
+  cryptoImpl:crypto,
+  getDataDirectory:()=>DATA_DIR,
+  getDatabaseFile:()=>DB_FILE,
+  getSyncGeneration:()=>databaseSyncSaveGeneration,
+  getDatabase:()=>db,
+  cloneDatabaseSnapshot,
+  writeJsonAsync,
+  validateJsonFileAsync,
+  refreshLastKnownGoodDatabaseAsync,
+  recordDatabaseSaveDiagnostic,
+  logger:console
+});
+function saveAsync(){return databaseAsyncSaver.saveAsync();}
 
 function save(){
   // Startup migrations and legacy low-frequency paths retain the synchronous durable contract.
