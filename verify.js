@@ -809,7 +809,7 @@ try {
     ['upload extension lookup normalizes MIME casing exactly like the allow-list filter', source.includes("SAFE_UPLOAD_TYPES[String(file.mimetype||'').toLowerCase()]") && source.includes('Object.hasOwn(SAFE_UPLOAD_TYPES,String(file.mimetype||\'\').toLowerCase())') && !source.includes("path.extname(file.originalname||'')")],
     ['general upload size is capped at 50 MB', source.includes('fileSize:50*1024*1024')],
     ['image upload size is capped at 8 MB', source.includes('fileSize:8*1024*1024')],
-    ['image endpoints use image-only upload middleware', ((source.match(/uploadImage\.single\('file'\)/g)||[]).length+(personalBannerRoutes.match(/uploadImage\.single\('file'\)/g)||[]).length+(selfProfileRoutes.match(/uploadImage\.single\('file'\)/g)||[]).length) >= 3],
+    ['image endpoints use image-only upload middleware', ((source.match(/uploadImage\.single\('file'\)/g)||[]).length+(personalBannerRoutes.match(/uploadImage\.single\('file'\)/g)||[]).length+(selfProfileRoutes.match(/uploadImage\.single\('file'\)/g)||[]).length+(roomRoutes.match(/uploadImage\.single\('file'\)/g)||[]).length) >= 3],
     ['rejected uploads are removed from disk', source.includes('function removeUploadedFile(file)') && source.includes('removeUploadedFile(req.file)')],
     ['upload errors return controlled JSON responses', source.includes('err instanceof multer.MulterError') && source.includes('status(415)')]
   ];
@@ -938,7 +938,7 @@ try {
   const checks=[
     ['room mute/ban operations serialize durable commits, restore original lists on failure, and disconnect only after commit',room.includes('withChatPersistenceTransaction(async()=>')&&room.includes('previousRoom=Array.isArray(db[type][room])?db[type][room].slice():db[type][room]')&&room.includes('catch(error){if(hadRoom)db[type][room]=previousRoom;elsedeletedb[type][room]')&&room.includes('awaitsaveAsync()')&&room.indexOf('awaitsaveAsync()')<room.indexOf('for(const[sid,user]ofsocketUsers)')],
     ['unmute and unban serialize durable commits and preserve the previous list when saving fails',unmute.includes('withChatPersistenceTransaction(async()=>')&&unmute.includes('awaitsaveAsync()')&&unmute.includes('if(had)db.roomMutes[room]=previous')&&unban.includes('withChatPersistenceTransaction(async()=>')&&unban.includes('awaitsaveAsync()')&&unban.includes('if(had)db.roomBans[room]=previous')],
-    ['ignore-list toggles replace a copied map and restore the original map on save failure',ignore.includes('previous=db.ignored,next={...(db.ignored||{})')&&ignore.includes('catch(error){if(previous===undefined)delete db.ignored;else db.ignored=previous')],
+    ['ignore-list toggles replace a copied map and restore the original map on save failure',ignore.includes('constprevious=db.ignored;constnext={...(db.ignored||{})')&&ignore.includes('catch(error){if(previous===undefined)delete db.ignored;else db.ignored=previous')],
     ['notification read-all restores the previous unread list if save fails',notify.includes('had=Object.prototype.hasOwnProperty.call(db.notifications,key),previous=db.notifications[key]')&&notify.includes('catch(error){if(had)db.notifications[key]=previous;else delete db.notifications[key]')]
   ];
   for(const [label,ok] of checks)ok?pass(label):fail(label);
@@ -975,7 +975,7 @@ try {
     ['admin like resets restore the previous count when saving fails',reset.includes('catch(error){target.likes=previous')],
     ['sending and deleting gifts restore the prior gift/VIP state when saving fails',gift.includes('previousGifts=p.gifts')&&gift.includes("console.error('Admin gift send save failed:'")&&giftDelete.includes('catch(error){p.gifts=previousGifts')&&giftDelete.includes('withChatPersistenceTransaction(async()=>')&&giftDelete.includes('await saveAsync()')],
     ['wall stop/restart/clear/delete serialize durable commits and restore previous state on failure',wall.includes('withChatPersistenceTransaction(async()=>')&&wall.includes('await saveAsync()')&&wall.includes('db.wallEnabled=previous')&&wall.includes('db.wall=previous')&&wall.includes('تعذر حفظ حالة الحائط')],
-    ['member profile settings validate before mutation and restore the profile on save failure',profile.includes('constuser=req.user,current=profile(user.name),updates={}')&&profile.indexOf('constprevious={...current};Object.assign(current,updates)')>profile.indexOf('if(req.body.displayName!==undefined)')&&profile.includes('catch(error){for(constkeyofObject.keys(current))deletecurrent[key];Object.assign(current,previous)')]
+    ['member profile settings validate before mutation and restore the profile on save failure',profile.includes('constuser=req.user;constcurrent=profile(user.name);constupdates={}')&&profile.indexOf('constprevious={...current};Object.assign(current,updates)')>profile.indexOf('if(req.body.displayName!==undefined)')&&profile.includes('catch(error){for(constkeyofObject.keys(current))deletecurrent[key];Object.assign(current,previous)')]
   ];
   for(const [label,ok] of checks)ok?pass(label):fail(label);
 } catch(error) { fail('likes gifts profile and wall transaction checks',error.message); }
@@ -1741,7 +1741,10 @@ try {
 // must prove that the same session joined the requested Socket.IO room.
 try {
   const source = fs.readFileSync(server, 'utf8');
-  const uploadRoutes = source.split('\n').filter(line => line.includes("app.post('") && line.includes(".single('file')"));
+  const roomRoutes = fs.readFileSync(path.join(root, 'lib/admin/room-administration-routes.js'), 'utf8');
+  const personalBannerRoutes = fs.readFileSync(path.join(root, 'lib/profile/personal-banner-routes.js'), 'utf8');
+  const selfProfileRoutes = fs.readFileSync(path.join(root, 'lib/profile/self-profile-routes.js'), 'utf8');
+  const uploadRoutes = [source, roomRoutes, personalBannerRoutes, selfProfileRoutes].flatMap(content => content.split('\\n').filter(line => line.includes("app.post('") && line.includes(".single('file')")));
   if (uploadRoutes.length >= 6 && uploadRoutes.every(x => x.includes('validateUploadedContent('))) pass(`all ${uploadRoutes.length} upload routes validate file content`);
   else fail('all upload routes validate file content', `validated ${uploadRoutes.filter(x=>x.includes('validateUploadedContent(')).length}/${uploadRoutes.length}`);
   const messageRoute = source.match(/app\.post\('\/api\/message',[\s\S]*?\n\}\);/);
