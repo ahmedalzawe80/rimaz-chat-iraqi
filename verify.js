@@ -999,6 +999,7 @@ try {
 // Upload replacement/deletion must not unlink a file while another database record still references it.
 try {
   const source=fs.readFileSync(server,'utf8');
+  const roomRoutes=fs.readFileSync(path.join(root,'lib/admin/room-administration-routes.js'),'utf8');
   const wallRoutes=fs.readFileSync(path.join(root,'lib/chat/wall-routes.js'),'utf8');
   const adRoutes=fs.readFileSync(path.join(root,'lib/admin/ad-campaign-routes.js'),'utf8');
   const controlCenterRoutes=fs.readFileSync(path.join(root,'lib/admin/control-center-routes.js'),'utf8');
@@ -1009,14 +1010,14 @@ try {
     ["app.delete('/api/admin/ads/:id'", "app.get('/api/public/ads'"],
     ["app.post('/api/admin/gifts/catalog/delete'", "app.post('/api/admin/gift-vip'"],
     ["app.post('/api/admin/room/:id/image'", "app.post('/api/rooms/:id/image'"],
-    ["app.post('/api/rooms/:id/image'", "function clearRoomImage"],
-    ["function clearRoomImage", "app.delete('/api/admin/room/:id/image'"],
+    ["app.post('/api/rooms/:id/image'", "async function clearRoomImage"],
+    ["async function clearRoomImage", "app.delete('/api/admin/room/:id/image'"],
     ["app.post('/api/profile/avatar'", "app.delete('/api/profile/avatar'"],
     ["app.delete('/api/profile/avatar'", "// Personal banners"],
     ["app.post('/api/profile/banner'", "app.delete('/api/profile/banner'"],
     ["app.delete('/api/profile/banner'", "app.post('/api/media'"]
   ];
-  const missing=routes.filter(([start,end])=>{const routeSource=start.includes('/api/admin/ads')?adRoutes:source;const a=routeSource.indexOf(start),b=routeSource.indexOf(end,a);return a<0||b<0||!routeSource.slice(a,b).includes('removePublicUploadIfUnreferenced(');});
+  const missing=routes.filter(([start,end])=>{const routeSource=start.includes('/api/admin/ads')?adRoutes:(start.includes('/api/admin/room')||start.includes('/api/rooms/:id/image')?roomRoutes:source);const a=routeSource.indexOf(start),b=routeSource.indexOf(end,a);return a<0||b<0||!routeSource.slice(a,b).includes('removePublicUploadIfUnreferenced(');});
   const chatBannerDeleteStart=source.indexOf("app.delete('/api/admin/chat-banners/:rank'");
   const chatBannerDelete=source.slice(chatBannerDeleteStart,source.indexOf("app.put('/api/admin/member-decoration'",chatBannerDeleteStart));
   const helper=source.slice(source.indexOf('function removePublicUploadIfUnreferenced('),source.indexOf('\n}',source.indexOf('function removePublicUploadIfUnreferenced('))+2);
@@ -1953,7 +1954,7 @@ const offerStart=source.indexOf("socket.on('call-offer'"), answerStart=source.in
 
 // Room administration must roll back every in-memory mutation when persistence fails.
 try {
-  const source = fs.readFileSync(server, 'utf8');
+  const source = fs.readFileSync(path.join(root, 'lib/admin/room-administration-routes.js'), 'utf8');
   const create = source.match(/app\.post\('\/api\/admin\/room',[\s\S]*?\n\}\);/);
   const lock = source.match(/app\.post\('\/api\/admin\/room\/:id\/lock',[\s\S]*?\n\}\);/);
   const unlock = source.match(/app\.delete\('\/api\/admin\/room\/:id\/lock',[\s\S]*?\n\}\);/);
@@ -2774,7 +2775,8 @@ const offerStart=callSource.indexOf("socket.on('call-offer'"), answerStart=callS
   const answerLine=callSource.slice(answerStart,rejectStart);
   const micControlSource = fs.readFileSync(path.join(root,'lib/chat/room-microphone-controls.js'),'utf8');
   const micLine = micControlSource.split('\n').find(line => line.includes("socket.on('request-mic'")) || '';
-  const roomCreateRoutes = source.split('\n').filter(line => line.includes("app.post('/api/rooms'") || line.includes("app.post('/api/admin/room'"));
+  const roomRouteSource = fs.readFileSync(path.join(root,'lib/admin/room-administration-routes.js'),'utf8');
+  const roomCreateRoutes = roomRouteSource.split('\n').filter(line => line.includes("app.post('/api/rooms'") || line.includes("app.post('/api/admin/room'"));
   const checks = [
     ['public, private, and wall composer inputs align left while preserving RTL direction', client.includes('font-size:14px!important;direction:ltr;text-align:left;unicode-bidi:plaintext}') && client.includes('font:inherit;line-height:1.25;text-align:left;direction:rtl;unicode-bidi:plaintext}') && ['msgInput','privateText','wallText'].every(id => client.includes(`id="${id}"`))],
     ['public composer left alignment is scoped and does not override private or wall composers', client.includes('font-size:14px!important;direction:ltr;text-align:left;unicode-bidi:plaintext}') && !client.includes('.composerRichInput{text-align:left!important;direction:ltr!important')],
@@ -3316,7 +3318,7 @@ try {
 } catch(error) { fail('deleted-room runtime delegation',error.message); }
 
 try {
-  const source=fs.readFileSync(server,'utf8');
+  const source=fs.readFileSync(path.join(root,'lib/admin/room-administration-routes.js'),'utf8');
   const start=source.indexOf("app.delete('/api/admin/room/:id'");
   const end=source.indexOf("app.post('/api/admin/unmute'",start);
   const route=start>=0&&end>start?source.slice(start,end):'';
@@ -3536,9 +3538,9 @@ try {
 
 // Room-owner and avatar eligibility checks must also precede multipart file parsing.
 try {
-  const source=fs.readFileSync(server,'utf8');
+  const source=fs.readFileSync(path.join(root,'lib/admin/room-administration-routes.js'),'utf8');
   const roomStart=source.indexOf("app.post('/api/rooms/:id/image'");
-  const roomEnd=source.indexOf("function clearRoomImage",roomStart);
+  const roomEnd=source.indexOf("async function clearRoomImage",roomStart);
   const avatarStart=source.indexOf("app.post('/api/profile/avatar'");
   const avatarEnd=source.indexOf("app.delete('/api/profile/avatar'",avatarStart);
   const room=source.slice(roomStart,roomEnd),avatar=source.slice(avatarStart,avatarEnd);

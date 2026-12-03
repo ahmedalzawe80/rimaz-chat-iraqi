@@ -20,6 +20,7 @@ This guide explains why each top-level area exists and which files must remain i
 │   │   ├── ad-campaign-routes.js
 │   │   ├── bot-routes.js
 │   │   ├── control-center-routes.js
+│   │   ├── room-administration-routes.js
 │   │   ├── rank-permission-routes.js
 │   │   ├── site-settings-routes.js
 │   │   ├── subscription-routes.js
@@ -75,6 +76,7 @@ This guide explains why each top-level area exists and which files must remain i
 │   ├── room-runtime.test.js
 │   ├── transaction-queue.test.js
 │   ├── socket-message-request-cache.test.js
+│   ├── room-administration-routes.test.js
 │   ├── rank-permission-routes.test.js
 │   ├── seo-routes.test.js
 │   ├── site-settings-routes.test.js
