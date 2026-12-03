@@ -29,7 +29,10 @@ This guide explains why each top-level area exists and which files must remain i
 │   │   ├── subscription-routes.js
 │   │   └── welcome-message-routes.js
 │   ├── auth/
-│   │   └── entry-routes.js
+│   │   ├── entry-routes.js
+│   │   ├── login-audit-recorder.js
+│   │   ├── session-creator.js
+│   │   └── session-revoker.js
 │   ├── chat/
 │   │   ├── bot-commands.js
 │   │   ├── message-policy.js
@@ -65,7 +68,10 @@ This guide explains why each top-level area exists and which files must remain i
 │   ├── bot-commands.test.js
 │   ├── bot-routes.test.js
 │   ├── control-center-routes.test.js
-│   ├── entry-routes.test.js\n│   ├── login-audit-recorder.test.js\n│   ├── session-creator.test.js\n│   └── session-revoker.test.js
+│   ├── entry-routes.test.js
+│   ├── login-audit-recorder.test.js
+│   ├── session-creator.test.js
+│   └── session-revoker.test.js
 │   ├── login-attempt-limiter.test.js
 │   ├── message-policy.test.js
 │   ├── private-call-signaling.test.js
