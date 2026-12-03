@@ -199,7 +199,7 @@ test('reject, end, and ICE relay require the correct peer pair and authorization
   ice.handlers.get('call-offer')({ to: 'Callee', offer: { type: 'offer' } });
   ice.setSocket('callee', { name: 'Callee', room: 'public' });
   ice.handlers.get('call-answer')({ to: 'Caller', answer: { type: 'answer' } });
-  ice.handlers.get('ice')({ to: 'Callee', candidate: { candidate: 'candidate:1' } });
+  ice.handlers.get('ice')({ to: 'Caller', candidate: { candidate: 'candidate:1' } });
   assert.equal(ice.events.at(-1).event, 'ice');
   ice.setAuthorized(false);
   ice.handlers.get('ice')({ to: 'Callee', candidate: { candidate: 'candidate:2' } });
