@@ -85,3 +85,16 @@ The connected GitHub workflow cannot inspect or back up the live hosting volume,
 - Merge, deployment, restart, live-volume changes, and old-repository deletion: **not performed**.
 
 This report is a source-candidate review checkpoint, not production release approval.
+
+## Follow-up review checkpoint — 2026-12-03
+
+The branch received a further focused review after the initial checkpoint above.
+
+- Follow-up source head: `aaff331778fdad70ad5df16d3e084e8b9c4f0975`.
+- Compare against `main`: 189 commits ahead, 0 behind; the tracked changed-file count remains 61.
+- GitHub Actions run [#1698](https://github.com/ahmedalzawe80/rimaz-chat-iraqi/actions/runs/47078331861) passed on the exact follow-up source head. Dependency installation/tree verification, syntax checks, the full project test suite, Docker build, and HTTP/Socket.IO authenticated integration and constrained-load smoke tests all passed.
+- A focused review found that an explicitly supplied invalid ad-campaign end date could bypass validation because the parsed `NaN` value was tested by truthiness. The route now checks whether an end date was supplied before validating its parsed value. A regression test verifies that an invalid end date is rejected, no campaign is persisted, and an uploaded image is cleaned up. This fix and test are included in the exact source head above.
+- The validation workflow now includes the professional refactor branch in push validation and in the explicit release-archive allowlist. The archive syntax check now walks extracted files directly rather than depending on Git metadata, which is not present in a release ZIP.
+- The preceding workflow iteration briefly failed because the newly added test was inserted with escaped newline characters; that test formatting was corrected before run #1698. The failed intermediate run is not treated as passing evidence.
+
+This remains a source-candidate review checkpoint only. The operational release blockers listed above remain open; no merge, deployment, production restart, live-volume change, or old-repository deletion has been performed.
