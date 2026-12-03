@@ -2873,6 +2873,7 @@ try {
   const html = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
   const publicHtml = fs.readFileSync(path.join(__dirname, 'public/index.html'), 'utf8');
   const source = fs.readFileSync(path.join(__dirname, 'server.js'), 'utf8');
+  const roomModeration = fs.readFileSync(path.join(__dirname, 'lib/admin/room-moderation-routes.js'), 'utf8');
   const checks = [
     ['settings label text is centered while the dark label background remains intact', html.includes('justify-content:center;width:45%;height:23px') && html.includes('background:#101820;color:#fff;text-align:center') && html.includes('colorField>.slabel{grid-column:1;grid-row:1;display:flex;align-items:center;justify-content:center')],
     ['settings save button is restored to the original green without changing its action', html.includes('.settings .save{background:#58bf61;color:#fff;border:0') && html.includes('onclick="saveSettings()"')],
