@@ -98,3 +98,17 @@ The branch received a further focused review after the initial checkpoint above.
 - The preceding workflow iteration briefly failed because the newly added test was inserted with escaped newline characters; that test formatting was corrected before run #1698. The failed intermediate run is not treated as passing evidence.
 
 This remains a source-candidate review checkpoint only. The operational release blockers listed above remain open; no merge, deployment, production restart, live-volume change, or old-repository deletion has been performed.
+
+## Follow-up review checkpoint — latest candidate
+
+- Exact candidate head: `6e9641f637012a6327b0928ae24946628dfbd504`.
+- Compare against `main`: 196 commits ahead, 0 behind; 61 changed files.
+- GitHub Actions [run #1708](https://github.com/ahmedalzawe80/rimaz-chat-iraqi/actions/runs/47079479329) passed on this exact head: locked dependency installation/tree verification, syntax checks, the full `npm test` suite, production Docker build, HTTP and Socket.IO smoke tests, authenticated public/private chat and private-media authorization/playback, room-mic idempotency, room-scoped voice signaling, and authorized video-call signaling.
+- The constrained container reported current memory of 94,437,376 bytes and peak memory of 105,308,160 bytes under a 134,217,728-byte limit (128 MiB). The container remained running and was not OOM-killed. This is a CI workload measurement, not production-host telemetry.
+- Further focused review found two data-integrity edge cases and added regression coverage:
+  - Welcome-message updates now reject a missing or non-array `messages` payload instead of interpreting it as an empty list and unintentionally clearing saved messages.
+  - Registration now reserves a normalized account key before asynchronous password hashing. Owner bootstrap aliases share one reservation key, preventing concurrent same-process requests from creating duplicate accounts or racing the one-time owner setup. This is an in-process guard; it is not a distributed lock for multiple application instances.
+- Regression tests cover both concurrent normalized member registrations and concurrent owner bootstrap aliases, as well as malformed welcome-message payloads preserving the existing saved list.
+- The intermediate CI run on the earlier welcome-only commit was superseded by the exact-head run above; run #1708 is the passing evidence for the current candidate.
+
+Operational release blockers remain unchanged: independent live-volume backup and isolated restore proof, full staging coverage including the actual TURN path, hosting telemetry, provider-specific trusted-proxy verification, remaining full-diff review, any required dependency/security audit, and explicit production approval. No merge, deployment, production restart, live-volume mutation, or old-repository deletion has been performed.
