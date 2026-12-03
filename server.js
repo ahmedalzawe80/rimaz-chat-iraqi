@@ -34,6 +34,7 @@ const { createSessionTransientState } = require('./lib/chat/session-transient-st
 const { registerVoicePeerSignaling } = require('./lib/chat/voice-peer-signaling');
 const { registerPrivateCallSignaling } = require('./lib/chat/private-call-signaling');
 const { registerPrivateTyping } = require('./lib/chat/private-typing');
+const { createBuiltInBotCommandHandler } = require('./lib/chat/bot-commands');
 const { registerEntryRoutes } = require('./lib/auth/entry-routes');
 const { registerBotRoutes } = require('./lib/admin/bot-routes');
 const { registerWelcomeMessageRoutes } = require('./lib/admin/welcome-message-routes');
@@ -3195,29 +3196,20 @@ function roomMessageRateLimitError(sid,text,now=Date.now()){return chatMessagePo
 function allowPrivateMessage(sid,text,now=Date.now()){return chatMessagePolicy.allowPrivateMessage(sid,text,now);}
 
 async function emitRoomBotMessage(room,text){const message={id:crypto.randomUUID(),room,from:'رماز بوت',displayName:'🤖 رماز بوت',type:'text',text:String(text||'').slice(0,1000),at:Date.now(),role:'bot',bot:true};try{await addMessage(message);io.to(room).emit('message',message);}catch(error){console.warn('Chat bot response failed:',error.message);}}
-async function processBuiltInBotCommand(socket,user,room,text,onError=null){
- const settings=normalizedBotSettings(db.botSettings),raw=String(text||'').trim();if(!/^[!/]/.test(raw))return false;
- const [head,...tail]=raw.slice(1).trim().split(/\s+/),cmd=String(head||'').toLowerCase(),arg=tail.join(' ').trim();if(!cmd)return false;
- if(['مساعدة','help','بوتات'].includes(cmd)){const lines=['🤖 أوامر بوت رماز:'];if(settings.games.enabled)lines.push('/نرد — رمية نرد','/عملة — رمي العملة','/رقم — رقم عشوائي');if(settings.stats.enabled)lines.push('/احصائياتي — معلومات حسابك','/المتواجدين — عدد المتصلين','/احصائيات — إحصائيات الدردشة');if(settings.adminCommands.enabled&&canNotice(user))lines.push('/تنبيه نص الرسالة — إعلان إداري للغرفة');if(lines.length===1)lines.push('لا توجد بوتات تفاعلية مفعّلة حالياً.');await emitRoomBotMessage(room,lines.join('\n'));return true;}
- if(settings.games.enabled&&['نرد','dice','عملة','coin','رقم','random'].includes(cmd)){
-  if(['نرد','dice'].includes(cmd))await emitRoomBotMessage(room,`🎲 ${displayName(user.name)} رمى النرد والنتيجة: ${1+Math.floor(Math.random()*6)}`);
-  else if(['عملة','coin'].includes(cmd))await emitRoomBotMessage(room,`🪙 ${displayName(user.name)}: ${Math.random()<.5?'وجه':'كتابة'}`);
-  else await emitRoomBotMessage(room,`🎯 ${displayName(user.name)} حصل على الرقم: ${1+Math.floor(Math.random()*100)}`);
-  return true;
- }
- if(settings.stats.enabled&&['احصائياتي','me','المتواجدين','online','احصائيات','stats'].includes(cmd)){
-  if(['احصائياتي','me'].includes(cmd)){const likes=userLikes(user);await emitRoomBotMessage(room,`📊 ${displayName(user.name)}\nالرتبة: ${rankDefinition(profile(user.name).rank)?.name||'عضو'}\nالإعجابات: ${likes}\nالمستوى: ${level(likes)}\nالغرفة: ${db.rooms.find(r=>r.id===room)?.name||'الدردشة'}`);}
-  else if(['المتواجدين','online'].includes(cmd))await emitRoomBotMessage(room,`👥 عدد المتواجدين حالياً: ${getOnlineUsers().length}`);
-  else await emitRoomBotMessage(room,`📊 إحصائيات رماز: ${Object.keys(db.users||{}).length} عضو مسجل، ${Object.keys(db.guests||{}).length} زائر، ${getOnlineUsers().length} متصل حالياً.`);
-  return true;
- }
- if(settings.adminCommands.enabled&&['تنبيه','announce'].includes(cmd)){
-  if(!canNotice(user)){const message='هذا الأمر يحتاج صلاحية إرسال التنبيهات الإدارية';if(onError)onError(message,403);else socket.emit('error-msg',{error:message});return true;}
-  if(!arg){const message='اكتب نص التنبيه بعد الأمر /تنبيه';if(onError)onError(message,400);else socket.emit('error-msg',{error:message});return true;}
-  io.to(room).emit('admin-notice',{from:user.name,text:arg.slice(0,500)});await emitRoomBotMessage(room,`📢 تم إرسال التنبيه بواسطة ${displayName(user.name)}.`);return true;
- }
- return false;
-}
+const processBuiltInBotCommand = createBuiltInBotCommandHandler({
+  getSettings: () => normalizedBotSettings(db.botSettings),
+  emitRoomBotMessage,
+  emitRoomEvent: (room, event, payload) => io.to(room).emit(event, payload),
+  canNotice,
+  displayName,
+  userLikes,
+  rankDefinition,
+  profile,
+  level,
+  getOnlineUsers,
+  getDatabaseStats: () => ({ registered: Object.keys(db.users || {}).length, guests: Object.keys(db.guests || {}).length }),
+  getRoomName: room => db.rooms.find(item => item.id === room)?.name || ''
+});
 
 
 const SOCKET_MESSAGE_REQUEST_LIMIT=2048;
