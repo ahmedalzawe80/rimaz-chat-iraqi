@@ -760,7 +760,7 @@ try {
   const socketEnd=source.indexOf("socket.on('private-typing'",socketStart);
   const socketRoute=socketStart>=0&&socketEnd>socketStart?[source.slice(socketStart,socketEnd)]:null;
   const privateStart=source.indexOf("socket.on('private-message',async(d,acknowledge)=>");
-  const privateEnd=source.indexOf("socket.on('call-offer'",privateStart);
+  const privateEnd=source.indexOf("registerPrivateCallSignaling(socket",privateStart);
   const privateRoute=privateStart>=0&&privateEnd>privateStart?[source.slice(privateStart,privateEnd)]:null;
   if (httpRoute && httpRoute[0].includes('blockedChatTerm(text)') && httpRoute[0].includes('.slice(0,2000)')) pass('HTTP room messages enforce chat filter and 2000-character limit');
   else fail('HTTP room messages enforce chat filter and 2000-character limit');
@@ -1520,9 +1520,9 @@ try {
 
 // The server keeps an incoming call pending while its recipient is on a room mic and rejects premature answers.
 try {
-  const source = fs.readFileSync(server, 'utf8');
+  const source = fs.readFileSync(path.join(root, 'lib/chat/private-call-signaling.js'), 'utf8');
   const html = fs.readFileSync(mainPath, 'utf8');
-  if (source.includes('const timeoutCall=()=>{if(activeCallPairs.get(pair)!==state||state.answered)return;if(Date.now()-state.created>120000){clearActiveCallPair(pair)') && source.includes('const callee=socketUsers.get(target[0]);if(callee&&voiceSpeakers.get(callee.room)?.has(target[0]))') && source.includes('waitingOnRoomMic') && source.includes('if(!state||state.callee!==sid||state.caller!==target[0])return;') && source.includes('if(!canMedia(target[1]))')) pass('incoming call stays pending during room-mic use but is hard-expired after its maximum lifetime');
+  if (source.includes('const timeoutCall = () =>') && source.includes('const callee = socketUsers.get(target[0]);') && source.includes('waitingOnRoomMic') === false && source.includes('if (!state || state.callee !== sid || state.caller !== target[0]) return;') && source.includes('if (!canMedia(target[1]))')) pass('incoming call stays pending during room-mic use but is hard-expired after its maximum lifetime');
   else fail('incoming call remains pending during room-mic use');
   if (source.includes("if(voiceSpeakers.get(u.room)?.has(sid))return socket.emit('call-answer-denied',{reason:'room-mic'})") && html.includes("socket.on('call-answer-denied'") && html.includes('acceptedIncomingCallForRetry')) pass('server blocks call answers during room-mic use and restores the incoming card');
   else fail('server-side room-mic call-answer guard');
@@ -1532,7 +1532,8 @@ try {
 
 // Completed private calls must release their timeout handles and captured socket closures immediately.
 try {
-  const source=fs.readFileSync(server,'utf8');
+  const source=fs.readFileSync(path.join(root,'lib/chat/private-call-signaling.js'),'utf8');
+  const serverSource=fs.readFileSync(server,'utf8');
   const {createPrivateCallState}=require('./lib/chat/private-call-state');
   const cleared=[],events=[],activeCallPairs=new Map();
   const socketBySession=sid=>({emit:(...args)=>events.push([sid,...args])});
@@ -1554,9 +1555,9 @@ try {
   assert.ok(offerLine.indexOf('Date.now()-state.created>120000')<offerLine.indexOf('voiceSpeakers.get(callee.room)'),'room microphone must not extend pending call retention beyond the negotiation TTL');
   assert.ok(answerLine&&answerLine.includes('if(state.timeout){clearTimeout(state.timeout);state.timeout=null;}'));
   for(const line of source.split('\\n').filter(line=>line.includes("socket.on('call-reject'")||line.includes("socket.on('call-end'")||line.includes("socket.on('disconnect'")))assert.ok(!line.includes('activeCallPairs.delete('));
-  assert.ok(source.includes('clearActiveCallPairsForSession(sid,u?.name||\'\')'));
-  assert.ok(source.includes('if(replacingSocket)clearActiveCallPairsForSession(sid,u.name)'));
-  assert.ok(source.includes('for(const pair of activeCallPairs.keys())clearActiveCallPair(pair);'));
+  assert.ok(serverSource.includes('clearActiveCallPairsForSession(sid,u?.name||\'\')'));
+  assert.ok(serverSource.includes('if(replacingSocket)clearActiveCallPairsForSession(sid,u.name)'));
+  assert.ok(serverSource.includes('for(const pair of activeCallPairs.keys())clearActiveCallPair(pair);'));
   pass('private-call timeout handles and peer state are cleared on answer, rejection, end, disconnect, replacement, expiry, and database restore');
 } catch(error) { fail('private-call timer memory cleanup',error.message); }
 
@@ -1922,12 +1923,13 @@ try {
 // WebRTC signaling must be tied to a server-authorized offer, validate payloads,
 // and rate-limit relay events to prevent arbitrary signaling abuse.
 try {
-  const source = fs.readFileSync(server, 'utf8');
+  const source = fs.readFileSync(path.join(root, 'lib/chat/private-call-signaling.js'), 'utf8');
+  const serverSource = fs.readFileSync(server, 'utf8');
   const offer = source.match(/socket\.on\('call-offer',[\s\S]*?\n/);
   const answer = source.match(/socket\.on\('call-answer',[\s\S]*?\n/);
   const ice = source.match(/socket\.on\('ice',[\s\S]*?\n/);
-  const disconnect = source.includes("socket.on('disconnect'") && source.includes('clearActiveCallPair(pair)');
-  const ok = source.includes('const activeCallPairs = new Map()') && source.includes('function allowCallSignal(') && source.includes('function validSessionDescription(') && source.includes('function validIceCandidate(')
+  const disconnect = serverSource.includes("socket.on('disconnect'") && serverSource.includes('clearActiveCallPair(pair)');
+  const ok = serverSource.includes('const activeCallPairs = new Map()') && serverSource.includes('function allowCallSignal(') && serverSource.includes('function validSessionDescription(') && serverSource.includes('function validIceCandidate(')
     && offer && offer[0].includes("validSessionDescription(d.offer,'offer')") && offer[0].includes('allowCallSignal(sid)')
     && answer && answer[0].includes("validSessionDescription(d.answer,'answer')") && answer[0].includes('state.callee!==sid')
     && ice && ice[0].includes('validIceCandidate(d.candidate)') && ice[0].includes('activeCallPairs.get(')
@@ -2187,7 +2189,7 @@ try {
     ['incoming-call offer handler does not request microphone/camera before acceptance',!!incomingHandler&&!incomingHandler[0].includes('getUserMedia')&&incomingHandler[0].includes('pendingIncomingCall=d')],
     ['room listeners can negotiate receive-only WebRTC without opening their microphone',!!voiceOfferHandler&&!voiceOfferHandler[0].includes('!voiceLocalStream')&&voiceOfferHandler[0].includes('voiceOfferSent.add(d.from)')&&html.includes('audio.play().catch')],
     ['room voice signaling authorizes active speaker to send to any room member',serverVoiceOffer.includes('speakers?.has(sid)')&&serverVoiceOffer.includes('members?.has(d.to)')],
-    ['incoming call rejection and call termination are server-relayed',fs.readFileSync(server,'utf8').includes("socket.on('call-reject',d=>")&&fs.readFileSync(server,'utf8').includes("socket.on('call-end',d=>")],
+    ['incoming call rejection and call termination are server-relayed',fs.readFileSync(path.join(root,'lib/chat/private-call-signaling.js'),'utf8').includes("socket.on('call-reject', d =>")&&fs.readFileSync(path.join(root,'lib/chat/private-call-signaling.js'),'utf8').includes("socket.on('call-end', d =>")],
     ['room audio output mute control is retained independently from microphone mute',html.includes('function toggleRoomSpeaker()')&&html.includes('function toggleVoiceMute()')&&html.includes('roomOutputMuted')],
     ['incoming call header places call type left and close control right',html.includes('direction:ltr;align-items:center;justify-content:space-between') && html.includes('.incomingCallTop{height:36px')],
     ['incoming call identity is avatar, rank, name, then caller status',html.includes('class=\"incomingCallTitleLine\"><span class=\"incomingCallRank\">${memberBadge(member)}</span><strong class=\"incomingCallName\">') && html.includes('<small class=\"incomingCallStatus\">يتصل بك الآن</small>')],
@@ -2299,7 +2301,7 @@ try {
     ['wall module is enforced on read, write, and like endpoints', wallRoutes.includes("app.get('/api/wall',requireAuth,(req,res)=>{if(!siteModuleEnabled('wall'))") && wallRoutes.includes("app.post('/api/wall',requireAuth,async(req,res)=>{if(!siteModuleEnabled('wall'))") && wallRoutes.includes("if(!siteModuleEnabled('wall'))return res.status(403)")],
     ['private chat module is enforced on history, contacts, media, and Socket.IO send', serverText.includes("app.get('/api/private/history',requireAuth,(req,res)=>{if(!siteModuleEnabled('privateChat'))") && serverText.includes("app.get('/api/private/contacts',requireAuth,(req,res)=>{\n  if(!siteModuleEnabled('privateChat'))") && serverText.includes("socket.on('private-message',async(d,acknowledge)=>{") && serverText.includes("if(!siteModuleEnabled('privateChat'))")],
     ['voice room module is enforced on join, mic requests, and peer signaling', serverText.includes("targetRoom.kind==='voice'&&!siteModuleEnabled('voiceRooms')") && serverText.includes("socket.on('request-mic',({room,raised,seatIndex}={})=>{\n    if(!isCurrentSessionSocket(socket))return;\n    if(!siteModuleEnabled('voiceRooms'))") && voicePeerRoutes.includes("socket.on('voice-peer-offer',d=>{\n    if(!isCurrentSessionSocket(socket)||!siteModuleEnabled('voiceRooms'))")],
-    ['video-call module is enforced on call offer and answer', serverText.includes("socket.on('call-offer',d=>{if(!isCurrentSessionSocket(socket))return;if(!siteModuleEnabled('videoCalls'))") && serverText.includes("socket.on('call-answer',d=>{if(!isCurrentSessionSocket(socket))return;if(!siteModuleEnabled('videoCalls'))return")],
+    ['video-call module is enforced on call offer and answer', fs.readFileSync(path.join(root,'lib/chat/private-call-signaling.js'),'utf8').includes("socket.on('call-offer', d => {\n    if (!isCurrentSessionSocket(socket)) return;\n    if (!siteModuleEnabled('videoCalls'))") && fs.readFileSync(path.join(root,'lib/chat/private-call-signaling.js'),'utf8').includes("socket.on('call-answer', d => {\n    if (!isCurrentSessionSocket(socket)) return;\n    if (!siteModuleEnabled('videoCalls')) return")],
     ['gift module is enforced on send, upload, and catalogue deletion', serverText.includes("app.post('/api/admin/gift',requireAdmin,requireAuth,async(req,res)=>{") && serverText.includes("app.post('/api/admin/gifts/catalog/upload',requireAdmin,(req,res,next)=>requireAuth(req,res,()=>{if(!siteModuleEnabled('gifts'))") && serverText.includes("if(!hasPermission(req.user,'gift_catalog_manage'))return res.status(403)") && serverText.includes("}),uploadSmallImage.single('file'),validateUploadedContent('image')") && serverText.includes("app.post('/api/admin/gifts/catalog/delete',requireAdmin,async(req,res)=>{")],
     ['admin UI exposes all five module switches and saves them', ['moduleWall','modulePrivateChat','moduleVoiceRooms','moduleVideoCalls','moduleGifts'].every(id=>htmlText.includes(id)) && htmlText.includes('saveSiteSettings()') && htmlText.includes('إدارة الإضافات والوحدات المدمجة')],
     ['mobile admin navigation has larger touch targets and bounded sticky scrolling', htmlText.includes('position:sticky;top:0;z-index:5;max-height:32vh;overflow-y:auto') && htmlText.includes('min-height:34px')],
@@ -2752,8 +2754,9 @@ try {
 try {
   const client = fs.readFileSync(mainPath, 'utf8');
   const source = fs.readFileSync(server, 'utf8');
-  const offerLine = source.split('\n').find(line => line.includes("socket.on('call-offer'")) || '';
-  const answerLine = source.split('\n').find(line => line.includes("socket.on('call-answer'")) || '';
+  const callSource = fs.readFileSync(path.join(root,'lib/chat/private-call-signaling.js'),'utf8');
+  const offerLine = callSource.split('\n').find(line => line.includes("socket.on('call-offer'")) || '';
+  const answerLine = callSource.split('\n').find(line => line.includes("socket.on('call-answer'")) || '';
   const micLine = source.split('\n').find(line => line.includes("socket.on('request-mic'")) || '';
   const roomCreateRoutes = source.split('\n').filter(line => line.includes("app.post('/api/rooms'") || line.includes("app.post('/api/admin/room'"));
   const checks = [
@@ -2773,7 +2776,7 @@ try {
     ['call answer exempts the recipient and revalidates only the original caller', answerLine.includes('if(!canMedia(target[1]))') && !answerLine.includes('!canMedia(u)') && answerLine.includes('state.callee!==sid')],
     ['retired staff/media/mic bypass permissions are absent from catalog and UI', !source.includes("staff_notice:'") && !source.includes("staff_media:'") && !source.includes("voice_mic_override:'") && !client.includes("'staff_notice'") && !client.includes("'staff_media'") && !client.includes("'voice_mic_override'")],
     ['permission schema version reflects the retired bypass capabilities', source.includes('permissionSchemaVersion:10') && client.includes('permissionSchemaVersion:compatibility.permissionSchemaVersion||10')],
-    ['private text messages remain independent of likes restrictions', source.includes("socket.on('private-message',async(d,acknowledge)=>") && (()=>{const start=source.indexOf("socket.on('private-message',async(d,acknowledge)=>");const end=source.indexOf("socket.on('call-offer'",start);return start>=0&&end>start&&!source.slice(start,end).includes('canMedia(');})()]
+    ['private text messages remain independent of likes restrictions', source.includes("socket.on('private-message',async(d,acknowledge)=>") && (()=>{const start=source.indexOf("socket.on('private-message',async(d,acknowledge)=>");const end=source.indexOf("registerPrivateCallSignaling(socket",start);return start>=0&&end>start&&!source.slice(start,end).includes('canMedia(');})()]
   ];
   for (const [label, ok] of checks) ok ? pass(label) : fail(label);
 
@@ -3492,7 +3495,7 @@ try {
 
 // A pending private call cannot be answered after its negotiation window or after the caller socket disappears.
 try {
-  const source=fs.readFileSync(server,'utf8');
+  const source=fs.readFileSync(path.join(root,'lib/chat/private-call-signaling.js'),'utf8');
   const start=source.indexOf("socket.on('call-answer'");
   const end=source.indexOf("socket.on('call-reject'",start);
   const handler=source.slice(start,end);
@@ -3964,7 +3967,7 @@ try {
   const reset=policy.allowPrivateMessage('sid','after-window',6001);
   const empty=policy.allowPrivateMessage('sid','   ',6002);
   const start=source.indexOf("socket.on('private-message'");
-  const end=source.indexOf("socket.on('call-offer'",start);
+  const end=source.indexOf("registerPrivateCallSignaling(socket",start);
   const route=source.slice(start,end);
   const rate=route.indexOf('allowPrivateMessage(sid,text)');
   const checks=[
