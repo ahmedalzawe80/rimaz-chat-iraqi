@@ -160,3 +160,14 @@ This is another completed service boundary, not final application-wide decomposi
 - Updated regression guards to verify the extracted module boundary and the existing fixed likes policy.
 - Exact candidate head `ec0136e0dd52eea5db53e72cb52a3a65a5173a9b` passed GitHub Actions run [#1758](https://github.com/ahmedalzawe80/rimaz-chat-iraqi/actions/runs/47089901327): locked dependency installation/tree verification, syntax, full `npm test`, production Docker build, and constrained HTTP/Socket.IO smoke tests.
 - No production database, uploads, persistent volume, hosting configuration, merge, deployment, or old-repository deletion was changed. Release gates remain mandatory.
+
+
+## Room membership lifecycle extraction — 2026-12-03
+
+- Extracted the authenticated Socket.IO `join` and `leave-room` handlers into `lib/chat/room-membership.js`. The module owns room admission, room switching, explicit leave, room capacity, password/module/ban checks, presence notices, welcome cards, bot welcome delivery, history ordering, and reconnect socket replacement.
+- Dependencies are explicit: session and room lookups, authorization policies, account normalization, socket/session maps, room-runtime cleanup, presence/message persistence adapters, welcome/history projections, and voice-state adapters. No server or database globals are imported.
+- Preserved duplicate-account/tab behavior, per-account room capacity, session ownership checks, welcome cards before history, room-move presence suppression, and stale socket replacement behavior.
+- Added `tests/room-membership.test.js` covering admission failures, capacity, duplicate tabs, room moves, replacement sockets, welcome ordering, bot welcome, explicit leave authorization, and stale-socket rejection.
+- Updated legacy source-boundary guards to validate the extracted module and retained the existing disconnect cleanup in the composition root.
+- Exact code head `5f8a93dfb64ab2742732cbc8dc012e1ccc27aa1c` passed GitHub Actions run [#1792](https://github.com/ahmedalzawe80/rimaz-chat-iraqi/actions/runs/47108309965): locked dependency installation/tree verification, syntax checks, full `npm test`, production Docker build, and constrained HTTP/Socket.IO smoke tests.
+- This is a validated code extraction only. PR #27 remains draft/unmerged; production `main`, live data, hosting configuration, and deployments were not changed. Backup/restore, staging (including actual TURN/WebRTC), provider telemetry, trusted-proxy verification, and explicit release approval remain mandatory.
