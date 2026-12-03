@@ -1041,7 +1041,7 @@ try {
   let sessionThrew=false;try{await sessionContext.run('member','member');}catch{sessionThrew=true;}
   const sessionRollback=sessionThrew&&sessionContext.sessions.size===0&&!Object.hasOwn(sessionContext.db.sessions,'sid-1')&&cleanupScheduled;
   const notifications={member:[{id:'old'}]},previousNotifications=notifications.member;
-  const notifyContext={db:{notifications},accountKey:x=>x,crypto:{randomUUID:()=> 'new'},Date,withChatPersistenceTransaction:work=>Promise.resolve().then(work),saveAsync:async()=>{throw new Error('disk failure');},console:{error:()=>{},warn:()=>{}}};
+  const notifyContext={db:{notifications},accountKey:x=>x,crypto:{randomUUID:()=> 'new'},Date,withChatPersistenceTransaction:work=>Promise.resolve().then(work),saveAsync:async()=>{throw new Error('disk failure');},save:()=>{throw new Error('sync disk failure');},console:{error:()=>{},warn:()=>{}}};
   vm.createContext(notifyContext);vm.runInContext(notifyFn+';globalThis.run=notify;',notifyContext);
   const notifyRollback=await notifyContext.run('member',{text:'new'})===false&&notifyContext.db.notifications.member===previousNotifications;
   const roomList=[{name:'member',until:1}],roomContext={db:{roomBans:{public:roomList}},Date:{now:()=>100},keyName:x=>x,scheduleDeferredMaintenanceSave:()=>{roomContext.scheduled=true;},save:()=>{throw new Error('must not synchronously save');},console:{error:()=>{},warn:()=>{}}};
@@ -2971,7 +2971,7 @@ try {
   const online=new Set(['bob']),removedMedia=[],ended=[],saves=[];
   const ctx={db,keyName:value=>String(value||'').trim().toLowerCase(),
     hasConnectedSessionForUser:name=>online.has(String(name||'').toLowerCase()),
-    withChatPersistenceTransaction:work=>work(),saveAsync:async()=>saves.push('save'),removePrivateMediaIfUnreferenced:url=>{if(url)removedMedia.push(url);},
+    withChatPersistenceTransaction:work=>work(),saveAsync:async()=>{saves.push('save');return true;},removePrivateMediaIfUnreferenced:url=>{if(url)removedMedia.push(url);},
     emitToUser:(peer,event,payload)=>ended.push({peer,event,payload}),
     console:{error:()=>{}}
   };
@@ -3018,7 +3018,7 @@ try {
   const raceCtx={db:reconnectDb,keyName:value=>String(value||'').trim().toLowerCase(),
     hasConnectedSessionForUser:name=>String(name||'').toLowerCase()==='alice'&&aliceOnline,
     withChatPersistenceTransaction:work=>work(),
-    saveAsync:async()=>{saveCalls++;if(saveCalls===1)aliceOnline=true;},
+    saveAsync:async()=>{saveCalls++;if(saveCalls===1)aliceOnline=true;return true;},
     removePrivateMediaIfUnreferenced:url=>raceEvents.push(['unlink',url]),
     emitToUser:(...args)=>raceEvents.push(['emit',...args]),console:{error:()=>{}}
   };
@@ -3030,6 +3030,26 @@ try {
   assert.equal(reconnectDb.privateHidden.alice[0],'Cara');
   assert.equal(saveCalls,2,'the tentative deletion is durably rolled back after reconnect');
   assert.equal(raceEvents.length,0,'no media cleanup or end event occurs after reconnect wins');
+
+  const staleDb={privateMessages:[{id:'stale-1',from:'Alice',to:'Cara',text:'must survive'}],privateRead:{alice:{cara:7}},privateHidden:{alice:['Cara']},notifications:{alice:[{type:'private-message',from:'Cara'}]}};
+  const staleMessages=staleDb.privateMessages,staleEvents=[];
+  let staleAsyncCalls=0,staleSyncCalls=0;
+  const staleCtx={db:staleDb,keyName:value=>String(value||'').trim().toLowerCase(),hasConnectedSessionForUser:()=>false,
+    withChatPersistenceTransaction:work=>work(),
+    saveAsync:async()=>{staleAsyncCalls++;return staleAsyncCalls!==1;},
+    save:()=>{staleSyncCalls++;},
+    removePrivateMediaIfUnreferenced:url=>staleEvents.push(['unlink',url]),
+    emitToUser:(...args)=>staleEvents.push(['emit',...args]),console:{error:()=>{}}
+  };
+  vm.createContext(staleCtx);vm.runInContext(runtimeSource+';globalThis.cleanup=test=>clearPrivateConversationForUser(test);',staleCtx);
+  assert.equal(await staleCtx.cleanup('Alice'),false,'a superseded deletion is not reported as committed');
+  assert.equal(staleDb.privateMessages,staleMessages,'the original private messages root is restored');
+  assert.equal(staleDb.privateRead.alice.cara,7);
+  assert.equal(staleDb.privateHidden.alice[0],'Cara');
+  assert.equal(staleAsyncCalls,2,'rollback retries through the current async save generation');
+  assert.equal(staleSyncCalls,0,'synchronous fallback is not needed when the fresh async save succeeds');
+  assert.equal(staleEvents.length,0,'no media deletion or conversation-ended event follows a stale save');
+
   pass('private cleanup durably restores the exact conversation state when reconnect occurs during persistence');
   pass('private cleanup preserves conversations with online peers and removes only fully offline pairs');
   pass('failed asynchronous private cleanup restores all memory roots and emits no deletion side effects');

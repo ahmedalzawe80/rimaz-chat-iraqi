@@ -946,8 +946,21 @@ async function clearPrivateConversationForUser(name,isCleanupCurrent=()=>true){
       if(previousHidden===undefined)delete db.privateHidden;else db.privateHidden=previousHidden;
       if(previousNotifications===undefined)delete db.notifications;else db.notifications=previousNotifications;
     };
-    try{await saveAsync();}catch(error){
+    const persistPrivateStateRollback=async()=>{
+      // A stale async snapshot may have lost a race with the synchronous saver.
+      // Restore through the async queue first, then use the synchronous durable
+      // contract as a last resort so a failed rollback cannot be mistaken for success.
+      try{if(await saveAsync())return true;}
+      catch(error){console.error('Transient private conversation cleanup async rollback save failed:',error.message);}
+      try{save();return true;}
+      catch(error){console.error('Transient private conversation cleanup rollback save failed:',error.message);return false;}
+    };
+    try{
+      const saved=await saveAsync();
+      if(saved!==true)throw new Error('private cleanup snapshot was superseded by a newer synchronous save');
+    }catch(error){
       restorePreviousPrivateState();
+      await persistPrivateStateRollback();
       console.error('Transient private conversation cleanup save failed; retrying:',error.message);
       return false;
     }
@@ -955,8 +968,7 @@ async function clearPrivateConversationForUser(name,isCleanupCurrent=()=>true){
     // Restore the previous state before releasing the transaction so the reconnect sees its messages.
     if(!isCleanupCurrent()||hasConnectedSessionForUser(name)||[...eligiblePeers].some(peer=>hasConnectedSessionForUser(peer))){
       restorePreviousPrivateState();
-      try{await saveAsync();}
-      catch(error){console.error('Transient private conversation cleanup rollback save failed:',error.message);return false;}
+      if(!await persistPrivateStateRollback())return false;
       return true;
     }
     for(const message of removed)removePrivateMediaIfUnreferenced(message?.media?.url);
