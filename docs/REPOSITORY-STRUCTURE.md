@@ -17,7 +17,9 @@ This guide explains why each top-level area exists and which files must remain i
 │   └── project/
 ├── lib/
 │   ├── admin/
-│   │   ├── ad-campaign-routes.js
+│   │   ├── gift-routes.js
+│   │   ├── gift-routes.js
+│   ├── ad-campaign-routes.js
 │   │   ├── bot-routes.js
 │   │   ├── control-center-routes.js
 │   │   ├── room-administration-routes.js
@@ -101,6 +103,7 @@ This guide explains why each top-level area exists and which files must remain i
 │   ├── seo-routes.test.js
 │   ├── site-settings-routes.test.js
 │   ├── static-asset-routes.test.js
+│   ├── gift-routes.test.js
 │   ├── subscription-routes.test.js
 │   ├── voice-peer-signaling.test.js
 │   ├── voice-signal-security.test.js
