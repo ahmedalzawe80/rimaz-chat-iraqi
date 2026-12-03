@@ -890,7 +890,7 @@ function cleanupOrphanedStartupSessions(){
 const startupSessionCleanupTimer=setTimeout(cleanupOrphanedStartupSessions,SESSION_DISCONNECT_GRACE_MS);
 startupSessionCleanupTimer.unref?.();
 
-async function clearPrivateConversationForUser(name){
+async function clearPrivateConversationForUser(name,isCleanupCurrent=()=>true){
   return withChatPersistenceTransaction(async()=>{
   
       const userKey=keyName(name);
@@ -942,13 +942,24 @@ async function clearPrivateConversationForUser(name){
     db.privateRead=readRoot;
     db.privateHidden=hiddenRoot;
     db.notifications=notificationRoot;
-    try{await saveAsync();}catch(error){
+    const restorePreviousPrivateState=()=>{
       if(previousMessages===undefined)delete db.privateMessages;else db.privateMessages=previousMessages;
       if(previousRead===undefined)delete db.privateRead;else db.privateRead=previousRead;
       if(previousHidden===undefined)delete db.privateHidden;else db.privateHidden=previousHidden;
       if(previousNotifications===undefined)delete db.notifications;else db.notifications=previousNotifications;
+    };
+    try{await saveAsync();}catch(error){
+      restorePreviousPrivateState();
       console.error('Transient private conversation cleanup save failed; retrying:',error.message);
       return false;
+    }
+    // A reconnect invalidates the cleanup lease while the durable snapshot is being written.
+    // Restore the previous state before releasing the transaction so the reconnect sees its messages.
+    if(!isCleanupCurrent()||hasConnectedSessionForUser(name)||[...eligiblePeers].some(peer=>hasConnectedSessionForUser(peer))){
+      restorePreviousPrivateState();
+      try{await saveAsync();}
+      catch(error){console.error('Transient private conversation cleanup rollback save failed:',error.message);return false;}
+      return true;
     }
     for(const message of removed)removePrivateMediaIfUnreferenced(message?.media?.url);
     for(const peer of eligiblePeers)emitToUser(peer,'private-conversation-ended',{with:name});

@@ -111,3 +111,27 @@ test('failed session cleanup does not retry after the user reconnects during per
   assert.equal(state.scheduler.sessionTimers.size, 0);
   assert.equal(state.tasks.length, 1, 'no retry timer is created for a connected user');
 });
+
+
+test('reconnection invalidates an in-flight private cleanup lease', async () => {
+  let releaseCleanup, cleanupGuard, cleanupStarted;
+  const started = new Promise(resolve => { cleanupStarted = resolve; });
+  const state = fixture({
+    cleanupPrivateConversation: async (_name, isCurrent) => {
+      cleanupGuard = isCurrent;
+      cleanupStarted();
+      await new Promise(resolve => { releaseCleanup = resolve; });
+      return isCurrent();
+    }
+  });
+  state.scheduler.schedulePrivate('Guest');
+  const running = state.tasks[0].fn();
+  await started;
+  assert.equal(cleanupGuard(), true);
+  assert.equal(state.scheduler.cancelPrivate('Guest'), true);
+  assert.equal(cleanupGuard(), false);
+  releaseCleanup();
+  await running;
+  assert.equal(state.scheduler.privateTimers.size, 0);
+  assert.equal(state.tasks.length, 1);
+});
