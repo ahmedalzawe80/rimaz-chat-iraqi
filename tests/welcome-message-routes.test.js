@@ -64,6 +64,15 @@ test('welcome messages are normalized and saved within the persistence transacti
   assert.equal(h.state.transactions, 1);
 });
 
+test('missing or non-array welcome messages are rejected without clearing saved messages', async () => {
+  const h = harness();
+  const previous = h.db.welcomeMessages;
+  assert.equal((await h.invoke('PUT', { body: {} })).statusCode, 400);
+  assert.equal((await h.invoke('PUT', { body: { messages: 'invalid' } })).statusCode, 400);
+  assert.equal(h.db.welcomeMessages, previous);
+  assert.equal(h.state.saves, 0);
+});
+
 test('welcome message limits and missing text are rejected before persistence', async () => {
   const h = harness();
   assert.equal((await h.invoke('PUT', { body: { messages: Array.from({ length: 13 }, () => ({ text: 'x' })) } })).statusCode, 400);
