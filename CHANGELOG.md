@@ -791,3 +791,10 @@
 - Extracted the consolidated `/api/admin/member-action` route into `lib/admin/member-action-routes.js`, keeping global and room moderation, likes, VIP, and gifts together as one cohesive compatibility endpoint.
 - Injected the existing admin guard, owner/rank protection, session/room adapters, notifications, persistence queue, and Socket.IO dependencies; retained commit-before-side-effect ordering and rollback behavior.
 - Added a focused route-registration test and moved source-boundary regression guards to the extracted module.
+
+
+## 2026-12-04 — Rank decoration administration boundary
+
+- Extracted rank artwork catalog, rank chat banners, and per-member decoration endpoints into `lib/admin/member-decoration-routes.js`.
+- Preserved the seven-rank allowlist, separate rank-art/chat-banner/member-decoration permissions, owner and hierarchy protections, transaction rollback, real-time events, and reference-aware upload cleanup.
+- Added focused route and behavior tests; updated legacy verification to follow the new module boundary.
