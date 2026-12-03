@@ -749,3 +749,9 @@
 - Extracted private history, read/read-all, hide, and contacts endpoints into `lib/chat/private-conversation-routes.js`; `server.js` now registers the cohesive route module through explicit dependencies.
 - Added focused route tests for two-party history isolation, module gating, durable read cursors, 500-entry bounds, hide rollback, reciprocal read-state cleanup, post-commit media cleanup, unread counts, and online contacts.
 - Updated regression guards to validate the new module boundary instead of assuming private conversation handlers remain inline in `server.js`.
+
+## 2026-12-03 — Private message socket handler boundary
+
+- Extracted the authenticated Socket.IO `private-message` event into `lib/chat/private-message-handler.js`, keeping recipient eligibility, privacy/ignore/online checks, anti-spam, hidden-conversation reopening, transient history retention, typing cleanup, idempotent acknowledgements, and recipient/sender delivery in one cohesive unit.
+- Added focused tests for authorization and policy rejection, private-inbox override, durable unhide rollback, rate-limit ordering, typing cleanup, 5,000-message retention, and reference-aware cleanup of evicted media.
+- Updated regression guards to inspect the extracted handler rather than expecting the Socket.IO callback to remain inline in `server.js`.
