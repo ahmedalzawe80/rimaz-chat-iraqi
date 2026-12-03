@@ -171,3 +171,14 @@ This is another completed service boundary, not final application-wide decomposi
 - Updated legacy source-boundary guards to validate the extracted module and retained the existing disconnect cleanup in the composition root.
 - Exact code head `5f8a93dfb64ab2742732cbc8dc012e1ccc27aa1c` passed GitHub Actions run [#1792](https://github.com/ahmedalzawe80/rimaz-chat-iraqi/actions/runs/47108309965): locked dependency installation/tree verification, syntax checks, full `npm test`, production Docker build, and constrained HTTP/Socket.IO smoke tests.
 - This is a validated code extraction only. PR #27 remains draft/unmerged; production `main`, live data, hosting configuration, and deployments were not changed. Backup/restore, staging (including actual TURN/WebRTC), provider telemetry, trusted-proxy verification, and explicit release approval remain mandatory.
+
+
+## Room-administration extraction checkpoint — 2026-12-03
+
+- Exact code head: `d052c13d15018e1f647ef4579ed1e1895162b0dd`.
+- GitHub Actions run [#1814](https://github.com/ahmedalzawe80/rimaz-chat-iraqi/actions/runs/47141344559) passed on that exact head: locked dependency installation and tree verification, JavaScript syntax, full `npm test`, production Docker build, and constrained HTTP/Socket.IO smoke tests.
+- Extracted public room creation and administrative room CRUD, password locks, and room-image upload/clear routes into `lib/admin/room-administration-routes.js`; the module receives authorization, persistence, upload, media-cleanup, and runtime adapters through explicit dependencies.
+- Added nine focused route tests covering input/limit validation, save rollback, lock/unlock rollback, unique room names, built-in room protection, moderation metadata restoration, owner/permission checks before multipart parsing, and cleanup only after durable commit.
+- `server.js` decreased from 3,543 to 3,432 lines. The full source tree remains a staged modernization; remaining route families and browser-side responsibilities still require review and decomposition.
+- At this checkpoint PR #27 remains open and draft, with 254 commits ahead of `main`, 0 behind, and 73 changed files. No merge, production deployment, restart, persistent-volume mutation, or old-repository deletion was performed.
+- This CI run did not include an npm vulnerability audit; the follow-up candidate adds a production dependency audit to CI. Operational release blockers remain: independent persistent-volume backup and isolated restore, staging checks including actual TURN/WebRTC, provider memory/restart/OOM telemetry, trusted-proxy CIDR/header verification, full-diff review, and explicit release approval.

@@ -1,25 +1,243 @@
 'use strict';
-const test=require('node:test');
-const assert=require('node:assert/strict');
-const crypto=require('node:crypto');
-const {registerRoomAdministrationRoutes}=require('../lib/admin/room-administration-routes');
 
-function harness(options={}){
- const routes=new Map(),state={saves:0,events:0,removed:[],cleanup:[],uploadParses:0,logs:[],allowed:options.allowed!==false};
- const db={rooms:[{id:'public',name:'العامة',kind:'public',capacity:200},{id:'voice',name:'الصوت',kind:'voice',capacity:50,mics:5},{id:'custom',name:'غرفة مخصصة',kind:'private',capacity:20,image:'/uploads/old.png'}],roomBans:{custom:[{name:'Bob'}]},roomMutes:{custom:['Bob']}};
- const pass=(_q,_s,next)=>next(),app={post:(p,...h)=>routes.set('POST '+p,h),delete:(p,...h)=>routes.set('DELETE '+p,h),patch:(p,...h)=>routes.set('PATCH '+p,h)};
- const uploadImage={single:()=> (req,_res,next)=>{state.uploadParses++;next();}};
- registerRoomAdministrationRoutes(app,{requireAuth:pass,requireAdmin:pass,db,cleanName:v=>String(v||'').trim().replace(/\\s+/g,' '),keyName:v=>String(v||'').trim().toLowerCase(),withChatPersistenceTransaction:async fn=>fn(),saveAsync:async()=>{state.saves++;if(state.failSave)throw Error('disk unavailable');return true;},crypto,bcrypt:{hash:async v=>'hash:'+v},uploadImage,validateUploadedContent:()=>pass,removeUploadedFile:f=>{if(f)state.removed.push(f.filename);},removePublicUploadIfUnreferenced:v=>state.removed.push(v),isOwner:u=>u?.owner===true,hasPermission:(_u,p)=>p==='room_image_manage'&&state.allowed,emitState:()=>state.events++,clearDeletedRoomRuntime:id=>state.cleanup.push(id),logger:{error:(...a)=>state.logs.push(a)}});
- async function invoke(method,path,o={}){const handlers=routes.get(method+' '+path);assert.ok(handlers,'route registered '+method+' '+path);const req={user:o.user||{name:'Alice'},body:o.body||{},params:o.params||{},file:o.file};const out={status:200,body:null};const res={status(n){out.status=n;return this;},json(v){out.body=v;return this;}};async function run(i){if(i>=handlers.length)return;let called=false,promise;const next=e=>{if(e)throw e;called=true;promise=run(i+1);return promise;};await handlers[i](req,res,next);if(called)await promise;}await run(0);return out;}
- return {invoke,db,state};
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const crypto = require('node:crypto');
+const { registerRoomAdministrationRoutes } = require('../lib/admin/room-administration-routes');
+
+function harness(options = {}) {
+  const routes = new Map();
+  const state = {
+    saves: 0,
+    events: 0,
+    removed: [],
+    cleanup: [],
+    uploadParses: 0,
+    logs: [],
+    allowed: options.allowed !== false
+  };
+  const db = {
+    rooms: [
+      { id: 'public', name: 'العامة', kind: 'public', capacity: 200 },
+      { id: 'voice', name: 'الصوت', kind: 'voice', capacity: 50, mics: 5 },
+      { id: 'custom', name: 'غرفة مخصصة', kind: 'private', capacity: 20, image: '/uploads/old.png' }
+    ],
+    roomBans: { custom: [{ name: 'Bob' }] },
+    roomMutes: { custom: ['Bob'] }
+  };
+  const pass = (_req, _res, next) => next();
+  const app = {
+    post(path, ...handlers) { routes.set('POST ' + path, handlers); },
+    delete(path, ...handlers) { routes.set('DELETE ' + path, handlers); },
+    patch(path, ...handlers) { routes.set('PATCH ' + path, handlers); }
+  };
+  const uploadImage = {
+    single() {
+      return (_req, _res, next) => {
+        state.uploadParses++;
+        next();
+      };
+    }
+  };
+
+  registerRoomAdministrationRoutes(app, {
+    requireAuth: pass,
+    requireAdmin: pass,
+    db,
+    cleanName: value => String(value || '').trim().replace(/\\s+/g, ' '),
+    keyName: value => String(value || '').trim().toLowerCase(),
+    withChatPersistenceTransaction: async callback => callback(),
+    saveAsync: async () => {
+      state.saves++;
+      if (state.failSave) throw new Error('disk unavailable');
+      return true;
+    },
+    crypto,
+    bcrypt: { hash: async value => 'hash:' + value },
+    uploadImage,
+    validateUploadedContent: () => pass,
+    removeUploadedFile: file => { if (file) state.removed.push(file.filename); },
+    removePublicUploadIfUnreferenced: value => state.removed.push(value),
+    isOwner: user => user?.owner === true,
+    hasPermission: (_user, permission) => permission === 'room_image_manage' && state.allowed,
+    emitState: () => { state.events++; },
+    clearDeletedRoomRuntime: id => state.cleanup.push(id),
+    logger: { error: (...args) => state.logs.push(args) }
+  });
+
+  async function invoke(method, path, options = {}) {
+    const handlers = routes.get(method + ' ' + path);
+    assert.ok(handlers, 'route should be registered: ' + method + ' ' + path);
+    const req = {
+      user: options.user || { name: 'Alice' },
+      body: options.body || {},
+      params: options.params || {},
+      file: options.file
+    };
+    const result = { status: 200, body: null };
+    const res = {
+      status(code) { result.status = code; return this; },
+      json(value) { result.body = value; return this; }
+    };
+
+    async function run(index) {
+      if (index >= handlers.length) return;
+      let called = false;
+      let nextPromise;
+      const next = error => {
+        if (error) throw error;
+        called = true;
+        nextPromise = run(index + 1);
+        return nextPromise;
+      };
+      await handlers[index](req, res, next);
+      if (called) await nextPromise;
+    }
+
+    await run(0);
+    return result;
+  }
+
+  return { invoke, db, state };
 }
 
-test('public/admin room creation validates limits and emits only after save',async()=>{const h=harness();const p=await h.invoke('POST','/api/rooms',{body:{name:' غرفة عامة ',kind:'voice',capacity:999,mics:50}});assert.equal(p.status,200);assert.equal(p.body.room.capacity,200);assert.equal(p.body.room.mics,20);const a=await h.invoke('POST','/api/admin/room',{body:{name:'خاص',kind:'private'}});assert.equal(a.status,200);assert.equal(a.body.room.kind,'private');assert.equal(h.state.events,2);});
-test('room creation rejects short, duplicate, and over-limit names without persistence',async()=>{const h=harness();assert.equal((await h.invoke('POST','/api/admin/room',{body:{name:'x'}})).status,400);assert.equal((await h.invoke('POST','/api/admin/room',{body:{name:'العامة'}})).status,409);h.db.rooms=Array.from({length:250},(_,i)=>({id:String(i),name:'r'+i}));assert.equal((await h.invoke('POST','/api/admin/room',{body:{name:'زيادة'}})).status,400);assert.equal(h.state.saves,0);});
-test('failed room creation restores the room list',async()=>{const h=harness();h.state.failSave=true;assert.equal((await h.invoke('POST','/api/admin/room',{body:{name:'جديدة'}})).status,500);assert.equal(h.db.rooms.length,3);assert.equal(h.state.events,0);});
-test('room locks validate password and restore prior hash on failed persistence',async()=>{const h=harness();assert.equal((await h.invoke('POST','/api/admin/room/:id/lock',{params:{id:'custom'},body:{password:'x'.repeat(129)}})).status,400);assert.equal((await h.invoke('POST','/api/admin/room/:id/lock',{params:{id:'custom'},body:{password:'secret'}})).status,200);const old=h.db.rooms[2].passwordHash;h.state.failSave=true;assert.equal((await h.invoke('DELETE','/api/admin/room/:id/lock',{params:{id:'custom'}})).status,500);assert.equal(h.db.rooms[2].passwordHash,old);});
-test('room edits enforce unique names and roll back complete records',async()=>{const h=harness(),room=h.db.rooms[2],before={...room};assert.equal((await h.invoke('PATCH','/api/admin/room/:id',{params:{id:'custom'},body:{name:'العامة'}})).status,409);h.state.failSave=true;assert.equal((await h.invoke('PATCH','/api/admin/room/:id',{params:{id:'custom'},body:{name:'معدلة',capacity:80}})).status,500);assert.deepEqual(room,before);});
-test('room deletion protects built-ins and rolls back moderation metadata',async()=>{const h=harness();assert.equal((await h.invoke('DELETE','/api/admin/room/:id',{params:{id:'public'}})).status,400);h.state.failSave=true;assert.equal((await h.invoke('DELETE','/api/admin/room/:id',{params:{id:'custom'}})).status,500);assert.equal(h.db.rooms.some(x=>x.id==='custom'),true);assert.equal(h.db.roomBans.custom.length,1);assert.equal(h.db.roomMutes.custom.length,1);assert.equal(h.state.cleanup.length,0);});
-test('successful deletion cleans runtime and media only after durable commit',async()=>{const h=harness();assert.equal((await h.invoke('DELETE','/api/admin/room/:id',{params:{id:'custom'}})).status,200);assert.deepEqual(h.state.cleanup,['custom']);assert.deepEqual(h.state.removed,['/uploads/old.png']);});
-test('room image authorization runs before multipart parsing and rechecks after upload',async()=>{const h=harness({allowed:false});assert.equal((await h.invoke('POST','/api/rooms/:id/image',{params:{id:'custom'},file:{filename:'no.png',mimetype:'image/png'}})).status,403);assert.equal(h.state.uploadParses,0);h.state.allowed=true;h.state.failSave=true;assert.equal((await h.invoke('POST','/api/rooms/:id/image',{params:{id:'custom'},file:{filename:'new.png',mimetype:'image/png'}})).status,500);assert.ok(h.state.removed.includes('new.png'));assert.equal(h.db.rooms[2].image,'/uploads/old.png');});
-test('admin image replacement and clear delete old media only after commit',async()=>{const h=harness();assert.equal((await h.invoke('POST','/api/admin/room/:id/image',{params:{id:'custom'},file:{filename:'new.png',mimetype:'image/png'}})).status,200);assert.ok(h.state.removed.includes('/uploads/old.png'));assert.equal((await h.invoke('DELETE','/api/admin/room/:id/image',{params:{id:'custom'}})).status,200);assert.ok(h.state.removed.includes('/uploads/new.png'));});
+test('public and admin room creation validate limits and emit only after save', async () => {
+  const h = harness();
+  const publicRoom = await h.invoke('POST', '/api/rooms', {
+    body: { name: ' غرفة عامة ', kind: 'voice', capacity: 999, mics: 50 }
+  });
+  assert.equal(publicRoom.status, 200);
+  assert.equal(publicRoom.body.room.name, 'غرفة عامة');
+  assert.equal(publicRoom.body.room.capacity, 200);
+  assert.equal(publicRoom.body.room.mics, 20);
+
+  const adminRoom = await h.invoke('POST', '/api/admin/room', {
+    body: { name: 'خاص', kind: 'private' }
+  });
+  assert.equal(adminRoom.status, 200);
+  assert.equal(adminRoom.body.room.kind, 'private');
+  assert.equal(h.state.events, 2);
+});
+
+test('room creation rejects short, duplicate, and over-limit names without persistence', async () => {
+  const h = harness();
+  assert.equal((await h.invoke('POST', '/api/admin/room', { body: { name: 'x' } })).status, 400);
+  assert.equal((await h.invoke('POST', '/api/admin/room', { body: { name: 'العامة' } })).status, 409);
+
+  h.db.rooms = Array.from({ length: 250 }, (_, index) => ({ id: String(index), name: 'r' + index }));
+  assert.equal((await h.invoke('POST', '/api/admin/room', { body: { name: 'زيادة' } })).status, 400);
+  assert.equal(h.state.saves, 0);
+});
+
+test('failed room creation restores the room list', async () => {
+  const h = harness();
+  h.state.failSave = true;
+  const result = await h.invoke('POST', '/api/admin/room', { body: { name: 'جديدة' } });
+  assert.equal(result.status, 500);
+  assert.equal(h.db.rooms.length, 3);
+  assert.equal(h.state.events, 0);
+});
+
+test('room locks validate passwords and restore prior hashes after failed persistence', async () => {
+  const h = harness();
+  assert.equal((await h.invoke('POST', '/api/admin/room/:id/lock', {
+    params: { id: 'custom' }, body: { password: 'x'.repeat(129) }
+  })).status, 400);
+
+  const locked = await h.invoke('POST', '/api/admin/room/:id/lock', {
+    params: { id: 'custom' }, body: { password: 'secret' }
+  });
+  assert.equal(locked.status, 200);
+  assert.equal(h.db.rooms[2].passwordHash, 'hash:secret');
+
+  const previous = h.db.rooms[2].passwordHash;
+  h.state.failSave = true;
+  const unlocked = await h.invoke('DELETE', '/api/admin/room/:id/lock', {
+    params: { id: 'custom' }
+  });
+  assert.equal(unlocked.status, 500);
+  assert.equal(h.db.rooms[2].passwordHash, previous);
+});
+
+test('room edits enforce unique names and roll back complete records', async () => {
+  const h = harness();
+  const room = h.db.rooms[2];
+  const previous = { ...room };
+
+  assert.equal((await h.invoke('PATCH', '/api/admin/room/:id', {
+    params: { id: 'custom' }, body: { name: 'العامة' }
+  })).status, 409);
+
+  h.state.failSave = true;
+  const result = await h.invoke('PATCH', '/api/admin/room/:id', {
+    params: { id: 'custom' }, body: { name: 'معدلة', capacity: 80 }
+  });
+  assert.equal(result.status, 500);
+  assert.deepEqual(room, previous);
+});
+
+test('room deletion protects built-ins and rolls back moderation metadata', async () => {
+  const h = harness();
+  assert.equal((await h.invoke('DELETE', '/api/admin/room/:id', {
+    params: { id: 'public' }
+  })).status, 400);
+
+  h.state.failSave = true;
+  const result = await h.invoke('DELETE', '/api/admin/room/:id', {
+    params: { id: 'custom' }
+  });
+  assert.equal(result.status, 500);
+  assert.equal(h.db.rooms.some(room => room.id === 'custom'), true);
+  assert.equal(h.db.roomBans.custom.length, 1);
+  assert.equal(h.db.roomMutes.custom.length, 1);
+  assert.equal(h.state.cleanup.length, 0);
+});
+
+test('successful deletion cleans runtime and media only after durable commit', async () => {
+  const h = harness();
+  const result = await h.invoke('DELETE', '/api/admin/room/:id', {
+    params: { id: 'custom' }
+  });
+  assert.equal(result.status, 200);
+  assert.equal(h.db.rooms.some(room => room.id === 'custom'), false);
+  assert.deepEqual(h.state.cleanup, ['custom']);
+  assert.deepEqual(h.state.removed, ['/uploads/old.png']);
+});
+
+test('room image authorization runs before multipart parsing and rechecks after upload', async () => {
+  const h = harness({ allowed: false });
+  const denied = await h.invoke('POST', '/api/rooms/:id/image', {
+    params: { id: 'custom' },
+    file: { filename: 'denied.png', mimetype: 'image/png' }
+  });
+  assert.equal(denied.status, 403);
+  assert.equal(h.state.uploadParses, 0);
+
+  h.state.allowed = true;
+  h.state.failSave = true;
+  const failed = await h.invoke('POST', '/api/rooms/:id/image', {
+    params: { id: 'custom' },
+    file: { filename: 'new.png', mimetype: 'image/png' }
+  });
+  assert.equal(failed.status, 500);
+  assert.ok(h.state.removed.includes('new.png'));
+  assert.equal(h.db.rooms[2].image, '/uploads/old.png');
+});
+
+test('admin image replacement and clearing remove old media only after commit', async () => {
+  const h = harness();
+  const upload = await h.invoke('POST', '/api/admin/room/:id/image', {
+    params: { id: 'custom' },
+    file: { filename: 'new.png', mimetype: 'image/png' }
+  });
+  assert.equal(upload.status, 200);
+  assert.equal(h.db.rooms[2].image, '/uploads/new.png');
+  assert.ok(h.state.removed.includes('/uploads/old.png'));
+
+  const clear = await h.invoke('DELETE', '/api/admin/room/:id/image', {
+    params: { id: 'custom' }
+  });
+  assert.equal(clear.status, 200);
+  assert.equal(clear.body.image, null);
+  assert.ok(h.state.removed.includes('/uploads/new.png'));
+});

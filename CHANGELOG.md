@@ -1,3 +1,10 @@
+## Room administration architecture boundary — 2026-12-03 (no application version change)
+
+- Extracted public room creation and administrative room create/edit/delete, password lock, and image routes from the server composition root into `lib/admin/room-administration-routes.js`.
+- Kept authorization, persistence, upload validation, reference-aware media cleanup, and room-runtime cleanup behind explicit injected dependencies.
+- Preserved rollback after failed durable saves, built-in room protection, separate room-image permissions, owner checks before multipart parsing, and post-commit file/runtime cleanup.
+- Added focused route tests for validation, limits, persistence rollback, image authorization, and cleanup ordering. Exact candidate code head `d052c13d15018e1f647ef4579ed1e1895162b0dd` passed [GitHub Actions run #1814](https://github.com/ahmedalzawe80/rimaz-chat-iraqi/actions/runs/47141344559), including the full regression suite, Docker build, and HTTP/Socket.IO container smoke test.
+
 ## Chat shortcut availability fix — 2026-12-02 (v46.93.74)
 
 - Removed the administrative `shortcuts_manage` permission from the message-expansion decision. Authenticated users can use saved text and smiley shortcuts; management remains protected by the existing admin API permission checks.

@@ -67,6 +67,9 @@ jobs:
       - name: Verify installed dependency tree
         run: npm ls --depth=0
 
+      - name: Audit production dependency vulnerabilities
+        run: npm audit --omit=dev --audit-level=high
+
       - name: Check JavaScript syntax
         run: |
           while IFS= read -r -d '' file; do
