@@ -58,6 +58,7 @@ const { registerRoomAdministrationRoutes } = require('./lib/admin/room-administr
 const { registerRoomModerationRoutes } = require('./lib/admin/room-moderation-routes');
 const { registerSelfProfileRoutes } = require('./lib/profile/self-profile-routes');
 const { registerPersonalBannerRoutes } = require('./lib/profile/personal-banner-routes');
+const { registerNotificationRoutes } = require('./lib/profile/notification-routes');
 const loginAttemptLimiter = createLoginAttemptLimiter();
 const multer = require('multer');
 const { Server } = require('socket.io');
@@ -1964,9 +1965,23 @@ registerWallRoutes(app, {
   getGuest,
   removePublicUploadIfUnreferenced
 });
-app.post('/api/notify',requireAuth,async(req,res)=>{if(!canNotice(req.user))return res.status(403).json({error:`التنبيهات تفتح عند ${NOTICE_LIKES_REQUIRED} إعجاب`});const requested=cleanName(req.body.to),to=accountKey(requested);if(!getUser(to)&&!getGuest(to))return res.status(404).json({error:'العضو غير موجود'});const p=profile(to);if(p.notificationsOpen===false&&!isOwner(req.user))return res.status(403).json({error:'هذا الشخص أغلق التنبيه'});const text=String(req.body.text||'').trim().slice(0,500);if(!text)return res.status(400).json({error:'اكتب التنبيه'});if(!await notify(to,{type:'notice',from:req.user.name,text}))return res.status(500).json({error:'تعذر حفظ التنبيه'});emitToUser(to,'notification',{from:req.user.name,text});res.json({ok:true});});
-app.get('/api/notifications',requireAuth,(req,res)=>{const started=Number(req.user.created)||0;res.set('Cache-Control','no-store');res.json((db.notifications[accountKey(req.user.name)]||db.notifications[req.user.name]||[]).filter(x=>Number(x.at||0)>=started).slice(0,50));});
-app.post('/api/notifications/read',requireAuth,async(req,res)=>{const key=accountKey(req.user.name);const committed=await withChatPersistenceTransaction(async()=>{const had=Object.prototype.hasOwnProperty.call(db.notifications,key),previous=db.notifications[key];db.notifications[key]=[];try{await saveAsync();return true;}catch(error){if(had)db.notifications[key]=previous;else delete db.notifications[key];console.error('Notification read-state save failed:',error.message);return false;}});if(!committed)return res.status(500).json({error:'تعذر حفظ حالة الإشعارات'});res.json({ok:true});});
+registerNotificationRoutes(app, {
+  requireAuth,
+  NOTICE_LIKES_REQUIRED,
+  canNotice,
+  cleanName,
+  accountKey,
+  getUser,
+  getGuest,
+  profile,
+  isOwner,
+  notify,
+  emitToUser,
+  db,
+  withChatPersistenceTransaction,
+  saveAsync,
+  logger: console
+});
 
 
 
