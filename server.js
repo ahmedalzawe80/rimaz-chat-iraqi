@@ -860,18 +860,25 @@ const roomRuntime=createRoomRuntime({
 function emitVoiceState(room){return roomRuntime.emitVoiceState(room);}
 function removeSessionFromRoomRuntime(sid,room){return roomRuntime.removeSessionFromRoom(sid,room);}
 function clearDeletedRoomRuntime(room){return roomRuntime.clearDeletedRoom(room);}
-const sessionDisconnectTimers = new Map();
-const privateDisconnectTimers = new Map();
+const { createDisconnectCleanupScheduler } = require('./lib/chat/disconnect-cleanup-scheduler');
+const disconnectCleanupScheduler=createDisconnectCleanupScheduler({
+  isSessionEligible:(sid,user)=>!!sid&&!!user?.name&&sessions.has(sid),
+  isUserConnected:hasConnectedSessionForUser,
+  normalizeUserKey:keyName,
+  cleanupSession:performSessionDisconnectCleanup,
+  cleanupPrivateConversation:clearPrivateConversationForUser,
+  onSessionCommitted:(sid)=>{clearSessionTransientState(sid);emitState();},
+  onError:(label,error)=>console.error(label,error?.message||error)
+});
+const sessionDisconnectTimers=disconnectCleanupScheduler.sessionTimers;
+const privateDisconnectTimers=disconnectCleanupScheduler.privateTimers;
 const SESSION_DISCONNECT_GRACE_MS=5*60*1000;
 const PRIVATE_DISCONNECT_GRACE_MS=5*60*1000;
 function hasConnectedSessionForUser(name){const wanted=keyName(name);if(!wanted)return false;for(const active of socketUsers.values())if(keyName(active?.name)===wanted)return true;return false;}
-function cancelSessionDisconnectCleanup(sid){const timer=sessionDisconnectTimers.get(sid);if(timer){clearTimeout(timer);sessionDisconnectTimers.delete(sid);}}
-function scheduleSessionDisconnectCleanup(sid,user){
-  if(!sid||!user?.name||!sessions.has(sid))return;
-  cancelSessionDisconnectCleanup(sid);
-  const timer=setTimeout(async()=>{
-    sessionDisconnectTimers.delete(sid);
-    const result=await withChatPersistenceTransaction(async()=>{
+function cancelSessionDisconnectCleanup(sid){return disconnectCleanupScheduler.cancelSession(sid);}
+async function performSessionDisconnectCleanup(sid,user){
+  if(!sid||!user?.name||!sessions.has(sid))return {skipped:true};
+  const result=await withChatPersistenceTransaction(async()=>{
       if(socketUsers.has(sid))return {skipped:true};
       const current=sessions.get(sid);if(!current)return {skipped:true};
       const hadWelcome=welcomeSentSessions.has(sid);
@@ -897,16 +904,9 @@ function scheduleSessionDisconnectCleanup(sid,user){
         return {error,current};
       }
     });
-    if(result.error){
-      console.error('Disconnected session cleanup failed:',result.error.message);
-      // Restore the exact pre-cleanup state and retry only after a failed durable commit.
-      scheduleSessionDisconnectCleanup(sid,result.current);
-      return;
-    }
-    if(result.committed){clearSessionTransientState(sid);emitState();}
-  },SESSION_DISCONNECT_GRACE_MS);
-  timer.unref?.();sessionDisconnectTimers.set(sid,timer);
+  return result;
 }
+function scheduleSessionDisconnectCleanup(sid,user){return disconnectCleanupScheduler.scheduleSession(sid,user);}
 const startupSessionDatabase=db;
 let startupSessionEntries=[...sessions.entries()];
 function cleanupOrphanedStartupSessions(){
@@ -1026,22 +1026,8 @@ async function clearPrivateConversationForUser(name){
   
   });
 }
-function schedulePrivateConversationCleanup(name,delay=PRIVATE_DISCONNECT_GRACE_MS){
-  const key=keyName(name);if(!key||hasConnectedSessionForUser(name))return;
-  const old=privateDisconnectTimers.get(key);if(old)clearTimeout(old);
-  const timer=setTimeout(async()=>{
-    privateDisconnectTimers.delete(key);
-    try{
-      if(!await clearPrivateConversationForUser(name)&&!hasConnectedSessionForUser(name))
-        schedulePrivateConversationCleanup(name,PRIVATE_DISCONNECT_GRACE_MS);
-    }catch(error){
-      console.error('Transient private conversation cleanup failed; retrying:',error.message);
-      if(!hasConnectedSessionForUser(name))schedulePrivateConversationCleanup(name,PRIVATE_DISCONNECT_GRACE_MS);
-    }
-  },delay);
-  timer.unref?.();privateDisconnectTimers.set(key,timer);
-}
-function cancelPrivateConversationCleanup(name){const key=keyName(name),timer=privateDisconnectTimers.get(key);if(timer){clearTimeout(timer);privateDisconnectTimers.delete(key);}}
+function schedulePrivateConversationCleanup(name,delay=PRIVATE_DISCONNECT_GRACE_MS){return disconnectCleanupScheduler.schedulePrivate(name,delay);}
+function cancelPrivateConversationCleanup(name){return disconnectCleanupScheduler.cancelPrivate(name);}
 
 function cleanName(v){ return String(v||'').trim().replace(/\s+/g,' ').slice(0,32); }
 function keyName(n){ return cleanName(n).toLowerCase(); }
