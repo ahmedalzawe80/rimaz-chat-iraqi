@@ -203,3 +203,13 @@ This is another completed service boundary, not final application-wide decomposi
 - `server.js` is now 3,336 lines, down from 3,543 at the beginning of this continuation. The draft PR currently has 280 commits ahead of `main`, 0 behind, and 83 changed files; 8,860 additions and 1,878 deletions are in the aggregate PR diff.
 - No merge, production deployment/restart, persistent-volume mutation, or old-repository deletion was performed. The PR remains open and draft.
 - Remaining release gates are still operational and cannot be certified by GitHub CI alone: independent backup/restore of the Deplexo persistent volume, staging checks including real TURN/WebRTC, hosting memory/restart/OOM telemetry, trusted-proxy CIDR/header verification, complete remaining PR diff review, and explicit release approval.
+
+
+## Personal-banner permission race and targeted security review — 2026-12-03
+
+- Exact tested code head: `dfae3bbdb175ff1f57f8721bcfc7c9da26f3ba61`.
+- GitHub Actions run [#1861](https://github.com/ahmedalzawe80/rimaz-chat-iraqi/actions/runs/47149026085) passed on that exact head, including `npm audit --omit=dev --audit-level=high`, full regression tests, Docker build, and constrained HTTP/Socket.IO smoke tests.
+- Personal banner upload now checks `personal_banner` both before multipart parsing and again after upload, immediately before persistence. If permission is revoked during upload, the new file is removed and the existing banner remains unchanged.
+- Targeted source review covered the authentication entry routes, login-attempt limiter, database async saver and transaction queue, private-media tickets, private-call signaling, voice-signal validation, static-asset routes, and the extracted room/profile route modules.
+- A static scan of the 83-file PR patch found no added dynamic `eval`/Function execution, `child_process` use, embedded private-key markers, common hard-coded token patterns, or TODO/FIXME/XXX markers in the scanned source modules. This is a targeted scan, not a substitute for the remaining full manual diff review.
+- The PR remains draft and unmerged. Operational release blockers remain: independent persistent-volume backup and isolated restore, staging checks including actual TURN/WebRTC, Deplexo memory/restart/OOM telemetry, trusted-proxy CIDR/header verification, full remaining PR diff review, and explicit release approval.

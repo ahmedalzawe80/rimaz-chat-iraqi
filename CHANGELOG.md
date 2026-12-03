@@ -1,3 +1,9 @@
+## Personal banner upload permission recheck — 2026-12-03
+
+- Rechecked `personal_banner` after multipart parsing and before persistence, closing the permission-revocation window during an in-flight upload.
+- Rejected newly uploaded media is removed without touching the previously saved banner. Added a regression test for permission revocation during upload.
+- Exact candidate head `dfae3bbdb175ff1f57f8721bcfc7c9da26f3ba61` passed [GitHub Actions run #1861](https://github.com/ahmedalzawe80/rimaz-chat-iraqi/actions/runs/47149026085), including production dependency audit, regression tests, Docker build, and HTTP/Socket.IO smoke tests.
+
 ## Self-profile and avatar route boundary — 2026-12-03 (no application version change)
 
 - Extracted the member's profile update, ignore-list, and avatar upload/delete endpoints into `lib/profile/self-profile-routes.js`.
