@@ -43,7 +43,7 @@ This guide explains why each top-level area exists and which files must remain i
 │   │   ├── private-call-state.js
 │   │   ├── private-media-tickets.js
 │   │   ├── private-conversation-routes.js
-│   ├── private-media-routes.js
+│   │   ├── private-media-routes.js
 │   │   ├── private-typing.js
 │   │   ├── public-retention.js
 │   │   ├── room-runtime.js
