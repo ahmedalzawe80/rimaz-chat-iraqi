@@ -699,13 +699,14 @@ try {
 // Navigation uses a lightweight rooms payload and welcome cards precede room history.
 try {
   const source = fs.readFileSync(server, 'utf8');
+  const membershipSource = fs.readFileSync(path.join(root,'lib/chat/room-membership.js'),'utf8');
   const html = fs.readFileSync(mainPath, 'utf8');
-  const joinStart = source.indexOf("socket.emit('room-joined',{room});", source.indexOf("socket.on('join'"));
-  const welcomeAt = source.indexOf('if(!welcomeSentSessions.has(sid))', joinStart);
-  const historyAt = source.indexOf("socket.emit('history',{room,items:roomHistoryWithAnnouncements", joinStart);
+  const joinStart = membershipSource.indexOf("socket.emit('room-joined', { room });");
+  const welcomeAt = membershipSource.indexOf('if (!welcomeSentSessions.has(sid))', joinStart);
+  const historyAt = membershipSource.indexOf("socket.emit('history'", joinStart);
   const checks = [
     ['room navigation has a dedicated lightweight authenticated rooms endpoint', source.includes("app.get('/api/rooms',requireAuth,(req,res)=>{res.set('Cache-Control','no-store');res.json(visibleRooms(req.user));});") && html.includes("async function openRooms(){rooms=await api('/api/rooms');")],
-    ['welcome messages are emitted before room history and only once per session', joinStart>=0 && welcomeAt>joinStart && historyAt>welcomeAt && source.includes('welcomeSentSessions.add(sid)')]
+    ['welcome messages are emitted before room history and only once per session', joinStart>=0 && welcomeAt>joinStart && historyAt>welcomeAt && membershipSource.includes('welcomeSentSessions.add(sid)')]
   ];
   for (const [label, ok] of checks) ok ? pass(label) : fail(label);
 } catch (error) { fail('navigation and welcome-order regression checks', error.message); }
@@ -3091,8 +3092,8 @@ try {
     ['session and private conversation cleanup both use a five-minute grace, and private cleanup waits for both participants to be offline',source.includes('SESSION_DISCONNECT_GRACE_MS=5*60*1000')&&source.includes('PRIVATE_DISCONNECT_GRACE_MS=5*60*1000')&&source.includes('eligiblePeers=new Set([...peers].filter(peer=>!hasConnectedSessionForUser(peer)))')&&source.includes('scheduleSessionDisconnectCleanup(sid,u)')&&source.includes('cancelSessionDisconnectCleanup(sid)')&&source.includes('previousGuestWallReadAt')],
     ['online projection ignores disconnected or superseded sockets',source.includes('if (!so?.connected || so.data?.sid !== sid || !user || so.id !== active.socketId) continue;')],
     ['online count and per-room count deduplicate multiple sessions before building the public projection',source.includes('const arr=[],seen=new Set();')&&source.includes('for(const [sid,u] of context.activeEntries)')&&source.includes('const seen=new Set();')&&source.includes('return seen.size;')],
-    ['room capacity is enforced server-side using distinct accounts',source.includes('const roomAccounts=new Set(')&&source.includes('roomAccounts.size>=capacity')],
-    ['duplicate tabs do not emit duplicate room join/leave presence notices',source.includes('alreadyInTargetRoom=previousRoom===room')&&source.includes('!u.ghost&&!alreadyInTargetRoom')&&source.includes('!u.ghost&&!alreadyInPreviousRoom')&&source.includes('!u.ghost&&!accountStillInRoom')],
+    ['room capacity is enforced server-side using distinct accounts',fs.readFileSync(path.join(root,'lib/chat/room-membership.js'),'utf8').includes('const roomAccounts = new Set(')&&fs.readFileSync(path.join(root,'lib/chat/room-membership.js'),'utf8').includes('roomAccounts.size >= capacity')],
+    ['duplicate tabs do not emit duplicate room join/leave presence notices',fs.readFileSync(path.join(root,'lib/chat/room-membership.js'),'utf8').includes('alreadyInTargetRoom = previousRoom === room')&&fs.readFileSync(path.join(root,'lib/chat/room-membership.js'),'utf8').includes('!user.ghost && !alreadyInTargetRoom')&&fs.readFileSync(path.join(root,'lib/chat/room-membership.js'),'utf8').includes('!user.ghost && !alreadyInPreviousRoom')&&fs.readFileSync(path.join(root,'lib/chat/room-membership.js'),'utf8').includes('!user.ghost && !accountStillInRoom')],
     ['private contacts use the same canonical online projection as the member list',source.includes('const online=new Map(getOnlineUsers(req.user).map(user=>[keyName(user.name),user]));')],
     ['opening the private list preserves unread counts instead of marking every conversation read',html.includes('privateUnread={};a.forEach(item=>{privateUnread[key(item.name)]=Math.max(0,Number(item.unread)||0)})')&&!html.slice(html.indexOf('async function openPrivateList()'),html.indexOf('function showBlockModal')).includes('/api/private/read-all')],
     ['private list displays per-conversation unread counts and updates while open without stale list responses',html.includes('unread?`<span class="unreadBadge">${unread}</span>')&&html.includes('class="privateLastText"')&&html.includes("if(activeOverlay==='privateList')openPrivateList()")&&html.includes('const requestId=++privateListRequest')&&html.includes('if(requestId!==privateListRequest)return;')],
@@ -3465,10 +3466,7 @@ try {
 } catch(error) { fail('v46.93.55 member-number regression checks',error.message); }
 // Runtime-only room membership must never trigger a full database rewrite on disconnect.
 try{
-  const source=fs.readFileSync(server,'utf8');
-  const leaveStart=source.indexOf("socket.on('leave-room'");
-  const leaveEnd=source.indexOf("socket.on('send-message'",leaveStart);
-  const leave=leaveStart>=0&&leaveEnd>leaveStart?source.slice(leaveStart,leaveEnd):'';
+  const leave=fs.readFileSync(path.join(root,'lib/chat/room-membership.js'),'utf8');
   if(leave.includes('roomSockets.delete(room)')&&!/\bsave(?:Async)?\s*\(/.test(leave))pass('leaving a room clears ephemeral socket indexes without rewriting the database');
   else fail('leaving a room clears ephemeral socket indexes without rewriting the database');
 }catch(error){fail('room leave persistence regression',error.message);}
@@ -3486,10 +3484,7 @@ try{
 
 // Socket leave-room requests must be bound to the authenticated socket's current room.
 try {
-  const source=fs.readFileSync(server,'utf8');
-  const start=source.indexOf("socket.on('leave-room'");
-  const end=source.indexOf("socket.on('send-message'",start);
-  const handler=source.slice(start,end);
+  const handler=fs.readFileSync(path.join(root,'lib/chat/room-membership.js'),'utf8');
   const ok=handler.includes('room!==u.room')&&handler.includes('!socket.rooms.has(room)')&&handler.includes('removeSessionFromRoomRuntime(sid,room)')&&handler.includes("socket.data.user.room=''");
   if(ok)pass('leave-room handler verifies active room and Socket.IO membership before mutating room state');else fail('leave-room room-membership authorization',handler.slice(0,500));
 } catch(error) { fail('leave-room room-membership authorization',error.message); }
