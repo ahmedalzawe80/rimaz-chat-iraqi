@@ -1746,8 +1746,8 @@ try {
   const personalBannerRoutes = fs.readFileSync(path.join(root, 'lib/profile/personal-banner-routes.js'), 'utf8');
   const selfProfileRoutes = fs.readFileSync(path.join(root, 'lib/profile/self-profile-routes.js'), 'utf8');
   const uploadSources = [source, roomRoutes, personalBannerRoutes, selfProfileRoutes];
-  const uploadCount = uploadSources.reduce((total, content) => total + (content.match(/uploadImage\\.single\\('file'\\)/g) || []).length, 0);
-  const validationCount = uploadSources.reduce((total, content) => total + (content.match(/validateUploadedContent\\(/g) || []).length, 0);
+  const uploadCount = uploadSources.reduce((total, content) => total + (content.match(/uploadImage\.single\('file'\)/g) || []).length, 0);
+  const validationCount = uploadSources.reduce((total, content) => total + (content.match(/validateUploadedContent\(/g) || []).length, 0);
   if (uploadCount >= 6 && validationCount >= uploadCount) pass(`all ${uploadCount} upload routes validate file content`);
   else fail('all upload routes validate file content', `validated ${validationCount}/${uploadCount}`);
   const messageRoute = source.match(/app\.post\('\/api\/message',[\s\S]*?\n\}\);/);
