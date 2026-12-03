@@ -281,3 +281,17 @@ This is another completed service boundary, not final application-wide decomposi
 - Push smoke cgroup-v2 memory: current 79,048,704 bytes; peak 85,405,696 bytes; hard limit 134,217,728 bytes; anonymous 74,530,816 bytes, file 110,592 bytes, kernel 3,674,112 bytes; `oom_kill=0`.
 - Pull-request smoke cgroup-v2 memory: current 59,977,728 bytes; peak 85,827,584 bytes; same hard limit; anonymous 55,787,520 bytes, file 110,592 bytes, kernel 3,313,664 bytes; `oom_kill=0`.
 - PR #27 remains open, draft, and unmerged. Production `main`, live data, hosting configuration, deployment, and old-repository deletion remain untouched. CI container measurements do not replace independent Deplexo live-volume backup/restore, representative staging, and provider telemetry checks.
+
+
+## Public message transport extraction and notification route boundary — 2026-12-03
+
+- Exact validated candidate head: `32ba77a858d0e51805ef4c88625e82472da07578`.
+- Extracted public room-message HTTP fallback and Socket.IO send handling into `lib/chat/public-message-handlers.js`. Both transports use one shared message-payload factory and explicit injected session, room-membership, global/room moderation, filter, anti-spam, bot-command, durable persistence, and Socket.IO emitter services.
+- Preserved HTTP membership validation against a current authenticated socket, matching user and room; public/private idempotency separation; shared 2,000-character normalization; bot-command behavior and HTTP/socket error parity; queue-full 503 and other persistence 500 responses; and broadcast/acknowledgement only after `addMessage` commits. The bot-command service is injected through a lazy wrapper because its existing factory initializes later in the composition root.
+- Added `tests/public-message-handlers.test.js` for HTTP and Socket.IO acceptance/rejection paths, membership, bans/mutes, blocked terms, anti-spam, bot commands, queue saturation, persistence failure, payload cap, idempotency fingerprint, and durable delivery ordering.
+- The same branch also contains `lib/profile/notification-routes.js` and `tests/notification-routes.test.js` for notice eligibility/privacy, feed filtering/cache policy, and read-state persistence rollback.
+- `server.js` is now 3,287 lines. Public message and notification handlers are registered from the composition root; production `main` remains unchanged.
+- Exact-head push validation [#47202828727](https://github.com/ahmedalzawe80/rimaz-chat-iraqi/actions/runs/47202828727) and pull-request validation [#47202842197](https://github.com/ahmedalzawe80/rimaz-chat-iraqi/actions/runs/47202842197) both passed on this head: locked dependency install/tree verification, production dependency audit, JavaScript syntax, full regression suite, production Docker build, and constrained HTTP/Socket.IO smoke test.
+- Push smoke cgroup-v2 memory: current 58,003,456 bytes; peak 91,848,704 bytes; hard limit 134,217,728 bytes; anonymous 53,805,056 bytes, file 106,496 bytes, kernel 3,387,392 bytes; `oom_kill=0`.
+- Pull-request smoke cgroup-v2 memory: current 57,724,928 bytes; peak 89,108,480 bytes; same hard limit; anonymous 53,764,096 bytes, file 110,592 bytes, kernel 3,268,608 bytes; `oom_kill=0`.
+- PR #27 remains open, draft, and unmerged. No deployment, production data mutation, Deplexo change, or old-repository deletion was performed. These isolated CI memory measurements do not replace the required live-volume backup/restore and representative Deplexo staging verification.
