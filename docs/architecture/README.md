@@ -27,6 +27,8 @@ This document records the current application boundaries and the rules for conti
 | `lib/admin/rank-permission-routes.js` | Rank-level and per-account permission administration | Preserves owner protection, delegated `permission_manage` checks, privilege caps, overrides/inheritance, rollback, and update events |
 | `lib/chat/wall-routes.js` | Existing wall feed, read markers, posts, likes, and admin controls | Receives auth, persistence, rank-protection, media-cleanup, and Socket.IO dependencies; preserves API paths and event contracts |
 | `lib/chat/message-policy.js` | Arabic chat-filter normalization, blocked-term matching, public/private anti-spam windows, and session cleanup | Receives filter/settings readers, clock, and optional window maps; owns no Express, Socket.IO, database, or filesystem state |
+| `lib/chat/private-call-signaling.js` | Private audio/video call offer, answer, rejection, end, and ICE relay handlers | Receives session authorization, module policy, media eligibility, peer maps, rate-limit/SDP/ICE validators, and timer adapters; preserves caller-only media threshold, recipient revalidation, room-mic waiting behavior, and the hard 120-second negotiation lifetime |
+| `lib/chat/private-call-state.js` | Active private-call pair cleanup | Cancels timeout handles, clears pair state idempotently, and notifies the remaining peer on session cleanup; receives the pair map and socket lookup adapter |
 | `lib/chat/private-media-tickets.js` | Short-lived private-media playback tickets with filename/account binding and global/per-account capacity limits | Receives cryptographic randomness, clock, TTL and capacity policy; exposes an in-memory ticket store without HTTP or filesystem access |
 | `lib/persistence/transaction-queue.js` | FIFO serialization for chat mutations that must commit in order | Isolates queue ordering and rejection recovery from the database writer and route handlers; work functions remain owned by their domain modules |
 | `lib/chat/socket-message-request-cache.js` | Bounded Socket.IO message idempotency, payload fingerprints, in-flight deduplication, and session cleanup | Receives the session index, hash function, clock, latency recorder, and limits; owns no socket or database globals |
@@ -56,7 +58,7 @@ This document records the current application boundaries and the rules for conti
 ## Test layers
 
 - `verify.js` is the existing broad regression suite. It includes legacy source-level assertions and integration fixtures; it remains in place until those checks can be migrated safely.
-- `tests/*.test.js` contains focused Node.js tests for independently exported modules and route behavior, including chat message policy and reconnect-safe transient cleanup.
+- `tests/*.test.js` contains focused Node.js tests for independently exported modules and route behavior, including chat message policy, private-call signaling/state, and reconnect-safe transient cleanup.
 - `scripts/chat-integration-smoke.js` exercises the running application inside CI, including authenticated HTTP and Socket.IO behavior.
 - `npm test` runs the legacy regression suite and then the focused Node.js test suite.
 
