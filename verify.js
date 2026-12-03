@@ -1955,7 +1955,7 @@ const offerStart=source.indexOf("socket.on('call-offer'"), answerStart=source.in
 // Room administration must roll back every in-memory mutation when persistence fails.
 try {
   const source = fs.readFileSync(path.join(root, 'lib/admin/room-administration-routes.js'), 'utf8');
-  const compact = source.replace(/\\s+/g, '');
+  const compact = source.replace(/\s+/g, '');
   const checks = [
     ['admin room creation rolls back after a failed durable save', compact.includes('Adminroomcreationsavefailed:') && compact.includes('db.rooms=db.rooms.filter(item=>item.id!==id)')],
     ['room password lock restores the prior hash after a failed save', compact.includes('Roomlocksavefailed:') && compact.includes('awaitsaveAsync()') && compact.includes('room.passwordHash=previous')],
@@ -3542,7 +3542,7 @@ try {
   const roomUpload=room.indexOf("uploadImage.single('file')");
   const avatarUpload=avatar.indexOf("uploadImage.single('file')");
   const checks=[
-    ['room image upload verifies room existence and owner/manager authorization before parsing multipart data',roomStart>=0&&roomUpload>0&&room.indexOf('requireAuth')<roomUpload&&/db\\.rooms\\.find\\(item\\s*=>\\s*item\\.id\\s*===\\s*req\\.params\\.id\\)/.test(room)&&/hasPermission\\(req\\.user,\\s*'room_image_manage'\\)/.test(room)&&room.indexOf('db.rooms.find')<roomUpload],
+    ['room image upload verifies room existence and owner/manager authorization before parsing multipart data',roomStart>=0&&roomUpload>0&&room.indexOf('requireAuth')<roomUpload&&room.includes('db.rooms.find(item => item.id === req.params.id)')&&room.includes("hasPermission(req.user, 'room_image_manage')")&&room.indexOf('db.rooms.find')<roomUpload],
     ['avatar upload checks the likes eligibility rule before parsing multipart data',avatarStart>=0&&avatarUpload>0&&avatar.indexOf('requireAuth')<avatarUpload&&avatar.indexOf('?.likes??getGuest(req.user.name)?.likes??0)<10')<avatarUpload]
   ];
   for(const [label,ok] of checks)ok?pass(label):fail(label);
