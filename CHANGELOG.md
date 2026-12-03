@@ -798,3 +798,10 @@
 - Extracted rank artwork catalog, rank chat banners, and per-member decoration endpoints into `lib/admin/member-decoration-routes.js`.
 - Preserved the seven-rank allowlist, separate rank-art/chat-banner/member-decoration permissions, owner and hierarchy protections, transaction rollback, real-time events, and reference-aware upload cleanup.
 - Added focused route and behavior tests; updated legacy verification to follow the new module boundary.
+
+
+## 2026-12-04 — Chat tools administration boundary
+
+- Extracted the authenticated chat-tools feed, smiley upload, and shortcut/smiley catalogue update routes into `lib/admin/chat-tools-routes.js`.
+- Preserved gifts visibility, separate shortcut/smiley permissions, image validation, catalogue limits, empty-catalogue confirmation, save rollback, and safe upload cleanup.
+- Added focused route tests and updated legacy regression checks to follow the module boundary.
