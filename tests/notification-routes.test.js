@@ -25,7 +25,7 @@ function harness(overrides = {}) {
     getUser: () => state.targetExists ? { name: 'target' } : null,
     getGuest: () => null,
     profile: () => ({ notificationsOpen: state.notificationsOpen }),
-    isOwner: () => false,
+    isOwner: user => user.name === 'owner',
     notify: async (_name, item) => { state.notice = item; return state.notifyResult !== false; },
     emitToUser: (...args) => events.push(args),
     db,
@@ -74,7 +74,8 @@ test('notice sending preserves eligibility, target privacy, text bounds, and eve
   h.state.targetExists = true;
   h.state.notificationsOpen = false;
   assert.equal((await h.call('POST', '/api/notify', { body: { to: 'target', text: 'hello' } })).statusCode, 403);
-  assert.equal((await h.call('POST', '/api/notify', { user: { name: 'owner' }, body: { to: 'target', text: 'hello' } })).statusCode, 403);
+  assert.equal((await h.call('POST', '/api/notify', { user: { name: 'owner' }, body: { to: 'target', text: 'hello' } })).statusCode, 200);
+  h.state.notificationsOpen = true;
   assert.equal((await h.call('POST', '/api/notify', { body: { to: 'target', text: ' ' } })).statusCode, 400);
 });
 
