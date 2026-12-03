@@ -88,7 +88,7 @@ test('campaign creation validates fields, records audit, and rolls back failed p
   assert.ok(effects.includes('remove-upload:new.png'));
 });
 
-test('campaign update and delete preserve rollback and clean media only after durable deletion', async () => {
+test('campaign creation rejects an explicitly supplied invalid end date', async () => {\n  const { call, db, effects } = setup();\n  const result = await call('POST', '/api/admin/ads', {\n    user: { name: 'admin', permissions: ['ads_manage'] },\n    body: { title: 'Campaign', endsAt: 'not-a-date' },\n    file: { filename: 'invalid-date.png' }\n  });\n  assert.equal(result.statusCode, 400);\n  assert.deepEqual(db.adCampaigns, []);\n  assert.ok(effects.includes('remove-upload:invalid-date.png'));\n});\n\ntest('campaign update and delete preserve rollback and clean media only after durable deletion', async () => {
   const original = [{ id: 'ad-1', title: 'Original', enabled: false, image: '/uploads/ad-1.png' }];
   const originalAudit = [{ id: 'audit' }];
   const failing = setup({
