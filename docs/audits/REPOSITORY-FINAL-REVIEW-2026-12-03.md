@@ -192,3 +192,14 @@ This is another completed service boundary, not final application-wide decomposi
 - `server.js` is now 3,385 lines, down from 3,543 lines before the latest room-route extractions. PR #27 remains open and draft, targets `main`, and at this checkpoint contains 265 commits ahead, 0 behind, and 78 changed files.
 - No merge, production deployment/restart, persistent-volume mutation, or old-repository deletion was performed. The modernization is still staged, not a completed production release.
 - Remaining release gates: independent live-volume backup and isolated restore, staging checks including actual TURN/WebRTC, hosting memory/restart/OOM telemetry under representative load, trusted-proxy CIDR/header verification, full remaining PR diff review, and explicit release approval.
+
+
+## Self-profile and avatar extraction checkpoint — 2026-12-03
+
+- Exact tested code head: `f33b73c9a1aac276d3f5ad2e775c45152ab8e631`.
+- GitHub Actions run [#1857](https://github.com/ahmedalzawe80/rimaz-chat-iraqi/actions/runs/47147821698) passed on that exact head, including `npm audit --omit=dev --audit-level=high`, full regression tests, production Docker build, and HTTP/Socket.IO container smoke tests.
+- Extracted self-profile updates, ignore-list changes, and avatar upload/delete into `lib/profile/self-profile-routes.js`. Added ten focused tests covering copied ignore-map persistence, profile rollback, avatar likes threshold, owner bypass/protection, upload rollback, and cleanup only after durable commit.
+- Personal banner lifecycle remains isolated in `lib/profile/personal-banner-routes.js`, with seven additional focused tests. Room administration and room moderation are also isolated in their own modules.
+- `server.js` is now 3,336 lines, down from 3,543 at the beginning of this continuation. The draft PR currently has 280 commits ahead of `main`, 0 behind, and 83 changed files; 8,860 additions and 1,878 deletions are in the aggregate PR diff.
+- No merge, production deployment/restart, persistent-volume mutation, or old-repository deletion was performed. The PR remains open and draft.
+- Remaining release gates are still operational and cannot be certified by GitHub CI alone: independent backup/restore of the Deplexo persistent volume, staging checks including real TURN/WebRTC, hosting memory/restart/OOM telemetry, trusted-proxy CIDR/header verification, complete remaining PR diff review, and explicit release approval.

@@ -1,3 +1,9 @@
+## Self-profile and avatar route boundary — 2026-12-03 (no application version change)
+
+- Extracted the member's profile update, ignore-list, and avatar upload/delete endpoints into `lib/profile/self-profile-routes.js`.
+- Kept profile persistence, likes eligibility, owner protection, multipart validation, and reference-aware upload cleanup behind injected adapters.
+- Added focused tests for ignore-list rollback, profile field validation and rollback, avatar likes threshold, owner bypass/protection, and post-commit media cleanup. Exact candidate head `f33b73c9a1aac276d3f5ad2e775c45152ab8e631` passed [GitHub Actions run #1857](https://github.com/ahmedalzawe80/rimaz-chat-iraqi/actions/runs/47147821698), including production dependency audit, regression tests, Docker build, and HTTP/Socket.IO smoke tests.
+
 ## Room moderation route boundary — 2026-12-03 (no application version change)
 
 - Extracted room mute, ban, unmute, unban, and kick endpoints into `lib/admin/room-moderation-routes.js`.
