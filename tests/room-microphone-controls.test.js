@@ -15,10 +15,12 @@ function fixture({ current = true, enabled = true, allowed = true, mics = 3, ini
     on: (event, handler) => handlers.set(event, handler),
     emit: (event, payload) => events.push({ event, payload })
   };
+  let roomKind = 'voice';
   registerRoomMicrophoneControls(socket, {
     isCurrentSessionSocket: () => current,
     siteModuleEnabled: name => name === 'voiceRooms' && enabled,
     canRaiseRoomMic: () => allowed,
+    getRoom: room => room === 'voice' && roomKind ? { id: room, kind: roomKind, mics } : null,
     roomMicLikesRequired: 25,
     socketUsers,
     voiceSpeakers,
@@ -28,7 +30,7 @@ function fixture({ current = true, enabled = true, allowed = true, mics = 3, ini
     emitVoiceState: room => states.push(room),
     now: () => 1234
   });
-  return { socket, handlers, events, states, socketUsers, voiceSpeakers, roomSockets };
+  return { socket, handlers, events, states, socketUsers, voiceSpeakers, roomSockets, setRoomKind: value => { roomKind = value; } };
 }
 
 test('valid mic request records the chosen seat and returns the current peer roster', () => {
@@ -56,7 +58,7 @@ test('stale sessions, disabled module, wrong room and non-voice rooms are reject
   assert.equal(wrongRoom.events.length, 0);
 
   const nonVoice = fixture();
-  nonVoice.socket.data.rooms = [{ id: 'voice', kind: 'public' }];
+  nonVoice.setRoomKind('public');
   nonVoice.handlers.get('request-mic')({ room: 'voice', raised: true, seatIndex: 0 });
   assert.match(nonVoice.events[0].payload.error, /الغرف الصوتية فقط/);
 });
@@ -110,7 +112,7 @@ test('constructor rejects missing adapters and invalid room maps', () => {
   assert.throws(() => registerRoomMicrophoneControls(), /socket.on/);
   assert.throws(() => registerRoomMicrophoneControls({ on() {} }), /isCurrentSessionSocket/);
   assert.throws(() => registerRoomMicrophoneControls({ on() {} }, {
-    isCurrentSessionSocket() {}, siteModuleEnabled() {}, canRaiseRoomMic() {}, displayName() {}, profile() {}, emitVoiceState() {},
+    isCurrentSessionSocket() {}, siteModuleEnabled() {}, canRaiseRoomMic() {}, getRoom() {}, displayName() {}, profile() {}, emitVoiceState() {},
     socketUsers: [], voiceSpeakers: new Map(), roomSockets: new Map(), roomMicLikesRequired: 1
   }), /socketUsers must be a Map/);
 });
