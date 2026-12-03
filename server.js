@@ -23,6 +23,7 @@ const { createLoginAttemptLimiter } = require('./lib/login-attempt-limiter');
 const { createVoiceSignalSecurity } = require('./lib/chat/voice-signal-security');
 const { createChatMessagePolicy } = require('./lib/chat/message-policy');
 const { createPrivateMediaTicketStore } = require('./lib/chat/private-media-tickets');
+const { registerPrivateMediaRoutes } = require('./lib/chat/private-media-routes');
 const { createTransactionQueue } = require('./lib/persistence/transaction-queue');
 const { cloneDatabaseSnapshot } = require('./lib/persistence/database-snapshot');
 const { createDatabaseSaveDiagnostics } = require('./lib/persistence/save-diagnostics');
@@ -1195,49 +1196,16 @@ const { revokeUncommittedSession } = createSessionRevoker({
 function requireAuth(req,res,next){
   const u=sessionUser(req.get('x-session')); if(!u)return res.status(401).json({error:'يجب تسجيل الدخول'}); req.user=u; next();
 }
-app.post('/api/private/media-ticket',requireAuth,(req,res)=>{
-  if(!siteModuleEnabled('privateChat'))return res.status(403).json({error:'المحادثات الخاصة متوقفة من إدارة الموقع'});
-  const mediaUrl=String(req.body?.url||'');
-  const prefix='/api/private/media/';
-  if(!mediaUrl.startsWith(prefix))return res.status(400).json({error:'رابط الوسائط غير صالح'});
-  const filename=mediaUrl.slice(prefix.length);
-  if(!/^[a-zA-Z0-9._-]{1,180}$/.test(filename)||path.basename(filename)!==filename)return res.status(404).json({error:'الوسائط غير موجودة'});
-  const allowed=(db.privateMessages||[]).some(message=>message?.media?.url===mediaUrl&&(keyName(message.from)===keyName(req.user.name)||keyName(message.to)===keyName(req.user.name)));
-  if(!allowed)return res.status(404).json({error:'الوسائط غير موجودة أو لا تملك صلاحية عرضها'});
-  const file=path.resolve(PRIVATE_MEDIA_DIR,filename);
-  if(!file.startsWith(path.resolve(PRIVATE_MEDIA_DIR)+path.sep)||!fs.existsSync(file))return res.status(404).json({error:'الوسائط غير موجودة'});
-  const now=Date.now();
-  const issued=createPrivateMediaPlaybackTicket(filename,keyName(req.user.name),now);
-  if(issued.error==='account-limit')return res.status(429).json({error:'وصلت إلى الحد المؤقت لروابط تشغيل الوسائط؛ أغلق فيديو قديماً أو انتظر انتهاء صلاحيته'});
-  if(issued.error==='global-limit')return res.status(503).json({error:'خدمة تشغيل الوسائط مشغولة حالياً؛ حاول بعد قليل'});
-  res.set('Cache-Control','no-store');
-  res.json({url:'/api/private/media-stream/'+encodeURIComponent(filename)+'?ticket='+issued.token});
+registerPrivateMediaRoutes(app, {
+  requireAuth,
+  siteModuleEnabled,
+  db,
+  keyName,
+  privateMediaDir: PRIVATE_MEDIA_DIR,
+  privateMediaTicketStore,
+  fsImpl: fs
 });
-app.get('/api/private/media-stream/:filename',(req,res)=>{
-  if(!siteModuleEnabled('privateChat'))return res.status(403).json({error:'المحادثات الخاصة متوقفة من إدارة الموقع'});
-  const filename=String(req.params.filename||''),token=String(req.query.ticket||'');
-  const ticket=privateMediaPlaybackTickets.get(token);
-  if(!ticket||ticket.expiresAt<=Date.now()||ticket.filename!==filename){if(ticket)privateMediaPlaybackTickets.delete(token);return res.status(401).json({error:'انتهت صلاحية رابط تشغيل الفيديو'});}
-  if(!/^[a-zA-Z0-9._-]{1,180}$/.test(filename)||path.basename(filename)!==filename)return res.status(404).json({error:'الوسائط غير موجودة'});
-  const mediaUrl='/api/private/media/'+filename;
-  const allowed=(db.privateMessages||[]).some(message=>message?.media?.url===mediaUrl&&(keyName(message.from)===ticket.account||keyName(message.to)===ticket.account));
-  if(!allowed)return res.status(404).json({error:'الوسائط غير موجودة أو لا تملك صلاحية عرضها'});
-  const file=path.resolve(PRIVATE_MEDIA_DIR,filename);
-  if(!file.startsWith(path.resolve(PRIVATE_MEDIA_DIR)+path.sep)||!fs.existsSync(file))return res.status(404).json({error:'الوسائط غير موجودة'});
-  res.set({'Cache-Control':'private, no-store','Accept-Ranges':'bytes','X-Content-Type-Options':'nosniff'});
-  res.sendFile(file,{headers:{'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'}},error=>{if(error&&!res.headersSent)res.status(error.statusCode||404).json({error:'تعذر فتح الوسائط'});});
-});
-app.get('/api/private/media/:filename',requireAuth,(req,res)=>{if(!siteModuleEnabled('privateChat'))return res.status(403).json({error:'المحادثات الخاصة متوقفة من إدارة الموقع'});
-  const filename=String(req.params.filename||'');
-  if(!/^[a-zA-Z0-9._-]{1,180}$/.test(filename)||path.basename(filename)!==filename)return res.status(404).json({error:'الوسائط غير موجودة'});
-  const url='/api/private/media/'+filename;
-  const allowed=(db.privateMessages||[]).some(message=>message?.media?.url===url&&(keyName(message.from)===keyName(req.user.name)||keyName(message.to)===keyName(req.user.name)));
-  if(!allowed)return res.status(404).json({error:'الوسائط غير موجودة أو لا تملك صلاحية عرضها'});
-  const file=path.resolve(PRIVATE_MEDIA_DIR,filename);
-  if(!file.startsWith(path.resolve(PRIVATE_MEDIA_DIR)+path.sep)||!fs.existsSync(file))return res.status(404).json({error:'الوسائط غير موجودة'});
-  res.set('Cache-Control','private, no-store');
-  res.sendFile(file,{headers:{'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'}},error=>{if(error&&!res.headersSent)res.status(error.statusCode||404).json({error:'تعذر فتح الوسائط'});});
-});
+
 const PERMISSION_CATALOG = {
   panel_access:'فتح لوحة التحكم', users_view:'عرض الأعضاء', kick_room:'طرد من الغرفة', ban_room:'حظر من الغرفة', mute_room:'كتم العضو', global_kick:'طرد خارج الدردشة', global_ban:'حظر خارج الدردشة',
   messages_delete:'حذف الرسائل', announcement_post:'نشر الإعلانات', announcement_delete:'حذف الإعلانات',
