@@ -1788,8 +1788,8 @@ try {
 // Gift, VIP, and visual rank are mutually exclusive member distinctions.
 try {
   const source = fs.readFileSync(server, 'utf8');
-  const gift = source.match(/app\.post\('\/api\/admin\/gift',[\s\S]*?\n\}\);/);
-  const vip = source.match(/app\.post\('\/api\/admin\/gift-vip',[\s\S]*?\n\}\);/);
+  const giftStart=giftRoutesSource.indexOf("app.post('/api/admin/gift',"),giftEnd=giftRoutesSource.indexOf("app.post('/api/admin/gift/delete'",giftStart);const gift=giftStart>=0&&giftEnd>giftStart?giftRoutesSource.slice(giftStart,giftEnd):'';
+  const vipStart=giftRoutesSource.indexOf("app.post('/api/admin/gift-vip',"),vipEnd=giftRoutesSource.indexOf("app.post('/api/admin/vip/:name/revoke'",vipStart);const vip=vipStart>=0&&vipEnd>vipStart?giftRoutesSource.slice(vipStart,vipEnd):'';
   const rank = source.match(/app\.post\('\/api\/admin\/rank',[\s\S]*?\n\}\);/);
   const css = fs.readFileSync(mainPath, 'utf8');
   if (gift && gift[0].includes('denyBadgeForRank(n,nProfile,res)') && gift[0].includes('delete p.vipManualUntil') && gift[0].includes('p.gifts=[record]')) pass('new gift replaces the previous gift/VIP but never replaces an active rank');
