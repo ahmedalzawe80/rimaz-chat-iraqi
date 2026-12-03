@@ -289,3 +289,9 @@ The exact-head validation is GitHub Actions run [#46981567116](https://github.co
 ## Notification route ownership
 
 `lib/profile/notification-routes.js` owns the three notification HTTP endpoints (`/api/notify`, `/api/notifications`, and `/api/notifications/read`). Its focused regression coverage lives in `tests/notification-routes.test.js`. The module receives authentication, recipient/profile policy, persistence, and delivery adapters from `server.js`; it does not own database or Socket.IO globals.
+
+
+### Rank decoration administration
+
+- `lib/admin/member-decoration-routes.js` — rank artwork catalog, rank chat banners, and per-member decoration HTTP routes.
+- `tests/member-decoration-routes.test.js` — route registration, permission separation, and persistence rollback coverage.
