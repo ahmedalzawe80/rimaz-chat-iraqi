@@ -31,7 +31,7 @@ function makeHarness(overrides = {}) {
   };
   const dependencies = {
     requireAuth(req, res, next) { req.user = req.testUser || { name: 'alice', type: 'member' }; next(); },
-    globalBanResponse: () => state.banned,
+    globalBanResponse: (res) => { if (!state.banned) return false; res.status(403).json({ error: 'banned' }); return true; },
     requestClientIp: () => '127.0.0.1',
     io,
     isCurrentSessionSocket: () => state.current,
