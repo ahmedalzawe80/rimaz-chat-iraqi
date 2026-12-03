@@ -769,3 +769,11 @@
 - Preserved HTTP membership checks against the active authenticated socket, public/private idempotency scopes, bot-command response parity, 2,000-character limits, and acknowledgement/broadcast only after durable message persistence. The bot-command dependency is passed lazily to preserve the server's existing initialization order.
 - Added focused tests for HTTP and Socket.IO authorization, room membership, global and room moderation, blocked terms, anti-spam, bot commands, persistence queue saturation/failure, payload limits, idempotency, and durable delivery order.
 - Documented the public message module and the concurrently extracted notification route module in the architecture and repository structure.
+
+
+## 2026-12-03 — Member likes route boundary
+
+- Extracted member like, administrator grant-like, and permission-gated reset-like HTTP endpoints into `lib/profile/like-routes.js` with explicit account, owner/rank, persistence, notification, and Socket.IO dependencies.
+- Preserved the ten-second member rate limit, owner bypass, 100,000 grant cap, owner-account protection, threshold unlock notifications, notification privacy preferences, and exact rollback of likes plus last-like timestamps after failed saves.
+- Added focused tests for endpoint registration, rate limiting, owner bypass/protection, member and guest targets, threshold notifications, closed notification preferences, admin grants/resets, and persistence rollback.
+- Updated regression checks to inspect the profile route module rather than requiring like endpoints to remain inline in `server.js`.
