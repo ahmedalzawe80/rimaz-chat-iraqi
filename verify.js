@@ -760,27 +760,30 @@ try {
 // Ensure every supported text-send transport applies the server-side chat filter.
 try {
   const source = fs.readFileSync(server, 'utf8');
-  const httpRoute = source.match(/app\.post\('\/api\/message',[\s\S]*?\n\}\);/);
-  const socketStart=source.indexOf("socket.on('send-message',async(d,acknowledge)=>");
-  const socketEnd=source.indexOf("registerPrivateTyping(socket",socketStart);
-  const socketRoute=socketStart>=0&&socketEnd>socketStart?[source.slice(socketStart,socketEnd)]:null;
-  const privateMessageSource=fs.readFileSync(path.join(root,'lib/chat/private-message-handler.js'),'utf8');
-  const privateRoute=[privateMessageSource];
-  if (httpRoute && httpRoute[0].includes('blockedChatTerm(text)') && httpRoute[0].includes('.slice(0,2000)')) pass('HTTP room messages enforce chat filter and 2000-character limit');
+  const publicHandlers = fs.readFileSync(path.join(root,'lib/chat/public-message-handlers.js'),'utf8');
+  const httpStart = publicHandlers.indexOf("app.post('/api/message'");
+  const httpEnd = publicHandlers.indexOf('return { routes: 1 }', httpStart);
+  const httpRoute = httpStart >= 0 && httpEnd > httpStart ? [publicHandlers.slice(httpStart, httpEnd)] : null;
+  const socketStart = publicHandlers.indexOf("socket.on('send-message'");
+  const socketEnd = publicHandlers.indexOf('return { registered: true }', socketStart);
+  const socketRoute = socketStart >= 0 && socketEnd > socketStart ? [publicHandlers.slice(socketStart, socketEnd)] : null;
+  const privateMessageSource = fs.readFileSync(path.join(root,'lib/chat/private-message-handler.js'),'utf8');
+  const privateRoute = [privateMessageSource];
+  if (httpRoute && httpRoute[0].includes('blockedChatTerm(text)') && httpRoute[0].includes('.slice(0, 2000)')) pass('HTTP room messages enforce chat filter and 2000-character limit');
   else fail('HTTP room messages enforce chat filter and 2000-character limit');
-  if (httpRoute && httpRoute[0].includes('globalBanResponse(res,u.name,requestClientIp(req))') && httpRoute[0].indexOf('globalBanResponse') < httpRoute[0].indexOf('const room=')) pass('HTTP room messages reject global bans before room checks or message creation');
+  if (httpRoute && httpRoute[0].includes('globalBanResponse(res, user.name, requestClientIp(req))') && httpRoute[0].indexOf('globalBanResponse') < httpRoute[0].indexOf('const room')) pass('HTTP room messages reject global bans before room checks or message creation');
   else fail('HTTP room messages reject global bans before message creation');
   if (socketRoute && socketRoute[0].includes('blockedChatTerm(text)')) pass('Socket room messages enforce chat filter');
   else fail('Socket room messages enforce chat filter');
-  if (privateRoute && privateRoute[0].includes('blockedChatTerm(text)')) pass('private messages enforce chat filter');
+  if (privateRoute[0].includes('blockedChatTerm(text)')) pass('private messages enforce chat filter');
   else fail('private messages enforce chat filter');
-  if (socketRoute && socketRoute[0].includes('globalBanned(u.name,socketClientIp(socket))') && socketRoute[0].includes("return {ok:false,error:'لا يمكنك الكتابة أثناء الحظر العام'}")) pass('public room messages recheck global bans at send time, not only on room join');
+  if (socketRoute && socketRoute[0].includes('globalBanned(user.name, socketClientIp(socket))') && socketRoute[0].includes('لا يمكنك الكتابة أثناء الحظر العام')) pass('public room messages recheck global bans at send time, not only on room join');
   else fail('public room messages recheck global bans at send time');
-  if (httpRoute && httpRoute[0].includes('roomMessageRateLimitError(sessionId,text)') && socketRoute && socketRoute[0].includes('roomMessageRateLimitError(sid,text)')) pass('HTTP and Socket.IO public messages share the same anti-spam policy');
+  if (httpRoute && httpRoute[0].includes('roomMessageRateLimitError(sessionId, text)') && socketRoute && socketRoute[0].includes('roomMessageRateLimitError(sid, text)')) pass('HTTP and Socket.IO public messages share the same anti-spam policy');
   else fail('HTTP and Socket.IO public messages share the same anti-spam policy');
-  if (httpRoute && httpRoute[0].includes('isCurrentSessionSocket(so)') && httpRoute[0].includes("keyName(so.data?.user?.name||'')===keyName(u.name)")) pass('HTTP fallback requires the current socket and matching authenticated account');
+  if (httpRoute && httpRoute[0].includes('isCurrentSessionSocket(socket)') && httpRoute[0].includes("keyName(socket.data?.user?.name || '') === keyName(user.name)")) pass('HTTP fallback requires the current socket and matching authenticated account');
   else fail('HTTP fallback requires the current socket and matching authenticated account');
-  if (socketRoute && socketRoute[0].includes("String(d?.text||'').trim().slice(0,2000)") && socketRoute[0].includes('roomMessageRateLimitError')) pass('Socket.IO normalizes the same 2000-character message before anti-spam and filtering');
+  if (socketRoute && socketRoute[0].includes("String(data?.text || '').trim().slice(0, 2000)") && socketRoute[0].includes('roomMessageRateLimitError')) pass('Socket.IO normalizes the same 2000-character message before anti-spam and filtering');
   else fail('Socket.IO normalizes the same 2000-character message before anti-spam and filtering');
 } catch (error) { fail('chat filter route checks', error.message); }
 
@@ -934,7 +937,7 @@ try {
   const ignoreStart=selfProfileCompact.indexOf("app.post('/api/ignore'");
   const ignore=selfProfileCompact.slice(ignoreStart,selfProfileCompact.indexOf("app.post('/api/profile',",ignoreStart));
   const notifyStart=source.indexOf("app.post('/api/notifications/read'");
-  const notify=source.slice(notifyStart,source.indexOf("\n\napp.post('/api/message'",notifyStart));
+  const notify=source.slice(notifyStart,source.indexOf("\n\napp.post('/api/like'",notifyStart));
   const checks=[
     ['room mute/ban operations serialize durable commits, restore original lists on failure, and disconnect only after commit',room.includes('withChatPersistenceTransaction(async()=>')&&room.includes('previousRoom=Array.isArray(db[type][room])?db[type][room].slice():db[type][room]')&&room.includes('catch(error){if(hadRoom)db[type][room]=previousRoom;elsedeletedb[type][room]')&&room.includes('awaitsaveAsync()')&&room.indexOf('awaitsaveAsync()')<room.indexOf('for(const[sid,user]ofsocketUsers)')],
     ['unmute and unban serialize durable commits and preserve the previous list when saving fails',unmute.includes('withChatPersistenceTransaction(async()=>')&&unmute.includes('awaitsaveAsync()')&&unmute.includes('if(had)db.roomMutes[room]=previous')&&unban.includes('withChatPersistenceTransaction(async()=>')&&unban.includes('awaitsaveAsync()')&&unban.includes('if(had)db.roomBans[room]=previous')],
@@ -3882,33 +3885,34 @@ try {
 
 // Both public transports must await durable persistence before acknowledging or broadcasting a message.
 try {
+  const publicHandlers=fs.readFileSync(path.join(root,'lib/chat/public-message-handlers.js'),'utf8');
+  const httpStart=publicHandlers.indexOf("app.post('/api/message'");
+  const httpEnd=publicHandlers.indexOf('return { routes: 1 }',httpStart);
+  const socketStart=publicHandlers.indexOf("socket.on('send-message'");
+  const socketEnd=publicHandlers.indexOf('return { registered: true }',socketStart);
+  const http=httpStart>=0&&httpEnd>httpStart?publicHandlers.slice(httpStart,httpEnd):'';
+  const socket=socketStart>=0&&socketEnd>socketStart?publicHandlers.slice(socketStart,socketEnd):'';
   const source=fs.readFileSync(server,'utf8');
-  const http=source.match(/app\.post\('\/api\/message',[\s\S]*?\n\}\);/);
-  const socketStart=source.indexOf("socket.on('send-message',async(d,acknowledge)=>");
-  const socketEnd=source.indexOf("registerPrivateTyping(socket",socketStart);
-  const socket=socketStart>=0&&socketEnd>socketStart?source.slice(socketStart,socketEnd):'';
   const checks=[
-    ['HTTP room messages await the disk commit before broadcast and success response',!!http&&http[0].indexOf('await addMessage(m)')<http[0].indexOf("io.to(room).emit('message',m)")&&http[0].indexOf('await addMessage(m)')<http[0].indexOf('res.json({ok:true,message:m})')],
-    ['Socket.IO room messages await the disk commit before broadcast',!!socket&&socket.indexOf('await addMessage(message)')<socket.indexOf("io.to(room).emit('message',message)")],
+    ['HTTP room messages await the disk commit before broadcast and success response',!!http&&http.indexOf('await addMessage(message)')<http.indexOf("io.to(room).emit('message', message)")&&http.indexOf('await addMessage(message)')<http.indexOf('res.json({ ok: true, message })')],
+    ['Socket.IO room messages await the disk commit before broadcast',!!socket&&socket.indexOf('await addMessage(message)')<socket.indexOf("io.to(room).emit('message', message)")],
     ['room message enqueue does not expose pending writes through db.messages',source.includes('pendingMessageWrites.push({message:m,resolve,reject,enqueuedAt:Date.now()})')&&!source.includes('function addMessage(m){\n  db.messages.push(m)')]
   ];
   for(const [label,ok] of checks)ok?pass(label):fail(label);
 } catch(error) { fail('chat durable-acknowledgement regression checks',error.message); }
 
-
-
- // HTTP and Socket.IO must report identical built-in bot command failures.
+// HTTP and Socket.IO must report identical built-in bot command failures.
 try {
-  const source=fs.readFileSync(server,'utf8');
-  const httpStart=source.indexOf("app.post('/api/message'");
-  const httpEnd=source.indexOf("\n});",httpStart);
-  const socketStart=source.indexOf("socket.on('send-message',async(d,acknowledge)=>");
-  const socketEnd=source.indexOf("registerPrivateTyping(socket",socketStart);
-  const http=httpStart>=0&&httpEnd>httpStart?source.slice(httpStart,httpEnd):'';
-  const socket=socketStart>=0&&socketEnd>socketStart?source.slice(socketStart,socketEnd):'';
+  const publicHandlers=fs.readFileSync(path.join(root,'lib/chat/public-message-handlers.js'),'utf8');
+  const httpStart=publicHandlers.indexOf("app.post('/api/message'");
+  const httpEnd=publicHandlers.indexOf('return { routes: 1 }',httpStart);
+  const socketStart=publicHandlers.indexOf("socket.on('send-message'");
+  const socketEnd=publicHandlers.indexOf('return { registered: true }',socketStart);
+  const http=httpStart>=0&&httpEnd>httpStart?publicHandlers.slice(httpStart,httpEnd):'';
+  const socket=socketStart>=0&&socketEnd>socketStart?publicHandlers.slice(socketStart,socketEnd):'';
   const command=fs.readFileSync(path.join(root,'lib/chat/bot-commands.js'),'utf8');
   const checks=[
-    ['HTTP and Socket.IO both call the shared built-in bot command handler',http.includes('processBuiltInBotCommand(joinedSocket,u,room,text')&&socket.includes('processBuiltInBotCommand(socket,u,room,text,message=>{commandError=message;})')],
+    ['HTTP and Socket.IO both call the shared built-in bot command handler',http.includes('processBuiltInBotCommand(joinedSocket, user, room, text')&&socket.includes('processBuiltInBotCommand(socket, user, room, text')],
     ['HTTP bot command failures are returned as HTTP errors rather than false success',http.includes('botCommandError')&&http.includes('res.status(botCommandError.status).json')],
     ['the shared bot handler reports missing admin notice text as HTTP 400 and socket error',command.includes('onError(message, 400)')&&command.includes("socket.emit('error-msg', { error: message })")],
     ['the shared bot handler reports missing admin permission as HTTP 403 and socket error',command.includes('onError(message, 403)')&&command.includes("socket.emit('error-msg', { error: message })")],
@@ -3916,7 +3920,6 @@ try {
   ];
   for(const [label,ok] of checks)ok?pass(label):fail(label);
 } catch(error) { fail('HTTP and Socket.IO bot-command parity regression checks',error.message); }
-
 
 // Logout must not cancel reconnect-grace cleanup until the durable session deletion succeeds.
 try {
@@ -3955,37 +3958,38 @@ try {
 
 // Rejected blocked terms must not consume the public-chat anti-spam quota in either transport.
 try {
-  const source=fs.readFileSync(server,'utf8');
-  const httpStart=source.indexOf("app.post('/api/message'");
-  const httpEnd=source.indexOf("\n});",httpStart);
-  const socketStart=source.indexOf("socket.on('send-message',async(d,acknowledge)=>");
-  const socketEnd=source.indexOf("registerPrivateTyping(socket",socketStart);
-  const http=httpStart>=0&&httpEnd>httpStart?source.slice(httpStart,httpEnd):'';
-  const socket=socketStart>=0&&socketEnd>socketStart?source.slice(socketStart,socketEnd):'';
+  const publicHandlers=fs.readFileSync(path.join(root,'lib/chat/public-message-handlers.js'),'utf8');
+  const httpStart=publicHandlers.indexOf("app.post('/api/message'");
+  const httpEnd=publicHandlers.indexOf('return { routes: 1 }',httpStart);
+  const socketStart=publicHandlers.indexOf("socket.on('send-message'");
+  const socketEnd=publicHandlers.indexOf('return { registered: true }',socketStart);
+  const http=publicHandlers.slice(httpStart,httpEnd);
+  const socket=publicHandlers.slice(socketStart,socketEnd);
   const checks=[
-    ['HTTP rejects blocked public-chat terms before consuming the anti-spam quota',http.indexOf('blockedChatTerm(text)')>=0&&http.indexOf('blockedChatTerm(text)')<http.indexOf('roomMessageRateLimitError(sessionId,text)')],
-    ['Socket.IO rejects blocked public-chat terms before consuming the anti-spam quota',socket.indexOf('blockedChatTerm(text)')>=0&&socket.indexOf('blockedChatTerm(text)')<socket.indexOf('roomMessageRateLimitError(sid,text)')],
-    ['both transports retain anti-spam protection before processing built-in bot commands',http.indexOf('roomMessageRateLimitError(sessionId,text)')<http.indexOf('processBuiltInBotCommand(joinedSocket')&&socket.indexOf('roomMessageRateLimitError(sid,text)')<socket.indexOf('processBuiltInBotCommand(socket')]
+    ['HTTP rejects blocked public-chat terms before consuming the anti-spam quota',http.indexOf('blockedChatTerm(text)')>=0&&http.indexOf('blockedChatTerm(text)')<http.indexOf('roomMessageRateLimitError(sessionId, text)')],
+    ['Socket.IO rejects blocked public-chat terms before consuming the anti-spam quota',socket.indexOf('blockedChatTerm(text)')>=0&&socket.indexOf('blockedChatTerm(text)')<socket.indexOf('roomMessageRateLimitError(sid, text)')],
+    ['both transports retain anti-spam protection before processing built-in bot commands',http.indexOf('roomMessageRateLimitError(sessionId, text)')<http.indexOf('processBuiltInBotCommand(joinedSocket')&&socket.indexOf('roomMessageRateLimitError(sid, text)')<socket.indexOf('processBuiltInBotCommand(socket')]
   ];
   for(const [label,ok] of checks)ok?pass(label):fail(label);
 } catch(error) { fail('blocked-term anti-spam quota ordering regression checks',error.message); }
 
 // HTTP fallback and Socket.IO public messages must expose the same role/VIP metadata.
 try {
-  const source=fs.readFileSync(server,'utf8');
-  const httpStart=source.indexOf("app.post('/api/message'");
-  const socketStart=source.indexOf("socket.on('send-message'");
-  const http=source.slice(httpStart,source.indexOf("\n});",httpStart));
-  const socket=source.slice(socketStart,source.indexOf("\n  socket.on(",socketStart));
+  const publicHandlers=fs.readFileSync(path.join(root,'lib/chat/public-message-handlers.js'),'utf8');
+  const httpStart=publicHandlers.indexOf("app.post('/api/message'");
+  const httpEnd=publicHandlers.indexOf('return { routes: 1 }',httpStart);
+  const socketStart=publicHandlers.indexOf("socket.on('send-message'");
+  const socketEnd=publicHandlers.indexOf('return { registered: true }',socketStart);
+  const http=publicHandlers.slice(httpStart,httpEnd);
+  const socket=publicHandlers.slice(socketStart,socketEnd);
   const checks=[
-    ['HTTP and Socket.IO public messages both include effective role metadata',http.includes('role:roleOf(u)')&&socket.includes('role:roleOf(u)')],
-    ['HTTP and Socket.IO public messages both include effective VIP state',http.includes('vip:vipActive(u.name)')&&socket.includes('vip:vipActive(u.name)')],
-    ['both transports retain the same likes and profile metadata',http.includes('likes:userLikes(u),role:roleOf(u),vip:vipActive(u.name),profile:profile(u.name)')&&socket.includes('likes:userLikes(u),role:roleOf(u),vip:vipActive(u.name),profile:profile(u.name)')],
-    ['HTTP and Socket.IO both identify ordinary public chat messages as text',http.includes("type:'text'")&&socket.includes("type:'text'")]
+    ['HTTP and Socket.IO public messages both include effective role metadata',http.includes('role: dependencies.roleOf(user)')&&socket.includes('role: dependencies.roleOf(user)')],
+    ['HTTP and Socket.IO public messages both include effective VIP state',http.includes('vip: dependencies.vipActive(user.name)')&&socket.includes('vip: dependencies.vipActive(user.name)')],
+    ['both transports retain the same likes and profile metadata',http.includes('likes: dependencies.userLikes(user)')&&socket.includes('likes: dependencies.userLikes(user)')&&http.includes('profile: dependencies.profile(user.name)')&&socket.includes('profile: dependencies.profile(user.name)')],
+    ['HTTP and Socket.IO both identify ordinary public chat messages as text',http.includes("type: 'text'")&&socket.includes("type: 'text'")]
   ];
   for(const [label,ok] of checks)ok?pass(label):fail(label);
 } catch(error) { fail('HTTP and Socket.IO public message payload parity checks',error.message); }
-
 
 // Failed rank assignment must restore exact object/root existence, not leave migration-shaped defaults behind.
 try {
