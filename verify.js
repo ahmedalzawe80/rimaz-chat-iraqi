@@ -1390,11 +1390,12 @@ try {
 try {
   const source=fs.readFileSync(server,'utf8');
   const permissionRoutes=fs.readFileSync(path.join(root,'lib/admin/rank-permission-routes.js'),'utf8');
-  const readStart=source.indexOf("app.post('/api/private/read'");
-  const readAllStart=source.indexOf("app.post('/api/private/read-all'");
-  const hideStart=source.indexOf("app.post('/api/private/hide'");
-  const contactsStart=source.indexOf("app.get('/api/private/contacts'");
-  const read=source.slice(readStart,readAllStart),readAll=source.slice(readAllStart,hideStart),hide=source.slice(hideStart,contactsStart);
+  const privateConversationRoutes=fs.readFileSync(path.join(root,'lib/chat/private-conversation-routes.js'),'utf8');
+  const readStart=privateConversationRoutes.indexOf("app.post('/api/private/read'");
+  const readAllStart=privateConversationRoutes.indexOf("app.post('/api/private/read-all'");
+  const hideStart=privateConversationRoutes.indexOf("app.post('/api/private/hide'");
+  const contactsStart=privateConversationRoutes.indexOf("app.get('/api/private/contacts'");
+  const read=privateConversationRoutes.slice(readStart,readAllStart),readAll=privateConversationRoutes.slice(readAllStart,hideStart),hide=privateConversationRoutes.slice(hideStart,contactsStart);
   const checks=[
     ['private read cursor writes are persisted and restore the prior cursor map on failure',read.includes('withChatPersistenceTransaction')&&read.includes('await saveAsync()')&&read.includes('previous=db.privateRead,next={...(db.privateRead||{})')&&read.includes('catch(error){if(previous===undefined)delete db.privateRead;else db.privateRead=previous')&&read.includes('.slice(0,500)')],
     ['private read-all persists a bounded 500-contact cursor map and rolls back on failure',readAll.includes('withChatPersistenceTransaction')&&readAll.includes('await saveAsync()')&&readAll.includes('Object.fromEntries(Object.entries(mine).sort')&&readAll.includes('.slice(0,500)')&&readAll.includes('catch(error){if(previous===undefined)delete db.privateRead;else db.privateRead=previous')],
@@ -1767,9 +1768,9 @@ try {
 
 // Private conversation hiding must use the shared all-database reference guard before deleting media.
 try {
-  const source = fs.readFileSync(server, 'utf8');
+  const source = fs.readFileSync(path.join(root, 'lib/chat/private-conversation-routes.js'), 'utf8');
   const start = source.indexOf("app.post('/api/private/hide'");
-  const end = source.indexOf("\n});", start);
+  const end = source.indexOf("app.get('/api/private/contacts'", start);
   const route = start >= 0 && end > start ? source.slice(start, end) : '';
   if (route.includes('for(const message of removed)removePrivateMediaIfUnreferenced(message?.media?.url)') &&
       !route.includes('fs.unlinkSync(path.join(PRIVATE_MEDIA_DIR')) pass('hiding a private conversation preserves media referenced outside retained private messages');
@@ -2338,7 +2339,7 @@ try {
     ['site module defaults preserve all existing features as enabled', serverText.includes("DEFAULT_SITE_MODULES={wall:true,privateChat:true,voiceRooms:true,videoCalls:true,gifts:true}") && serverText.includes('db.siteSettings.modules[key]=db.siteSettings.modules[key]!==false')],
     ['site settings API is owner/delegated-site-admin protected and persists only known module switches', fs.readFileSync(path.join(root,'lib/admin/site-settings-routes.js'),'utf8').includes("!isOwner(req.user) && !hasPermission(req.user, 'site_admin')") && fs.readFileSync(path.join(root,'lib/admin/site-settings-routes.js'),'utf8').includes('Object.keys(DEFAULT_SITE_MODULES)') && fs.readFileSync(path.join(root,'lib/admin/site-settings-routes.js'),'utf8').includes('modules[key] = body.modules[key] === true')],
     ['wall module is enforced on read, write, and like endpoints', wallRoutes.includes("app.get('/api/wall',requireAuth,(req,res)=>{if(!siteModuleEnabled('wall'))") && wallRoutes.includes("app.post('/api/wall',requireAuth,async(req,res)=>{if(!siteModuleEnabled('wall'))") && wallRoutes.includes("if(!siteModuleEnabled('wall'))return res.status(403)")],
-    ['private chat module is enforced on history, contacts, media, and Socket.IO send', serverText.includes("app.get('/api/private/history',requireAuth,(req,res)=>{if(!siteModuleEnabled('privateChat'))") && serverText.includes("app.get('/api/private/contacts',requireAuth,(req,res)=>{\n  if(!siteModuleEnabled('privateChat'))") && serverText.includes("socket.on('private-message',async(d,acknowledge)=>{") && serverText.includes("if(!siteModuleEnabled('privateChat'))")],
+    ['private chat module is enforced on history, contacts, media, and Socket.IO send', fs.readFileSync(path.join(root,'lib/chat/private-conversation-routes.js'),'utf8').includes("app.get('/api/private/history', requireAuth") && fs.readFileSync(path.join(root,'lib/chat/private-conversation-routes.js'),'utf8').includes("app.get('/api/private/contacts', requireAuth") && fs.readFileSync(path.join(root,'lib/chat/private-media-routes.js'),'utf8').includes("siteModuleEnabled('privateChat')") && serverText.includes("socket.on('private-message',async(d,acknowledge)=>{") && serverText.includes("if(!siteModuleEnabled('privateChat'))")],
     ['voice room module is enforced on join, mic requests, and peer signaling', fs.readFileSync(path.join(root,'lib/chat/room-membership.js'),'utf8').includes("targetRoom.kind === 'voice' && !siteModuleEnabled('voiceRooms')") && micControlSource.includes("socket.on('request-mic', ({ room, raised, seatIndex } = {}) => {") && micControlSource.includes("if (!siteModuleEnabled('voiceRooms'))") && voicePeerRoutes.includes("socket.on('voice-peer-offer',d=>{\n    if(!isCurrentSessionSocket(socket)||!siteModuleEnabled('voiceRooms'))")],
     ['video-call module is enforced on call offer and answer', fs.readFileSync(path.join(root,'lib/chat/private-call-signaling.js'),'utf8').includes("socket.on('call-offer', d => {\n    if (!isCurrentSessionSocket(socket)) return;\n    if (!siteModuleEnabled('videoCalls'))") && fs.readFileSync(path.join(root,'lib/chat/private-call-signaling.js'),'utf8').includes("socket.on('call-answer', d => {\n    if (!isCurrentSessionSocket(socket)) return;\n    if (!siteModuleEnabled('videoCalls')) return")],
     ['gift module is enforced on send, upload, and catalogue deletion', serverText.includes("app.post('/api/admin/gift',requireAdmin,requireAuth,async(req,res)=>{") && serverText.includes("app.post('/api/admin/gifts/catalog/upload',requireAdmin,(req,res,next)=>requireAuth(req,res,()=>{if(!siteModuleEnabled('gifts'))") && serverText.includes("if(!hasPermission(req.user,'gift_catalog_manage'))return res.status(403)") && serverText.includes("}),uploadSmallImage.single('file'),validateUploadedContent('image')") && serverText.includes("app.post('/api/admin/gifts/catalog/delete',requireAdmin,async(req,res)=>{")],
