@@ -3283,6 +3283,7 @@ io.on('connection',socket=>{
     isCurrentSessionSocket,
     siteModuleEnabled,
     canRaiseRoomMic,
+    getRoom: room => db.rooms.find(item => item.id === room),
     roomMicLikesRequired: ROOM_MIC_LIKES_REQUIRED,
     socketUsers,
     voiceSpeakers,
