@@ -135,3 +135,19 @@ test('reconnection invalidates an in-flight private cleanup lease', async () => 
   assert.equal(state.scheduler.privateTimers.size, 0);
   assert.equal(state.tasks.length, 1);
 });
+
+
+test('private cleanup failure does not schedule a retry after the account reconnects', async () => {
+  let connected = false;
+  const state = fixture({
+    isUserConnected: () => connected,
+    cleanupPrivateConversation: async () => {
+      connected = true;
+      return false;
+    }
+  });
+  state.scheduler.schedulePrivate('Guest');
+  await state.tasks[0].fn();
+  assert.equal(state.scheduler.privateTimers.size, 0);
+  assert.equal(state.tasks.length, 1, 'reconnected account must not receive a destructive retry timer');
+});
