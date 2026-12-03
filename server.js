@@ -24,6 +24,7 @@ const { createVoiceSignalSecurity } = require('./lib/chat/voice-signal-security'
 const { createChatMessagePolicy } = require('./lib/chat/message-policy');
 const { createPrivateMediaTicketStore } = require('./lib/chat/private-media-tickets');
 const { createTransactionQueue } = require('./lib/persistence/transaction-queue');
+const { cloneDatabaseSnapshot } = require('./lib/persistence/database-snapshot');
 const { createSocketMessageRequestCache } = require('./lib/chat/socket-message-request-cache');
 const { createPublicRetentionService } = require('./lib/chat/public-retention');
 const { createRoomRuntime } = require('./lib/chat/room-runtime');
@@ -339,8 +340,6 @@ function refreshLastKnownGoodDatabase(){
 function withChatPersistenceTransaction(work){
   return chatPersistenceQueue.run(work);
 }
-
-const { cloneDatabaseSnapshot } = require('./lib/persistence/database-snapshot');
 
 async function refreshLastKnownGoodDatabaseAsync(syncGeneration){
   try{await fs.promises.access(DB_FILE);}catch(error){if(error.code==='ENOENT')return;throw error;}

@@ -3522,10 +3522,8 @@ try {
 // Chat persistence transactions use the extracted FIFO queue and preserve special snapshot keys.
 ;(async()=>{
  try{
-  const source=fs.readFileSync(server,'utf8');
-  const cloneFn=source.match(/function cloneDatabaseSnapshot\(value,seen=new WeakMap\(\)\)\{[\s\S]*?\n\}/)?.[0];
-  if(!cloneFn)throw new Error('database snapshot helper was not found');
   const {createTransactionQueue}=require('./lib/persistence/transaction-queue');
+  const {cloneDatabaseSnapshot}=require('./lib/persistence/database-snapshot');
   const queue=createTransactionQueue(),events=[];
   let releaseFirst;
   const first=queue.run(async()=>{events.push('first-start');await new Promise(resolve=>{releaseFirst=resolve;});events.push('first-end');});
@@ -3533,12 +3531,9 @@ try {
   await Promise.resolve();await Promise.resolve();
   const stayedSerialized=events.join(',')==='first-start';
   releaseFirst();await Promise.all([first,second]);
-  const cloneContext={Buffer,Date,WeakMap,Object,Array};
-  vm.createContext(cloneContext);
-  vm.runInContext(cloneFn+';globalThis.clone=cloneDatabaseSnapshot;',cloneContext);
   const sourceObject=Object.create(null);
   Object.defineProperty(sourceObject,'__proto__',{value:{role:'owner'},enumerable:true});
-  const snapshot=cloneContext.clone(sourceObject);
+  const snapshot=cloneDatabaseSnapshot(sourceObject);
   const safeSpecialKey=Object.hasOwn(snapshot,'__proto__')&&snapshot.__proto__.role==='owner'&&Object.getPrototypeOf(snapshot)===null;
   if(stayedSerialized&&events.join(',')==='first-start,first-end,second-start,second-end'&&safeSpecialKey)
     pass('chat mutations use the extracted FIFO queue and database snapshots preserve special keys');
