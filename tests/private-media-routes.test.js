@@ -13,7 +13,9 @@ function makeHarness(overrides = {}) {
     issued: [],
     sentFiles: [],
     exists: true,
-    now: 1000
+    now: 1000,
+    sendFileError: null,
+    headersSent: false
   };
   const db = {
     privateMessages: [
@@ -58,7 +60,7 @@ function makeHarness(overrides = {}) {
     const req = { params, query, body, testUser: user };
     const result = { statusCode: 200, headers: {}, body: null, file: null };
     const res = {
-      headersSent: false,
+      headersSent: state.headersSent,
       set(name, value) {
         if (typeof name === 'object') Object.assign(result.headers, name);
         else result.headers[name] = value;
@@ -70,7 +72,7 @@ function makeHarness(overrides = {}) {
         result.file = file;
         result.sendFileOptions = options;
         state.sentFiles.push(file);
-        if (callback) callback(null);
+        if (callback) callback(state.sendFileError);
         return this;
       }
     };
@@ -115,11 +117,7 @@ test('ticket route rejects malformed URLs, traversal, non-shared files and missi
 });
 
 test('ticket route maps per-account and global capacity errors to their established statuses', async () => {
-  const h = makeHarness();
-  h.state.tickets = new Map();
-  const issue = h.state;
-  const original = h.invoke;
-  // Replace the ticket store before registering a second isolated route harness.
+  // Each isolated harness injects a deterministic capacity result.
   const perAccount = makeHarness({
     privateMediaTicketStore: {
       issue: () => ({ error: 'account-limit' }),
@@ -137,7 +135,6 @@ test('ticket route maps per-account and global capacity errors to their establis
     }
   });
   assert.equal((await global.invoke('POST', TICKET_ROUTE, { body: { url: '/api/private/media/clip.mp4' } })).statusCode, 503);
-  void h; void issue; void original;
 });
 
 test('stream route requires a live matching ticket and removes expired tickets', async () => {
@@ -222,11 +219,17 @@ test('sendFile errors return a safe response only before headers are sent', asyn
   const token = 'e'.repeat(64);
   h.state.tickets.set(token, { filename: 'clip.mp4', account: 'alice', expiresAt: 5000 });
 
-  const originalSendFile = h.invoke;
-  void originalSendFile;
-  // Error callbacks are covered through the route's response contract in the focused smoke suite.
+  h.state.sendFileError = { statusCode: 410 };
   const result = await h.invoke('GET', STREAM_ROUTE, {
     params: { filename: 'clip.mp4' }, query: { ticket: token }
   });
-  assert.equal(result.statusCode, 200);
+  assert.equal(result.statusCode, 410);
+  assert.deepEqual(result.body, { error: 'تعذر فتح الوسائط' });
+
+  h.state.headersSent = true;
+  const alreadySent = await h.invoke('GET', STREAM_ROUTE, {
+    params: { filename: 'clip.mp4' }, query: { ticket: token }
+  });
+  assert.equal(alreadySent.statusCode, 200);
+  assert.equal(alreadySent.body, null);
 });
