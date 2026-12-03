@@ -232,3 +232,14 @@ This is another completed service boundary, not final application-wide decomposi
 - Login-attempt counters now reset as soon as valid credentials are confirmed, even if the subsequent login-event persistence fails. The newly created session is still revoked and the request returns a controlled server error; valid credentials are not incorrectly treated as a failed password attempt.
 - PR #27 remains open and draft, targeting `main`; current compare is 288 commits ahead, 0 behind, with 83 changed files (8,993 additions / 1,878 deletions). `server.js` remains 3,346 lines versus 3,543 at the start of this continuation.
 - No merge or production deployment/restart was performed. Remaining release gates: independent persistent-volume backup and isolated restore; staging validation including actual TURN/WebRTC; Deplexo memory/restart/OOM telemetry; trusted-proxy CIDR/header verification; complete remaining manual diff review; explicit release approval.
+
+## Constrained-memory diagnostic follow-up — 2026-12-03
+
+- Current candidate head: `ff2220202b8a64b94c0ff3d5eaf83248873c0dd6`.
+- Added diagnostic output to the constrained-container CI smoke test for cgroup-v2 `memory.stat`, `memory.events`, and PID 1 process status. The existing 128 MiB hard limit and 120 MiB assertion were not changed.
+- Exact-head push run [#47196539138](https://github.com/ahmedalzawe80/rimaz-chat-iraqi/actions/runs/47196539138) and pull-request run [#47196550236](https://github.com/ahmedalzawe80/rimaz-chat-iraqi/actions/runs/47196550236) both passed the full validation job, including production dependency audit, syntax checks, the full regression suite, Docker build, and constrained HTTP/Socket.IO smoke tests.
+- The push run recorded cgroup current memory of 58,662,912 bytes and peak memory of 103,583,744 bytes under the 134,217,728-byte limit. Its cgroup breakdown recorded 54,439,936 bytes anonymous memory, 110,592 bytes file memory, and 3,448,832 bytes kernel memory; `oom=0` and `oom_kill=0`.
+- The pull-request run recorded cgroup current memory of 69,464,064 bytes and peak memory of 75,214,848 bytes under the same limit; its cgroup events also recorded no OOM or OOM-kill events.
+- The earlier same-source push run on head `8e1f63ecc596887179f38d749ddce8f3b4d6f1fb` exceeded the 120 MiB safety assertion with a 127,721,472-byte peak, while the paired pull-request run passed. The new diagnostic runs pass, but the variance is not yet explained; retain the strict assertion and continue collecting cgroup breakdowns rather than weakening the threshold.
+- These are isolated CI-container measurements only. They do not replace Deplexo provider RSS/restart/OOM telemetry or representative staging load.
+- PR #27 remains open, draft, and unmerged. Production `main`, live data, hosting configuration, deployment, and old-repository deletion remain untouched.
