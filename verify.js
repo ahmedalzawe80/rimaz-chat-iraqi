@@ -921,11 +921,11 @@ try {
   const roomModeration=fs.readFileSync(path.join(root,'lib/admin/room-moderation-routes.js'),'utf8');
   const roomModerationCompact=roomModeration.replace(/\s+/g,'');
   const roomStart=roomModerationCompact.indexOf('asyncfunctionroomAction(type,req,res){');
-  const roomEnd=roomModerationCompact.indexOf("apppost('/api/admin/kick'",roomStart);
+  const roomEnd=roomModerationCompact.indexOf("app.post('/api/admin/kick'",roomStart);
   const room=roomModerationCompact.slice(roomStart,roomEnd);
-  const unmuteStart=roomModerationCompact.indexOf("apppost('/api/admin/unmute'");
+  const unmuteStart=roomModerationCompact.indexOf("app.post('/api/admin/unmute'");
   const unmute=roomModerationCompact.slice(unmuteStart,roomStart);
-  const unbanStart=roomModerationCompact.indexOf("apppost('/api/admin/unban'");
+  const unbanStart=roomModerationCompact.indexOf("app.post('/api/admin/unban'");
   const unban=roomModerationCompact.slice(unbanStart);
   const ignoreStart=source.indexOf("app.post('/api/ignore'");
   const ignore=source.slice(ignoreStart,source.indexOf("\napp.post('/api/profile'",ignoreStart));
