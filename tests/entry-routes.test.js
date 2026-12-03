@@ -189,6 +189,9 @@ test('normal login creates a session and records the successful login', async ()
 
 test('normal login revokes its session and returns a controlled error when login-event persistence fails', async () => {
   const h = createHarness();
+  h.dependencies.loginAttemptLimiter.recordFailure('203.0.113.7');
+  h.dependencies.loginAttemptLimiter.recordFailure('203.0.113.7');
+  assert.ok(h.dependencies.loginAttemptLimiter.getRemainingMs('203.0.113.7') > 0);
   h.state.failLoginEvent = true;
   const result = await h.invoke('/api/login', { name: 'member', password: 'correct' });
   assert.equal(result.statusCode, 500);
@@ -227,6 +230,8 @@ test('privileged login enforces the requested permission', async () => {
 
 test('privileged login revokes its session when login-event persistence fails', async () => {
   const h = createHarness();
+  h.dependencies.loginAttemptLimiter.recordFailure('203.0.113.7');
+  h.dependencies.loginAttemptLimiter.recordFailure('203.0.113.7');
   h.state.permissions.add('ghost_login');
   h.state.failLoginEvent = true;
   const result = await h.invoke('/api/login-privileged', { name: 'member', password: 'correct', mode: 'ghost' });
