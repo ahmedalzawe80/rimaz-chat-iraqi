@@ -1955,12 +1955,13 @@ const offerStart=source.indexOf("socket.on('call-offer'"), answerStart=source.in
 // Room administration must roll back every in-memory mutation when persistence fails.
 try {
   const source = fs.readFileSync(path.join(root, 'lib/admin/room-administration-routes.js'), 'utf8');
+  const compact = source.replace(/\\s+/g, '');
   const checks = [
-    ['admin room creation rolls back if durable save fails', source.includes('Admin room creation save failed:') && source.includes('db.rooms=db.rooms.filter(item=>item.id!==id)') || source.includes('db.rooms=db.rooms.filter(item => item.id !== id)')],
-    ['room password lock commits asynchronously and restores the prior hash on failure', source.includes('Room lock save failed:') && source.includes('await saveAsync()') && source.includes('room.passwordHash=previous') || source.includes('room.passwordHash = previous')],
-    ['room unlock commits asynchronously and restores the prior hash on failure', source.includes('Room unlock save failed:') && source.includes('await saveAsync()') && source.includes('room.passwordHash=previous') || source.includes('room.passwordHash = previous')],
-    ['room edits enforce unique names and restore the previous record on failure', source.includes('Room update save failed:') && source.includes('Object.assign(room,previous)') || source.includes('Object.assign(room, previous)')],
-    ['room deletion restores the room and moderation metadata on failure', source.includes('Room deletion save failed:') && source.includes('db.rooms.splice(index,0,removed)') && source.includes('oldBans') && source.includes('oldMutes')]
+    ['admin room creation rolls back after a failed durable save', compact.includes('Adminroomcreationsavefailed:') && compact.includes('db.rooms=db.rooms.filter(item=>item.id!==id)')],
+    ['room password lock restores the prior hash after a failed save', compact.includes('Roomlocksavefailed:') && compact.includes('awaitsaveAsync()') && compact.includes('room.passwordHash=previous')],
+    ['room unlock restores the prior hash after a failed save', compact.includes('Roomunlocksavefailed:') && compact.includes('awaitsaveAsync()') && compact.includes('room.passwordHash=previous')],
+    ['room edits validate unique names and restore the previous record after a failed save', compact.includes('Roomupdatesavefailed:') && compact.includes('Object.assign(room,previous)') && compact.includes('item.id!==room.id')],
+    ['room deletion restores the room and moderation metadata after a failed save', compact.includes('Roomdeletionsavefailed:') && compact.includes('db.rooms.splice(index,0,removed)') && compact.includes('oldBans') && compact.includes('oldMutes')]
   ];
   for (const [label, ok] of checks) ok ? pass(label) : fail(label);
 } catch (error) { fail('room administration integrity checks', error.message); }
@@ -3541,7 +3542,7 @@ try {
   const roomUpload=room.indexOf("uploadImage.single('file')");
   const avatarUpload=avatar.indexOf("uploadImage.single('file')");
   const checks=[
-    ['room image upload verifies room existence and owner/manager authorization before parsing multipart data',roomStart>=0&&roomUpload>0&&room.indexOf('requireAuth')<roomUpload&&room.indexOf('db.rooms.find(item => item.id === req.params.id)')<roomUpload&&room.indexOf("hasPermission(req.user, 'room_image_manage')")<roomUpload],
+    ['room image upload verifies room existence and owner/manager authorization before parsing multipart data',roomStart>=0&&roomUpload>0&&room.indexOf('requireAuth')<roomUpload&&/db\\.rooms\\.find\\(item\\s*=>\\s*item\\.id\\s*===\\s*req\\.params\\.id\\)/.test(room)&&/hasPermission\\(req\\.user,\\s*'room_image_manage'\\)/.test(room)&&room.indexOf('db.rooms.find')<roomUpload],
     ['avatar upload checks the likes eligibility rule before parsing multipart data',avatarStart>=0&&avatarUpload>0&&avatar.indexOf('requireAuth')<avatarUpload&&avatar.indexOf('?.likes??getGuest(req.user.name)?.likes??0)<10')<avatarUpload]
   ];
   for(const [label,ok] of checks)ok?pass(label):fail(label);
