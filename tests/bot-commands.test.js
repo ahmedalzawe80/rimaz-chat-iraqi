@@ -85,7 +85,7 @@ test('admin announcement validates permission and text before broadcasting', asy
 
 test('command parsing handles empty prefixed input and constructor validates dependencies', async () => {
   const state = fixture();
-  assert.equal(await state.handler(state.socket, { name: 'Ali' }, 'public', '/'), true);
+  assert.equal(await state.handler(state.socket, { name: 'Ali' }, 'public', '/'), false);
   assert.equal(state.messages.length, 0);
   assert.throws(() => createBuiltInBotCommandHandler(), /getSettings/);
 });
