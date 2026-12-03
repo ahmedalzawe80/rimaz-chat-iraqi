@@ -39,6 +39,7 @@ const { registerPrivateCallSignaling } = require('./lib/chat/private-call-signal
 const { registerPrivateTyping } = require('./lib/chat/private-typing');
 const { createBuiltInBotCommandHandler } = require('./lib/chat/bot-commands');
 const { registerEntryRoutes } = require('./lib/auth/entry-routes');
+const { createSessionRevoker } = require('./lib/auth/session-revoker');
 const { registerBotRoutes } = require('./lib/admin/bot-routes');
 const { registerWelcomeMessageRoutes } = require('./lib/admin/welcome-message-routes');
 const { registerRankPermissionRoutes } = require('./lib/admin/rank-permission-routes');
@@ -1178,21 +1179,14 @@ async function makeSession(name,type,visibility={}){
   try{await saveAsync();}catch(error){sessions.delete(sid);delete db.sessions[sid];schedulePrivateConversationCleanup(name);console.error('Session creation save failed:',error.message);throw error;}
   return sid;
 }
-async function revokeUncommittedSession(sid,name){
-  if(!sid)return false;
-  // Revoke in memory immediately; a failed disk write must not reactivate the
-  // uncommitted session. The deferred save retries persistence of this deletion.
-  sessions.delete(sid);
-  if(db.sessions)delete db.sessions[sid];
-  try{await saveAsync();}
-  catch(error){
-    scheduleDeferredMaintenanceSave('uncommitted session revocation');
-    console.error('Uncommitted session revocation save failed; durable retry scheduled:',error.message);
-    throw error;
-  }
-  if(name)schedulePrivateConversationCleanup(name);
-  return true;
-}
+const { revokeUncommittedSession } = createSessionRevoker({
+  sessions,
+  getDatabase:()=>db,
+  saveAsync,
+  scheduleDeferredMaintenanceSave,
+  schedulePrivateConversationCleanup,
+  logger:console
+});
 function requireAuth(req,res,next){
   const u=sessionUser(req.get('x-session')); if(!u)return res.status(401).json({error:'يجب تسجيل الدخول'}); req.user=u; next();
 }
