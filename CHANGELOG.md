@@ -743,3 +743,9 @@
 - This does not prove the historical 128 MB Deplexo memory issue is fixed; staging restore and representative-load memory evidence remain mandatory.
 
 - Added a CI runtime smoke step that starts the production Docker image and verifies both the homepage HTTP response and Socket.IO polling handshake. This checks isolated startup, not staging or production memory behavior.
+
+## 2026-12-03 — Private conversation route boundary
+
+- Extracted private history, read/read-all, hide, and contacts endpoints into `lib/chat/private-conversation-routes.js`; `server.js` now registers the cohesive route module through explicit dependencies.
+- Added focused route tests for two-party history isolation, module gating, durable read cursors, 500-entry bounds, hide rollback, reciprocal read-state cleanup, post-commit media cleanup, unread counts, and online contacts.
+- Updated regression guards to validate the new module boundary instead of assuming private conversation handlers remain inline in `server.js`.
