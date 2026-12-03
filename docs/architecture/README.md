@@ -113,3 +113,11 @@ New modules should have direct tests. Prefer assertions against exported behavio
 ## Production boundary
 
 This branch and its draft pull request are not a deployment. No production database, persistent volume, upload directory, or hosting configuration may be changed as part of repository cleanup. Production promotion requires an independently verified volume backup, a restore drill, staging checks, and explicit approval.
+
+
+## Notification HTTP boundary
+
+- `lib/profile/notification-routes.js` owns notice sending, the authenticated notification feed, and read-all state changes.
+- Eligibility, recipient lookup, profile privacy, notification persistence, and user delivery are injected from the composition root.
+- The read-all route retains serialized durable persistence and restores the exact prior notification list when saving fails.
+- `tests/notification-routes.test.js` covers endpoint contracts, eligibility/privacy gates, feed filtering/cache policy, and persistence rollback.
