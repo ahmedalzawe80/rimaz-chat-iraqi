@@ -3864,15 +3864,13 @@ try {
   const socketEnd=source.indexOf("registerPrivateTyping(socket",socketStart);
   const http=httpStart>=0&&httpEnd>httpStart?source.slice(httpStart,httpEnd):'';
   const socket=socketStart>=0&&socketEnd>socketStart?source.slice(socketStart,socketEnd):'';
-  const commandStart=source.indexOf('async function processBuiltInBotCommand(');
-  const commandEnd=source.indexOf('\n}',commandStart);
-  const command=commandStart>=0&&commandEnd>commandStart?source.slice(commandStart,commandEnd):'';
+  const command=fs.readFileSync(path.join(root,'lib/chat/bot-commands.js'),'utf8');
   const checks=[
     ['HTTP and Socket.IO both call the shared built-in bot command handler',http.includes('processBuiltInBotCommand(joinedSocket,u,room,text')&&socket.includes('processBuiltInBotCommand(socket,u,room,text,message=>{commandError=message;})')],
     ['HTTP bot command failures are returned as HTTP errors rather than false success',http.includes('botCommandError')&&http.includes('res.status(botCommandError.status).json')],
-    ['the shared bot handler reports missing admin notice text as HTTP 400 and socket error',command.includes('onError(message,400)')&&command.includes("socket.emit('error-msg',{error:message})")],
-    ['the shared bot handler reports missing admin permission as HTTP 403 and socket error',command.includes('onError(message,403)')&&command.includes("socket.emit('error-msg',{error:message})")],
-    ['admin notice commands remain protected by canNotice authorization',command.includes('if(!canNotice(user))')]
+    ['the shared bot handler reports missing admin notice text as HTTP 400 and socket error',command.includes('onError(message, 400)')&&command.includes("socket.emit('error-msg', { error: message })")],
+    ['the shared bot handler reports missing admin permission as HTTP 403 and socket error',command.includes('onError(message, 403)')&&command.includes("socket.emit('error-msg', { error: message })")],
+    ['admin notice commands remain protected by canNotice authorization',command.includes('if (!canNotice(user))')]
   ];
   for(const [label,ok] of checks)ok?pass(label):fail(label);
 } catch(error) { fail('HTTP and Socket.IO bot-command parity regression checks',error.message); }
