@@ -937,12 +937,12 @@ try {
   const ignoreStart=selfProfileCompact.indexOf("app.post('/api/ignore'");
   const ignore=selfProfileCompact.slice(ignoreStart,selfProfileCompact.indexOf("app.post('/api/profile',",ignoreStart));
   const notificationRoutes=fs.readFileSync(path.join(root,'lib/profile/notification-routes.js'),'utf8');
-  const notify=notificationRoutes;
+  const notify=notificationRoutes.replace(/\s+/g,'');
   const checks=[
     ['room mute/ban operations serialize durable commits, restore original lists on failure, and disconnect only after commit',room.includes('withChatPersistenceTransaction(async()=>')&&room.includes('previousRoom=Array.isArray(db[type][room])?db[type][room].slice():db[type][room]')&&room.includes('catch(error){if(hadRoom)db[type][room]=previousRoom;elsedeletedb[type][room]')&&room.includes('awaitsaveAsync()')&&room.indexOf('awaitsaveAsync()')<room.indexOf('for(const[sid,user]ofsocketUsers)')],
     ['unmute and unban serialize durable commits and preserve the previous list when saving fails',unmute.includes('withChatPersistenceTransaction(async()=>')&&unmute.includes('awaitsaveAsync()')&&unmute.includes('if(had)db.roomMutes[room]=previous')&&unban.includes('withChatPersistenceTransaction(async()=>')&&unban.includes('awaitsaveAsync()')&&unban.includes('if(had)db.roomBans[room]=previous')],
     ['ignore-list toggles replace a copied map and restore the original map on save failure',ignore.includes('constprevious=db.ignored;constnext={...(db.ignored||{})')&&ignore.includes('catch(error){if(previous===undefined)deletedb.ignored;elsedb.ignored=previous')],
-    ['notification read-all restores the previous unread list if save fails',notify.includes('had=Object.prototype.hasOwnProperty.call(db.notifications,key),previous=db.notifications[key]')&&notify.includes('catch(error){if(had)db.notifications[key]=previous;else delete db.notifications[key]')]
+    ['notification read-all restores the previous unread list if save fails',notify.includes('had=Object.prototype.hasOwnProperty.call(db.notifications,key),previous=db.notifications[key]')&&notify.includes('catch(error){if(had)db.notifications[key]=previous;elsedeletedb.notifications[key]')]
   ];
   for(const [label,ok] of checks)ok?pass(label):fail(label);
 } catch(error) { fail('room moderation and chat state transaction checks',error.message); }
@@ -968,7 +968,7 @@ try {
   const notifyEnd=source.indexOf('\nfunction protectedOwnerAccountName()',notifyStart);
   const notifyBlock=source.slice(notifyStart,notifyEnd);
   const notificationRoutes=fs.readFileSync(path.join(root,'lib/profile/notification-routes.js'),'utf8');
-  const notificationRead=notificationRoutes;
+  const notificationRead=notificationRoutes.replace(/\s+/g,'');
   const checks=[
     ['notifications commit through the serialized asynchronous persistence queue and roll back on failure',notifyStart>=0&&notifyBlock.includes('withChatPersistenceTransaction(async()=>')&&notifyBlock.includes('await saveAsync()')&&notifyBlock.includes('if(had)db.notifications[name]=previous')],
     ['notification read-state commits asynchronously and restores the prior state on failure',notificationRead.includes('withChatPersistenceTransaction(async()=>')&&notificationRead.includes('await saveAsync()')&&notificationRead.includes('if(had)db.notifications[key]=previous')],
