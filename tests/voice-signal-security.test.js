@@ -51,6 +51,12 @@ test('ICE candidates enforce candidate, mid, and username-fragment bounds', () =
   assert.equal(security.validIceCandidate({ candidate: 'x'.repeat(4097) }), false);
   assert.equal(security.validIceCandidate({ candidate: 'candidate:1', sdpMid: 'x'.repeat(129) }), false);
   assert.equal(security.validIceCandidate({ candidate: 'candidate:1', usernameFragment: 'x'.repeat(257) }), false);
+  assert.equal(security.validIceCandidate({ candidate: { value: 'candidate:1' } }), false);
+  assert.equal(security.validIceCandidate({ candidate: 'candidate:1', sdpMid: 1 }), false);
+  assert.equal(security.validIceCandidate({ candidate: 'candidate:1', usernameFragment: {} }), false);
+  assert.equal(security.validIceCandidate({ candidate: 'candidate:1', sdpMLineIndex: -1 }), false);
+  assert.equal(security.validIceCandidate({ candidate: 'candidate:1', sdpMLineIndex: 1.5 }), false);
+  assert.equal(security.validIceCandidate({ candidate: 'candidate:1', sdpMid: null, sdpMLineIndex: 0, usernameFragment: 'abc' }), true);
   assert.equal(security.validIceCandidate(null), false);
 });
 
