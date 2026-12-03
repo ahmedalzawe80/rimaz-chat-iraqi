@@ -2028,15 +2028,19 @@ registerLikeRoutes(app, {
   displayName,
   profile,
   notify,
-  emitToUregisterGiftRoutes(app, {
+  emitToUser,
+  io,
+  level,
+  now: () => Date.now(),
+  logger: console
+});
+registerGiftRoutes(app, {
   requireAdmin, requireAuth, siteModuleEnabled, hasPermission, accountKey,
   denyHigherRankTarget, cleanName, getUser, getGuest, isOwnerName, isOwner,
   db, crypto, denyBadgeForRank, withChatPersistenceTransaction, profile,
   saveAsync, emitToUser, displayName, roleOf, io, emitState,
   uploadSmallImage, validateUploadedContent, fs, path, UP_DIR,
   removeUploadedFile, removePublicUploadIfUnreferenced, logger: console
-});
-ofile:result.profile});emitState();return res.json({ok:true});
 });
 app.post('/api/admin/move-member',requireAdmin,async(req,res)=>{
   if(!hasPermission(req.user,'room_move'))return res.status(403).json({error:'ما عندك صلاحية نقل الأعضاء بين الغرف'});
