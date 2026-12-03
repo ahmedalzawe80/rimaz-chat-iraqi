@@ -33,6 +33,7 @@ const { createRoomRuntime } = require('./lib/chat/room-runtime');
 const { createSessionTransientState } = require('./lib/chat/session-transient-state');
 const { registerVoicePeerSignaling } = require('./lib/chat/voice-peer-signaling');
 const { registerPrivateCallSignaling } = require('./lib/chat/private-call-signaling');
+const { registerPrivateTyping } = require('./lib/chat/private-typing');
 const { registerEntryRoutes } = require('./lib/auth/entry-routes');
 const { registerBotRoutes } = require('./lib/admin/bot-routes');
 const { registerWelcomeMessageRoutes } = require('./lib/admin/welcome-message-routes');
@@ -3355,37 +3356,20 @@ io.on('connection',socket=>{
     },JSON.stringify([String(d?.room||''),String(d?.text||'').trim().slice(0,2000)]));
     sendSocketMessageResponse(socket,acknowledge,result);
   });
-  socket.on('private-typing',d=>{
-    const user=socket.data.user,sid=socket.data.sid;
-    if(!user||!sid||!isCurrentSessionSocket(socket)||!siteModuleEnabled('privateChat'))return;
-    const previous=String(socket.data.privateTypingTo||'');
-    const requested=String(d?.to||'').trim();
-    const typing=d?.typing===true;
-    if(!typing){
-      if(socket.data.privateTypingTimer)clearTimeout(socket.data.privateTypingTimer);
-      socket.data.privateTypingTimer=null;
-      socket.data.privateTypingTo='';
-      const recipient=previous||requested;
-      if(recipient)emitToUser(recipient,'private-typing',{from:user.name,typing:false});
-      return;
-    }
-    const recipient=accountKey(requested);
-    if(!recipient||keyName(requested)!==keyName(recipient))return;
-    if(globalBanned(user.name,socketClientIp(socket))||(!getUser(recipient)&&!getGuest(recipient))||!hasConnectedSessionForUser(recipient))return;
-    if(profile(recipient).privateOpen===false&&!canMessageClosedPrivate(user))return;
-    const ignored=(db.ignored?.[keyName(recipient)]||[]).some(name=>keyName(name)===keyName(user.name));
-    if(ignored)return;
-    if(previous&&keyName(previous)!==keyName(recipient))emitToUser(previous,'private-typing',{from:user.name,typing:false});
-    if(socket.data.privateTypingTimer)clearTimeout(socket.data.privateTypingTimer);
-    socket.data.privateTypingTo=recipient;
-    socket.data.privateTypingTimer=setTimeout(()=>{
-      if(keyName(socket.data.privateTypingTo||'')!==keyName(recipient))return;
-      socket.data.privateTypingTimer=null;
-      socket.data.privateTypingTo='';
-      emitToUser(recipient,'private-typing',{from:user.name,typing:false});
-    },3000);
-    socket.data.privateTypingTimer.unref?.();
-    emitToUser(recipient,'private-typing',{from:user.name,typing:true});
+  registerPrivateTyping(socket, {
+    isCurrentSessionSocket,
+    siteModuleEnabled,
+    accountKey,
+    keyName,
+    globalBanned,
+    socketClientIp,
+    getUser,
+    getGuest,
+    hasConnectedSessionForUser,
+    profile,
+    canMessageClosedPrivate,
+    getIgnoredUsers: name => db.ignored?.[keyName(name)] || [],
+    emitToUser
   });
   socket.on('private-message',async(d,acknowledge)=>{
     const sid=socket.data.sid;
