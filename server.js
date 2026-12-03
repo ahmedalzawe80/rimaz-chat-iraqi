@@ -2751,19 +2751,18 @@ app.post('/api/admin/restore/database/confirm',requireAdmin,async(req,res)=>{
  if(!pending||pending.owner!==keyName(req.user.name))return res.status(400).json({error:'انتهت صلاحية المعاينة؛ ارفع الملف مرة ثانية'});
  if(confirmation!=='استعادة ريماز')return res.status(400).json({error:'اكتب عبارة استعادة ريماز للتأكيد'});
  await withChatPersistenceTransaction(async()=>{
-  // Wait for earlier durable writes, then commit the latest pre-restore state before taking its recovery copy.
-  await databaseAsyncSaveQueue;
+  // saveAsync is the persistence queue barrier: it waits behind earlier durable
+  // writes and commits the current state before the rollback copy is made.
  let previous=db;
  let previousPrivateMessages=null;
  let databaseReleased=false;
  let databasePersisted=false;
  let recoveryFile='';
  let recoveryReady=false;
- const hadDatabaseFile=fs.existsSync(DB_FILE);
  try{
+  if(await saveAsync()===false)throw new Error('Current database snapshot was superseded before restore');
+  const hadDatabaseFile=fs.existsSync(DB_FILE);
   if(hadDatabaseFile){
-   // Flush the current in-memory snapshot before making the rollback copy.
-   if(await saveAsync()===false)throw new Error('Current database snapshot was superseded before restore');
    recoveryFile=DB_FILE+'.pre-restore-'+Date.now()+'.json';
    // Copy disk-to-disk so the live database is never duplicated into a full RAM Buffer.
    try{
