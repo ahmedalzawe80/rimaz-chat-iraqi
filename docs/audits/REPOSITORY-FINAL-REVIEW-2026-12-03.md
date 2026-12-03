@@ -213,3 +213,13 @@ This is another completed service boundary, not final application-wide decomposi
 - Targeted source review covered the authentication entry routes, login-attempt limiter, database async saver and transaction queue, private-media tickets, private-call signaling, voice-signal validation, static-asset routes, and the extracted room/profile route modules.
 - A static scan of the 83-file PR patch found no added dynamic `eval`/Function execution, `child_process` use, embedded private-key markers, common hard-coded token patterns, or TODO/FIXME/XXX markers in the scanned source modules. This is a targeted scan, not a substitute for the remaining full manual diff review.
 - The PR remains draft and unmerged. Operational release blockers remain: independent persistent-volume backup and isolated restore, staging checks including actual TURN/WebRTC, Deplexo memory/restart/OOM telemetry, trusted-proxy CIDR/header verification, full remaining PR diff review, and explicit release approval.
+
+
+## Authentication session-revocation checkpoint — 2026-12-03
+
+- Exact tested code head: `e9d249cccbbdc924cb4441e99b86142d4b122408`.
+- GitHub Actions run [#1867](https://github.com/ahmedalzawe80/rimaz-chat-iraqi/actions/runs/47150362092) passed on that exact head, including `npm audit --omit=dev --audit-level=high`, syntax checks, the full regression suite, production Docker build, and HTTP/Socket.IO smoke tests.
+- Registration, guest entry, normal login, and privileged login now share a tracked-session creation boundary. If login-event persistence fails after session creation, the session is revoked, its durable session record is removed where possible, and cleanup is scheduled; account/guest rollback continues on registration failure.
+- Added four failure-path regression tests. This addresses the orphan-session edge case found during the targeted auth review.
+- `server.js` is 3,346 lines, down from 3,543 at the start of this continuation. PR #27 remains draft and open with 285 commits ahead, 0 behind, and 83 changed files (8,974 additions / 1,878 deletions in the aggregate PR diff).
+- No merge or production deployment/restart was performed. Remaining release gates: independent persistent-volume backup and isolated restore; staging validation including actual TURN/WebRTC; Deplexo memory/restart/OOM telemetry; trusted-proxy CIDR/header verification; complete remaining manual diff review; explicit release approval.

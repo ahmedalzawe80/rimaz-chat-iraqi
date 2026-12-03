@@ -1,3 +1,9 @@
+## Authentication session cleanup on login-event failure — 2026-12-03
+
+- Added a tracked-session creation boundary for registration, guest, normal, and privileged login.
+- If the login-event audit record cannot be persisted after session creation, the new session is revoked before returning an error. Registration and guest account rollback still run, preventing orphaned sessions and partially-created accounts.
+- Added four failure-path tests covering member registration, guest entry, normal login, and privileged login. Exact candidate head `e9d249cccbbdc924cb4441e99b86142d4b122408` passed [GitHub Actions run #1867](https://github.com/ahmedalzawe80/rimaz-chat-iraqi/actions/runs/47150362092), including production dependency audit, regression tests, Docker build, and HTTP/Socket.IO smoke tests.
+
 ## Personal banner upload permission recheck — 2026-12-03
 
 - Rechecked `personal_banner` after multipart parsing and before persistence, closing the permission-revocation window during an in-flight upload.
