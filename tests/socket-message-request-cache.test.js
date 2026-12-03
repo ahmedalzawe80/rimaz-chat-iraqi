@@ -111,6 +111,33 @@ test('task failures become safe results and public/private latency is recorded',
   assert.deepEqual(latency, [['private', 0]]);
 });
 
+test('pending requests do not expire or allow duplicate execution while persistence is delayed', async () => {
+  let now = 1000;
+  const requests = makeCache({ now: () => now, ttlMs: 50 });
+  let executions = 0;
+  let release;
+  const task = () => {
+    executions++;
+    return new Promise(resolve => { release = resolve; });
+  };
+
+  const first = requests.execute('session-a', 'request_009', 'public', task, 'same-payload');
+  await Promise.resolve();
+  now = 10_000;
+
+  assert.equal(requests.pruneExpired(), 0);
+  const retry = requests.execute('session-a', 'request_009', 'public', task, 'same-payload');
+  await Promise.resolve();
+  assert.equal(executions, 1);
+
+  release({ ok: true, id: 'one-message' });
+  assert.deepEqual(await first, { ok: true, id: 'one-message' });
+  assert.deepEqual(await retry, { ok: true, id: 'one-message' });
+  assert.equal(requests.cache.size, 1);
+  assert.equal(requests.cache.get('session-a:public:request_009').pending, false);
+  assert.equal(requests.cache.get('session-a:public:request_009').expiresAt, 10_050);
+});
+
 test('invalid cache dependencies and limits fail at construction', () => {
   assert.throws(() => createSocketMessageRequestCache(), /sessions/);
   assert.throws(() => createSocketMessageRequestCache({ sessions: new Map() }), /hashPayload/);
