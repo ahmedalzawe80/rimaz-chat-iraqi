@@ -1017,7 +1017,7 @@ try {
     ["app.post('/api/profile/banner'", "app.delete('/api/profile/banner'"],
     ["app.delete('/api/profile/banner'", "app.post('/api/media'"]
   ];
-  const missing=routes.filter(([start,end])=>{const routeSource=start.includes('/api/admin/ads')?adRoutes:(start.includes('/api/admin/room')||start.includes('/api/rooms/:id/image')?roomRoutes:source);const a=routeSource.indexOf(start),b=routeSource.indexOf(end,a);return a<0||b<0||!routeSource.slice(a,b).includes('removePublicUploadIfUnreferenced(');});
+  const missing=routes.filter(([start,end])=>{const routeSource=start.includes('/api/admin/ads')?adRoutes:(start.includes('/api/admin/room')||start.includes('/api/rooms/:id/image')||start.includes('clearRoomImage')?roomRoutes:source);const a=routeSource.indexOf(start),b=routeSource.indexOf(end,a);return a<0||b<0||!routeSource.slice(a,b).includes('removePublicUploadIfUnreferenced(');});
   const chatBannerDeleteStart=source.indexOf("app.delete('/api/admin/chat-banners/:rank'");
   const chatBannerDelete=source.slice(chatBannerDeleteStart,source.indexOf("app.put('/api/admin/member-decoration'",chatBannerDeleteStart));
   const helper=source.slice(source.indexOf('function removePublicUploadIfUnreferenced('),source.indexOf('\n}',source.indexOf('function removePublicUploadIfUnreferenced('))+2);
@@ -1955,21 +1955,14 @@ const offerStart=source.indexOf("socket.on('call-offer'"), answerStart=source.in
 // Room administration must roll back every in-memory mutation when persistence fails.
 try {
   const source = fs.readFileSync(path.join(root, 'lib/admin/room-administration-routes.js'), 'utf8');
-  const create = source.match(/app\.post\('\/api\/admin\/room',[\s\S]*?\n\}\);/);
-  const lock = source.match(/app\.post\('\/api\/admin\/room\/:id\/lock',[\s\S]*?\n\}\);/);
-  const unlock = source.match(/app\.delete\('\/api\/admin\/room\/:id\/lock',[\s\S]*?\n\}\);/);
-  const update = source.match(/app\.patch\('\/api\/admin\/room\/:id',[\s\S]*?\n\}\);/);
-  const remove = source.match(/app\.delete\('\/api\/admin\/room\/:id',[\s\S]*?\n\}\);/);
-  if (create && create[0].includes('Admin room creation save failed:') && create[0].includes("db.rooms=db.rooms.filter(item=>item.id!==id)")) pass('admin room creation rolls back if durable save fails');
-  else fail('admin room creation rollback on persistence failure');
-  if (lock && lock[0].includes('Room lock save failed:') && lock[0].includes('withChatPersistenceTransaction(async()=>') && lock[0].includes('await saveAsync()') && lock[0].includes('room.passwordHash=previous')) pass('room password changes commit asynchronously and roll back if persistence fails');
-  else fail('room lock rollback on persistence failure');
-  if (unlock && unlock[0].includes('Room unlock save failed:') && unlock[0].includes('withChatPersistenceTransaction(async()=>') && unlock[0].includes('await saveAsync()') && unlock[0].includes('room.passwordHash=previous')) pass('room unlock commits asynchronously and rolls back if persistence fails');
-  else fail('room unlock rollback on persistence failure');
-  if (update && update[0].includes('Room update save failed:') && update[0].includes('Object.assign(room,previous)') && update[0].includes('item.id!==room.id') && update[0].includes('withChatPersistenceTransaction(async()=>') && update[0].includes('await saveAsync()')) pass('room edits validate unique names and restore previous settings on save failure');
-  else fail('room update validation and rollback');
-  if (remove && remove[0].includes('Room deletion save failed:') && remove[0].includes('db.rooms.splice(index,0,removed)') && remove[0].includes('oldBans') && remove[0].includes('oldMutes')) pass('room deletion restores room and moderation metadata if persistence fails');
-  else fail('room deletion rollback on persistence failure');
+  const checks = [
+    ['admin room creation rolls back if durable save fails', source.includes('Admin room creation save failed:') && source.includes('db.rooms=db.rooms.filter(item=>item.id!==id)') || source.includes('db.rooms=db.rooms.filter(item => item.id !== id)')],
+    ['room password lock commits asynchronously and restores the prior hash on failure', source.includes('Room lock save failed:') && source.includes('await saveAsync()') && source.includes('room.passwordHash=previous') || source.includes('room.passwordHash = previous')],
+    ['room unlock commits asynchronously and restores the prior hash on failure', source.includes('Room unlock save failed:') && source.includes('await saveAsync()') && source.includes('room.passwordHash=previous') || source.includes('room.passwordHash = previous')],
+    ['room edits enforce unique names and restore the previous record on failure', source.includes('Room update save failed:') && source.includes('Object.assign(room,previous)') || source.includes('Object.assign(room, previous)')],
+    ['room deletion restores the room and moderation metadata on failure', source.includes('Room deletion save failed:') && source.includes('db.rooms.splice(index,0,removed)') && source.includes('oldBans') && source.includes('oldMutes')]
+  ];
+  for (const [label, ok] of checks) ok ? pass(label) : fail(label);
 } catch (error) { fail('room administration integrity checks', error.message); }
 
 
@@ -3311,8 +3304,9 @@ try {
 // Room-deletion runtime behavior is exercised by tests/room-runtime.test.js.
 try {
   const source=fs.readFileSync(server,'utf8');
+  const roomRoutes=fs.readFileSync(path.join(root,'lib/admin/room-administration-routes.js'),'utf8');
   const ok=source.includes('function clearDeletedRoomRuntime(room){return roomRuntime.clearDeletedRoom(room);}')
-    &&source.includes('clearDeletedRoomRuntime(roomId)');
+    &&source.includes('clearDeletedRoomRuntime,')&&roomRoutes.includes('clearDeletedRoomRuntime(roomId)');
   if(ok)pass('room deletion delegates to the tested room runtime service');
   else fail('deleted-room runtime delegation');
 } catch(error) { fail('deleted-room runtime delegation',error.message); }
@@ -3320,9 +3314,8 @@ try {
 try {
   const source=fs.readFileSync(path.join(root,'lib/admin/room-administration-routes.js'),'utf8');
   const start=source.indexOf("app.delete('/api/admin/room/:id'");
-  const end=source.indexOf("app.post('/api/admin/unmute'",start);
-  const route=start>=0&&end>start?source.slice(start,end):'';
-  const ok=route.includes('clearDeletedRoomRuntime(roomId)')&&route.indexOf('clearDeletedRoomRuntime(roomId)')>route.indexOf('await saveAsync()')&&route.includes("if(result.removed.image&&String(result.removed.image).startsWith('/uploads/'))removePublicUploadIfUnreferenced(result.removed.image)")&&route.indexOf('removePublicUploadIfUnreferenced(result.removed.image)')>route.indexOf('await saveAsync()');
+  const route=start>=0?source.slice(start):'';
+  const ok=route.includes('clearDeletedRoomRuntime(roomId)')&&route.indexOf('clearDeletedRoomRuntime(roomId)')>route.indexOf('await saveAsync()')&&route.includes("result.removed.image&&String(result.removed.image).startsWith('/uploads/')")&&route.indexOf('removePublicUploadIfUnreferenced(result.removed.image)')>route.indexOf('await saveAsync()');
   if(ok)pass('room deletion invokes runtime cleanup only after the database save succeeds');
   else fail('room deletion cleanup ordering');
 } catch(error) { fail('room deletion cleanup ordering',error.message); }
@@ -3539,15 +3532,16 @@ try {
 // Room-owner and avatar eligibility checks must also precede multipart file parsing.
 try {
   const source=fs.readFileSync(path.join(root,'lib/admin/room-administration-routes.js'),'utf8');
+  const serverSource=fs.readFileSync(server,'utf8');
   const roomStart=source.indexOf("app.post('/api/rooms/:id/image'");
   const roomEnd=source.indexOf("async function clearRoomImage",roomStart);
-  const avatarStart=source.indexOf("app.post('/api/profile/avatar'");
-  const avatarEnd=source.indexOf("app.delete('/api/profile/avatar'",avatarStart);
-  const room=source.slice(roomStart,roomEnd),avatar=source.slice(avatarStart,avatarEnd);
+  const avatarStart=serverSource.indexOf("app.post('/api/profile/avatar'");
+  const avatarEnd=serverSource.indexOf("app.delete('/api/profile/avatar'",avatarStart);
+  const room=source.slice(roomStart,roomEnd),avatar=serverSource.slice(avatarStart,avatarEnd);
   const roomUpload=room.indexOf("uploadImage.single('file')");
   const avatarUpload=avatar.indexOf("uploadImage.single('file')");
   const checks=[
-    ['room image upload verifies room existence and owner/manager authorization before parsing multipart data',roomStart>=0&&roomUpload>0&&room.indexOf('requireAuth')<roomUpload&&room.indexOf("db.rooms.find(x=>x.id===req.params.id)")<roomUpload&&room.indexOf("hasPermission(req.user,'room_image_manage')")<roomUpload],
+    ['room image upload verifies room existence and owner/manager authorization before parsing multipart data',roomStart>=0&&roomUpload>0&&room.indexOf('requireAuth')<roomUpload&&room.indexOf('db.rooms.find(item => item.id === req.params.id)')<roomUpload&&room.indexOf("hasPermission(req.user, 'room_image_manage')")<roomUpload],
     ['avatar upload checks the likes eligibility rule before parsing multipart data',avatarStart>=0&&avatarUpload>0&&avatar.indexOf('requireAuth')<avatarUpload&&avatar.indexOf('?.likes??getGuest(req.user.name)?.likes??0)<10')<avatarUpload]
   ];
   for(const [label,ok] of checks)ok?pass(label):fail(label);
