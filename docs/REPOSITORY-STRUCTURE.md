@@ -29,6 +29,7 @@ This guide explains why each top-level area exists and which files must remain i
 │   ├── chat/
 │   │   ├── bot-commands.js
 │   │   ├── message-policy.js
+│   │   ├── room-membership.js
 │   │   ├── room-microphone-controls.js
 │   │   ├── private-call-signaling.js
 │   │   ├── private-call-state.js
@@ -67,6 +68,7 @@ This guide explains why each top-level area exists and which files must remain i
 │   ├── private-media-tickets.test.js
 │   ├── private-typing.test.js
 │   ├── public-retention.test.js
+│   ├── room-membership.test.js
 │   ├── room-microphone-controls.test.js
 │   ├── room-runtime.test.js
 │   ├── transaction-queue.test.js
