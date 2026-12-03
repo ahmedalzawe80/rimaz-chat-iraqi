@@ -42,6 +42,7 @@ This guide explains why each top-level area exists and which files must remain i
 │   │   ├── private-call-signaling.js
 │   │   ├── private-call-state.js
 │   │   ├── private-media-tickets.js
+│   │   ├── public-message-handlers.js
 │   │   ├── private-conversation-routes.js
 │   │   ├── private-message-handler.js
 │   │   ├── private-media-routes.js
@@ -54,6 +55,8 @@ This guide explains why each top-level area exists and which files must remain i
 │   │   └── wall-routes.js
 │   ├── persistence/
 │   │   └── transaction-queue.js
+│   ├── profile/
+│   │   └── notification-routes.js
 │   ├── http/
 │   │   ├── seo-routes.js
 │   │   └── static-asset-routes.js
