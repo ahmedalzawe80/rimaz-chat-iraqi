@@ -20,8 +20,8 @@ function harness(overrides = {}) {
   const guests = new Map([['guest', { name: 'guest', role: 'guest', likes: 4 }]]);
   const app = { post(path, ...handlers) { routes.set(path, handlers); } };
   const dependencies = {
-    requireAuth(req, res, next) { req.user = req.testUser || { name: 'member', role: 'member' }; next(); },
-    requireAdmin(req, res, next) { next(); },
+    requireAuth(req, res, next) { req.user = req.testUser || req.user || { name: 'member', role: 'member' }; return next(); },
+    requireAdmin(req, res, next) { req.user = req.testUser || req.user || { name: 'member', role: 'member' }; return next(); },
     hasPermission: () => state.permission,
     accountKey: value => String(value || '').trim().toLowerCase(),
     cleanName: value => String(value || '').trim(),
