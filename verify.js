@@ -919,20 +919,24 @@ try {
 try {
   const source=fs.readFileSync(server,'utf8');
   const roomModeration=fs.readFileSync(path.join(root,'lib/admin/room-moderation-routes.js'),'utf8');
+  const roomModerationCompact=roomModeration.replace(/\s+/g,'');
   const roomStart=roomModeration.indexOf('async function roomAction(type,req,res){');
-  const roomEnd=roomModeration.indexOf("\n app.post('/api/admin/kick'",roomStart);
+  const roomEnd=roomModeration.indexOf("\n  app.post('/api/admin/kick'",roomStart);
   const room=roomModeration.slice(roomStart,roomEnd);
+  const roomCompact=room.replace(/\s+/g,'');
   const unmuteStart=roomModeration.indexOf("app.post('/api/admin/unmute'");
   const unmute=roomModeration.slice(unmuteStart,roomStart);
+  const unmuteCompact=unmute.replace(/\s+/g,'');
   const unbanStart=roomModeration.indexOf("app.post('/api/admin/unban'");
   const unban=roomModeration.slice(unbanStart);
+  const unbanCompact=unban.replace(/\s+/g,'');
   const ignoreStart=source.indexOf("app.post('/api/ignore'");
   const ignore=source.slice(ignoreStart,source.indexOf("\napp.post('/api/profile'",ignoreStart));
   const notifyStart=source.indexOf("app.post('/api/notifications/read'");
   const notify=source.slice(notifyStart,source.indexOf("\n\napp.post('/api/message'",notifyStart));
   const checks=[
-    ['room mute/ban operations serialize durable commits, restore original lists on failure, and disconnect only after commit',room.includes('withChatPersistenceTransaction(async()=>')&&room.includes('previousRoom=Array.isArray(db[type][room])?db[type][room].slice():db[type][room]')&&room.includes('catch(error){if(hadRoom)db[type][room]=previousRoom;else delete db[type][room]')&&room.includes('await saveAsync()')&&room.indexOf('await saveAsync()')<room.indexOf('for(const [sid,user] of socketUsers)')],
-    ['unmute and unban serialize durable commits and preserve the previous list when saving fails',unmute.includes('withChatPersistenceTransaction(async()=>')&&unmute.includes('await saveAsync()')&&unmute.includes('if(had)db.roomMutes[room]=previous')&&unban.includes('withChatPersistenceTransaction(async()=>')&&unban.includes('await saveAsync()')&&unban.includes('if(had)db.roomBans[room]=previous')],
+    ['room mute/ban operations serialize durable commits, restore original lists on failure, and disconnect only after commit',roomCompact.includes('withChatPersistenceTransaction(async()=>')&&roomCompact.includes('previousRoom=Array.isArray(db[type][room])?db[type][room].slice():db[type][room]')&&roomCompact.includes('catch(error){if(hadRoom)db[type][room]=previousRoom;else delete db[type][room]')&&roomCompact.includes('awaitsaveAsync()')&&roomCompact.indexOf('awaitsaveAsync()')<roomCompact.indexOf('for(const[sid,user]ofsocketUsers)')],
+    ['unmute and unban serialize durable commits and preserve the previous list when saving fails',unmuteCompact.includes('withChatPersistenceTransaction(async()=>')&&unmuteCompact.includes('awaitsaveAsync()')&&unmuteCompact.includes('if(had)db.roomMutes[room]=previous')&&unbanCompact.includes('withChatPersistenceTransaction(async()=>')&&unbanCompact.includes('awaitsaveAsync()')&&unbanCompact.includes('if(had)db.roomBans[room]=previous')],
     ['ignore-list toggles replace a copied map and restore the original map on save failure',ignore.includes('previous=db.ignored,next={...(db.ignored||{})')&&ignore.includes('catch(error){if(previous===undefined)delete db.ignored;else db.ignored=previous')],
     ['notification read-all restores the previous unread list if save fails',notify.includes('had=Object.prototype.hasOwnProperty.call(db.notifications,key),previous=db.notifications[key]')&&notify.includes('catch(error){if(had)db.notifications[key]=previous;else delete db.notifications[key]')]
   ];
@@ -1099,7 +1103,7 @@ try {
   const checks=[
     ['admin route permission map separates message deletion, announcement deletion, profile, avatar, and room operations',mapping.includes("if(p.startsWith('/api/admin/message/'))return 'messages_delete'")&&mapping.includes("if(p.startsWith('/api/admin/announcement/'))return 'announcement_delete'")&&mapping.includes("if(p.startsWith('/api/admin/profile/'))return 'profile_edit'")&&mapping.includes("if(p.startsWith('/api/admin/avatar/'))return 'avatar_delete'")&&mapping.includes("return 'room_delete'")&&mapping.includes("return 'room_lock'")],
     ['admin guard rejects missing route permission before calling the handler',guard.includes('acceptedPermissions.some(key=>hasPermission(req.user,key))')&&guard.includes('return next();')],
-    ['room kick, mute, ban, unmute and unban resolve their exact permission through the central guard',mapping.includes("if(p==='/api/admin/kick')return 'kick_room'")&&mapping.includes("if(p==='/api/admin/mute')return 'mute_room'")&&mapping.includes("if(p==='/api/admin/ban')return 'ban_room'")&&roomModeration.includes("app.post('/api/admin/kick',requireAdmin,")&&roomModeration.includes("app.post('/api/admin/mute',requireAdmin,")&&roomModeration.includes("app.post('/api/admin/ban',requireAdmin,")&&roomModeration.includes("app.post('/api/admin/unmute',requireAdmin,")&&roomModeration.includes("app.post('/api/admin/unban',requireAdmin,")],
+    ['room kick, mute, ban, unmute and unban resolve their exact permission through the central guard',mapping.includes("if(p==='/api/admin/kick')return 'kick_room'")&&mapping.includes("if(p==='/api/admin/mute')return 'mute_room'")&&mapping.includes("if(p==='/api/admin/ban')return 'ban_room'")&&roomModerationCompact.includes("app.post('/api/admin/kick',requireAdmin,")&&roomModerationCompact.includes("app.post('/api/admin/mute',requireAdmin,")&&roomModerationCompact.includes("app.post('/api/admin/ban',requireAdmin,")&&roomModerationCompact.includes("app.post('/api/admin/unmute',requireAdmin,")&&roomModerationCompact.includes("app.post('/api/admin/unban',requireAdmin,")],
     ['member-card action route selects the exact permission by action and uses the audited admin guard',mapping.includes("if(p==='/api/admin/member-action')return ({'global-kick':'global_kick'")&&mapping.includes("'grant-vip':'vip',gift:'gifts'")&&source.includes("app.post('/api/admin/member-action',requireAdmin,")],
     ['smiley upload uses the central permission map and audited admin guard',mapping.includes("if(p==='/api/admin/chat-tools/smiley-upload')return 'smileys_manage'")&&source.includes("app.post('/api/admin/chat-tools/smiley-upload',requireAdmin,")&&!source.includes("app.post('/api/admin/chat-tools/smiley-upload',requirePermission(")],
     ['member likes and points edits use audited field-specific permissions',mapping.includes("if(p.startsWith('/api/admin/member-stats/'))return req.body?.field==='likes'?'grant_likes'")&&source.includes("app.patch('/api/admin/member-stats/:name',requireAdmin,async(req,res)=>{")],
@@ -1778,6 +1782,7 @@ try {
   const source = fs.readFileSync(server, 'utf8');
   const permissionRoutes = fs.readFileSync(path.join(root, 'lib/admin/rank-permission-routes.js'), 'utf8');
   const roomModeration = fs.readFileSync(path.join(root, 'lib/admin/room-moderation-routes.js'), 'utf8');
+  const roomModerationCompact = roomModeration.replace(/\s+/g, '');
   const wallRoutes = fs.readFileSync(path.join(root, 'lib/chat/wall-routes.js'), 'utf8');
   const expectedLevels = ["'super-red':400","'super-white':500","'super-black':600","'crown-silver':700","'crown-gold':800","'admin-shield':900","'admin-full':1000"];
   const checks = [
@@ -1789,10 +1794,10 @@ try {
     ['delegated permission editing is the only explicit higher-rank exception and cannot grant permissions the actor lacks', !source.includes("if(hasPermission(actor,'permission_manage'))return false;") && permissionRoutes.includes("if(!isOwner(req.user)&&!hasPermission(req.user,'permission_manage'))") && permissionRoutes.includes('requested.some(p=>!own.has(p))')],
     ['rank guard returns the requested Arabic permission message', source.includes('صلاحية هذه الرتبة أعلى منك') && source.includes('HIGHER_RANK_PROTECTED')],
     ['central member actions enforce hierarchy before moderation and global bans', source.includes("app.post('/api/admin/member-action'") && source.includes('denyHigherRankTarget(actor,n,res)')],
-    ['room ban/mute helper enforces hierarchy server-side and commits asynchronously', roomModeration.includes('async function roomAction(type,req,res)') && roomModeration.includes('denyHigherRankTarget(req.user,name,res)') && roomModeration.includes('await saveAsync()')],
+    ['room ban/mute helper enforces hierarchy server-side and commits asynchronously', roomModerationCompact.includes('asyncfunctionroomAction(type,req,res)') && roomModerationCompact.includes('denyHigherRankTarget(req.user,name,res)') && roomModerationCompact.includes('awaitsaveAsync()')],
     ['profile name/color edits and avatar deletion enforce hierarchy after owner-protection handling', source.includes("app.patch('/api/admin/profile/:name',requireAdmin,async(req,res)=>{") && source.includes("app.delete('/api/admin/avatar/:name',requireAdmin,async(req,res)=>{") && source.includes('notifyOwnerProtectedAttempt(req.user,action)') && source.includes('if(denyHigherRankTarget(req.user,name,res))return')],
     ['direct rank assignment enforces hierarchy and generic role route is retired', source.includes("app.post('/api/admin/rank'") && source.includes('if(denyHigherRankTarget(actor,n,res))return') && !source.includes("app.post('/api/admin/role'") && !source.includes('role_assign')],
-    ['additional member edits and removals enforce hierarchy', source.includes("app.patch('/api/admin/member-stats/:name',requireAdmin,async(req,res)=>{") && permissionRoutes.includes("app.put('/api/admin/account-permissions/:name'") && wallRoutes.includes("if(action==='clear'||action==='delete-user')") && roomModeration.includes("app.post('/api/admin/unban'") && roomModeration.includes('if(denyHigherRankTarget(req.user,name,res))return')],
+    ['additional member edits and removals enforce hierarchy', source.includes("app.patch('/api/admin/member-stats/:name',requireAdmin,async(req,res)=>{") && permissionRoutes.includes("app.put('/api/admin/account-permissions/:name'") && wallRoutes.includes("if(action==='clear'||action==='delete-user')") && roomModerationCompact.includes("app.post('/api/admin/unban'") && roomModerationCompact.includes('if(denyHigherRankTarget(req.user,name,res))return')],
     ['rank badge cannot be replaced by gift or VIP', source.includes('function denyBadgeForRank(name,p,res)') && source.includes('if(!hasActiveVisualRank(p))return false') && source.includes('لا يمكن استبدالها بهدية أو VIP')],
     ['member-action gifts replace rather than accumulate', source.includes("if(action==='gift')") && source.includes('p.gifts=[record]') && !source.includes('p.gifts.unshift(record)')]
   ];
@@ -2874,6 +2879,7 @@ try {
   const publicHtml = fs.readFileSync(path.join(__dirname, 'public/index.html'), 'utf8');
   const source = fs.readFileSync(path.join(__dirname, 'server.js'), 'utf8');
   const roomModeration = fs.readFileSync(path.join(__dirname, 'lib/admin/room-moderation-routes.js'), 'utf8');
+  const roomModerationCompact = roomModeration.replace(/\s+/g, '');
   const checks = [
     ['settings label text is centered while the dark label background remains intact', html.includes('justify-content:center;width:45%;height:23px') && html.includes('background:#101820;color:#fff;text-align:center') && html.includes('colorField>.slabel{grid-column:1;grid-row:1;display:flex;align-items:center;justify-content:center')],
     ['settings save button is restored to the original green without changing its action', html.includes('.settings .save{background:#58bf61;color:#fff;border:0') && html.includes('onclick="saveSettings()"')],
@@ -2881,7 +2887,7 @@ try {
     ['private-window close still performs cleanup but no longer relies on a success toast', html.includes("function closePrivateConversation(){") && html.includes('clearPrivateMediaObjectUrls();closeLayer();toast(')],
     ['admin action notice uses the incoming notice without a redundant top toast', html.includes("socket.on('admin-action-notice',d=>{const title=d?.title||'تنبيه من الإدارة',text=d?.text||'';showIncomingNotice(title,text);});")],
     ['owner protection attempts are persisted, delivered live, and surfaced once after a later login', source.includes('function protectedOwnerAccountName()') && source.includes('function notifyOwnerProtectedAttempt(actor,action)') && source.includes("notify(ownerName,{type:'admin-protected-attempt',title,from:actorName,text})") && source.includes("emitToUser(ownerName,'admin-action-notice',{title,text})") && html.includes("notifications.find(item=>item?.type==='admin-protected-attempt'") && html.includes('rimaz_owner_alert_seen_')],
-    ['owner avatar deletion, kick/ban, profile colors/name and member decoration attempts trigger owner alerts', source.includes("notifyOwnerProtectedAttempt(req.user,'حذف صورتك الشخصية')") && roomModeration.includes("notifyOwnerProtectedAttempt(req.user,'طردك من الغرفة')") && roomModeration.includes("type==='roomBans'?'حظرك في الغرفة':'كتمك في الغرفة'") && source.includes("'تغيير زخرفة اسمك'") && source.includes("'تغيير ألوان ملفك'") && source.includes("'تغيير زخرفة/شعار حسابك'")],
+    ['owner avatar deletion, kick/ban, profile colors/name and member decoration attempts trigger owner alerts', source.includes("notifyOwnerProtectedAttempt(req.user,'حذف صورتك الشخصية')") && roomModerationCompact.includes("notifyOwnerProtectedAttempt(req.user,'طردك من الغرفة')") && roomModerationCompact.includes("type==='roomBans'?'حظرك في الغرفة':'كتمك في الغرفة'") && source.includes("'تغيير زخرفة اسمك'") && source.includes("'تغيير ألوان ملفك'") && source.includes("'تغيير زخرفة/شعار حسابك'")],
     ['both browser entry files remain identical', html === publicHtml]
   ];
   for (const [label, ok] of checks) ok ? pass(label) : fail(label);
@@ -3296,11 +3302,12 @@ try {
 try {
   const source=fs.readFileSync(server,'utf8');
   const roomModeration=fs.readFileSync(path.join(root,'lib/admin/room-moderation-routes.js'),'utf8');
+  const roomModerationCompact=roomModeration.replace(/\s+/g,'');
   const checks=[
     ['global kick/ban clears room runtime state',source.includes("so.leave(oldRoom);removeSessionFromRoomRuntime(sid2,oldRoom)")],
     ['member-card kick/ban clears room runtime state',source.includes("so?.leave(room);removeSessionFromRoomRuntime(sid2,room)")],
-    ['room ban clears runtime state and active room metadata',roomModeration.includes("socket?.leave(room);removeSessionFromRoomRuntime(sid,room);")&&roomModeration.includes("socket.data.user.room=''")],
-    ['admin kick clears runtime state and active room metadata',roomModeration.includes("socket?.leave(room);removeSessionFromRoomRuntime(sid,room);")&&roomModeration.includes("socket.data.user.room=''")],
+    ['room ban clears runtime state and active room metadata',roomModerationCompact.includes("socket?.leave(room);removeSessionFromRoomRuntime(sid,room);")&&roomModerationCompact.includes("socket.data.user.room=''")],
+    ['admin kick clears runtime state and active room metadata',roomModerationCompact.includes("socket?.leave(room);removeSessionFromRoomRuntime(sid,room);")&&roomModerationCompact.includes("socket.data.user.room=''")],
     ['room move and replacement clear prior room runtime state',fs.readFileSync(path.join(root,'lib/chat/room-membership.js'),'utf8').includes('removeSessionFromRoomRuntime(sid, previousRoom)')],
     ['explicit leave and disconnect clear room runtime state',fs.readFileSync(path.join(root,'lib/chat/room-membership.js'),'utf8').includes('socket.leave(room);\n    removeSessionFromRoomRuntime(sid, room);')&&fs.readFileSync(path.join(root,'lib/chat/session-disconnect.js'),'utf8').includes('removeSessionFromRoomRuntime(sid, room)')],
   ];
