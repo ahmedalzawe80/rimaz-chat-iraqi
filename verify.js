@@ -491,9 +491,9 @@ try {
 
 // Rank-art assignment must restore the exact prior definition state when save fails.
 try {
-  const source = (fs.readFileSync(server, 'utf8') + '\n' + memberDecorationRoutesSource);
+  const source = memberDecorationRoutesSource;
   const start = source.indexOf("app.put('/api/admin/rank-art/assign'");
-  const end = source.indexOf("\n});", start);
+  const end = source.indexOf("\n  });", start);
   const route = start >= 0 && end > start ? source.slice(start, end) : '';
   const saveIndex = route.indexOf('await saveAsync()');
   const catchStart = route.indexOf('catch(error){', saveIndex);
@@ -2909,7 +2909,7 @@ try {
 try {
   const html = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
   const publicHtml = fs.readFileSync(path.join(__dirname, 'public/index.html'), 'utf8');
-  const source = fs.readFileSync(path.join(__dirname, 'server.js'), 'utf8');
+  const source = fs.readFileSync(path.join(__dirname, 'server.js'), 'utf8') + '\n' + memberDecorationRoutesSource;
   const roomModeration = fs.readFileSync(path.join(__dirname, 'lib/admin/room-moderation-routes.js'), 'utf8');
   const selfProfileRoutes = fs.readFileSync(path.join(__dirname, 'lib/profile/self-profile-routes.js'), 'utf8');
   const roomModerationCompact = roomModeration.replace(/\s+/g, '');
