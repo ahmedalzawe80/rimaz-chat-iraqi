@@ -1004,6 +1004,7 @@ try {
   const wallRoutes=fs.readFileSync(path.join(root,'lib/chat/wall-routes.js'),'utf8');
   const adRoutes=fs.readFileSync(path.join(root,'lib/admin/ad-campaign-routes.js'),'utf8');
   const controlCenterRoutes=fs.readFileSync(path.join(root,'lib/admin/control-center-routes.js'),'utf8');
+  const roomModeration=fs.readFileSync(path.join(root,'lib/admin/room-moderation-routes.js'),'utf8');
   const routes=[
     ["app.delete('/api/admin/avatar/:name'", "app.post('/api/admin/rank'"],
     ["app.delete('/api/admin/rank-art/:id'", "// Chat/rank banners"],
