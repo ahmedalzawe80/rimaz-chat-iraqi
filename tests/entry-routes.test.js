@@ -188,15 +188,13 @@ test('normal login creates a session and records the successful login', async ()
 });
 
 test('normal login revokes its session and returns a controlled error when login-event persistence fails', async () => {
-  const h = createHarness();
-  h.dependencies.loginAttemptLimiter.recordFailure('203.0.113.7');
-  h.dependencies.loginAttemptLimiter.recordFailure('203.0.113.7');
-  assert.ok(h.dependencies.loginAttemptLimiter.getRemainingMs('203.0.113.7') > 0);
+  const resetKeys = [];
+  const h = createHarness({ loginAttemptLimiter: { getRemainingMs: () => 0, recordFailure: () => 0, reset: key => resetKeys.push(key) } });
   h.state.failLoginEvent = true;
   const result = await h.invoke('/api/login', { name: 'member', password: 'correct' });
   assert.equal(result.statusCode, 500);
   assert.deepEqual(h.state.revokedSessions, [['session-id', 'member']]);
-  assert.equal(h.dependencies.loginAttemptLimiter.getRemainingMs('203.0.113.7'), 0);
+  assert.deepEqual(resetKeys, ['203.0.113.7']);
 });
 
 test('failed normal logins are counted and the next request is rate limited', async () => {
@@ -229,14 +227,14 @@ test('privileged login enforces the requested permission', async () => {
 });
 
 test('privileged login revokes its session when login-event persistence fails', async () => {
-  const h = createHarness();
-  h.dependencies.loginAttemptLimiter.recordFailure('203.0.113.7');
-  h.dependencies.loginAttemptLimiter.recordFailure('203.0.113.7');
+  const resetKeys = [];
+  const h = createHarness({ loginAttemptLimiter: { getRemainingMs: () => 0, recordFailure: () => 0, reset: key => resetKeys.push(key) } });
   h.state.permissions.add('ghost_login');
   h.state.failLoginEvent = true;
   const result = await h.invoke('/api/login-privileged', { name: 'member', password: 'correct', mode: 'ghost' });
   assert.equal(result.statusCode, 500);
   assert.deepEqual(h.state.revokedSessions, [['session-id', 'member']]);
+  assert.deepEqual(resetKeys, ['203.0.113.7']);
 });
 
 test('privileged login creates a ghost session when permission is granted', async () => {
