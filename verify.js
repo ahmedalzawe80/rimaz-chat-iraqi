@@ -24,6 +24,7 @@ const root = __dirname;
 const giftRoutesSource = fs.readFileSync(path.join(root, 'lib/admin/gift-routes.js'), 'utf8');
 const giftRoutesCompact = giftRoutesSource.replace(/\\s+/g, '');
 const memberActionRoutesSource = fs.readFileSync(path.join(root, 'lib/admin/member-action-routes.js'), 'utf8');
+const memberDecorationRoutesSource = fs.readFileSync(path.join(root, 'lib/admin/member-decoration-routes.js'), 'utf8');
 const failures = [];
 const pass = (label) => console.log(`✓ ${label}`);
 const fail = (label, detail) => { failures.push(label); console.error(`✗ ${label}${detail ? `: ${detail}` : ''}`); };
@@ -149,7 +150,7 @@ try {
 
 
 const server = path.join(root, 'server.js');
-const serverSourceForResourceLimits=fs.readFileSync(server,'utf8');
+const serverSourceForResourceLimits=(fs.readFileSync(server,'utf8')+'\n'+memberDecorationRoutesSource);
 try{
   assert.match(serverSourceForResourceLimits,/const SOCKET_MAX_PACKET_BYTES\s*=\s*256\s*\*\s*1024/);
   assert.match(serverSourceForResourceLimits,/maxHttpBufferSize:\s*SOCKET_MAX_PACKET_BYTES/);
@@ -224,7 +225,7 @@ try{
 
 // Last-known-good recovery rotation must validate, restrict, sync, and atomically replace its candidate.
 try{
-  const source=fs.readFileSync(server,'utf8');
+  const source=(fs.readFileSync(server,'utf8')+'\n'+memberDecorationRoutesSource);
   const start=source.indexOf('function refreshLastKnownGoodDatabase(){');
   const end=source.indexOf('\nconst databaseAsyncSaver=',start);
   if(start<0||end<0)throw new Error('last-known-good rotation function not found');
@@ -257,7 +258,7 @@ try{
 
 // Database save must validate its candidate and preserve only a parseable previous generation.
 try{
-  const source=fs.readFileSync(server,'utf8');
+  const source=(fs.readFileSync(server,'utf8')+'\n'+memberDecorationRoutesSource);
   const saveStart=source.indexOf('function save(){');
   const saveEnd=source.indexOf('// v46.82.0:',saveStart);
   const saveBody=source.slice(saveStart,saveEnd);
@@ -275,7 +276,7 @@ try{
 
 // Account indexes must remain correct through direct mutations, deletes and restore replacement.
 try{
-  const source=fs.readFileSync(server,'utf8');
+  const source=(fs.readFileSync(server,'utf8')+'\n'+memberDecorationRoutesSource);
   const start=source.indexOf('function createAccountKeyIndex(source){');
   const end=source.indexOf("const findGuestKey=installAccountKeyIndex('guests');",start);
   assert(start>=0&&end>start,'account index helpers are present');
@@ -397,7 +398,7 @@ try {
 
 
 try {
-  const validationSource = fs.readFileSync(server, 'utf8');
+  const validationSource = (fs.readFileSync(server, 'utf8') + '\n' + memberDecorationRoutesSource);
   const validationStart = validationSource.indexOf('function validateDatabaseRestoreData');
   const validationEnd = validationSource.indexOf('function restoreContainsOwner', validationStart);
   if (validationStart < 0 || validationEnd <= validationStart) throw new Error('validateDatabaseRestoreData implementation not found');
@@ -458,7 +459,7 @@ try {
 
 // Startup expiry cleanup must use the canonical atomic save path, which also keeps private DMs off disk.
 try {
-  const source = fs.readFileSync(server, 'utf8');
+  const source = (fs.readFileSync(server, 'utf8') + '\n' + memberDecorationRoutesSource);
   const cleanupStart = source.indexOf('// Remove expired timed announcements after restarts;');
   const cleanupEnd = source.indexOf('// Direct private conversations and the wall are separate', cleanupStart);
   const cleanup = cleanupStart >= 0 && cleanupEnd > cleanupStart ? source.slice(cleanupStart, cleanupEnd) : '';
@@ -471,7 +472,7 @@ try {
 
 // Full backup browser download must use a one-use ticket and native navigation, not a buffered Blob.
 try {
-  const serverText = fs.readFileSync(server, 'utf8');
+  const serverText = (fs.readFileSync(server, 'utf8') + '\n' + memberDecorationRoutesSource);
   const wallRoutes = fs.readFileSync(path.join(root, 'lib/chat/wall-routes.js'), 'utf8');
   const htmlText = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
   const start = htmlText.indexOf('async function downloadFullBackup(){');
@@ -490,7 +491,7 @@ try {
 
 // Rank-art assignment must restore the exact prior definition state when save fails.
 try {
-  const source = fs.readFileSync(server, 'utf8');
+  const source = (fs.readFileSync(server, 'utf8') + '\n' + memberDecorationRoutesSource);
   const start = source.indexOf("app.put('/api/admin/rank-art/assign'");
   const end = source.indexOf("\n});", start);
   const route = start >= 0 && end > start ? source.slice(start, end) : '';
@@ -508,7 +509,7 @@ try {
 
 // Startup private-history purge must durably save notification-only cleanup.
 try {
-  const source=fs.readFileSync(server,'utf8');
+  const source=(fs.readFileSync(server,'utf8')+'\n'+memberDecorationRoutesSource);
   const start=source.indexOf('function purgePrivateHistoryAtStartup(){');
   const end=source.indexOf('\npurgePrivateHistoryAtStartup();',start);
   const fn=start>=0&&end>start?source.slice(start,end):'';
@@ -529,7 +530,7 @@ try {
 
 // Legacy private-media migration must preserve public assets shared by other database records.
 try {
-  const source=fs.readFileSync(server,'utf8');
+  const source=(fs.readFileSync(server,'utf8')+'\n'+memberDecorationRoutesSource);
   const migration=source.match(/function migratePrivateMediaToProtectedStorage\(\)\{[\s\S]*?\n\}/)?.[0];
   const contains=source.match(/function containsStoredUrl\(value,url,seen=new Set\(\)\)\{[\s\S]*?\n\}/)?.[0];
   if(!migration||!contains)throw new Error('private-media migration or reference scanner not found');
@@ -573,7 +574,7 @@ try {
 
 // Startup data migrations must fail closed when their durable commit fails.
 try {
-  const source = fs.readFileSync(server, 'utf8');
+  const source = (fs.readFileSync(server, 'utf8') + '\n' + memberDecorationRoutesSource);
   const checks = [
     ['smiley gallery migration aborts startup when persistence fails', source.includes("FATAL: could not persist smiley gallery migration; startup stopped:") && source.includes('Smiley gallery migration could not be persisted; refusing to start with uncommitted startup state.')],
     ['welcome-message migration aborts startup when persistence fails', source.includes("FATAL: could not persist welcome-message defaults/migration; startup stopped:") && source.includes('Welcome-message migration could not be persisted; refusing to start with uncommitted startup state.')],
@@ -586,7 +587,7 @@ try {
 
 // Regression checks for the production startup bootstrap and packed smiley assets.
 try {
-  const source = fs.readFileSync(server, 'utf8');
+  const source = (fs.readFileSync(server, 'utf8') + '\n' + memberDecorationRoutesSource);
   const appInit = source.indexOf('const app = express();');
   const serverInit = source.indexOf('const server = http.createServer(app);');
   const ioInit = source.indexOf('const io = new Server(server, {');
@@ -649,7 +650,7 @@ try {
 
 // Privileged login and role-aware presence visibility are enforced server-side.
 try {
-  const source = fs.readFileSync(server, 'utf8');
+  const source = (fs.readFileSync(server, 'utf8') + '\n' + memberDecorationRoutesSource);
   const membershipSource = fs.readFileSync(path.join(root, 'lib/chat/room-membership.js'), 'utf8');
   const disconnectSource = fs.readFileSync(path.join(root, 'lib/chat/session-disconnect.js'), 'utf8');
   const authSource = fs.readFileSync(path.join(root, 'lib/auth/entry-routes.js'), 'utf8');
@@ -703,7 +704,7 @@ try {
 
 // Navigation uses a lightweight rooms payload and welcome cards precede room history.
 try {
-  const source = fs.readFileSync(server, 'utf8');
+  const source = (fs.readFileSync(server, 'utf8') + '\n' + memberDecorationRoutesSource);
   const membershipSource = fs.readFileSync(path.join(root,'lib/chat/room-membership.js'),'utf8');
   const html = fs.readFileSync(mainPath, 'utf8');
   const joinStart = membershipSource.indexOf("socket.emit('room-joined', { room });");
@@ -718,7 +719,7 @@ try {
 
 // Voice rooms use one room-scoped WebRTC mesh and a single active mic-seat flow.
 try {
-  const source = fs.readFileSync(server, 'utf8');
+  const source = (fs.readFileSync(server, 'utf8') + '\n' + memberDecorationRoutesSource);
   const disconnectSource = fs.readFileSync(path.join(root, 'lib/chat/session-disconnect.js'), 'utf8');
   const html = fs.readFileSync(mainPath, 'utf8');
   const voicePeerSource=fs.readFileSync(path.join(root,'lib/chat/voice-peer-signaling.js'),'utf8');
@@ -737,7 +738,7 @@ try {
 
 // Entry identity and five-minute global-ban feedback must be enforced consistently.
 try {
-  const source = fs.readFileSync(server, 'utf8');
+  const source = (fs.readFileSync(server, 'utf8') + '\n' + memberDecorationRoutesSource);
   const authSource = fs.readFileSync(path.join(root, 'lib/auth/entry-routes.js'), 'utf8');
   const html = fs.readFileSync(mainPath, 'utf8');
   const routes = ['/api/register','/api/login','/api/login-privileged','/api/guest'];
@@ -762,7 +763,7 @@ try {
 
 // Ensure every supported text-send transport applies the server-side chat filter.
 try {
-  const source = fs.readFileSync(server, 'utf8');
+  const source = (fs.readFileSync(server, 'utf8') + '\n' + memberDecorationRoutesSource);
   const publicHandlers = fs.readFileSync(path.join(root,'lib/chat/public-message-handlers.js'),'utf8');
   const httpStart = publicHandlers.indexOf("app.post('/api/message'");
   const httpEnd = publicHandlers.indexOf('return { routes: 1 }', httpStart);
@@ -807,7 +808,7 @@ try {
 // Upload hardening: whitelist client MIME values, derive safe stored extensions,
 // apply smaller image limits, and clean files rejected by post-upload policy checks.
 try {
-  const source = fs.readFileSync(server, 'utf8');
+  const source = (fs.readFileSync(server, 'utf8') + '\n' + memberDecorationRoutesSource);
   const personalBannerRoutes = fs.readFileSync(path.join(root, 'lib/profile/personal-banner-routes.js'), 'utf8');
   const selfProfileRoutes = fs.readFileSync(path.join(root, 'lib/profile/self-profile-routes.js'), 'utf8');
   const roomRoutes = fs.readFileSync(path.join(root, 'lib/admin/room-administration-routes.js'), 'utf8');
@@ -825,7 +826,7 @@ try {
 
 // Upload cleanup must be confined to direct Multer children of UP_DIR.
 try {
-  const source=fs.readFileSync(server,'utf8');
+  const source=(fs.readFileSync(server,'utf8')+'\n'+memberDecorationRoutesSource);
   const fn=source.match(/function removeUploadedFile\(file\)\{[\s\S]*?\n\}/)?.[0];
   const contains=source.match(/function containsStoredUrl\(value,url,seen=new Set\(\)\)\{[\s\S]*?\n\}/)?.[0];
   if(!fn||!contains)throw new Error('upload cleanup or database reference scanner not found');
@@ -862,7 +863,7 @@ try {
 // Chat identity is independent from visual rank and browser translation; likes remain intact.
 try {
   const client = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-  const history = fs.readFileSync(server, 'utf8').match(/function roomHistoryWithAnnouncements\([\s\S]*?\n}\nasync function publishAnnouncement/);
+  const history = (fs.readFileSync(server, 'utf8') + '\n' + memberDecorationRoutesSource).match(/function roomHistoryWithAnnouncements\([\s\S]*?\n}\nasync function publishAnnouncement/);
   if (client.includes('translate="no"') && client.includes('rimazIdentityName notranslate') && client.includes("nameEl.setAttribute('translate','no')")) pass('chat display names are protected from browser translation');
   else fail('chat display names are protected from browser translation');
   if (!client.includes("m.likes>=500?'<span class=\"badge\">500+</span>'")) pass('500+ likes badge is removed from chat message headers');
@@ -889,7 +890,7 @@ if (html) {
 
 // SEO and crawler behavior is covered by focused module tests; keep composition wiring guarded here.
 try {
-  const source = fs.readFileSync(server, 'utf8');
+  const source = (fs.readFileSync(server, 'utf8') + '\n' + memberDecorationRoutesSource);
   const seoSource = fs.readFileSync(path.join(root, 'lib/http/seo-routes.js'), 'utf8');
   if (!source.includes("registerCrawlerRoutes(app, PUBLIC_SITE_URL)") || !source.includes("const sendSeoIndex = createSeoIndexHandler(")) {
     throw new Error('server composition must register the extracted crawler and homepage handlers');
@@ -904,7 +905,7 @@ try {
 
 // Admin member changes must not leave memory ahead of durable storage after a failed save.
 try {
-  const source=fs.readFileSync(server,'utf8');
+  const source=(fs.readFileSync(server,'utf8')+'\n'+memberDecorationRoutesSource);
   const messageStart=source.indexOf("app.delete('/api/admin/message/:id'");
   const profileStart=source.indexOf("app.patch('/api/admin/profile/:name'");
   const statsStart=source.indexOf("app.patch('/api/admin/member-stats/:name'");
@@ -925,7 +926,7 @@ try {
 
 // Room moderation, ignore lists, and notification-read state must roll back on failed persistence.
 try {
-  const source=fs.readFileSync(server,'utf8');
+  const source=(fs.readFileSync(server,'utf8')+'\n'+memberDecorationRoutesSource);
   const selfProfileRoutes=fs.readFileSync(path.join(root,'lib/profile/self-profile-routes.js'),'utf8');
   const selfProfileCompact=selfProfileRoutes.replace(/\s+/g,'');
   const roomModeration=fs.readFileSync(path.join(root,'lib/admin/room-moderation-routes.js'),'utf8');
@@ -953,7 +954,7 @@ try {
 
 // Likes, gifts, profile settings, and wall administration commit before notifying clients.
 try {
-  const source=fs.readFileSync(server,'utf8');
+  const source=(fs.readFileSync(server,'utf8')+'\n'+memberDecorationRoutesSource);
   const selfProfileRoutes=fs.readFileSync(path.join(root,'lib/profile/self-profile-routes.js'),'utf8');
   const selfProfileCompact=selfProfileRoutes.replace(/\s+/g,'');
   const disconnectSource=fs.readFileSync(path.join(root,'lib/chat/session-disconnect.js'),'utf8');
@@ -990,7 +991,7 @@ try {
 
 // Member-card moderation actions persist bans, mutes, likes, VIP and gifts before side effects.
 try {
-  const source=fs.readFileSync(server,'utf8');
+  const source=(fs.readFileSync(server,'utf8')+'\n'+memberDecorationRoutesSource);
   const route=memberActionRoutesSource;
   const globalBan=route.slice(route.indexOf("if(action==='global-ban')"),route.indexOf("\n  const target="));
   const grant=route.slice(route.indexOf("if(action==='grant-like')"),route.indexOf("if(action==='reset-likes')"));
@@ -1011,7 +1012,7 @@ try {
 
 // Upload replacement/deletion must not unlink a file while another database record still references it.
 try {
-  const source=fs.readFileSync(server,'utf8');
+  const source=(fs.readFileSync(server,'utf8')+'\n'+memberDecorationRoutesSource);
   const roomRoutes=fs.readFileSync(path.join(root,'lib/admin/room-administration-routes.js'),'utf8');
   const personalBannerRoutes=fs.readFileSync(path.join(root,'lib/profile/personal-banner-routes.js'),'utf8');
   const selfProfileRoutes=fs.readFileSync(path.join(root,'lib/profile/self-profile-routes.js'),'utf8');
@@ -1052,7 +1053,7 @@ try {
 // Authentication session creation is asynchronous; notification writes keep their rollback contract while expired bans defer cleanup.
 ;(async()=>{
  try {
-  const source=fs.readFileSync(server,'utf8');
+  const source=(fs.readFileSync(server,'utf8')+'\n'+memberDecorationRoutesSource);
   // Session rollback is exercised against the extracted service below.
   const notifyFn=source.match(/function notify\(name,item\)\{[\s\S]*?\n\}/)?.[0];
   const roomFn=source.match(/function roomBanned\(name,room\)\{[\s\S]*?\n\}/)?.[0];
@@ -1086,7 +1087,7 @@ try {
  
 // Profile expiry must never perform a durable write from a read/projection path.
 try{
-  const source=fs.readFileSync(server,'utf8');
+  const source=(fs.readFileSync(server,'utf8')+'\n'+memberDecorationRoutesSource);
   const profileFn=source.match(/function profile\(name\)\{[\s\S]*?\n\}/)?.[0];
   if(!profileFn)throw new Error('profile accessor was not found');
   const context={
@@ -1108,7 +1109,7 @@ try{
 
 // Central admin route permissions and audit history must remain fail-closed and rollback-safe.
 try {
-  const source=fs.readFileSync(server,'utf8');
+  const source=(fs.readFileSync(server,'utf8')+'\n'+memberDecorationRoutesSource);
   const permissionRoutes=fs.readFileSync(path.join(root,'lib/admin/rank-permission-routes.js'),'utf8');
   const subscriptionRoutes=fs.readFileSync(path.join(root,'lib/admin/subscription-routes.js'),'utf8');
   const adRoutes=fs.readFileSync(path.join(root,'lib/admin/ad-campaign-routes.js'),'utf8');
@@ -1150,7 +1151,7 @@ try {
 
 // Subscription, ad-campaign, and site-module administration must commit as one state change.
 try {
-  const source=fs.readFileSync(server,'utf8');
+  const source=(fs.readFileSync(server,'utf8')+'\n'+memberDecorationRoutesSource);
   const subscriptionRoutes=fs.readFileSync(path.join(root,'lib/admin/subscription-routes.js'),'utf8');
   const adRoutes=fs.readFileSync(path.join(root,'lib/admin/ad-campaign-routes.js'),'utf8');
   const controlCenterRoutes=fs.readFileSync(path.join(root,'lib/admin/control-center-routes.js'),'utf8');
@@ -1330,7 +1331,7 @@ try {
 
 // VIP entitlement resolution combines manual grants with every valid VIP subscription.
 try {
-  const source=fs.readFileSync(server,'utf8');
+  const source=(fs.readFileSync(server,'utf8')+'\n'+memberDecorationRoutesSource);
   const start=source.indexOf('let vipSubscriptionIndexSource=null;');
   const end=source.indexOf('\nfunction defaultStatus',start);
   assert.ok(start>=0&&end>start,'vipActive helper must be present');
@@ -1392,7 +1393,7 @@ try {
 
 // Private chat read cursors and hide lists must be durable, bounded, and rollback-safe.
 try {
-  const source=fs.readFileSync(server,'utf8');
+  const source=(fs.readFileSync(server,'utf8')+'\n'+memberDecorationRoutesSource);
   const permissionRoutes=fs.readFileSync(path.join(root,'lib/admin/rank-permission-routes.js'),'utf8');
   const privateConversationRoutes=fs.readFileSync(path.join(root,'lib/chat/private-conversation-routes.js'),'utf8');
   const readStart=privateConversationRoutes.indexOf("app.post('/api/private/read'");
@@ -1414,7 +1415,7 @@ try {
 
 // All member-targeting admin endpoints must respect hierarchy; VIP/status writes roll back.
 try {
-  const source=fs.readFileSync(server,'utf8');
+  const source=(fs.readFileSync(server,'utf8')+'\n'+memberDecorationRoutesSource);
   const ipStart=source.indexOf("app.get('/api/admin/member-ip/:name'");
   const artStart=source.indexOf("app.get('/api/admin/rank-art'");
   const decorStart=source.indexOf("app.put('/api/admin/member-decoration'");
@@ -1424,7 +1425,7 @@ try {
   const moveStart=giftRoutesSource.indexOf("module.exports");
   const statusStart=source.indexOf("app.post('/api/admin/profile/status'");
   const muteStart=source.indexOf("registerRoomModerationRoutes(app,",statusStart);
-  const ip=source.slice(ipStart,artStart),decor=source.slice(decorStart,botStart),vip=giftRoutesSource.slice(vipStart,revokeStart),revoke=giftRoutesSource.slice(revokeStart,moveStart),status=source.slice(statusStart,muteStart);
+  const ip=source.slice(ipStart,artStart),decor=memberDecorationRoutesSource,vip=giftRoutesSource.slice(vipStart,revokeStart),revoke=giftRoutesSource.slice(revokeStart,moveStart),status=source.slice(statusStart,muteStart);
   const checks=[
     ['member IP disclosure blocks lower-ranked staff from inspecting higher-ranked accounts',ip.includes('if(denyHigherRankTarget(req.user,n,res))return')],
     ['per-member decoration changes enforce higher-rank protection',decor.includes('if(denyHigherRankTarget(req.user,n,res))return')],
@@ -1437,7 +1438,7 @@ try {
 // Announcement publication/deletion must persist before emitting, and roll back on disk failure.
 ;(async()=>{
 try {
-  const source=fs.readFileSync(server,'utf8');
+  const source=(fs.readFileSync(server,'utf8')+'\n'+memberDecorationRoutesSource);
   const start=source.indexOf('async function publishAnnouncement(item,{register=false}={}){');
   const end=source.indexOf('function scheduleAllPermanentAnnouncements(){',start);
   if(start<0||end<0)throw new Error('announcement transaction helpers not found');
@@ -1490,7 +1491,7 @@ try {
 
 // Timed announcement expiry retries after a failed save rather than silently losing its only timer.
 try {
-  const source=fs.readFileSync(server,'utf8');
+  const source=(fs.readFileSync(server,'utf8')+'\n'+memberDecorationRoutesSource);
   const start=source.indexOf('async function publishAnnouncement(item,{register=false}={}){');
   const end=source.indexOf('function scheduleAllPermanentAnnouncements(){',start);
   const block=source.slice(start,end),timers=[],item={id:'timed-1',duration:'15m',at:1};
@@ -1515,7 +1516,7 @@ try {
 
 // Scheduled announcements must not replay alongside welcome cards on room entry.
 try {
-  const source = fs.readFileSync(server, 'utf8');
+  const source = (fs.readFileSync(server, 'utf8') + '\n' + memberDecorationRoutesSource);
   const historyFn = source.match(/function roomHistoryWithAnnouncements\([\s\S]*?\n}\nasync function publishAnnouncement/);
   const scheduler = source.match(/function schedulePermanentAnnouncement\([\s\S]*?\n}\nfunction scheduleAllPermanentAnnouncements\([\s\S]*?\n}/);
   if (historyFn && historyFn[0].includes("m.type==='presence'") && !historyFn[0].includes('db.announcements')) pass('room entry history excludes scheduled announcements and keeps presence notices');
@@ -1565,7 +1566,7 @@ try {
 // Completed private calls must release their timeout handles and captured socket closures immediately.
 try {
   const source=fs.readFileSync(path.join(root,'lib/chat/private-call-signaling.js'),'utf8');
-  const serverSource=fs.readFileSync(server,'utf8');
+  const serverSource=(fs.readFileSync(server,'utf8')+'\n'+memberDecorationRoutesSource);
   const disconnectSource=fs.readFileSync(path.join(root,'lib/chat/session-disconnect.js'),'utf8');
   const {createPrivateCallState}=require('./lib/chat/private-call-state');
   const cleared=[],events=[],activeCallPairs=new Map();
@@ -1617,7 +1618,7 @@ try {
 
 // Persistence safety: atomic replacement and fail-closed handling of damaged JSON.
 try {
-  const source = fs.readFileSync(server, 'utf8');
+  const source = (fs.readFileSync(server, 'utf8') + '\n' + memberDecorationRoutesSource);
   const saveFn = source.match(/function save\(\)\s*\{[\s\S]*?\n\}/);
   const loadBlock = source.match(/let db;[\s\S]*?\nfor \(const \[k,v\] of Object\.entries\(defaults\(\)\)/);
   if (saveFn && ['.tmp', "fs.openSync(tempFile, 'wx'", 'writeJsonSync(fd, snapshot)', 'privateMessages: []', 'fs.fsyncSync(fd)', 'fs.renameSync(tempFile, DB_FILE)'].every(x => saveFn[0].includes(x))) pass('database writes use fsynced atomic replacement and never persist private messages');
@@ -1629,7 +1630,7 @@ try {
 
 // Execute the production save() implementation in an isolated temporary directory.
 try {
-  const source = fs.readFileSync(server, 'utf8');
+  const source = (fs.readFileSync(server, 'utf8') + '\n' + memberDecorationRoutesSource);
   const saveFn = source.match(/function save\(\)\s*\{[\s\S]*?\n\}/);
   if (!saveFn) throw new Error('save() implementation not found');
   const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'rimaz-atomic-save-'));
@@ -1647,7 +1648,7 @@ try {
 
 // A malformed serialized candidate must never replace the committed database or rotate recovery state.
 try{
-  const source=fs.readFileSync(server,'utf8');
+  const source=(fs.readFileSync(server,'utf8')+'\n'+memberDecorationRoutesSource);
   const saveFn=source.match(/function save\(\)\s*\{[\s\S]*?\n\}/);
   if(!saveFn)throw new Error('save() implementation not found');
   const tempDir=fs.mkdtempSync(path.join(os.tmpdir(),'rimaz-invalid-save-'));
@@ -1676,7 +1677,7 @@ try{
 
 // Exercise the real uploaded-signature function against small byte fixtures.
 try {
-  const source = fs.readFileSync(server, 'utf8');
+  const source = (fs.readFileSync(server, 'utf8') + '\n' + memberDecorationRoutesSource);
   const fn = source.match(/function uploadedSignatureMatches\(file, category='any'\)\s*\{[\s\S]*?\n\}/);
   if (!fn) throw new Error('signature function not found');
   const vmContext = { Buffer, fs: {
@@ -1701,7 +1702,7 @@ try {
 
 // Deleting from a missing catalog must not initialize or mutate catalog state.
 try {
-  const source = fs.readFileSync(server, 'utf8');
+  const source = (fs.readFileSync(server, 'utf8') + '\n' + memberDecorationRoutesSource);
   const routeStart = giftRoutesSource.indexOf("app.post('/api/admin/gifts/catalog/delete'");
   const routeEnd = giftRoutesSource.indexOf("  app.post('/api/admin/gift-vip'", routeStart + 8);
   const route = routeStart >= 0 ? giftRoutesSource.slice(routeStart, routeEnd > routeStart ? routeEnd : routeStart + 1800) : '';
@@ -1713,7 +1714,7 @@ try {
 
 // Failed admin gift send must remove a profile that the route created only for this attempted mutation.
 try {
-  const source = fs.readFileSync(server, 'utf8');
+  const source = (fs.readFileSync(server, 'utf8') + '\n' + memberDecorationRoutesSource);
   const routeStart = giftRoutesSource.indexOf("app.post('/api/admin/gift',requireAdmin,requireAuth,async(req,res)=>{");
   const routeEnd = giftRoutesSource.indexOf("app.post('/api/admin/gift/delete'", routeStart);
   const route = routeStart >= 0 && routeEnd > routeStart ? giftRoutesSource.slice(routeStart, routeEnd) : '';
@@ -1723,7 +1724,7 @@ try {
 
 // Failed gift-catalog upload must roll back a newly initialized catalog property as well as the item/file.
 try {
-  const source = fs.readFileSync(server, 'utf8');
+  const source = (fs.readFileSync(server, 'utf8') + '\n' + memberDecorationRoutesSource);
   const routeStart = giftRoutesSource.indexOf("app.post('/api/admin/gifts/catalog/upload'");
   const routeEnd = giftRoutesSource.indexOf("app.post('/api/admin/gifts/catalog/delete'", routeStart);
   const route = routeStart >= 0 && routeEnd > routeStart ? giftRoutesSource.slice(routeStart, routeEnd) : '';
@@ -1733,7 +1734,7 @@ try {
 
 // Deleting a nonexistent gift must not create a profile or trigger profile() expiry mutations.
 try {
-  const source = fs.readFileSync(server, 'utf8');
+  const source = (fs.readFileSync(server, 'utf8') + '\n' + memberDecorationRoutesSource);
   const routeStart = giftRoutesSource.indexOf("app.post('/api/admin/gift/delete'");
   const routeEnd = giftRoutesSource.indexOf("  app.post('/api/admin/gifts/catalog/upload'", routeStart);
   const route = routeStart >= 0 && routeEnd > routeStart ? giftRoutesSource.slice(routeStart, routeEnd) : '';
@@ -1743,7 +1744,7 @@ try {
 
 // Socket.IO session ownership: a superseded socket must not reclaim a session by emitting join again.
 try {
-  const source = fs.readFileSync(server, 'utf8');
+  const source = (fs.readFileSync(server, 'utf8') + '\n' + memberDecorationRoutesSource);
   const joinHandler = fs.readFileSync(path.join(root,'lib/chat/room-membership.js'),'utf8');
   if (joinHandler.includes('socket.data.sid && (socket.data.sid !== requestedSid || !isCurrentSessionSocket(socket))') && joinHandler.includes('sessionUser(requestedSid)')) pass('superseded Socket.IO sessions cannot reclaim ownership through join');
   else fail('superseded Socket.IO sessions cannot reclaim ownership through join');
@@ -1752,7 +1753,7 @@ try {
 // All upload routes must validate actual file bytes, and room-message HTTP fallback
 // must prove that the same session joined the requested Socket.IO room.
 try {
-  const source = fs.readFileSync(server, 'utf8');
+  const source = (fs.readFileSync(server, 'utf8') + '\n' + memberDecorationRoutesSource);
   const roomRoutes = fs.readFileSync(path.join(root, 'lib/admin/room-administration-routes.js'), 'utf8');
   const personalBannerRoutes = fs.readFileSync(path.join(root, 'lib/profile/personal-banner-routes.js'), 'utf8');
   const selfProfileRoutes = fs.readFileSync(path.join(root, 'lib/profile/self-profile-routes.js'), 'utf8');
@@ -1786,7 +1787,7 @@ try {
 
 // Gift, VIP, and visual rank are mutually exclusive member distinctions.
 try {
-  const source = fs.readFileSync(server, 'utf8');
+  const source = (fs.readFileSync(server, 'utf8') + '\n' + memberDecorationRoutesSource);
   const giftStart=giftRoutesSource.indexOf("app.post('/api/admin/gift',"),giftEnd=giftRoutesSource.indexOf("app.post('/api/admin/gift/delete'",giftStart);const gift=giftStart>=0&&giftEnd>giftStart?giftRoutesSource.slice(giftStart,giftEnd):'';
   const vipStart=giftRoutesSource.indexOf("app.post('/api/admin/gift-vip',"),vipEnd=giftRoutesSource.indexOf("app.post('/api/admin/vip/:name/revoke'",vipStart);const vip=vipStart>=0&&vipEnd>vipStart?giftRoutesSource.slice(vipStart,vipEnd):'';
   const rank = source.match(/app\.post\('\/api\/admin\/rank',[\s\S]*?\n\}\);/);
@@ -1805,7 +1806,7 @@ try {
 
 // Rank hierarchy is enforced centrally for every member-targeted administrative action.
 try {
-  const source = fs.readFileSync(server, 'utf8');
+  const source = (fs.readFileSync(server, 'utf8') + '\n' + memberDecorationRoutesSource);
   const permissionRoutes = fs.readFileSync(path.join(root, 'lib/admin/rank-permission-routes.js'), 'utf8');
   const roomModeration = fs.readFileSync(path.join(root, 'lib/admin/room-moderation-routes.js'), 'utf8');
   const roomModerationCompact = roomModeration.replace(/\s+/g, '');
@@ -1844,7 +1845,7 @@ try {
 
 // Chat messages must remain queued until durable storage commits them; retries are bounded and admission is explicit.
 try {
-  const source=fs.readFileSync(server,'utf8');
+  const source=(fs.readFileSync(server,'utf8')+'\n'+memberDecorationRoutesSource);
   const add=source.match(/function addMessage\(m\)\s*\{[\s\S]*?\n\}/);
   const batch=source.match(/function scheduleMessageSave\(delay=100\)\s*\{[\s\S]*?\n\}/);
   const flush=source.match(/async function flushMessageWritesTransaction\(\)\s*\{[\s\S]*?\n\}/);
@@ -1873,7 +1874,7 @@ try {
 // Exercise the real queue functions with transient and persistent storage failures.
 (async()=>{
   try{
-    const source=fs.readFileSync(server,'utf8');
+    const source=(fs.readFileSync(server,'utf8')+'\n'+memberDecorationRoutesSource);
     const start=source.indexOf('let shutdownStarted=false;');
     const end=source.indexOf('\nfunction notify(name,item)',start);
     if(start<0||end<0)throw new Error('chat persistence queue block was not found');
@@ -1910,7 +1911,7 @@ try {
 
 // Public room and wall content have a 12-hour retention policy with media cleanup.
 try {
-  const source = fs.readFileSync(server, 'utf8');
+  const source = (fs.readFileSync(server, 'utf8') + '\n' + memberDecorationRoutesSource);
   const retentionSource=fs.readFileSync(path.join(root,'lib/chat/public-retention.js'),'utf8');
   const ok = source.includes('const PUBLIC_RETENTION_MS=12*60*60*1000')
     && source.includes('async function cleanupExpiredPublicContent(now=Date.now())')
@@ -1959,7 +1960,7 @@ try {
 })();// Announcement fan-out is one transaction: do not leave a partial broadcast
 // across rooms if the database write fails.
 try {
-  const source = fs.readFileSync(server, 'utf8');
+  const source = (fs.readFileSync(server, 'utf8') + '\n' + memberDecorationRoutesSource);
   const routeStart=source.indexOf("app.post('/api/admin/broadcast'");
   const routeEnd=source.indexOf("\n});",routeStart);
   const route=routeStart>=0&&routeEnd>=0?source.slice(routeStart,routeEnd+4):'';
@@ -1971,7 +1972,7 @@ try {
 // and rate-limit relay events to prevent arbitrary signaling abuse.
 try {
   const source = fs.readFileSync(path.join(root, 'lib/chat/private-call-signaling.js'), 'utf8');
-  const serverSource = fs.readFileSync(server, 'utf8');
+  const serverSource = (fs.readFileSync(server, 'utf8') + '\n' + memberDecorationRoutesSource);
 const offerStart=source.indexOf("socket.on('call-offer'"), answerStart=source.indexOf("socket.on('call-answer'"), rejectStart=source.indexOf("socket.on('call-reject'"), iceStart=source.indexOf("socket.on('ice'");
   const offer=offerStart>=0&&answerStart>offerStart?source.slice(offerStart,answerStart):'';
   const answer=answerStart>=0&&rejectStart>answerStart?source.slice(answerStart,rejectStart):'';
@@ -2037,7 +2038,7 @@ try {
 
 // v46.74: one seven-rank permission model + exact per-account overrides.
 try {
- const src=fs.readFileSync(server,'utf8'),html=fs.readFileSync(mainPath,'utf8');
+ const src=(fs.readFileSync(server,'utf8')+'\n'+memberDecorationRoutesSource),html=fs.readFileSync(mainPath,'utf8');
  const block=src.match(/function hasPermission\(user,permission\)\{[^}]*\}/)?.[0]||'';
  const api=fs.readFileSync(path.join(root,'lib/admin/rank-permission-routes.js'),'utf8');
  const ui=html.slice(html.indexOf('async function adminRankPermissionEditor'),html.indexOf('function filterAdminTabs'));
@@ -2055,7 +2056,7 @@ try {
 
 // Runtime behavior: same rank inherits shared defaults; account override replaces them exactly.
 try {
- const src=fs.readFileSync(server,'utf8');
+ const src=(fs.readFileSync(server,'utf8')+'\n'+memberDecorationRoutesSource);
  const fn=(src.match(/function effectivePermissionsForUser\(user\)\{[\s\S]*?\n\}/)?.[0]||'')+'\n'+(src.match(/function hasPermission\(user,permission\)\{[^}]*\}/)?.[0]||'');
  const db={accountPermissions:{second:['panel_access','kick_room']}};
  const profiles={first:{rank:'admin-full'},second:{rank:'admin-full'},limited:{rank:'super-red'},lowerFull:{rank:'super-red'}};
@@ -2073,7 +2074,7 @@ try {
 
 // Startup migration collapses generic roles into the seven-rank model and retires old stores.
 try {
- const src=fs.readFileSync(server,'utf8');
+ const src=(fs.readFileSync(server,'utf8')+'\n'+memberDecorationRoutesSource);
  const start=src.indexOf('function migrateLegacyPermissionModel(){'),end=src.indexOf('migrateLegacyPermissionModel();',start)+'migrateLegacyPermissionModel();'.length;
  if(start<0||end<0)throw new Error('startup rank migration block not found');
  const normStart=src.indexOf('function normalizePermissionList('),normEnd=src.indexOf('const DEFAULT_RANK_PERMISSIONS',normStart);
@@ -2091,7 +2092,7 @@ try {
 
 // v46.69 administration tools: persistent login history, owner-only settings and safe DB backup.
 try {
-  const src=fs.readFileSync(server,'utf8');
+  const src=(fs.readFileSync(server,'utf8')+'\n'+memberDecorationRoutesSource);
   const authSrc=fs.readFileSync(path.join(root,'lib/auth/entry-routes.js'),'utf8');
   const auditSrc=fs.readFileSync(path.join(root,'lib/auth/login-audit-recorder.js'),'utf8');
   const html=fs.readFileSync(mainPath,'utf8');
@@ -2131,7 +2132,7 @@ try {
 // v46.29 regression checks: online row status placement, duplicate legacy identities,
 // and rank-based welcome-message permissions must agree across client and server.
 try {
-  const repairServer = fs.readFileSync(server, 'utf8');
+  const repairServer = (fs.readFileSync(server, 'utf8') + '\n' + memberDecorationRoutesSource);
   const repairHtml = fs.readFileSync(mainPath, 'utf8');
   const membersRoute = repairServer.match(/app\.get\('\/api\/members',[\s\S]*?\n\}\);/);
   const adminDataRoute = repairServer.match(/app\.get\('\/api\/admin\/data',[\s\S]*?\n\}\);/);
@@ -2146,7 +2147,7 @@ try {
 
 // v46.35: rank grants persist their inbox item atomically and deliver the same live card as gifts.
 try {
-  const rankServer = fs.readFileSync(server, 'utf8');
+  const rankServer = (fs.readFileSync(server, 'utf8') + '\n' + memberDecorationRoutesSource);
   const rankHtml = fs.readFileSync(mainPath, 'utf8');
   const rankRoute = rankServer.match(/app\.post\('\/api\/admin\/rank',[\s\S]*?\n\}\);/);
   if (!rankRoute || !rankRoute[0].includes("emitToUser(n,'rank-granted'") || rankRoute[0].includes("emitToUser(n,'admin-action-notice',{title:'🏅 تم منحك رتبة'")) throw new Error('rank assignment still uses the generic duplicate notice path');
@@ -2249,7 +2250,7 @@ try {
 // v46.61: private video calls have two-way media, local preview, camera switching and optional TURN.
 try {
   const html = fs.readFileSync(mainPath, 'utf8');
-  const serverText = fs.readFileSync(server, 'utf8');
+  const serverText = (fs.readFileSync(server, 'utf8') + '\n' + memberDecorationRoutesSource);
   const videoChecks = [
     ['private video call renders live local and remote video elements', html.includes('id=\"remoteVideo\"') && html.includes('id=\"localVideo\"') && html.includes('function attachCallLocal(stream)')],
     ['private video call releases the current camera before acquiring the opposite lens and replaces the same sender', html.includes('function switchCallCamera()') && html.includes('await sender.replaceTrack(null)') && html.includes('oldTrack.stop();oldReleased=true') && html.includes('facingMode:{exact:direction}') && html.includes('facingMode:{ideal:direction}') && html.includes('await sender.replaceTrack(nextTrack)') && html.includes('switchCallCameraButton')],
@@ -2292,7 +2293,7 @@ try {
 // v46.67: independently managed animated gift catalogue and GIF delivery pipeline.
 try {
   const html = fs.readFileSync(mainPath, 'utf8');
-  const serverText = fs.readFileSync(server, 'utf8');
+  const serverText = (fs.readFileSync(server, 'utf8') + '\n' + memberDecorationRoutesSource);
   const giftDir = path.join(root, 'public', 'gifts');
   const giftFiles = fs.readdirSync(giftDir).filter(x => /^[a-z0-9_-]+\.(?:gif|png|jpe?g|webp)$/i.test(x));
   const checks = [
@@ -2316,7 +2317,7 @@ try {
 
 // v46.93: health diagnostics have a standalone granular rank permission.
 try {
- const src=fs.readFileSync(server,'utf8'), html=fs.readFileSync(mainPath,'utf8');
+ const src=(fs.readFileSync(server,'utf8')+'\n'+memberDecorationRoutesSource), html=fs.readFileSync(mainPath,'utf8');
  const bannerRoutes=fs.readFileSync(path.join(root,'lib/profile/personal-banner-routes.js'),'utf8');
  const bannerSource=bannerRoutes.replace(/\\s+/g,'');
  const checks=[
@@ -2333,7 +2334,7 @@ try {
 
 // v46.70: owner-managed built-in modules are persisted and enforced server-side.
 try {
-  const serverText = fs.readFileSync(server, 'utf8');
+  const serverText = (fs.readFileSync(server, 'utf8') + '\n' + memberDecorationRoutesSource);
   const wallRoutes = fs.readFileSync(path.join(root, 'lib/chat/wall-routes.js'), 'utf8');
   const voicePeerRoutes = fs.readFileSync(path.join(root, 'lib/chat/voice-peer-signaling.js'), 'utf8');
   const micControlSource = fs.readFileSync(path.join(root, 'lib/chat/room-microphone-controls.js'), 'utf8');
@@ -2363,7 +2364,7 @@ try {
 
 // v46.70.1: room operations and gift catalogue permissions are independently enforceable.
 try {
-  const serverText = fs.readFileSync(server, 'utf8');
+  const serverText = (fs.readFileSync(server, 'utf8') + '\n' + memberDecorationRoutesSource);
   const htmlText = fs.readFileSync(mainPath, 'utf8');
   const checks = [
     ['room create, edit, delete, lock, and image permissions are separate catalog entries', ['room_create','room_edit','room_delete','room_lock','room_image_manage'].every(k=>serverText.includes(k+':'))],
@@ -2384,7 +2385,7 @@ try {
 // v46.70.2: full owner-only backup streams database and private media in USTAR/GZIP.
 // v46.71.0: database restore is owner-only, two-phase, bounded, and rollback-protected.
 try {
-  const serverText = fs.readFileSync(server, 'utf8');
+  const serverText = (fs.readFileSync(server, 'utf8') + '\n' + memberDecorationRoutesSource);
   const htmlText = fs.readFileSync(mainPath, 'utf8');
   const checks = [
     ['restore preview and confirm routes support delegated site_admin while preserving owner in backup', serverText.includes("app.post('/api/admin/restore/database/preview',requireAdmin") && serverText.includes("app.post('/api/admin/restore/database/confirm',requireAdmin") && (serverText.match(/hasPermission\(req\.user,'site_admin'\)/g)||[]).length>=2 && serverText.includes("protectedOwnerName=process.env.OWNER_NAME||\'owner\'")],
@@ -2425,7 +2426,7 @@ try {
     const recoveryFile = path.join(tempDir, 'recovery.json');
     fs.writeFileSync(liveFile, '{"state":"new"}');
     fs.writeFileSync(recoveryFile, '{"state":"previous"}', { mode: 0o600 });
-    const serverText = fs.readFileSync(server, 'utf8');
+    const serverText = (fs.readFileSync(server, 'utf8') + '\n' + memberDecorationRoutesSource);
     const helperStart = serverText.indexOf('function restoreDatabaseFileFromRecovery(recoveryFile){');
     const helperEnd = serverText.indexOf('\n}\n', helperStart);
     if (helperStart < 0 || helperEnd < 0) throw new Error('rollback helper not found');
@@ -2443,7 +2444,7 @@ try {
 
 // Restore upload gate: serialize expensive uploads/parsing and release on every terminal request event.
 try {
-  const serverText=fs.readFileSync(server,'utf8');
+  const serverText=(fs.readFileSync(server,'utf8')+'\n'+memberDecorationRoutesSource);
   const checks=[
     ['restore preview is guarded before Multer receives the upload',serverText.includes("app.post('/api/admin/restore/database/preview',requireAdmin,restoreUploadGate,(req,res)=>{")],
     ['restore upload gate caps in-flight uploads at one and releases on finish, close, or abort',serverText.includes('const restoreUploadGate=createRestoreUploadGate(1)')&&serverText.includes("res.once('finish',release)")&&serverText.includes("res.once('close',release)")&&serverText.includes("req.once('aborted',release)")]
@@ -2471,7 +2472,7 @@ try {
  
 // Restore preview must use the streaming inspector, not materialize the replacement database graph.
 try {
-  const serverText = fs.readFileSync(server, 'utf8');
+  const serverText = (fs.readFileSync(server, 'utf8') + '\n' + memberDecorationRoutesSource);
   const start = serverText.indexOf("app.post('/api/admin/restore/database/preview'");
   const end = serverText.indexOf("\napp.post('/api/admin/restore/database/confirm'", start);
   const route = start >= 0 && end > start ? serverText.slice(start, end) : '';
@@ -2482,7 +2483,7 @@ try {
 
 // Rejected restore uploads must be removed from their private staging directory, not public uploads.
 try {
-  const serverText=fs.readFileSync(server,'utf8');
+  const serverText=(fs.readFileSync(server,'utf8')+'\n'+memberDecorationRoutesSource);
   const helperStart=serverText.indexOf('function removeRestoreStagedFile(filePath){');
   const helperEnd=serverText.indexOf('\nfunction discardDatabaseRestorePreview',helperStart);
   if(helperStart<0||helperEnd<0)throw new Error('restore staging cleanup helper not found');
@@ -2522,7 +2523,7 @@ try {
 
 // Restore preview admission: reject full queues before Multer writes or JSON parsing.
 try {
-  const serverText = fs.readFileSync(server, 'utf8');
+  const serverText = (fs.readFileSync(server, 'utf8') + '\n' + memberDecorationRoutesSource);
   const helperStart = serverText.indexOf('function restorePreviewCapacityAvailable(ownerName){');
   const helperEnd = serverText.indexOf('\nconst databaseRestoreCleanupTimer', helperStart);
   const helperSource = helperStart >= 0 && helperEnd > helperStart ? serverText.slice(helperStart, helperEnd) : '';
@@ -2556,7 +2557,7 @@ try {
 
 // v46.93.72: bound transient session state, disk-stage restore previews, and index room presence.
 try {
-  const serverText = fs.readFileSync(server, 'utf8');
+  const serverText = (fs.readFileSync(server, 'utf8') + '\n' + memberDecorationRoutesSource);
   const checks = [
     ['anti-spam state is deleted when a disconnected session is finally removed', serverText.includes('clearSessionTransientState(sid);') && serverText.includes('function clearSessionTransientState(sid){return sessionTransientState.clearSession(sid);}')],
     ['orphaned anti-spam windows are pruned by the injected session policy while reconnect grace is preserved', serverText.includes('function pruneOrphanedSessionState(){return sessionTransientState.pruneOrphanedSessions();}') && serverText.includes('setInterval(pruneOrphanedSessionState,5*60*1000)')],
@@ -2581,7 +2582,7 @@ try {
 
 
 try {
-  const serverText = fs.readFileSync(server, 'utf8');
+  const serverText = (fs.readFileSync(server, 'utf8') + '\n' + memberDecorationRoutesSource);
   const htmlText = fs.readFileSync(mainPath, 'utf8');
   const checks = [
     ['full backup route supports delegated site_admin and uses pipeline to cancel streams on response close', serverText.includes("app.get('/api/admin/backup/full',requireAdmin") && serverText.includes('return sendFullBackupResponse(res)') && serverText.includes('source=Readable.from(fullBackupTar(prepared.entries,prepared.firstEntry))') && serverText.includes('pipeline(source,archive,res') && serverText.includes("const { Readable, pipeline } = require('stream')")],
@@ -2646,7 +2647,7 @@ try {
 
 // v46.73.1: explicitly delegated all-permissions ranks must expose all admin sections.
 try {
-  const src=fs.readFileSync(server,'utf8'); const html=fs.readFileSync(mainPath,'utf8');
+  const src=(fs.readFileSync(server,'utf8')+'\n'+memberDecorationRoutesSource); const html=fs.readFileSync(mainPath,'utf8');
   const checks=[
     ['permission_manage is grantable only through an explicit rank permission',!src.includes("if(permission==='permission_manage') return false;")&&(src+fs.readFileSync(path.join(root,'lib/admin/rank-permission-routes.js'),'utf8')).includes("hasPermission(req.user,'permission_manage')")],
     ['legacy generic role profiles are migrated then removed',src.includes('const legacyRankMap={admin:\'admin-full\',super:\'super-red\',banner:\'crown-silver\'}')&&src.includes('delete db.rolePermissions;delete db.rolePermissionMeta;')],
@@ -2664,7 +2665,7 @@ try {
 
 // v46.75.0: rank art and member decoration are managed only through explicit permissions.
 try {
-  const src=fs.readFileSync(server,'utf8'),html=fs.readFileSync(mainPath,'utf8');
+  const src=(fs.readFileSync(server,'utf8')+'\n'+memberDecorationRoutesSource),html=fs.readFileSync(mainPath,'utf8');
   const checks=[
     ['rank artwork manager can read rank labels without rank-assignment permission and does not receive permission arrays',src.includes('const canAssign=isOwner(req.user)||hasPermission(req.user,\'rank_assign\');const canArt=canManageRankArt(req.user);if(!canAssign&&!canArt)')&&src.includes('if(!canAssign)delete item.permissions;')],
     ['rank art and per-member decoration are independent permission keys',src.includes("rank_art_manage:'إدارة مكتبة أشكال الرتب وربطها بالرتب'")&&src.includes("member_decoration_manage:'تخصيص وإزالة زخرفة عضو محدد'")],
@@ -2683,7 +2684,7 @@ try {
 
 // v46.76.0: subscription plans, ad campaigns, control center and granular permission wiring.
 try {
- const src=fs.readFileSync(server,'utf8'), html=fs.readFileSync(mainPath,'utf8'), pkgNow=JSON.parse(fs.readFileSync(path.join(root,'package.json'),'utf8'));
+ const src=(fs.readFileSync(server,'utf8')+'\n'+memberDecorationRoutesSource), html=fs.readFileSync(mainPath,'utf8'), pkgNow=JSON.parse(fs.readFileSync(path.join(root,'package.json'),'utf8'));
  const checks=[
   ['v46.76.0 one-time migration adds new permissions only to previously full-permission admin rank/accounts',src.includes('adminFeaturePermissionMigrationVersion')&&src.includes('previous.every(key=>(adminFull.permissions||[]).includes(key))')&&src.includes('previous.every(key=>permissions.includes(key))')],
   ['v46.76.0 subscription endpoints require subscriptions_manage',src.includes("subscriptions_manage:'إدارة خطط")&&fs.readFileSync(path.join(root,'lib/admin/subscription-routes.js'),'utf8').includes("app.get('/api/admin/subscriptions'")&&fs.readFileSync(path.join(root,'lib/admin/subscription-routes.js'),'utf8').includes("app.post('/api/admin/subscriptions/assign'")&&fs.readFileSync(path.join(root,'lib/admin/subscription-routes.js'),'utf8').includes("app.post('/api/admin/subscriptions/cancel'")],
@@ -2759,7 +2760,7 @@ try {
 
 // v46.93.2: personal banners are independent and permission-gated.
 try {
- const src=fs.readFileSync(server,'utf8'), html=fs.readFileSync(mainPath,'utf8');
+ const src=(fs.readFileSync(server,'utf8')+'\n'+memberDecorationRoutesSource), html=fs.readFileSync(mainPath,'utf8');
  const bannerRoutes=fs.readFileSync(path.join(root,'lib/profile/personal-banner-routes.js'),'utf8');
  const bannerSource=bannerRoutes.replace(/\s+/g,'');
  const checks=[
@@ -2802,7 +2803,7 @@ try {
 // v46.93.21 — one canonical sender-side likes policy for notices, room mics, media and calls.
 try {
   const client = fs.readFileSync(mainPath, 'utf8');
-  const source = fs.readFileSync(server, 'utf8');
+  const source = (fs.readFileSync(server, 'utf8') + '\n' + memberDecorationRoutesSource);
   const callSource = fs.readFileSync(path.join(root,'lib/chat/private-call-signaling.js'),'utf8');
 const offerStart=callSource.indexOf("socket.on('call-offer'"), answerStart=callSource.indexOf("socket.on('call-answer'"), rejectStart=callSource.indexOf("socket.on('call-reject'");
   const offerLine=callSource.slice(offerStart,answerStart);
@@ -2944,7 +2945,7 @@ try {
 
 // v46.93.52: private video streams progressively with short-lived, participant-bound authorization.
 try {
-  const source=fs.readFileSync(server,'utf8');
+  const source=(fs.readFileSync(server,'utf8')+'\n'+memberDecorationRoutesSource);
   const privateMediaRoutes=fs.readFileSync(path.join(root,'lib/chat/private-media-routes.js'),'utf8');
   const html=fs.readFileSync(mainPath,'utf8');
   const pkgNow=JSON.parse(fs.readFileSync(path.join(root,'package.json'),'utf8'));
@@ -2987,7 +2988,7 @@ try {
 
 // v46.93.38: private media delivery must fan out to every active recipient session.
 try {
-  const source=fs.readFileSync(server,'utf8');
+  const source=(fs.readFileSync(server,'utf8')+'\n'+memberDecorationRoutesSource);
   const pkgNow=JSON.parse(fs.readFileSync(path.join(root,'package.json'),'utf8'));
   const route=source.slice(source.indexOf("app.post('/api/media'"),source.indexOf('function normalizeChatFilterText'));
   const privateMessageSource=fs.readFileSync(path.join(root,'lib/chat/private-message-handler.js'),'utf8');
@@ -3007,7 +3008,7 @@ try {
 // Private conversation retention is pair-scoped: an online peer keeps the conversation alive.
 ;(async()=>{
 try {
-  const source=fs.readFileSync(server,'utf8');
+  const source=(fs.readFileSync(server,'utf8')+'\n'+memberDecorationRoutesSource);
   const start=source.indexOf('async function clearPrivateConversationForUser(name,isCleanupCurrent=()=>true){');
   const end=source.indexOf('\nfunction schedulePrivateConversationCleanup',start);
   if(start<0||end<0)throw new Error('private conversation cleanup function not found');
@@ -3118,7 +3119,7 @@ try {
 
 // Private text and media share the existing hard 5,000-message RAM bound; uploads are disk-backed.
 try {
-  const source=fs.readFileSync(server,'utf8');
+  const source=(fs.readFileSync(server,'utf8')+'\n'+memberDecorationRoutesSource);
   const checks=[
     ['private text history remains globally capped at 5,000 messages',fs.readFileSync(path.join(root,'lib/chat/private-message-handler.js'),'utf8').includes('previousPrivateMessages.length + 1 - 5000')&&fs.readFileSync(path.join(root,'lib/chat/private-message-handler.js'),'utf8').includes('db.privateMessages = [...previousPrivateMessages, message].slice(-5000)')],
     ['private media history uses the same 5,000-message cap',source.includes('db.privateMessages=[...previousPrivateMessages,m].slice(-5000)')],
@@ -3129,7 +3130,7 @@ try {
 
 // v46.93.37: authoritative presence ownership and reliable private/wall unread counters.
 try {
-  const source=fs.readFileSync(server,'utf8');
+  const source=(fs.readFileSync(server,'utf8')+'\n'+memberDecorationRoutesSource);
   const disconnectSource=fs.readFileSync(path.join(root,'lib/chat/session-disconnect.js'),'utf8');
   const wallRoutes=fs.readFileSync(path.join(root,'lib/chat/wall-routes.js'),'utf8');
   const html=fs.readFileSync(mainPath,'utf8');
@@ -3220,7 +3221,7 @@ try {
 // Startup recovery: persisted sessions from a prior process receive the reconnect grace,
 // then are removed in one durable batch unless a socket reconnects or a disconnect timer owns them.
 try {
-  const source=fs.readFileSync(server,'utf8');
+  const source=(fs.readFileSync(server,'utf8')+'\n'+memberDecorationRoutesSource);
   const start=source.indexOf('const startupSessionDatabase=db;');
   const end=source.indexOf('async function clearPrivateConversationForUser(name,isCleanupCurrent=()=>true){',start);
   if(start<0||end<0)throw new Error('startup session cleanup block was not found');
@@ -3252,7 +3253,7 @@ try {
 // Disconnect timer orchestration is covered at its extracted dependency-injected boundary.
 try {
   const schedulerSource=fs.readFileSync(path.join(root,'lib/chat/disconnect-cleanup-scheduler.js'),'utf8');
-  const serverSource=fs.readFileSync(server,'utf8');
+  const serverSource=(fs.readFileSync(server,'utf8')+'\n'+memberDecorationRoutesSource);
   const checks=[
     ['session disconnect grace remains five minutes',schedulerSource.includes('sessionGraceMs = 5 * 60 * 1000')],
     ['reconnect cancellation clears the owned session timer',schedulerSource.includes('function cancelSession(sessionId)')&&schedulerSource.includes('clearTimeoutFn(timer)')],
@@ -3263,7 +3264,7 @@ try {
 
 // Startup snapshot references are released even when every session reconnects or restore replaces the database.
 try {
-  const source=fs.readFileSync(server,'utf8');
+  const source=(fs.readFileSync(server,'utf8')+'\n'+memberDecorationRoutesSource);
   const start=source.indexOf('const startupSessionDatabase=db;');
   const end=source.indexOf('async function clearPrivateConversationForUser(name,isCleanupCurrent=()=>true){',start);
   const block=source.slice(start,end);
@@ -3296,7 +3297,7 @@ try {
 
 // A failed batch save must restore session and guest state and schedule a bounded retry.
 try {
-  const source=fs.readFileSync(server,'utf8');
+  const source=(fs.readFileSync(server,'utf8')+'\n'+memberDecorationRoutesSource);
   const start=source.indexOf('const startupSessionDatabase=db;');
   const end=source.indexOf('async function clearPrivateConversationForUser(name,isCleanupCurrent=()=>true){',start);
   const block=source.slice(start,end);
@@ -3320,7 +3321,7 @@ try {
 
 // Room runtime behavior is covered by focused tests against the extracted dependency-injected service.
 try {
-  const source=fs.readFileSync(server,'utf8');
+  const source=(fs.readFileSync(server,'utf8')+'\n'+memberDecorationRoutesSource);
   const runtime=fs.readFileSync(path.join(root,'lib/chat/room-runtime.js'),'utf8');
   const ok=source.includes("const { createRoomRuntime } = require('./lib/chat/room-runtime');")
     &&source.includes('roomRuntime.removeSessionFromRoom(sid,room)')
@@ -3334,7 +3335,7 @@ try {
 
 // All server-side removal paths must use the same room cleanup routine.
 try {
-  const source=fs.readFileSync(server,'utf8');
+  const source=(fs.readFileSync(server,'utf8')+'\n'+memberDecorationRoutesSource);
   const roomModeration=fs.readFileSync(path.join(root,'lib/admin/room-moderation-routes.js'),'utf8');
   const roomModerationCompact=roomModeration.replace(/\s+/g,'');
   const checks=[
@@ -3351,7 +3352,7 @@ try {
 
 // Room-deletion runtime behavior is exercised by tests/room-runtime.test.js.
 try {
-  const source=fs.readFileSync(server,'utf8');
+  const source=(fs.readFileSync(server,'utf8')+'\n'+memberDecorationRoutesSource);
   const roomRoutes=fs.readFileSync(path.join(root,'lib/admin/room-administration-routes.js'),'utf8');
   const ok=source.includes('function clearDeletedRoomRuntime(room){return roomRuntime.clearDeletedRoom(room);}')
     &&source.includes('clearDeletedRoomRuntime,')&&roomRoutes.includes('clearDeletedRoomRuntime(roomId)');
@@ -3412,7 +3413,7 @@ try {
 // Wall text and media posts must share the same bounded, asynchronous durable commit path.
 ;(async()=>{
  try{
-  const source=fs.readFileSync(server,'utf8');
+  const source=(fs.readFileSync(server,'utf8')+'\n'+memberDecorationRoutesSource);
   const start=source.indexOf('const MAX_WALL_POSTS=300;');
   const end=source.indexOf('const publicRetentionService=createPublicRetentionService({',start);
   if(start<0||end<0)throw new Error('bounded wall commit helper was not found');
@@ -3437,7 +3438,7 @@ try {
 // A failed asynchronous bounded wall save must restore the exact prior collections and preserve evicted media.
 ;(async()=>{
  try{
-  const source=fs.readFileSync(server,'utf8');
+  const source=(fs.readFileSync(server,'utf8')+'\n'+memberDecorationRoutesSource);
   const start=source.indexOf('const MAX_WALL_POSTS=300;');
   const end=source.indexOf('const publicRetentionService=createPublicRetentionService({',start);
   if(start<0||end<0)throw new Error('bounded wall commit helper was not found');
@@ -3460,7 +3461,7 @@ try {
  
 // Permanent member-number lookups must use a rebuilt-once index, not rescan the registry for every account.
 try {
-  const source=fs.readFileSync(server,'utf8');
+  const source=(fs.readFileSync(server,'utf8')+'\n'+memberDecorationRoutesSource);
   const start=source.indexOf('function memberNumberIdentity(name,type)');
   const end=source.indexOf('function getMemberNumber(name,type)',start);
   if(start<0||end<0)throw new Error('member-number allocator block not found');
@@ -3490,7 +3491,7 @@ try {
 
 // v46.93.55: permanent member/visitor numbers and number-first online-member search.
 try {
-  const source=fs.readFileSync(server,'utf8');
+  const source=(fs.readFileSync(server,'utf8')+'\n'+memberDecorationRoutesSource);
   const authSrc=fs.readFileSync(path.join(root,'lib/auth/entry-routes.js'),'utf8');
   const html=fs.readFileSync(mainPath,'utf8');
   const checks=[
@@ -3503,7 +3504,7 @@ try {
     ['member serial separates Arabic digits and hash into ordered RTL inline elements without changing the flag container',html.includes('<bdi dir="rtl"><span class="memberNumberDigits">')&&html.includes('<span class="memberNumberHash">#</span></bdi>')&&html.includes('formatMemberNumber(x.memberNumber).replace(/#$/')&&html.includes('.memberNumber bdi{display:inline-flex!important;flex-direction:row!important')&&html.includes('direction:rtl!important;unicode-bidi:isolate!important')&&html.includes('align-items:flex-end!important;justify-content:flex-start!important')],
   ['member search changes only the input text direction and left alignment',html.includes('id=\"memberSearch\" dir=\"ltr\"')&&html.includes('text-align:left')],
   ['private typing indicator is three animated dots in its own visible row with no text label',html.includes('id="privateTypingIndicator" class="privateTypingIndicator"')&&html.includes('class="privateTypingDots"')&&html.includes('width:5px;height:5px')&&!html.includes('privateTypingLabel')&&!html.includes('جاري الكتابة')&&html.includes('function showPrivateTyping(d){')&&html.includes("indicator.classList.toggle('is-typing'")],
-  ['private typing indicator has a client and server relay with authenticated recipient checks and cleanup',html.includes("socket.on('private-typing',showPrivateTyping)")&&html.includes("socket.emit('private-typing',{to:target,typing:true})")&&fs.readFileSync(path.join(root,'lib/chat/private-typing.js'),'utf8').includes("socket.on('private-typing', d => {")&&fs.readFileSync(path.join(root,'lib/chat/private-typing.js'),'utf8').includes("emitToUser(recipient, 'private-typing', { from: user.name, typing: true })")&&fs.readFileSync(server,'utf8').includes("registerPrivateTyping(socket")&&fs.readFileSync(path.join(root,'lib/chat/private-message-handler.js'),'utf8').includes("socket.data.privateTypingTo")],
+  ['private typing indicator has a client and server relay with authenticated recipient checks and cleanup',html.includes("socket.on('private-typing',showPrivateTyping)")&&html.includes("socket.emit('private-typing',{to:target,typing:true})")&&fs.readFileSync(path.join(root,'lib/chat/private-typing.js'),'utf8').includes("socket.on('private-typing', d => {")&&fs.readFileSync(path.join(root,'lib/chat/private-typing.js'),'utf8').includes("emitToUser(recipient, 'private-typing', { from: user.name, typing: true })")&&(fs.readFileSync(server,'utf8')+'\n'+memberDecorationRoutesSource).includes("registerPrivateTyping(socket")&&fs.readFileSync(path.join(root,'lib/chat/private-message-handler.js'),'utf8').includes("socket.data.privateTypingTo")],
   ['private typing supports the reference self-chat test while preserving authenticated account routing',!fs.readFileSync(path.join(root,'lib/chat/private-typing.js'),'utf8').includes("keyName(recipient)===keyName(user.name))return")&&fs.readFileSync(path.join(root,'lib/chat/private-typing.js'),'utf8').includes("if (recipient) emitToUser(recipient, 'private-typing', { from: user.name, typing: false })")],
   ['incoming private text and media immediately hide the remote typing indicator',html.includes("if(!mine){const typingIndicator=document.getElementById('privateTypingIndicator');if(typingIndicator)typingIndicator.classList.remove('is-typing');}")&&html.includes('let privateTypingActive=false;function setPrivateTyping(active)')&&!html.includes('privateTypingTimer')&&!html.includes('onblur=\"stopPrivateTyping()\"')&&html.includes('width:5px;height:5px')&&html.includes("const targets=new Set(matches.slice(0,3))")],
   ['admin and rank like grants persist amount and sender in recipient notifications',fs.readFileSync(path.join(root,'lib/profile/like-routes.js'),'utf8').includes("notify(name, { type: 'like-received', from: req.user.name, text: likeText, amount, likes })")&&memberActionRoutesSource.includes("await notify(n,{type:'like-received',from:actor.name,text:likeText,amount,likes})")],
@@ -3523,7 +3524,7 @@ try{
 
 // Admin audit and guest-entry status writes are asynchronous and serialized.
 try{
-  const source=fs.readFileSync(server,'utf8');
+  const source=(fs.readFileSync(server,'utf8')+'\n'+memberDecorationRoutesSource);
   const adminStart=source.indexOf('function requireAdmin('),adminEnd=source.indexOf('// Presence visibility',adminStart),admin=source.slice(adminStart,adminEnd);
   const stateStart=source.indexOf("app.get('/api/state'"),stateEnd=source.indexOf("app.get('/api/history'",stateStart),state=source.slice(stateStart,stateEnd);
   if(admin.includes('withChatPersistenceTransaction(async()=>')&&admin.includes('await saveAsync()')&&!admin.includes('try{save();}'))pass('admin audit logging commits asynchronously after successful responses');
@@ -3541,7 +3542,7 @@ try {
 
 // Room voice negotiation state must expire and remain bounded under abandoned peer negotiations.
 try {
-  const source=fs.readFileSync(server,'utf8');
+  const source=(fs.readFileSync(server,'utf8')+'\n'+memberDecorationRoutesSource);
   const voicePeerSource=fs.readFileSync(path.join(root,'lib/chat/voice-peer-signaling.js'),'utf8');
   const ok=source.includes('const MAX_ACTIVE_VOICE_PAIRS=8192')&&source.includes('const VOICE_PAIR_TTL_MS=120000')&&source.includes('pruneActiveVoicePairs()')&&voicePeerSource.includes('activeVoicePairs.size>=maxActivePairs')&&voicePeerSource.includes('now()-state.created>pairTtlMs')&&voicePeerSource.includes('state.a!==sid&&state.b!==sid');
   if(ok)pass('voice negotiation pairs expire, are capacity-bounded, and ICE relays require the authorized pair');else fail('bounded voice negotiation lifecycle');
@@ -3560,7 +3561,7 @@ try {
 
 // Authorization must run before multipart upload middleware to prevent unauthorized disk/CPU consumption.
 try {
-  const source=fs.readFileSync(server,'utf8');
+  const source=(fs.readFileSync(server,'utf8')+'\n'+memberDecorationRoutesSource);
   const adRoutes=fs.readFileSync(path.join(root,'lib/admin/ad-campaign-routes.js'),'utf8');
   const giftStart=giftRoutesSource.indexOf("app.post('/api/admin/gifts/catalog/upload'");
   const giftEnd=giftRoutesSource.indexOf("app.post('/api/admin/gifts/catalog/delete'",giftStart);
@@ -3647,7 +3648,7 @@ try {
 // Shutdown must retry a previously failed batch and must not exit successfully with queued messages.
 (async()=>{
   try{
-    const source=fs.readFileSync(server,'utf8');
+    const source=(fs.readFileSync(server,'utf8')+'\n'+memberDecorationRoutesSource);
     const helperStart=source.indexOf('async function persistPendingMessagesDuringShutdownTransaction(');
     const helperEnd=source.indexOf('\nfunction gracefulShutdown',helperStart);
     if(helperStart<0||helperEnd<0)throw new Error('shutdown persistence helper was not found');
@@ -3846,7 +3847,7 @@ try {
 // Public room messages are not visible or acknowledged until their batched disk commit succeeds.
 (async()=>{
   try {
-    const source=fs.readFileSync(server,'utf8');
+    const source=(fs.readFileSync(server,'utf8')+'\n'+memberDecorationRoutesSource);
     const queue=source.match(/let shutdownStarted=false;\nlet messageSaveTimer=null;\nlet pendingMessageWrites=\[\];[\s\S]*?function addMessage\(m\)\{[\s\S]*?\n\}/);
     if(!queue)throw new Error('message persistence queue not found');
     const makeContext=(initialFailures=0)=>{
@@ -3897,7 +3898,7 @@ try {
   const socketEnd=publicHandlers.indexOf('return { registered: true }',socketStart);
   const http=httpStart>=0&&httpEnd>httpStart?publicHandlers.slice(httpStart,httpEnd):'';
   const socket=socketStart>=0&&socketEnd>socketStart?publicHandlers.slice(socketStart,socketEnd):'';
-  const source=fs.readFileSync(server,'utf8');
+  const source=(fs.readFileSync(server,'utf8')+'\n'+memberDecorationRoutesSource);
   const checks=[
     ['HTTP room messages await the disk commit before broadcast and success response',!!http&&http.indexOf('await addMessage(message)')<http.indexOf("io.to(room).emit('message', message)")&&http.indexOf('await addMessage(message)')<http.indexOf('res.json({ ok: true, message })')],
     ['Socket.IO room messages await the disk commit before broadcast',!!socket&&socket.indexOf('await addMessage(message)')<socket.indexOf("io.to(room).emit('message', message)")],
@@ -3928,7 +3929,7 @@ try {
 
 // Logout must not cancel reconnect-grace cleanup until the durable session deletion succeeds.
 try {
-  const source=fs.readFileSync(server,'utf8');
+  const source=(fs.readFileSync(server,'utf8')+'\n'+memberDecorationRoutesSource);
   const start=source.indexOf("app.post('/api/logout',requireAuth");
   const end=source.indexOf("\n});",start);
   const route=start>=0&&end>start?source.slice(start,end):'';
@@ -3948,7 +3949,7 @@ try {
 
 // Disconnected-session persistence remains transactional; timer retries live in the scheduler service.
 try {
-  const source=fs.readFileSync(server,'utf8');
+  const source=(fs.readFileSync(server,'utf8')+'\n'+memberDecorationRoutesSource);
   const scheduler=fs.readFileSync(path.join(root,'lib/chat/disconnect-cleanup-scheduler.js'),'utf8');
   const start=source.indexOf('async function performSessionDisconnectCleanup(sid,user){');
   const end=source.indexOf('const startupSessionDatabase=db;',start);
@@ -3993,7 +3994,7 @@ try {
 
 // Failed rank assignment must restore exact object/root existence, not leave migration-shaped defaults behind.
 try {
-  const source=fs.readFileSync(server,'utf8');
+  const source=(fs.readFileSync(server,'utf8')+'\n'+memberDecorationRoutesSource);
   const start=source.indexOf("app.post('/api/admin/rank'");
   const end=source.indexOf("app.get('/api/admin/member-ip/",start);
   const route=start>=0&&end>start?source.slice(start,end):'';
@@ -4009,7 +4010,7 @@ try {
 
 // Private-message rate limiting applies only after recipient and content eligibility checks.
 try {
-  const source=fs.readFileSync(server,'utf8');
+  const source=(fs.readFileSync(server,'utf8')+'\n'+memberDecorationRoutesSource);
   const {createChatMessagePolicy}=require('./lib/chat/message-policy');
   const policy=createChatMessagePolicy({getChatFilter:()=>({}),getAntiSpamConfig:()=>({enabled:false})});
   const repeated=[policy.allowPrivateMessage('sid','same',1000),policy.allowPrivateMessage('sid','same',1001),policy.allowPrivateMessage('sid','same',1002),policy.allowPrivateMessage('sid','same',1003)];
@@ -4030,7 +4031,7 @@ try {
 
 // Private-media playback tickets must remain bounded, reusable, expiring, and account-bound.
 try {
-  const source=fs.readFileSync(server,'utf8');
+  const source=(fs.readFileSync(server,'utf8')+'\n'+memberDecorationRoutesSource);
   const privateMediaRoutes=fs.readFileSync(path.join(root,'lib/chat/private-media-routes.js'),'utf8');
   const {createPrivateMediaTicketStore}=require('./lib/chat/private-media-tickets');
   let randomCounter=0;
@@ -4060,7 +4061,7 @@ try {
 } catch(error) { fail('private-media playback ticket regression checks',error.message); }
 
  
-try { const healthServerText=fs.readFileSync(server,'utf8'),healthHtmlText=fs.readFileSync(mainPath,'utf8');const health=healthServerText.slice(healthServerText.indexOf("app.get('/api/admin/health'"),healthServerText.indexOf("app.get('/api/admin/backup/database'")); if(health.includes('ipAttribution:{trustedProxyConfigured:!!process.env.TRUSTED_PROXY_CIDRS')&&healthHtmlText.includes('توثيق بروكسي IP')&&healthHtmlText.includes('نطاقات البروكسي الموثوقة غير مهيأة'))pass('admin health panel exposes trusted-proxy readiness without disclosing configured CIDRs');else fail('trusted-proxy readiness health indicator'); } catch(error){fail('trusted-proxy readiness health indicator',error.message);}
+try { const healthServerText=(fs.readFileSync(server,'utf8')+'\n'+memberDecorationRoutesSource),healthHtmlText=fs.readFileSync(mainPath,'utf8');const health=healthServerText.slice(healthServerText.indexOf("app.get('/api/admin/health'"),healthServerText.indexOf("app.get('/api/admin/backup/database'")); if(health.includes('ipAttribution:{trustedProxyConfigured:!!process.env.TRUSTED_PROXY_CIDRS')&&healthHtmlText.includes('توثيق بروكسي IP')&&healthHtmlText.includes('نطاقات البروكسي الموثوقة غير مهيأة'))pass('admin health panel exposes trusted-proxy readiness without disclosing configured CIDRs');else fail('trusted-proxy readiness health indicator'); } catch(error){fail('trusted-proxy readiness health indicator',error.message);}
 
 // Startup cleanup removes only old Rimaz backup temporaries and preserves unrelated/fresh paths.
 try {
@@ -4261,7 +4262,7 @@ try {
     assert.equal(report.issues.find(item=>item.id==='missing').reference,'/uploads/lost.gif');
     assert.equal(report.issues.find(item=>item.id==='bad').reference,'/smileys/smiley-002.png');
     assert.ok(!JSON.stringify(report).includes('private file bytes'));
-    const src=fs.readFileSync(server,'utf8');
+    const src=(fs.readFileSync(server,'utf8')+'\n'+memberDecorationRoutesSource);
     const html=fs.readFileSync(path.join(root,'public','index.html'),'utf8');
     assert.ok(src.includes("app.get('/api/admin/smiley-integrity',requireAdmin,"));
     assert.ok(src.includes("hasPermission(req.user,'smileys_manage')"));
@@ -4313,7 +4314,7 @@ try {
 
 // Upload cleanup must never unlink a public file that remains referenced by committed database state.
 try {
-  const source=fs.readFileSync(server,'utf8');
+  const source=(fs.readFileSync(server,'utf8')+'\n'+memberDecorationRoutesSource);
   const start=source.indexOf('function removeUploadedFile(file){');
   const end=source.indexOf('\nfunction restoreDatabaseFileFromRecovery',start);
   if(start<0||end<0)throw new Error('upload cleanup helper not found');
@@ -4376,7 +4377,7 @@ try {
 // Database backups must serialize to a restrictive temporary file and stream from disk,
 // never build a database-sized JSON string or Buffer in the live request path.
 try {
-  const source=fs.readFileSync(server,'utf8');
+  const source=(fs.readFileSync(server,'utf8')+'\n'+memberDecorationRoutesSource);
   const helperStart=source.indexOf('function createDatabaseBackupTempFile(snapshot,purpose){');
   const helperEnd=source.indexOf('async function* fullBackupTarEntries(){',helperStart);
   if(helperStart<0||helperEnd<0)throw new Error('database backup temporary-file helper not found');
@@ -4416,7 +4417,7 @@ try {
 // The full-backup TAR entry generator must release its database snapshot file
 // on normal exhaustion, explicit iterator cancellation, and downstream failure.
 (async()=>{
-  const source=fs.readFileSync(server,'utf8');
+  const source=(fs.readFileSync(server,'utf8')+'\n'+memberDecorationRoutesSource);
   const helperStart=source.indexOf('function createDatabaseBackupTempFile(snapshot,purpose){');
   const generatorStart=source.indexOf('async function* fullBackupTarEntries(){',helperStart);
   const generatorEnd=source.indexOf('async function prepareFullBackupEntries(){',generatorStart);
@@ -4470,7 +4471,7 @@ try {
 
 // Full-backup preparation must complete integrity checks before HTTP archive headers are sent.
 (async()=>{
-  const source=fs.readFileSync(server,'utf8');
+  const source=(fs.readFileSync(server,'utf8')+'\n'+memberDecorationRoutesSource);
   const prepareStart=source.indexOf('async function prepareFullBackupEntries(){');
   const prepareEnd=source.indexOf('\nasync function* fullBackupTar(',prepareStart);
   if(prepareStart<0||prepareEnd<0)throw new Error('full-backup preparation helper boundaries not found');
@@ -4497,7 +4498,7 @@ try {
 
  // Chat delivery protocol regression tests.
 try {
- const source=fs.readFileSync(server,'utf8');
+ const source=(fs.readFileSync(server,'utf8')+'\n'+memberDecorationRoutesSource);
  const publicHandlers=fs.readFileSync(path.join(root,'lib/chat/public-message-handlers.js'),'utf8');
  const client=fs.readFileSync(path.join(root,'public','index.html'),'utf8');
  const checks=[
@@ -4554,7 +4555,7 @@ try {
 
 // Database restore must discard timers from the previous announcement set and rebuild from committed data.
 try {
- const source=fs.readFileSync(server,'utf8');
+ const source=(fs.readFileSync(server,'utf8')+'\n'+memberDecorationRoutesSource);
  const start=source.indexOf('function scheduleAnnouncementExpiry(item,retryDelay=null){');
  const end=source.indexOf('\nconst PUBLIC_RETENTION_MS',start);
  if(start<0||end<0)throw new Error('announcement scheduler block not found');
@@ -4602,7 +4603,7 @@ try {
 
 // Private-media retention removes only files whose last database reference was evicted.
 try {
-  const source=fs.readFileSync(server,'utf8');
+  const source=(fs.readFileSync(server,'utf8')+'\n'+memberDecorationRoutesSource);
   const helper=source.match(/function removePrivateMediaIfUnreferenced\(url\)\{[\s\S]*?\n\}/)?.[0];
   if(!helper)throw new Error('private-media retention helper missing');
   const removed=[];
@@ -4690,7 +4691,7 @@ try {
   assert.match(sendResolver,/return resolveChatShortcutText/);
   assert.doesNotMatch(sendResolver,/canUseChatPermission\(['"]shortcuts_manage/);
   assert.match(html,/async function wallTextForSend\(input\)\{\s*return resolveChatTextForSend/);
-  const serverSource=fs.readFileSync(server,'utf8');
+  const serverSource=(fs.readFileSync(server,'utf8')+'\n'+memberDecorationRoutesSource);
   assert.match(serverSource,/app\.get\(['"]\/api\/chat-tools['"],requireAuth,/);
   assert.match(serverSource,/app\.put\(['"]\/api\/admin\/chat-tools['"],requireAdmin,/);
   pass('chat shortcuts resolve identically for every authenticated account and across public/private/wall senders');
@@ -4701,7 +4702,7 @@ try {
 
 // Authentication lifecycle persistence must not synchronously block the Node event loop.
 try {
-  const source=fs.readFileSync(server,'utf8');
+  const source=(fs.readFileSync(server,'utf8')+'\n'+memberDecorationRoutesSource);
   const authSource=fs.readFileSync(path.join(root,'lib/auth/entry-routes.js'),'utf8');
   const auditSource=fs.readFileSync(path.join(root,'lib/auth/login-audit-recorder.js'),'utf8');
   const sessionSource=fs.readFileSync(path.join(root,'lib/auth/session-creator.js'),'utf8');
@@ -4730,7 +4731,7 @@ try {
 
 // Unknown API requests must return JSON 404 instead of the SEO homepage.
 try {
-  const source=fs.readFileSync(server,'utf8');
+  const source=(fs.readFileSync(server,'utf8')+'\n'+memberDecorationRoutesSource);
   const apiFallback=source.indexOf("app.use('/api',(req,res)=>res.status(404).json({error:'المسار غير موجود'}));");
   const seoFallback=source.indexOf("app.get(/.*/,(req,res)=>sendSeoIndex(req,res));");
   assert.ok(apiFallback>=0&&seoFallback>apiFallback,'API 404 middleware must precede the SEO catch-all');
@@ -4743,7 +4744,7 @@ try {
 
 // Built-in bot commands are isolated from the Socket.IO composition root.
 try {
-  const source = fs.readFileSync(server, 'utf8');
+  const source = (fs.readFileSync(server, 'utf8') + '\n' + memberDecorationRoutesSource);
   const botSource = fs.readFileSync(path.join(root, 'lib/chat/bot-commands.js'), 'utf8');
   assert.match(source, /createBuiltInBotCommandHandler/);
   assert.match(source, /const processBuiltInBotCommand = createBuiltInBotCommandHandler/);
