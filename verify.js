@@ -936,8 +936,8 @@ try {
   const unban=roomModerationCompact.slice(unbanStart);
   const ignoreStart=selfProfileCompact.indexOf("app.post('/api/ignore'");
   const ignore=selfProfileCompact.slice(ignoreStart,selfProfileCompact.indexOf("app.post('/api/profile',",ignoreStart));
-  const notifyStart=source.indexOf("app.post('/api/notifications/read'");
-  const notify=source.slice(notifyStart,source.indexOf("\n\napp.post('/api/like'",notifyStart));
+  const notificationRoutes=fs.readFileSync(path.join(root,'lib/profile/notification-routes.js'),'utf8').replace(/\s+/g,'');
+  const notify=notificationRoutes;
   const checks=[
     ['room mute/ban operations serialize durable commits, restore original lists on failure, and disconnect only after commit',room.includes('withChatPersistenceTransaction(async()=>')&&room.includes('previousRoom=Array.isArray(db[type][room])?db[type][room].slice():db[type][room]')&&room.includes('catch(error){if(hadRoom)db[type][room]=previousRoom;elsedeletedb[type][room]')&&room.includes('awaitsaveAsync()')&&room.indexOf('awaitsaveAsync()')<room.indexOf('for(const[sid,user]ofsocketUsers)')],
     ['unmute and unban serialize durable commits and preserve the previous list when saving fails',unmute.includes('withChatPersistenceTransaction(async()=>')&&unmute.includes('awaitsaveAsync()')&&unmute.includes('if(had)db.roomMutes[room]=previous')&&unban.includes('withChatPersistenceTransaction(async()=>')&&unban.includes('awaitsaveAsync()')&&unban.includes('if(had)db.roomBans[room]=previous')],
@@ -967,9 +967,8 @@ try {
   const notifyStart=source.indexOf('function notify(name,item)');
   const notifyEnd=source.indexOf('\nfunction protectedOwnerAccountName()',notifyStart);
   const notifyBlock=source.slice(notifyStart,notifyEnd);
-  const notificationReadStart=source.indexOf("app.post('/api/notifications/read'");
-  const notificationReadEnd=source.indexOf('\\napp.',notificationReadStart);
-  const notificationRead=source.slice(notificationReadStart,notificationReadEnd<0?notificationReadStart+1200:notificationReadEnd);
+  const notificationRoutes=fs.readFileSync(path.join(root,'lib/profile/notification-routes.js'),'utf8').replace(/\s+/g,'');
+  const notificationRead=notificationRoutes;
   const checks=[
     ['notifications commit through the serialized asynchronous persistence queue and roll back on failure',notifyStart>=0&&notifyBlock.includes('withChatPersistenceTransaction(async()=>')&&notifyBlock.includes('await saveAsync()')&&notifyBlock.includes('if(had)db.notifications[name]=previous')],
     ['notification read-state commits asynchronously and restores the prior state on failure',notificationRead.includes('withChatPersistenceTransaction(async()=>')&&notificationRead.includes('await saveAsync()')&&notificationRead.includes('if(had)db.notifications[key]=previous')],
