@@ -295,3 +295,9 @@ The exact-head validation is GitHub Actions run [#46981567116](https://github.co
 
 - `lib/admin/member-decoration-routes.js` — rank artwork catalog, rank chat banners, and per-member decoration HTTP routes.
 - `tests/member-decoration-routes.test.js` — route registration, permission separation, and persistence rollback coverage.
+
+
+### Chat tools administration
+
+- `lib/admin/chat-tools-routes.js` — authenticated chat-tools feed, smiley uploads, and shortcut/smiley catalogue updates.
+- `tests/chat-tools-routes.test.js` — permission filtering, route registration, catalogue safety, and persistence rollback.
