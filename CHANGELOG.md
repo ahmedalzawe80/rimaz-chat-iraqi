@@ -1,3 +1,9 @@
+## Notification HTTP route extraction — 2026-12-04 (no application version change)
+
+- Moved notice sending, the private notification feed, and read-all state handling into `lib/profile/notification-routes.js`.
+- Preserved notice eligibility, recipient existence and privacy checks, 500-character message limit, event payload, no-store feed policy, account-creation filtering, and 50-item cap.
+- Preserved serialized durable read-state persistence and rollback on failure; added focused route tests and updated source-boundary regression checks.
+
 ## Private-media HTTP route boundary — 2026-12-03 (no application version change)
 
 - Moved private playback-ticket issuance, authenticated media retrieval, and ticketed streaming endpoints from `server.js` into `lib/chat/private-media-routes.js`.
