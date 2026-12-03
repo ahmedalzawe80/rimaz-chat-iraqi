@@ -7,7 +7,11 @@ const { cloneDatabaseSnapshot } = require('../lib/persistence/database-snapshot'
 test('clones nested objects and arrays without sharing mutable references', () => {
   const source = { account: { name: 'Member' }, items: [{ value: 1 }] };
   const copy = cloneDatabaseSnapshot(source);
-  assert.deepEqual(copy, source);
+  assert.equal(copy.account.name, source.account.name);
+  assert.equal(copy.items[0].value, source.items[0].value);
+  assert.equal(Object.getPrototypeOf(copy), null);
+  assert.equal(Object.getPrototypeOf(copy.account), null);
+  assert.equal(Object.getPrototypeOf(copy.items[0]), null);
   assert.notEqual(copy, source);
   assert.notEqual(copy.account, source.account);
   assert.notEqual(copy.items, source.items);
