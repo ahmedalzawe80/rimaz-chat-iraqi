@@ -3542,7 +3542,7 @@ try {
   const roomUpload=room.indexOf("uploadImage.single('file')");
   const avatarUpload=avatar.indexOf("uploadImage.single('file')");
   const checks=[
-    ['room image upload verifies room existence and owner/manager authorization before parsing multipart data',roomStart>=0&&roomUpload>0&&room.indexOf('requireAuth')<roomUpload&&room.includes('db.rooms.find(item => item.id === req.params.id)')&&room.includes("hasPermission(req.user, 'room_image_manage')")&&room.indexOf('db.rooms.find')<roomUpload],
+    ['room image upload verifies room existence and owner/manager authorization before parsing multipart data',roomStart>=0&&roomUpload>0&&room.indexOf('requireAuth')<roomUpload&&room.includes('db.rooms.find(x=>x.id===req.params.id)')&&room.includes("hasPermission(req.user,'room_image_manage')")&&room.indexOf('db.rooms.find')<roomUpload],
     ['avatar upload checks the likes eligibility rule before parsing multipart data',avatarStart>=0&&avatarUpload>0&&avatar.indexOf('requireAuth')<avatarUpload&&avatar.indexOf('?.likes??getGuest(req.user.name)?.likes??0)<10')<avatarUpload]
   ];
   for(const [label,ok] of checks)ok?pass(label):fail(label);
