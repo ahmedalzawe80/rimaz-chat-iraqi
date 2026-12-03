@@ -27,6 +27,7 @@ This guide explains why each top-level area exists and which files must remain i
 │   ├── auth/
 │   │   └── entry-routes.js
 │   ├── chat/
+│   │   ├── bot-commands.js
 │   │   ├── message-policy.js
 │   │   ├── private-call-signaling.js
 │   │   ├── private-call-state.js
@@ -54,6 +55,7 @@ This guide explains why each top-level area exists and which files must remain i
 │   └── restore-inspector.js
 ├── tests/
 │   ├── ad-campaign-routes.test.js
+│   ├── bot-commands.test.js
 │   ├── bot-routes.test.js
 │   ├── control-center-routes.test.js
 │   ├── entry-routes.test.js
