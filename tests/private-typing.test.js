@@ -32,7 +32,7 @@ function fixture() {
     getUser: name => users.get(String(name).toLowerCase()),
     getGuest: () => null,
     hasConnectedSessionForUser: () => connected,
-    profile: name => ({ privateOpen: name === 'closed' }),
+    profile: name => ({ privateOpen: name !== 'closed' }),
     canMessageClosedPrivate: () => canClosed,
     getIgnoredUsers: name => ignored.get(String(name).toLowerCase()) || [],
     emitToUser: (name, event, payload) => events.push({ name, event, payload }),
