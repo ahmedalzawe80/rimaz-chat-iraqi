@@ -804,11 +804,12 @@ try {
 try {
   const source = fs.readFileSync(server, 'utf8');
   const personalBannerRoutes = fs.readFileSync(path.join(root, 'lib/profile/personal-banner-routes.js'), 'utf8');
+  const selfProfileRoutes = fs.readFileSync(path.join(root, 'lib/profile/self-profile-routes.js'), 'utf8');
   const checks = [
     ['upload extension lookup normalizes MIME casing exactly like the allow-list filter', source.includes("SAFE_UPLOAD_TYPES[String(file.mimetype||'').toLowerCase()]") && source.includes('Object.hasOwn(SAFE_UPLOAD_TYPES,String(file.mimetype||\'\').toLowerCase())') && !source.includes("path.extname(file.originalname||'')")],
     ['general upload size is capped at 50 MB', source.includes('fileSize:50*1024*1024')],
     ['image upload size is capped at 8 MB', source.includes('fileSize:8*1024*1024')],
-    ['image endpoints use image-only upload middleware', ((source.match(/uploadImage\.single\('file'\)/g)||[]).length+(personalBannerRoutes.match(/uploadImage\.single\('file'\)/g)||[]).length) >= 3],
+    ['image endpoints use image-only upload middleware', ((source.match(/uploadImage\.single\('file'\)/g)||[]).length+(personalBannerRoutes.match(/uploadImage\.single\('file'\)/g)||[]).length+(selfProfileRoutes.match(/uploadImage\.single\('file'\)/g)||[]).length) >= 3],
     ['rejected uploads are removed from disk', source.includes('function removeUploadedFile(file)') && source.includes('removeUploadedFile(req.file)')],
     ['upload errors return controlled JSON responses', source.includes('err instanceof multer.MulterError') && source.includes('status(415)')]
   ];
@@ -919,6 +920,8 @@ try {
 // Room moderation, ignore lists, and notification-read state must roll back on failed persistence.
 try {
   const source=fs.readFileSync(server,'utf8');
+  const selfProfileRoutes=fs.readFileSync(path.join(root,'lib/profile/self-profile-routes.js'),'utf8');
+  const selfProfileCompact=selfProfileRoutes.replace(/\s+/g,'');
   const roomModeration=fs.readFileSync(path.join(root,'lib/admin/room-moderation-routes.js'),'utf8');
   const roomModerationCompact=roomModeration.replace(/\s+/g,'');
   const roomStart=roomModerationCompact.indexOf('asyncfunctionroomAction(type,req,res){');
@@ -928,8 +931,8 @@ try {
   const unmute=roomModerationCompact.slice(unmuteStart,roomStart);
   const unbanStart=roomModerationCompact.indexOf("app.post('/api/admin/unban'");
   const unban=roomModerationCompact.slice(unbanStart);
-  const ignoreStart=source.indexOf("app.post('/api/ignore'");
-  const ignore=source.slice(ignoreStart,source.indexOf("\napp.post('/api/profile'",ignoreStart));
+  const ignoreStart=selfProfileCompact.indexOf("app.post('/api/ignore'");
+  const ignore=selfProfileCompact.slice(ignoreStart,selfProfileCompact.indexOf("app.post('/api/profile',",ignoreStart));
   const notifyStart=source.indexOf("app.post('/api/notifications/read'");
   const notify=source.slice(notifyStart,source.indexOf("\n\napp.post('/api/message'",notifyStart));
   const checks=[
@@ -945,6 +948,8 @@ try {
 // Likes, gifts, profile settings, and wall administration commit before notifying clients.
 try {
   const source=fs.readFileSync(server,'utf8');
+  const selfProfileRoutes=fs.readFileSync(path.join(root,'lib/profile/self-profile-routes.js'),'utf8');
+  const selfProfileCompact=selfProfileRoutes.replace(/\s+/g,'');
   const disconnectSource=fs.readFileSync(path.join(root,'lib/chat/session-disconnect.js'),'utf8');
   const wallRoutes=fs.readFileSync(path.join(root,'lib/chat/wall-routes.js'),'utf8');
   const likeStart=source.indexOf("app.post('/api/like'");
@@ -953,8 +958,8 @@ try {
   const giftStart=source.indexOf("app.post('/api/admin/gift'");
   const giftDeleteStart=source.indexOf("app.post('/api/admin/gift/delete'");
   const wallStart=wallRoutes.indexOf("app.post('/api/admin/wall/control'");
-  const profileStart=source.indexOf("app.post('/api/profile',requireAuth");
-  const avatarStart=source.indexOf("app.post('/api/profile/avatar'");
+  const profileStart=selfProfileCompact.indexOf("app.post('/api/profile',requireAuth,async(req,res)=>{");
+  const avatarStart=selfProfileCompact.indexOf("app.post('/api/profile/avatar',requireAuth,");
   const like=source.slice(likeStart,grantStart),grant=source.slice(grantStart,resetStart),reset=source.slice(resetStart,giftStart),gift=source.slice(giftStart,giftDeleteStart),giftDelete=source.slice(giftDeleteStart,source.indexOf('\nfunction countGifImageFrames',giftDeleteStart)),wall=wallRoutes.slice(wallStart,wallRoutes.indexOf("\n  app.post('/api/notify'",wallStart)),profile=source.slice(profileStart,avatarStart);
   const notifyStart=source.indexOf('function notify(name,item)');
   const notifyEnd=source.indexOf('\nfunction protectedOwnerAccountName()',notifyStart);
@@ -970,7 +975,7 @@ try {
     ['admin like resets restore the previous count when saving fails',reset.includes('catch(error){target.likes=previous')],
     ['sending and deleting gifts restore the prior gift/VIP state when saving fails',gift.includes('previousGifts=p.gifts')&&gift.includes("console.error('Admin gift send save failed:'")&&giftDelete.includes('catch(error){p.gifts=previousGifts')&&giftDelete.includes('withChatPersistenceTransaction(async()=>')&&giftDelete.includes('await saveAsync()')],
     ['wall stop/restart/clear/delete serialize durable commits and restore previous state on failure',wall.includes('withChatPersistenceTransaction(async()=>')&&wall.includes('await saveAsync()')&&wall.includes('db.wallEnabled=previous')&&wall.includes('db.wall=previous')&&wall.includes('تعذر حفظ حالة الحائط')],
-    ['member profile settings validate before mutation and restore the profile on save failure',profile.includes('const u=req.user,p=profile(u.name),updates={}')&&profile.indexOf('const previous={...p};Object.assign(p,updates)')>profile.indexOf('if(req.body.displayName!==undefined)')&&profile.includes('catch(error){for(const key of Object.keys(p))delete p[key];Object.assign(p,previous)')]
+    ['member profile settings validate before mutation and restore the profile on save failure',profile.includes('constuser=req.user,current=profile(user.name),updates={}')&&profile.indexOf('constprevious={...current};Object.assign(current,updates)')>profile.indexOf('if(req.body.displayName!==undefined)')&&profile.includes('catch(error){for(constkeyofObject.keys(current))deletecurrent[key];Object.assign(current,previous)')]
   ];
   for(const [label,ok] of checks)ok?pass(label):fail(label);
 } catch(error) { fail('likes gifts profile and wall transaction checks',error.message); }
@@ -1004,6 +1009,7 @@ try {
   const source=fs.readFileSync(server,'utf8');
   const roomRoutes=fs.readFileSync(path.join(root,'lib/admin/room-administration-routes.js'),'utf8');
   const personalBannerRoutes=fs.readFileSync(path.join(root,'lib/profile/personal-banner-routes.js'),'utf8');
+  const selfProfileRoutes=fs.readFileSync(path.join(root,'lib/profile/self-profile-routes.js'),'utf8');
   const wallRoutes=fs.readFileSync(path.join(root,'lib/chat/wall-routes.js'),'utf8');
   const adRoutes=fs.readFileSync(path.join(root,'lib/admin/ad-campaign-routes.js'),'utf8');
   const controlCenterRoutes=fs.readFileSync(path.join(root,'lib/admin/control-center-routes.js'),'utf8');
@@ -1018,11 +1024,11 @@ try {
     ["app.post('/api/rooms/:id/image'", "async function clearRoomImage"],
     ["async function clearRoomImage", "app.delete('/api/admin/room/:id/image'"],
     ["app.post('/api/profile/avatar'", "app.delete('/api/profile/avatar'"],
-    ["app.delete('/api/profile/avatar'", "registerPersonalBannerRoutes(app,"],
+    ["app.delete('/api/profile/avatar'", "module.exports"],
     ["app.post('/api/profile/banner'", "app.delete('/api/profile/banner'"],
     ["app.delete('/api/profile/banner'", "module.exports"]
   ];
-  const missing=routes.filter(([start,end])=>{const routeSource=start.includes('/api/admin/ads')?adRoutes:(start.includes('/api/profile/banner')?personalBannerRoutes:(start.includes('/api/admin/room')||start.includes('/api/rooms/:id/image')||start.includes('clearRoomImage')?roomRoutes:source));const a=routeSource.indexOf(start),b=routeSource.indexOf(end,a);return a<0||b<0||!routeSource.slice(a,b).includes('removePublicUploadIfUnreferenced(');});
+  const missing=routes.filter(([start,end])=>{const routeSource=start.includes('/api/admin/ads')?adRoutes:(start.includes('/api/profile/banner')?personalBannerRoutes:(start.includes('/api/profile/avatar')?selfProfileRoutes:(start.includes('/api/admin/room')||start.includes('/api/rooms/:id/image')||start.includes('clearRoomImage')?roomRoutes:source)));const a=routeSource.indexOf(start),b=routeSource.indexOf(end,a);return a<0||b<0||!routeSource.slice(a,b).includes('removePublicUploadIfUnreferenced(');});
   const chatBannerDeleteStart=source.indexOf("app.delete('/api/admin/chat-banners/:rank'");
   const chatBannerDelete=source.slice(chatBannerDeleteStart,source.indexOf("app.put('/api/admin/member-decoration'",chatBannerDeleteStart));
   const helper=source.slice(source.indexOf('function removePublicUploadIfUnreferenced('),source.indexOf('\n}',source.indexOf('function removePublicUploadIfUnreferenced('))+2);
@@ -2883,6 +2889,7 @@ try {
   const publicHtml = fs.readFileSync(path.join(__dirname, 'public/index.html'), 'utf8');
   const source = fs.readFileSync(path.join(__dirname, 'server.js'), 'utf8');
   const roomModeration = fs.readFileSync(path.join(__dirname, 'lib/admin/room-moderation-routes.js'), 'utf8');
+  const selfProfileRoutes = fs.readFileSync(path.join(__dirname, 'lib/profile/self-profile-routes.js'), 'utf8');
   const roomModerationCompact = roomModeration.replace(/\s+/g, '');
   const checks = [
     ['settings label text is centered while the dark label background remains intact', html.includes('justify-content:center;width:45%;height:23px') && html.includes('background:#101820;color:#fff;text-align:center') && html.includes('colorField>.slabel{grid-column:1;grid-row:1;display:flex;align-items:center;justify-content:center')],
@@ -2891,7 +2898,7 @@ try {
     ['private-window close still performs cleanup but no longer relies on a success toast', html.includes("function closePrivateConversation(){") && html.includes('clearPrivateMediaObjectUrls();closeLayer();toast(')],
     ['admin action notice uses the incoming notice without a redundant top toast', html.includes("socket.on('admin-action-notice',d=>{const title=d?.title||'تنبيه من الإدارة',text=d?.text||'';showIncomingNotice(title,text);});")],
     ['owner protection attempts are persisted, delivered live, and surfaced once after a later login', source.includes('function protectedOwnerAccountName()') && source.includes('function notifyOwnerProtectedAttempt(actor,action)') && source.includes("notify(ownerName,{type:'admin-protected-attempt',title,from:actorName,text})") && source.includes("emitToUser(ownerName,'admin-action-notice',{title,text})") && html.includes("notifications.find(item=>item?.type==='admin-protected-attempt'") && html.includes('rimaz_owner_alert_seen_')],
-    ['owner avatar deletion, kick/ban, profile colors/name and member decoration attempts trigger owner alerts', source.includes("notifyOwnerProtectedAttempt(req.user,'حذف صورتك الشخصية')") && roomModerationCompact.includes("notifyOwnerProtectedAttempt(req.user,'طردكمنالغرفة')") && roomModerationCompact.includes("type==='roomBans'?'حظركفيالغرفة':'كتمكفيالغرفة'") && source.includes("'تغيير زخرفة اسمك'") && source.includes("'تغيير ألوان ملفك'") && source.includes("'تغيير زخرفة/شعار حسابك'")],
+    ['owner avatar deletion, kick/ban, profile colors/name and member decoration attempts trigger owner alerts', selfProfileRoutes.includes("notifyOwnerProtectedAttempt(req.user,'حذف صورتك الشخصية')") && roomModerationCompact.includes("notifyOwnerProtectedAttempt(req.user,'طردكمنالغرفة')") && roomModerationCompact.includes("type==='roomBans'?'حظركفيالغرفة':'كتمكفيالغرفة'") && source.includes("'تغيير زخرفة اسمك'") && source.includes("'تغيير ألوان ملفك'") && source.includes("'تغيير زخرفة/شعار حسابك'")],
     ['both browser entry files remain identical', html === publicHtml]
   ];
   for (const [label, ok] of checks) ok ? pass(label) : fail(label);
@@ -3550,12 +3557,13 @@ try {
 // Room-owner and avatar eligibility checks must also precede multipart file parsing.
 try {
   const source=fs.readFileSync(path.join(root,'lib/admin/room-administration-routes.js'),'utf8');
-  const serverSource=fs.readFileSync(server,'utf8');
+  const selfProfileRoutes=fs.readFileSync(path.join(root,'lib/profile/self-profile-routes.js'),'utf8');
+  const selfProfileCompact=selfProfileRoutes.replace(/\s+/g,'');
   const roomStart=source.indexOf("app.post('/api/rooms/:id/image'");
   const roomEnd=source.indexOf("async function clearRoomImage",roomStart);
-  const avatarStart=serverSource.indexOf("app.post('/api/profile/avatar'");
-  const avatarEnd=serverSource.indexOf("app.delete('/api/profile/avatar'",avatarStart);
-  const room=source.slice(roomStart,roomEnd),avatar=serverSource.slice(avatarStart,avatarEnd);
+  const avatarStart=selfProfileCompact.indexOf("app.post('/api/profile/avatar',requireAuth,");
+  const avatarEnd=selfProfileCompact.indexOf("app.delete('/api/profile/avatar'",avatarStart);
+  const room=source.slice(roomStart,roomEnd),avatar=selfProfileCompact.slice(avatarStart,avatarEnd);
   const roomUpload=room.indexOf("uploadImage.single('file')");
   const avatarUpload=avatar.indexOf("uploadImage.single('file')");
   const checks=[

@@ -22,6 +22,7 @@ This guide explains why each top-level area exists and which files must remain i
 │   │   ├── control-center-routes.js
 │   │   ├── room-administration-routes.js
 │   │   ├── room-moderation-routes.js
+│   │   ├── self-profile-routes.js
 │   │   ├── personal-banner-routes.js
 │   │   ├── rank-permission-routes.js
 │   │   ├── site-settings-routes.js
@@ -80,6 +81,7 @@ This guide explains why each top-level area exists and which files must remain i
 │   ├── socket-message-request-cache.test.js
 │   ├── room-administration-routes.test.js
 │   ├── room-moderation-routes.test.js
+│   ├── self-profile-routes.test.js
 │   ├── personal-banner-routes.test.js
 │   ├── rank-permission-routes.test.js
 │   ├── seo-routes.test.js

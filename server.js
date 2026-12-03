@@ -49,6 +49,7 @@ const { registerAdCampaignRoutes } = require('./lib/admin/ad-campaign-routes');
 const { registerControlCenterRoutes } = require('./lib/admin/control-center-routes');
 const { registerRoomAdministrationRoutes } = require('./lib/admin/room-administration-routes');
 const { registerRoomModerationRoutes } = require('./lib/admin/room-moderation-routes');
+const { registerSelfProfileRoutes } = require('./lib/profile/self-profile-routes');
 const { registerPersonalBannerRoutes } = require('./lib/profile/personal-banner-routes');
 const loginAttemptLimiter = createLoginAttemptLimiter();
 const multer = require('multer');
@@ -2923,41 +2924,10 @@ registerRoomModerationRoutes(app, {
   socketBySession, removeSessionFromRoomRuntime, emitState, logger: console
 });
 
-app.post('/api/ignore',requireAuth,async(req,res)=>{const n=cleanName(req.body.name);if(!n||keyName(n)===keyName(req.user.name))return res.status(400).json({error:'اسم غير صحيح'});const me=keyName(req.user.name),other=keyName(n);const result=await withChatPersistenceTransaction(async()=>{const previous=db.ignored,next={...(db.ignored||{})},list=Array.isArray(next[me])?next[me].slice():[],i=list.findIndex(x=>keyName(x)===other);if(i>=0)list.splice(i,1);else list.push(other);next[me]=list;db.ignored=next;try{await saveAsync();return {ignored:i<0};}catch(error){if(previous===undefined)delete db.ignored;else db.ignored=previous;console.error('Ignore-list save failed:',error.message);return {error};}});if(result.error)return res.status(500).json({error:'تعذر حفظ قائمة التجاهل'});res.json({ok:true,ignored:result.ignored});});
-app.post('/api/profile',requireAuth,async(req,res)=>{
-  const u=req.user,p=profile(u.name),updates={};
-  if(req.body.displayName!==undefined){const dn=cleanName(req.body.displayName);if(!dn)return res.status(400).json({error:'الاسم المزخرف لا يمكن أن يكون فارغاً'});updates.displayName=dn;}
-  if(req.body.status!==undefined)updates.status=String(req.body.status).slice(0,100)||defaultStatus(u.name);
-  if(req.body.bio!==undefined)updates.bio=String(req.body.bio).slice(0,300);
-  for(const field of ['nameColor','fontColor','bgColor'])if(req.body[field]!==undefined)updates[field]=String(req.body[field]).slice(0,20);
-  if(req.body.privateOpen!==undefined)updates.privateOpen=!!req.body.privateOpen;
-  if(req.body.notificationsOpen!==undefined)updates.notificationsOpen=!!req.body.notificationsOpen;
-  const committed=await withChatPersistenceTransaction(async()=>{const previous={...p};Object.assign(p,updates);try{await saveAsync();return true;}catch(error){for(const key of Object.keys(p))delete p[key];Object.assign(p,previous);console.error('Profile update save failed:',error.message);return false;}});
-  if(!committed)return res.status(500).json({error:'تعذر حفظ الملف الشخصي'});
-  io.emit('profile-changed',{name:u.name,profile:p,displayName:p.displayName||cleanName(u.name)});emitState();res.json({ok:true,profile:p,displayName:p.displayName||cleanName(u.name)});
-});
-app.post('/api/profile/avatar',requireAuth,(req,res,next)=>{if(!isOwner(req.user)&&Number(getUser(req.user.name)?.likes??getGuest(req.user.name)?.likes??0)<10)return res.status(403).json({error:'تغيير الصورة يفتح عند 10 إعجابات'});return next();},uploadImage.single('file'),validateUploadedContent('image'),async(req,res)=>{
-  if(!isOwner(req.user)&&Number(getUser(req.user.name)?.likes??getGuest(req.user.name)?.likes??0)<10){removeUploadedFile(req.file);return res.status(403).json({error:'تغيير الصورة يفتح عند 10 إعجابات'});}
-  if(!req.file||!req.file.mimetype.startsWith('image/')){removeUploadedFile(req.file);return res.status(400).json({error:'اختر صورة'});}
-  const result=await withChatPersistenceTransaction(async()=>{
-    const hadProfile=Object.prototype.hasOwnProperty.call(db.profiles,req.user.name),p=profile(req.user.name),previous=p.avatar;p.avatar='/uploads/'+req.file.filename;
-    try{await saveAsync();return {previous,avatar:p.avatar};}
-    catch(error){p.avatar=previous;if(!hadProfile)delete db.profiles[req.user.name];console.error('Avatar save failed:',error.message);return {error};}
-  });
-  if(result.error){removeUploadedFile(req.file);return res.status(500).json({error:'تعذر حفظ الصورة'});}
-  if(result.previous?.startsWith('/uploads/'))removePublicUploadIfUnreferenced(result.previous);
-  return res.json({ok:true,avatar:result.avatar});
-});
-app.delete('/api/profile/avatar',requireAuth,async(req,res)=>{
-  if(isOwner(req.user))return res.status(403).json({error:'حذف صورة صاحب الموقع محمي'});
-  const result=await withChatPersistenceTransaction(async()=>{
-    const hadProfile=Object.prototype.hasOwnProperty.call(db.profiles,req.user.name),p=profile(req.user.name),previous=p.avatar;p.avatar='';
-    try{await saveAsync();return {previous};}
-    catch(error){p.avatar=previous;if(!hadProfile)delete db.profiles[req.user.name];console.error('Avatar deletion save failed:',error.message);return {error};}
-  });
-  if(result.error)return res.status(500).json({error:'تعذر حفظ حذف الصورة'});
-  if(result.previous?.startsWith('/uploads/'))removePublicUploadIfUnreferenced(result.previous);
-  return res.json({ok:true,avatar:''});
+registerSelfProfileRoutes(app, {
+  requireAuth, cleanName, keyName, db, withChatPersistenceTransaction, saveAsync,
+  profile, defaultStatus, isOwner, getUser, getGuest, uploadImage, validateUploadedContent,
+  removeUploadedFile, removePublicUploadIfUnreferenced, io, emitState, logger: console
 });
 registerPersonalBannerRoutes(app, {
   requireAuth, hasPermission, uploadImage, validateUploadedContent, db, profile,
