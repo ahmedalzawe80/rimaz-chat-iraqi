@@ -777,3 +777,10 @@
 - Preserved the ten-second member rate limit, owner bypass, 100,000 grant cap, owner-account protection, threshold unlock notifications, notification privacy preferences, and exact rollback of likes plus last-like timestamps after failed saves.
 - Added focused tests for endpoint registration, rate limiting, owner bypass/protection, member and guest targets, threshold notifications, closed notification preferences, admin grants/resets, and persistence rollback.
 - Updated regression checks to inspect the profile route module rather than requiring like endpoints to remain inline in `server.js`.
+
+
+## 2026-12-04 — Gift and VIP administration boundary
+
+- Extracted administrative gift sending/deletion, standard and VIP animated GIF catalogue upload/deletion, and manual VIP grant/revoke into `lib/admin/gift-routes.js`.
+- Kept the existing HTTP paths, middleware ordering, permission gates, owner/rank protection, transaction rollback, profile events, and reference-aware upload cleanup.
+- Added focused route-registration and GIF frame-structure tests. The full legacy verification suite is being updated to assert the extracted module rather than assuming these handlers remain inline in `server.js`.
