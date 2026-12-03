@@ -1180,10 +1180,19 @@ async function makeSession(name,type,visibility={}){
 }
 async function revokeUncommittedSession(sid,name){
   if(!sid)return false;
+  const hadSession=sessions.has(sid),previousSession=sessions.get(sid);
+  const hadDatabaseSession=Object.prototype.hasOwnProperty.call(db.sessions||{},sid);
+  const previousDatabaseSession=db.sessions?.[sid];
   sessions.delete(sid);
   if(db.sessions)delete db.sessions[sid];
   try{await saveAsync();}
-  catch(error){console.error('Uncommitted session revocation save failed:',error.message);}
+  catch(error){
+    if(hadSession)sessions.set(sid,previousSession);
+    if(hadDatabaseSession){db.sessions=db.sessions||{};db.sessions[sid]=previousDatabaseSession;}
+    scheduleDeferredMaintenanceSave('uncommitted session revocation');
+    console.error('Uncommitted session revocation save failed; durable retry scheduled:',error.message);
+    throw error;
+  }
   if(name)schedulePrivateConversationCleanup(name);
   return true;
 }
@@ -1574,7 +1583,12 @@ async function recordLoginEvent(req,name,type,mode='normal'){
   const previous=db.loginHistory;
   try{const rawIp=requestClientIp(req);let ip=rawIp;if(/^\d{1,3}(?:\.\d{1,3}){3}$/.test(rawIp))ip=rawIp.split('.').slice(0,3).join('.')+'.0';else if(rawIp.includes(':'))ip=rawIp.split(':').slice(0,4).join(':')+'::';
     db.loginHistory=[{id:crypto.randomUUID(),at:Date.now(),name:String(name||'').slice(0,32),type:String(type||'member'),mode:String(mode||'normal'),ip,agent:String(req.get('user-agent')||'').slice(0,180)},...(Array.isArray(previous)?previous:[])].slice(0,1000);await saveAsync();
-  }catch(error){if(previous===undefined)delete db.loginHistory;else db.loginHistory=previous;console.error('Login history save failed:',error.message);}
+  }catch(error){
+    if(previous===undefined)delete db.loginHistory;
+    else db.loginHistory=previous;
+    console.error('Login history save failed:',error.message);
+    throw error;
+  }
 }
 function socketClientIp(socket){ const h=socket.handshake?.headers||{}; const remote=socket.handshake?.address||socket.conn?.remoteAddress||socket.request?.socket?.remoteAddress||''; return resolveClientIp(h,remote,trustProxyForClientIp,trustedProxyHeader); }
 function globalBanStatus(name,ip,now=Date.now()){
