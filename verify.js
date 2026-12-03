@@ -1533,29 +1533,33 @@ try {
 // Completed private calls must release their timeout handles and captured socket closures immediately.
 try {
   const source=fs.readFileSync(server,'utf8');
-  const start=source.indexOf('function clearActiveCallPair(');
-  const end=source.indexOf('\nconst activeVoicePairs',start);
-  assert.ok(start>=0&&end>start,'active-call cleanup helper must exist');
-  const cleared=[];
-  const context={activeCallPairs:new Map(),clearTimeout:timer=>cleared.push(timer)};
+  const stateSource=fs.readFileSync(path.join(root,'lib/chat/private-call-state.js'),'utf8');
+  const cleared=[],events=[],activeCallPairs=new Map();
+  const context={Map,activeCallPairs,clearTimeout:timer=>cleared.push(timer),
+    socketBySession:sid=>({emit:(...args)=>events.push([sid,...args])})};
   vm.createContext(context);
-  vm.runInContext(source.slice(start,end)+';globalThis.run=clearActiveCallPair;',context);
+  vm.runInContext(stateSource+';globalThis.callState=createPrivateCallState({activeCallPairs,socketBySession,clearTimeoutFn:clearTimeout});',context);
   const timer={id:'call-timeout'};
-  const state={timeout:timer};
+  const state={caller:'a',callee:'b',timeout:timer};
   context.activeCallPairs.set('a::b',state);
-  assert.equal(context.run('a::b'),true);
+  assert.equal(context.callState.clearPair('a::b'),true);
   assert.deepEqual(cleared,[timer]);
   assert.equal(state.timeout,null);
   assert.equal(context.activeCallPairs.size,0);
-  assert.equal(context.run('missing'),false);
-  const offerLine=source.split('\n').find(line=>line.includes("socket.on('call-offer'"));
-  const answerLine=source.split('\n').find(line=>line.includes("socket.on('call-answer'"));
+  assert.equal(context.callState.clearPair('missing'),false);
+  context.activeCallPairs.set('c::d',{caller:'c',callee:'d',timeout:null});
+  assert.equal(context.callState.clearForSession('c','Carol'),1);
+  assert.deepEqual(events,[['d','call-ended',{from:'Carol'}]]);
+  const offerLine=source.split('\\n').find(line=>line.includes("socket.on('call-offer'"));
+  const answerLine=source.split('\\n').find(line=>line.includes("socket.on('call-answer'"));
   assert.ok(offerLine&&offerLine.includes('state.timeout=setTimeout(timeoutCall,60000)'));
   assert.ok(offerLine.indexOf('Date.now()-state.created>120000')<offerLine.indexOf('voiceSpeakers.get(callee.room)'),'room microphone must not extend pending call retention beyond the negotiation TTL');
   assert.ok(answerLine&&answerLine.includes('if(state.timeout){clearTimeout(state.timeout);state.timeout=null;}'));
-  for(const line of source.split('\n').filter(line=>line.includes("socket.on('call-reject'")||line.includes("socket.on('call-end'")||line.includes("socket.on('disconnect'")))assert.ok(!line.includes('activeCallPairs.delete('));
+  for(const line of source.split('\\n').filter(line=>line.includes("socket.on('call-reject'")||line.includes("socket.on('call-end'")||line.includes("socket.on('disconnect'")))assert.ok(!line.includes('activeCallPairs.delete('));
+  assert.ok(source.includes('clearActiveCallPairsForSession(sid,u?.name||\'\')'));
+  assert.ok(source.includes('if(replacingSocket)clearActiveCallPairsForSession(sid,u.name)'));
   assert.ok(source.includes('for(const pair of activeCallPairs.keys())clearActiveCallPair(pair);'));
-  pass('private-call timeout handles are cancelled on answer, rejection, end, disconnect, expiry, and database restore');
+  pass('private-call timeout handles and peer state are cleared on answer, rejection, end, disconnect, replacement, expiry, and database restore');
 } catch(error) { fail('private-call timer memory cleanup',error.message); }
 
 // Exit-room control matches the supplied door-arrow reference and keeps its action.
