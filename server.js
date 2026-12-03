@@ -40,6 +40,7 @@ const { registerPrivateTyping } = require('./lib/chat/private-typing');
 const { createBuiltInBotCommandHandler } = require('./lib/chat/bot-commands');
 const { registerEntryRoutes } = require('./lib/auth/entry-routes');
 const { createSessionRevoker } = require('./lib/auth/session-revoker');
+const { createLoginAuditRecorder } = require('./lib/auth/login-audit-recorder');
 const { registerBotRoutes } = require('./lib/admin/bot-routes');
 const { registerWelcomeMessageRoutes } = require('./lib/admin/welcome-message-routes');
 const { registerRankPermissionRoutes } = require('./lib/admin/rank-permission-routes');
@@ -1570,17 +1571,14 @@ function roomMuted(name,room){ return Array.isArray(db.roomMutes[room]) && db.ro
 const trustProxyForClientIp=createTrustedProxyTrust(process.env.TRUSTED_PROXY_CIDRS||'');
 const trustedProxyHeader=normalizeTrustedProxyHeader(process.env.TRUSTED_PROXY_HEADER||'');
 function requestClientIp(req){ return resolveClientIp(req.headers,req.socket?.remoteAddress||req.connection?.remoteAddress||'',trustProxyForClientIp,trustedProxyHeader); }
-async function recordLoginEvent(req,name,type,mode='normal'){
-  const previous=db.loginHistory;
-  try{const rawIp=requestClientIp(req);let ip=rawIp;if(/^\d{1,3}(?:\.\d{1,3}){3}$/.test(rawIp))ip=rawIp.split('.').slice(0,3).join('.')+'.0';else if(rawIp.includes(':'))ip=rawIp.split(':').slice(0,4).join(':')+'::';
-    db.loginHistory=[{id:crypto.randomUUID(),at:Date.now(),name:String(name||'').slice(0,32),type:String(type||'member'),mode:String(mode||'normal'),ip,agent:String(req.get('user-agent')||'').slice(0,180)},...(Array.isArray(previous)?previous:[])].slice(0,1000);await saveAsync();
-  }catch(error){
-    if(previous===undefined)delete db.loginHistory;
-    else db.loginHistory=previous;
-    console.error('Login history save failed:',error.message);
-    throw error;
-  }
-}
+const { recordLoginEvent } = createLoginAuditRecorder({
+  getDatabase:()=>db,
+  saveAsync,
+  resolveRequestIp:requestClientIp,
+  randomUUID:()=>crypto.randomUUID(),
+  now:Date.now,
+  logger:console
+});
 function socketClientIp(socket){ const h=socket.handshake?.headers||{}; const remote=socket.handshake?.address||socket.conn?.remoteAddress||socket.request?.socket?.remoteAddress||''; return resolveClientIp(h,remote,trustProxyForClientIp,trustedProxyHeader); }
 function globalBanStatus(name,ip,now=Date.now()){
   const n=keyName(name);let until=0,changed=false;
