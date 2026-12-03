@@ -308,3 +308,12 @@ This is another completed service boundary, not final application-wide decomposi
 - Push smoke cgroup-v2 memory: current 42,311,680 bytes; peak 80,166,912 bytes; hard limit 134,217,728 bytes; anonymous 38,514,688 bytes, file 110,592 bytes, kernel 3,268,608 bytes; `oom_kill=0`.
 - Pull-request smoke cgroup-v2 memory: current 97,419,264 bytes; peak 109,080,576 bytes; same hard limit; anonymous 92,721,152 bytes, file 110,592 bytes, kernel 3,866,624 bytes; `oom_kill=0`. The PR run's peak remains below the hard limit but is notably higher than the push run, so provider-side memory telemetry and realistic concurrent-load staging remain necessary.
 - PR #27 remains open, draft, and unmerged. No production deployment, live data mutation, Deplexo change, or old-repository deletion occurred.
+
+
+## Follow-up validation for member like route extraction — 2026-12-03
+
+- The complete candidate head remains `445fef2a48ef995a6a74db188065db0c01f6da2a`.
+- Exact-head push validation [#47204788500](https://github.com/ahmedalzawe80/rimaz-chat-iraqi/actions/runs/47204788500) and pull-request validation [#47204801761](https://github.com/ahmedalzawe80/rimaz-chat-iraqi/actions/runs/47204801761) both passed after the like-route regression guards and documentation were finalized. This includes the full regression suite, Docker production build, and constrained HTTP/Socket.IO smoke test.
+- Push smoke cgroup-v2 memory: current 51,032,064 bytes; peak 102,486,016 bytes; hard limit 134,217,728 bytes; anonymous 46,972,928 bytes, file 110,592 bytes, kernel 3,395,584 bytes; `oom_kill=0`.
+- Pull-request smoke cgroup-v2 memory: current 44,515,328 bytes; peak 111,271,936 bytes; same hard limit; anonymous 40,148,992 bytes, file 110,592 bytes, kernel 3,264,512 bytes; `oom_kill=0`.
+- The PR smoke peak is approximately 83% of the container limit. It remains below the limit, but live provider telemetry and a representative concurrent-load staging run remain release gates.
