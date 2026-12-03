@@ -340,16 +340,7 @@ function withChatPersistenceTransaction(work){
   return chatPersistenceQueue.run(work);
 }
 
-function cloneDatabaseSnapshot(value,seen=new WeakMap()){
-  if(value===null||typeof value!=='object')return value;
-  if(Buffer.isBuffer(value))return Buffer.from(value);
-  if(value instanceof Date)return new Date(value.getTime());
-  if(seen.has(value))return seen.get(value);
-  const copy=Array.isArray(value)?[]:Object.create(null);
-  seen.set(value,copy);
-  for(const key of Object.keys(value))copy[key]=cloneDatabaseSnapshot(value[key],seen);
-  return copy;
-}
+const { cloneDatabaseSnapshot } = require('./lib/persistence/database-snapshot');
 
 async function refreshLastKnownGoodDatabaseAsync(syncGeneration){
   try{await fs.promises.access(DB_FILE);}catch(error){if(error.code==='ENOENT')return;throw error;}
