@@ -134,6 +134,8 @@ test('HTTP route enforces global ban, room moderation, filtering, and anti-spam'
 test('HTTP route rejects empty text and unknown rooms and caps message length', async () => {
   const h = makeHarness();
   assert.equal((await h.invokeHttp({ body: { room: 'public', text: ' ' } })).statusCode, 400);
+  h.roomSocket.data.user.room = 'missing';
+  h.roomSocket.rooms.add('missing');
   assert.equal((await h.invokeHttp({ body: { room: 'missing', text: 'hello' } })).statusCode, 404);
   const capped = await h.invokeHttp({ body: { room: 'public', text: 'x'.repeat(2100) } });
   assert.equal(capped.statusCode, 200);
