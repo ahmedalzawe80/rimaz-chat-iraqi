@@ -32,6 +32,7 @@ const { createPublicRetentionService } = require('./lib/chat/public-retention');
 const { createRoomRuntime } = require('./lib/chat/room-runtime');
 const { createSessionTransientState } = require('./lib/chat/session-transient-state');
 const { registerVoicePeerSignaling } = require('./lib/chat/voice-peer-signaling');
+const { registerRoomMicrophoneControls } = require('./lib/chat/room-microphone-controls');
 const { registerPrivateCallSignaling } = require('./lib/chat/private-call-signaling');
 const { registerPrivateTyping } = require('./lib/chat/private-typing');
 const { createBuiltInBotCommandHandler } = require('./lib/chat/bot-commands');
@@ -3278,36 +3279,17 @@ io.on('connection',socket=>{
     if(!welcomeSentSessions.has(sid)){for(const item of (db.welcomeMessages||[]).filter(x=>x.enabled!==false&&String(x.text||'').trim())){const welcome={id:'welcome-'+crypto.randomUUID(),room,from:'شات ريماز',displayName:item.title||'الترحيب',type:'welcome',text:item.text,at:Date.now(),profile:{nameColor:'#2877b9',bgColor:'#eaf5ff'}};socket.emit('message',welcome);}welcomeSentSessions.add(sid);}
     socket.emit('history',{room,items:roomHistoryWithAnnouncements(room,u,Number(u.created)||0)}); if(!u.ghost&&!alreadyInTargetRoom){const pm={id:crypto.randomUUID(),room,from:u.name,displayName:displayName(u.name),type:'presence',presenceAction:'join',text:'',at:Date.now(),profile:profile(u.name),role:u.role,presenceVisibility:u.hidden?'staff':'public'};try{await addMessage(pm);emitPresenceToRoom(room,pm)}catch(e){console.warn('Join presence could not be saved:',e.message)}const bot=normalizedBotSettings(db.botSettings).welcome;if(bot.enabled===true&&room==='public'){const welcomeText=String(bot.text||'أهلاً وسهلاً بك في دردشة رماز ❤️').slice(0,240);const welcomeMessage={id:crypto.randomUUID(),room,from:'رماز بوت',displayName:'🤖 رماز بوت',type:'text',text:welcomeText.replace(/\{name\}/g,displayName(u.name)),at:Date.now(),role:'bot',bot:true};try{await addMessage(welcomeMessage);io.to(room).emit('message',welcomeMessage)}catch(error){console.warn('Welcome bot message failed:',error.message)}}} emitState(); const joinedRoom=db.rooms.find(r=>r.id===room); if(joinedRoom?.kind==='voice'){for(const [speakerSid,speaker] of (voiceSpeakers.get(room)||new Map()))socketBySession(speakerSid)?.emit('voice-peer-joined',{room,sid,name:u.name});emitVoiceState(room);}
   });
-  socket.on('request-mic',({room,raised,seatIndex}={})=>{
-    if(!isCurrentSessionSocket(socket))return;
-    if(!siteModuleEnabled('voiceRooms'))return socket.emit('error-msg',{error:'الغرف الصوتية متوقفة من إدارة الموقع'});
-    const u=socket.data.user,sid=socket.data.sid;if(!u||!sid||!room||u.room!==room||!socket.rooms.has(room))return;
-    const r=db.rooms.find(x=>x.id===room);if(!r||r.kind!=='voice')return socket.emit('error-msg',{error:'هذا الخيار متاح بالغرف الصوتية فقط'});
-    const speakers=voiceSpeakers.get(room)||new Map();
-    if(raised){
-      if(!canRaiseRoomMic(u)){const error=`رفع المايك في الغرف الصوتية يفتح عند ${ROOM_MIC_LIKES_REQUIRED} إعجاب من صاحب الحساب`;socket.emit('voice-mic-denied',{error});return socket.emit('error-msg',{error});}
-      const limit=Math.max(1,Math.min(20,Number(r.mics)||5));
-      const requested=Number(seatIndex);
-      if(!Number.isInteger(requested)||requested<0||requested>=limit){const error='رقم مقعد المايك غير صالح';socket.emit('voice-mic-denied',{error});return socket.emit('error-msg',{error});}
-      const occupied=[...speakers.entries()].find(([peerSid,x])=>peerSid!==sid&&Number(x.seatIndex)===requested);
-      if(occupied){const error='هذا المقعد مشغول، اختَر مقعداً فارغاً';socket.emit('voice-mic-denied',{error});return socket.emit('error-msg',{error});}
-      if(speakers.size>=limit&&!speakers.has(sid)){const error='اكتمل عدد المايكات في هذه الغرفة';socket.emit('voice-mic-denied',{error});return socket.emit('error-msg',{error});}
-      const previous=speakers.get(sid);
-      if(previous&&Number(previous.seatIndex)===requested){
-        const peers=[...(roomSockets.get(room)||new Set())].filter(peerSid=>peerSid!==sid).map(peerSid=>({sid:peerSid,name:socketUsers.get(peerSid)?.name||''}));
-        socket.emit('voice-mic-granted',{room,peers});
-        return;
-      }
-      if(previous&&Number(previous.seatIndex)!==requested){const error='أنت مرفوع على مقعد آخر؛ اخفض المايك أولاً';socket.emit('voice-mic-denied',{error});return socket.emit('error-msg',{error});}
-      speakers.set(sid,{sid,name:u.name,displayName:displayName(u.name),avatar:profile(u.name).avatar||'',seatIndex:requested,at:Date.now()});voiceSpeakers.set(room,speakers);
-      const peers=[...(roomSockets.get(room)||new Set())].filter(peerSid=>peerSid!==sid).map(peerSid=>({sid:peerSid,name:socketUsers.get(peerSid)?.name||''}));
-      socket.emit('voice-mic-granted',{room,peers});
-    }else{
-      if(!speakers.has(sid)){socket.emit('voice-mic-lowered',{room});return;}
-      speakers.delete(sid);if(!speakers.size)voiceSpeakers.delete(room);
-      socket.emit('voice-mic-lowered',{room});
-    }
-    emitVoiceState(room);
+  registerRoomMicrophoneControls(socket, {
+    isCurrentSessionSocket,
+    siteModuleEnabled,
+    canRaiseRoomMic,
+    roomMicLikesRequired: ROOM_MIC_LIKES_REQUIRED,
+    socketUsers,
+    voiceSpeakers,
+    roomSockets,
+    displayName,
+    profile,
+    emitVoiceState
   });
   registerVoicePeerSignaling(socket,{
     isCurrentSessionSocket,siteModuleEnabled,allowVoiceSignal,
