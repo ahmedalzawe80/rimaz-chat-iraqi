@@ -71,7 +71,7 @@ This guide explains why each top-level area exists and which files must remain i
 │   ├── entry-routes.test.js
 │   ├── login-audit-recorder.test.js
 │   ├── session-creator.test.js
-│   └── session-revoker.test.js
+│   ├── session-revoker.test.js
 │   ├── login-attempt-limiter.test.js
 │   ├── message-policy.test.js
 │   ├── private-call-signaling.test.js
