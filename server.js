@@ -3254,15 +3254,7 @@ function normalizeChatFilterText(value){return chatMessagePolicy.normalizeChatFi
 function blockedChatTerm(text){return chatMessagePolicy.blockedChatTerm(text);}
 function roomMessageRateLimitError(sid,text,now=Date.now()){return chatMessagePolicy.roomMessageRateLimitError(sid,text,now);}
 function allowPrivateMessage(sid,text,now=Date.now()){return chatMessagePolicy.allowPrivateMessage(sid,text,now);}
-const sessionTransientState=createSessionTransientState({
-  sessions,socketUsers,sessionDisconnectTimers,callSignalWindows,voiceSignalWindows,welcomeSentSessions,
-  chatMessagePolicy,socketMessageRequests
-});
-function clearCompletedSocketMessageRequests(sid){return sessionTransientState.clearCompletedSocketMessageRequests(sid);}
-function clearSessionTransientState(sid){return sessionTransientState.clearSession(sid);}
-function pruneOrphanedSessionState(){return sessionTransientState.pruneOrphanedSessions();}
-const sessionTransientCleanupTimer=setInterval(pruneOrphanedSessionState,5*60*1000);
-sessionTransientCleanupTimer.unref?.();
+
 async function emitRoomBotMessage(room,text){const message={id:crypto.randomUUID(),room,from:'رماز بوت',displayName:'🤖 رماز بوت',type:'text',text:String(text||'').slice(0,1000),at:Date.now(),role:'bot',bot:true};try{await addMessage(message);io.to(room).emit('message',message);}catch(error){console.warn('Chat bot response failed:',error.message);}}
 async function processBuiltInBotCommand(socket,user,room,text,onError=null){
  const settings=normalizedBotSettings(db.botSettings),raw=String(text||'').trim();if(!/^[!/]/.test(raw))return false;
@@ -3300,6 +3292,16 @@ const socketMessageRequests=createSocketMessageRequestCache({
   ttlMs:SOCKET_MESSAGE_REQUEST_TTL_MS
 });
 const socketMessageRequestCache=socketMessageRequests.cache;
+
+const sessionTransientState=createSessionTransientState({
+  sessions,socketUsers,sessionDisconnectTimers,callSignalWindows,voiceSignalWindows,welcomeSentSessions,
+  chatMessagePolicy,socketMessageRequests
+});
+function clearCompletedSocketMessageRequests(sid){return sessionTransientState.clearCompletedSocketMessageRequests(sid);}
+function clearSessionTransientState(sid){return sessionTransientState.clearSession(sid);}
+function pruneOrphanedSessionState(){return sessionTransientState.pruneOrphanedSessions();}
+const sessionTransientCleanupTimer=setInterval(pruneOrphanedSessionState,5*60*1000);
+sessionTransientCleanupTimer.unref?.();
 function sendSocketMessageResponse(socket,acknowledge,result){
   if(typeof acknowledge==='function'){acknowledge(result);return;}
   if(!result?.ok)socket.emit('error-msg',{error:result?.error||'تعذر إرسال الرسالة، حاول مرة أخرى'});
