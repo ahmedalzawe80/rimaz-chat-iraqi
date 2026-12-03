@@ -3089,6 +3089,7 @@ try {
 // v46.93.37: authoritative presence ownership and reliable private/wall unread counters.
 try {
   const source=fs.readFileSync(server,'utf8');
+  const disconnectSource=fs.readFileSync(path.join(root,'lib/chat/session-disconnect.js'),'utf8');
   const wallRoutes=fs.readFileSync(path.join(root,'lib/chat/wall-routes.js'),'utf8');
   const html=fs.readFileSync(mainPath,'utf8');
   const publicHtml=fs.readFileSync(publicPath,'utf8');
