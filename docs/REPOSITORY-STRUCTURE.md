@@ -56,7 +56,8 @@ This guide explains why each top-level area exists and which files must remain i
 │   ├── persistence/
 │   │   └── transaction-queue.js
 │   ├── profile/
-│   │   └── notification-routes.js
+│   │   ├── notification-routes.js
+│   │   └── like-routes.js
 │   ├── http/
 │   │   ├── seo-routes.js
 │   │   └── static-asset-routes.js
