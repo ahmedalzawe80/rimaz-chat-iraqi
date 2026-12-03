@@ -1002,6 +1002,7 @@ try {
 try {
   const source=fs.readFileSync(server,'utf8');
   const roomRoutes=fs.readFileSync(path.join(root,'lib/admin/room-administration-routes.js'),'utf8');
+  const personalBannerRoutes=fs.readFileSync(path.join(root,'lib/profile/personal-banner-routes.js'),'utf8');
   const wallRoutes=fs.readFileSync(path.join(root,'lib/chat/wall-routes.js'),'utf8');
   const adRoutes=fs.readFileSync(path.join(root,'lib/admin/ad-campaign-routes.js'),'utf8');
   const controlCenterRoutes=fs.readFileSync(path.join(root,'lib/admin/control-center-routes.js'),'utf8');
@@ -1020,7 +1021,7 @@ try {
     ["app.post('/api/profile/banner'", "app.delete('/api/profile/banner'"],
     ["app.delete('/api/profile/banner'", "app.post('/api/media'"]
   ];
-  const missing=routes.filter(([start,end])=>{const routeSource=start.includes('/api/admin/ads')?adRoutes:(start.includes('/api/admin/room')||start.includes('/api/rooms/:id/image')||start.includes('clearRoomImage')?roomRoutes:source);const a=routeSource.indexOf(start),b=routeSource.indexOf(end,a);return a<0||b<0||!routeSource.slice(a,b).includes('removePublicUploadIfUnreferenced(');});
+  const missing=routes.filter(([start,end])=>{const routeSource=start.includes('/api/admin/ads')?adRoutes:(start.includes('/api/profile/banner')?personalBannerRoutes:(start.includes('/api/admin/room')||start.includes('/api/rooms/:id/image')||start.includes('clearRoomImage')?roomRoutes:source));const a=routeSource.indexOf(start),b=routeSource.indexOf(end,a);return a<0||b<0||!routeSource.slice(a,b).includes('removePublicUploadIfUnreferenced(');});
   const chatBannerDeleteStart=source.indexOf("app.delete('/api/admin/chat-banners/:rank'");
   const chatBannerDelete=source.slice(chatBannerDeleteStart,source.indexOf("app.put('/api/admin/member-decoration'",chatBannerDeleteStart));
   const helper=source.slice(source.indexOf('function removePublicUploadIfUnreferenced('),source.indexOf('\n}',source.indexOf('function removePublicUploadIfUnreferenced('))+2);
@@ -2288,6 +2289,8 @@ try {
 // v46.93: health diagnostics have a standalone granular rank permission.
 try {
  const src=fs.readFileSync(server,'utf8'), html=fs.readFileSync(mainPath,'utf8');
+ const bannerRoutes=fs.readFileSync(path.join(root,'lib/profile/personal-banner-routes.js'),'utf8');
+ const bannerSource=bannerRoutes.replace(/\\s+/g,'');
  const checks=[
   ['health_view is a distinct permission in the server catalogue',src.includes("health_view:'مراقبة صحة الخادم واستهلاك الذاكرة'")],
   ['health API allows only owner, site_admin or health_view',src.includes("!hasPermission(req.user,'health_view')&&!hasPermission(req.user,'site_admin')")],
@@ -2731,11 +2734,11 @@ try {
  const src=fs.readFileSync(server,'utf8'), html=fs.readFileSync(mainPath,'utf8');
  const checks=[
   ['v46.93.33 personal banner has its own permission section and explicit label',html.includes("['البنر الشخصي',['personal_banner']]")&&src.includes("personal_banner:'إدارة البنر الشخصي — رفع وحذف بنر الحساب نفسه'")],
-  ['v46.93.33 disabling personal_banner hides settings controls and server rejects direct changes',html.includes("hasClientPermission('personal_banner')||me.owner")&&src.includes("if(!hasPermission(req.user,'personal_banner'))return res.status(403)")],
+  ['v46.93.33 disabling personal_banner hides settings controls and server rejects direct changes',html.includes("hasClientPermission('personal_banner')||me.owner")&&bannerSource.includes("if(!hasPermission(req.user,'personal_banner'))returnres.status(403)")],
   ['v46.93.32 personal and chat banner permissions are separate server capabilities',src.includes("personal_banner:'إدارة البنر الشخصي — رفع وحذف بنر الحساب نفسه'")&&src.includes("chat_banners_manage:'إدارة بنرات الدردشة للرتب السبع'")],
-  ['v46.93.32 personal banner upload and deletion are restricted to personal_banner server-side',src.includes("app.post('/api/profile/banner',requireAuth,(req,res,next)=>{if(!hasPermission(req.user,'personal_banner'))")&&src.includes("app.delete('/api/profile/banner',requireAuth,async(req,res)=>{")&&src.includes("if(!hasPermission(req.user,'personal_banner'))return res.status(403)")],
+  ['v46.93.32 personal banner upload and deletion are restricted to personal_banner server-side',bannerSource.includes("app.post('/api/profile/banner',requireAuth,(req,res,next)=>{if(!hasPermission(req.user,'personal_banner'))")&&bannerSource.includes("app.delete('/api/profile/banner',requireAuth,async(req,res)=>{")&&bannerSource.includes("if(!hasPermission(req.user,'personal_banner'))returnres.status(403)")],
   ['v46.93.2 banner images use validated image-only upload middleware',src.includes("'/api/profile/banner'")&&src.includes('uploadImage.single(\'file\'),validateUploadedContent(\'image\')')],
-  ['v46.93.2 banners are separate from rank art and member decorations',src.includes('Personal banners are intentionally separate from rank artwork and member decorations')&&src.includes('p.banner=')],
+  ['v46.93.2 banners are separate from rank art and member decorations',bannerRoutes.includes('Personal banners are intentionally separate from rank artwork and member decorations')&&bannerSource.includes('current.banner=')],
   ['v46.93.32 permission editor separates personal banners and chat banners',html.includes("['الملف الشخصي',['profile_edit','avatar_delete']]")&&html.includes("['البنر الشخصي',['personal_banner']]")&&html.includes("['بنرات الدردشة',['chat_banners_manage']]")],
   ['v46.93.2 authorized members can manage their personal banner and oversized images are compressed',html.includes('choosePersonalBanner')&&html.includes("canvas.toBlob(resolve,'image/webp',0.84)")&&html.includes('deletePersonalBanner')],
   ['v46.93.2 member information panel renders the personal banner',html.includes('personalBannerIdentity(p,dn')&&html.includes('rimazProfileMiniAvatar')&&html.includes('profileTop')],
