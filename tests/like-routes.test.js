@@ -58,11 +58,12 @@ function harness(overrides = {}) {
       json(value) { result.body = value; return this; }
     };
     const req = { body, testUser: user };
-    if (path === '/api/admin/reset-likes') {
-      await handlers[0](req, res, async () => handlers[1](req, res));
-    } else {
-      await handlers[handlers.length - 1](req, res, async () => {});
-    }
+    let index = 0;
+    const next = async () => {
+      const handler = handlers[index++];
+      if (handler) return handler(req, res, next);
+    };
+    await next();
     return result;
   }
   return { routes, state, db, users, guests, call };
