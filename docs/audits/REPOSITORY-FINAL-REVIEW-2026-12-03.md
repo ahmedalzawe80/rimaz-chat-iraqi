@@ -127,3 +127,16 @@ Operational release blockers remain unchanged: independent live-volume backup an
 ### Release decision
 
 This extraction and exact-head CI pass validate the candidate code only. Do not merge into the auto-deployed production branch until the independent Deplexo persistent-volume backup has been restored successfully in isolation, staging coverage (including actual TURN/WebRTC) has passed, hosting memory/restart/OOM telemetry has been reviewed, and the provider's trusted-proxy CIDRs/header behavior has been confirmed.
+
+
+## Private typing relay extraction — 2026-12-03
+
+- Candidate source head: `eef5248f128c0812d3ebf7a45eb12b86e43039b4`.
+- Extracted the authenticated `private-typing` Socket.IO event into `lib/chat/private-typing.js`. The module receives current-session checks, private-chat module policy, account normalization, ban/IP checks, recipient online/privacy/ignore lookups, event emission, and timer adapters through dependency injection.
+- Preserved recipient switching, self-chat compatibility, stop notifications, and the three-second typing expiry. Disconnect cleanup remains in the composition root and clears the module's socket timer/state.
+- Added `tests/private-typing.test.js` covering authorization, closed-private policy, ignored users, bans, offline recipients, self-chat, recipient switching, stop, expiry, and invalid dependencies.
+- Updated the broad regression source boundaries and both architecture/structure maps to reference the extracted module.
+- Exact source head `eef5248f128c0812d3ebf7a45eb12b86e43039b4` passed GitHub Actions run [#1748](https://github.com/ahmedalzawe80/rimaz-chat-iraqi/actions/runs/47087374425): dependency installation/tree checks, syntax, full `npm test`, production Docker build, and constrained HTTP/Socket.IO smoke test.
+- PR #27 remains open, draft, and unmerged; production `main` remains unchanged. No live hosting data, configuration, or deployment was modified.
+
+This is another completed service boundary, not final application-wide decomposition or production release approval. The live-volume backup/isolated restore, staging, hosting telemetry, and trusted-proxy gates above remain mandatory before merging into the auto-deployed production branch.
