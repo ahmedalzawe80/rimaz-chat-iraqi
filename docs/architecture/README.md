@@ -21,7 +21,7 @@ This document records the current application boundaries and the rules for conti
 | `lib/admin/ad-campaign-routes.js` | Campaign listing, uploads, scheduling, updates, and public feed | Receives upload middleware, audit and persistence services; preserves `ads_manage`, rollback, schedule filtering, and reference-aware cleanup after commit |
 | `lib/admin/control-center-routes.js` | Permission-gated control-center reads and module-switch updates | Receives the module allowlist, audit writer, persistence transaction, and Socket.IO emitter; preserves boolean normalization, rollback, and post-save notifications |
 | `lib/admin/bot-routes.js` | Read and update built-in bot settings | Receives authorization, persistence, normalization, and Socket.IO dependencies; preserves rollback and event behavior |
-| `lib/admin/welcome-message-routes.js` | Read and update the configurable welcome-message list | Receives the exact permission guard, ID generator, and persistence services; preserves validation and rollback |
+| `lib/admin/welcome-message-routes.js` | Read and update the configurable welcome-message list | Receives the exact permission guard, ID generator, and persistence services; rejects malformed message-list payloads to protect saved configuration, and preserves rollback |
 | `lib/admin/subscription-routes.js` | Subscription plans, member grants/renewals, and cancellation | Receives account, profile, permission, audit, and persistence services; preserves VIP linkage, exact-record cancellation, audit rollback, and transaction behavior |
 | `lib/admin/site-settings-routes.js` | Public site settings plus owner/delegated-admin site settings reads and writes | Keeps `site_admin` authorization, known-module allowlisting, audit history, durable-save rollback, and update events |
 | `lib/admin/rank-permission-routes.js` | Rank-level and per-account permission administration | Preserves owner protection, delegated `permission_manage` checks, privilege caps, overrides/inheritance, rollback, and update events |
@@ -49,6 +49,7 @@ This document records the current application boundaries and the rules for conti
 - The current in-process policy blocks an IP after ten failed attempts in a fifteen-minute window and returns HTTP 429 with `Retry-After`.
 - Successful authentication clears that IP's failure window.
 - Password hashing and verification use asynchronous bcrypt APIs on registration and login paths.
+- Registration reserves the normalized account key before asynchronous password hashing; owner-name aliases share a single process-local bootstrap reservation to prevent same-process duplicate creation races. Multi-instance deployments still require a shared uniqueness/locking mechanism.
 - Privileged login still requires the explicit `ghost_login` or `hidden_login` permission unless the account is the owner.
 - The limiter is bounded in memory and is process-local. If the deployment is scaled to multiple application instances, replace or extend it with a shared rate-limit store before relying on a fleet-wide limit.
 
