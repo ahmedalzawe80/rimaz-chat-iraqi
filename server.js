@@ -1981,7 +1981,7 @@ registerPublicMessageRoutes(app, {
   roomMuted,
   blockedChatTerm,
   roomMessageRateLimitError,
-  processBuiltInBotCommand,
+  processBuiltInBotCommand: (...args) => processBuiltInBotCommand(...args),
   db,
   createId: () => crypto.randomUUID(),
   now: () => Date.now(),
