@@ -13,6 +13,7 @@ function harness(options = {}) {
     removedPublic: [],
     uploadParses: 0,
     hasPermission: options.hasPermission !== false,
+    revokeDuringUpload: options.revokeDuringUpload === true,
     failSave: false
   };
   const db = {
@@ -29,6 +30,7 @@ function harness(options = {}) {
     single() {
       return (_req, _res, next) => {
         state.uploadParses++;
+        if (state.revokeDuringUpload) state.hasPermission = false;
         next();
       };
     }
@@ -100,6 +102,18 @@ test('banner upload checks permission before multipart parsing', async () => {
   assert.equal(result.status, 403);
   assert.equal(h.state.uploadParses, 0);
   assert.equal(h.state.saves, 0);
+});
+
+test('banner upload rechecks permission after multipart parsing before persistence', async () => {
+  const h = harness({ revokeDuringUpload: true });
+  const result = await h.invoke('POST', '/api/profile/banner', {
+    file: { filename: 'revoked-banner.webp' }
+  });
+  assert.equal(result.status, 403);
+  assert.equal(h.state.uploadParses, 1);
+  assert.equal(h.state.saves, 0);
+  assert.deepEqual(h.state.removedUploads, ['revoked-banner.webp']);
+  assert.equal(h.db.profiles.Alice.banner, '/uploads/old-banner.webp');
 });
 
 test('banner upload persists first, then removes the previous image and emits profile updates', async () => {
