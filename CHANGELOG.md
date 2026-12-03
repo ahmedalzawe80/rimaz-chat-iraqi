@@ -784,3 +784,10 @@
 - Extracted administrative gift sending/deletion, standard and VIP animated GIF catalogue upload/deletion, and manual VIP grant/revoke into `lib/admin/gift-routes.js`.
 - Kept the existing HTTP paths, middleware ordering, permission gates, owner/rank protection, transaction rollback, profile events, and reference-aware upload cleanup.
 - Added focused route-registration and GIF frame-structure tests. The full legacy verification suite is being updated to assert the extracted module rather than assuming these handlers remain inline in `server.js`.
+
+
+## 2026-12-04 — Member-card administration boundary
+
+- Extracted the consolidated `/api/admin/member-action` route into `lib/admin/member-action-routes.js`, keeping global and room moderation, likes, VIP, and gifts together as one cohesive compatibility endpoint.
+- Injected the existing admin guard, owner/rank protection, session/room adapters, notifications, persistence queue, and Socket.IO dependencies; retained commit-before-side-effect ordering and rollback behavior.
+- Added a focused route-registration test and moved source-boundary regression guards to the extracted module.
