@@ -26,6 +26,7 @@ const { createPrivateMediaTicketStore } = require('./lib/chat/private-media-tick
 const { registerPrivateMediaRoutes } = require('./lib/chat/private-media-routes');
 const { registerPrivateConversationRoutes } = require('./lib/chat/private-conversation-routes');
 const { registerPrivateMessageHandler } = require('./lib/chat/private-message-handler');
+const { registerPublicMessageRoutes, registerPublicMessageSocketHandler } = require('./lib/chat/public-message-handlers');
 const { createTransactionQueue } = require('./lib/persistence/transaction-queue');
 const { cloneDatabaseSnapshot } = require('./lib/persistence/database-snapshot');
 const { createDatabaseSaveDiagnostics } = require('./lib/persistence/save-diagnostics');
@@ -1216,6 +1217,29 @@ registerPrivateConversationRoutes(app, {
   saveAsync,
   removePrivateMediaIfUnreferenced
 });
+registerPublicMessageRoutes(app, {
+  requireAuth,
+  globalBanResponse,
+  requestClientIp,
+  io,
+  isCurrentSessionSocket,
+  keyName,
+  roomBanned,
+  roomMuted,
+  blockedChatTerm,
+  roomMessageRateLimitError,
+  processBuiltInBotCommand,
+  db,
+  createId: () => crypto.randomUUID(),
+  now: () => Date.now(),
+  displayName,
+  userLikes,
+  roleOf,
+  vipActive,
+  profile,
+  addMessage,
+  logger: console
+});
 registerPrivateMediaRoutes(app, {
   requireAuth,
   siteModuleEnabled,
@@ -1966,26 +1990,7 @@ app.post('/api/notify',requireAuth,async(req,res)=>{if(!canNotice(req.user))retu
 app.get('/api/notifications',requireAuth,(req,res)=>{const started=Number(req.user.created)||0;res.set('Cache-Control','no-store');res.json((db.notifications[accountKey(req.user.name)]||db.notifications[req.user.name]||[]).filter(x=>Number(x.at||0)>=started).slice(0,50));});
 app.post('/api/notifications/read',requireAuth,async(req,res)=>{const key=accountKey(req.user.name);const committed=await withChatPersistenceTransaction(async()=>{const had=Object.prototype.hasOwnProperty.call(db.notifications,key),previous=db.notifications[key];db.notifications[key]=[];try{await saveAsync();return true;}catch(error){if(had)db.notifications[key]=previous;else delete db.notifications[key];console.error('Notification read-state save failed:',error.message);return false;}});if(!committed)return res.status(500).json({error:'تعذر حفظ حالة الإشعارات'});res.json({ok:true});});
 
-app.post('/api/message',requireAuth,async(req,res)=>{
-  const u=req.user;
-  if(globalBanResponse(res,u.name,requestClientIp(req)))return;
-  const room=String(req.body.room||'public'), text=String(req.body.text||'').trim().slice(0,2000);
-  if(!text)return res.status(400).json({error:'الرسالة فارغة'});
-  const sessionId=String(req.get('x-session')||'');
-  const joinedSocket=[...io.sockets.sockets.values()].find(so=>so.data?.sid===sessionId&&isCurrentSessionSocket(so)&&keyName(so.data?.user?.name||'')===keyName(u.name)&&so.data?.user?.room===room&&so.rooms.has(room));
-  if(!joinedSocket)return res.status(403).json({error:'يجب دخول الغرفة أولاً قبل إرسال الرسائل'});
-  if(roomBanned(u.name,room))return res.status(403).json({error:'أنت محظور من هذه الغرفة'});
-  if(roomMuted(u.name,room))return res.status(403).json({error:'أنت مكتوم في هذه الغرفة'});
-  if(blockedChatTerm(text))return res.status(403).json({error:'رسالتك تحتوي على كلمة غير مسموح بها'});
-  const rateError=roomMessageRateLimitError(sessionId,text);if(rateError)return res.status(429).json({error:rateError});
-  let botCommandError=null;
-  if(await processBuiltInBotCommand(joinedSocket,u,room,text,(message,status=403)=>{botCommandError={message,status};})){
-    if(botCommandError)return res.status(botCommandError.status).json({error:botCommandError.message});
-    return res.json({ok:true,command:true});
-  }
-  const r=db.rooms.find(x=>x.id===room); if(!r)return res.status(404).json({error:'الغرفة غير موجودة'});
-  const m={id:crypto.randomUUID(),room,from:u.name,displayName:displayName(u.name),type:'text',text,at:Date.now(),likes:userLikes(u),role:roleOf(u),vip:vipActive(u.name),profile:profile(u.name)};try{await addMessage(m)}catch(e){console.error('HTTP room message save failed:',e.message);const queueFull=e?.message==='Message persistence queue is full; message was not accepted';return res.status(queueFull?503:500).json({error:queueFull?'الخادم مشغول بحفظ الرسائل، حاول بعد قليل':'تعذر حفظ الرسالة'});}io.to(room).emit('message',m);res.json({ok:true,message:m});
-});
+
 
 app.post('/api/like',requireAuth,async(req,res)=>{
   const from=req.user,to=cleanName(req.body.to);if(!to)return res.status(400).json({error:'العضو غير موجود'});
@@ -3050,37 +3055,28 @@ io.on('connection',socket=>{
     socketUsers,pruneActiveVoicePairs,voiceRoomPairKey,activeVoicePairs,
     maxActivePairs:MAX_ACTIVE_VOICE_PAIRS,pairTtlMs:VOICE_PAIR_TTL_MS,socketBySession
   });
-  socket.on('send-message',async(d,acknowledge)=>{
-    const sid=socket.data.sid;
-    const result=await executeSocketMessageRequest(sid,d?.requestId,'public',async()=>{
-      const u=socket.data.user;
-      if(!u||!isCurrentSessionSocket(socket))return {ok:false,error:'انتهت جلسة الاتصال، أعد الدخول إلى الدردشة'};
-      const room=String(d?.room||'');
-      if(!room||u.room!==room||!socket.rooms.has(room))return {ok:false,error:'أنت خارج الغرفة'};
-      const targetRoom=db.rooms.find(r=>r.id===room);
-      if(!targetRoom)return {ok:false,error:'الغرفة غير موجودة'};
-      if(globalBanned(u.name,socketClientIp(socket)))return {ok:false,error:'لا يمكنك الكتابة أثناء الحظر العام'};
-      if(roomMuted(u.name,room)||roomBanned(u.name,room))return {ok:false,error:'لا يمكنك الكتابة هنا'};
-      const text=String(d?.text||'').trim().slice(0,2000);
-      if(!text)return {ok:false,error:'اكتب رسالة أولاً'};
-      if(blockedChatTerm(text))return {ok:false,error:'رسالتك تحتوي على كلمة غير مسموح بها'};
-      const rateError=roomMessageRateLimitError(sid,text);
-      if(rateError)return {ok:false,error:rateError};
-      let commandError='';
-      if(await processBuiltInBotCommand(socket,u,room,text,message=>{commandError=message;})){
-        return commandError?{ok:false,error:commandError}:{ok:true,command:true};
-      }
-      const message={id:crypto.randomUUID(),room,from:u.name,displayName:displayName(u.name),type:'text',text,at:Date.now(),likes:userLikes(u),role:roleOf(u),vip:vipActive(u.name),profile:profile(u.name)};
-      try{await addMessage(message);}
-      catch(error){
-        console.error('Socket room message save failed:',error.message);
-        const queueFull=error?.message==='Message persistence queue is full; message was not accepted';
-        return {ok:false,error:queueFull?'الخادم مشغول بحفظ الرسائل، حاول بعد قليل':'تعذر حفظ الرسالة، حاول مرة أخرى'};
-      }
-      io.to(room).emit('message',message);
-      return {ok:true,messageId:message.id};
-    },JSON.stringify([String(d?.room||''),String(d?.text||'').trim().slice(0,2000)]));
-    sendSocketMessageResponse(socket,acknowledge,result);
+  registerPublicMessageSocketHandler(socket, {
+    isCurrentSessionSocket,
+    executeSocketMessageRequest,
+    sendSocketMessageResponse,
+    globalBanned,
+    socketClientIp,
+    roomMuted,
+    roomBanned,
+    blockedChatTerm,
+    roomMessageRateLimitError,
+    processBuiltInBotCommand,
+    db,
+    addMessage,
+    io,
+    displayName,
+    userLikes,
+    roleOf,
+    vipActive,
+    profile,
+    createId: () => crypto.randomUUID(),
+    now: () => Date.now(),
+    logger: console
   });
   registerPrivateTyping(socket, {
     isCurrentSessionSocket,
