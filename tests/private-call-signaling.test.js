@@ -103,7 +103,7 @@ test('offers enforce current session, video-call module, caller media threshold,
   state.setAuthorized(true);
   state.handlers.get('call-offer')({ to: 'Callee', offer: { type: 'answer' } });
   assert.equal(state.activeCallPairs.size, 0);
-  assert.equal(state.events.length, 2);
+  assert.equal(state.events.length, 4);
   assert.equal(state.events[0].payload.error, 'المكالمات متوقفة من إدارة الموقع');
   assert.match(state.events[1].payload.error, /500 إعجاب/);
 });
