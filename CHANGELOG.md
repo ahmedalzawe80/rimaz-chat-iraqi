@@ -1,3 +1,9 @@
+## Private-media HTTP route boundary — 2026-12-03 (no application version change)
+
+- Moved private playback-ticket issuance, authenticated media retrieval, and ticketed streaming endpoints from `server.js` into `lib/chat/private-media-routes.js`.
+- Centralized filename/path validation and conversation-membership rechecks while preserving private-chat module gating, ticket limits, response headers, and existing Arabic errors.
+- Added focused route tests for access control, invalid paths, missing files, ticket expiry/capacity, private cache headers, and send-file failure handling.
+
 ## Authentication session creator extraction — 2026-12-03 (no application version change)
 
 - Moved authenticated session ID creation, member-number capture, visibility flags, durable persistence, rollback, and private-conversation cleanup scheduling into `lib/auth/session-creator.js`.
