@@ -1533,22 +1533,20 @@ try {
 // Completed private calls must release their timeout handles and captured socket closures immediately.
 try {
   const source=fs.readFileSync(server,'utf8');
-  const stateSource=fs.readFileSync(path.join(root,'lib/chat/private-call-state.js'),'utf8');
+  const {createPrivateCallState}=require('./lib/chat/private-call-state');
   const cleared=[],events=[],activeCallPairs=new Map();
-  const context={Map,activeCallPairs,clearTimeout:timer=>cleared.push(timer),
-    socketBySession:sid=>({emit:(...args)=>events.push([sid,...args])})};
-  vm.createContext(context);
-  vm.runInContext(stateSource+';globalThis.callState=createPrivateCallState({activeCallPairs,socketBySession,clearTimeoutFn:clearTimeout});',context);
+  const socketBySession=sid=>({emit:(...args)=>events.push([sid,...args])});
+  const callState=createPrivateCallState({activeCallPairs,socketBySession,clearTimeoutFn:timer=>cleared.push(timer)});
   const timer={id:'call-timeout'};
   const state={caller:'a',callee:'b',timeout:timer};
-  context.activeCallPairs.set('a::b',state);
-  assert.equal(context.callState.clearPair('a::b'),true);
+  activeCallPairs.set('a::b',state);
+  assert.equal(callState.clearPair('a::b'),true);
   assert.deepEqual(cleared,[timer]);
   assert.equal(state.timeout,null);
-  assert.equal(context.activeCallPairs.size,0);
-  assert.equal(context.callState.clearPair('missing'),false);
-  context.activeCallPairs.set('c::d',{caller:'c',callee:'d',timeout:null});
-  assert.equal(context.callState.clearForSession('c','Carol'),1);
+  assert.equal(activeCallPairs.size,0);
+  assert.equal(callState.clearPair('missing'),false);
+  activeCallPairs.set('c::d',{caller:'c',callee:'d',timeout:null});
+  assert.equal(callState.clearForSession('c','Carol'),1);
   assert.deepEqual(events,[['d','call-ended',{from:'Carol'}]]);
   const offerLine=source.split('\\n').find(line=>line.includes("socket.on('call-offer'"));
   const answerLine=source.split('\\n').find(line=>line.includes("socket.on('call-answer'"));
