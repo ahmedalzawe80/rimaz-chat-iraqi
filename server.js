@@ -48,6 +48,7 @@ const { registerSubscriptionRoutes } = require('./lib/admin/subscription-routes'
 const { registerAdCampaignRoutes } = require('./lib/admin/ad-campaign-routes');
 const { registerControlCenterRoutes } = require('./lib/admin/control-center-routes');
 const { registerRoomAdministrationRoutes } = require('./lib/admin/room-administration-routes');
+const { registerRoomModerationRoutes } = require('./lib/admin/room-moderation-routes');
 const loginAttemptLimiter = createLoginAttemptLimiter();
 const multer = require('multer');
 const { Server } = require('socket.io');
@@ -2898,45 +2899,7 @@ registerRoomAdministrationRoutes(app, {
   logger: console
 });
 
-app.post('/api/admin/unmute',requireAdmin,async(req,res)=>{
-  const room=String(req.body.room||'public'),name=keyName(req.body.name);
-  if(!name)return res.status(400).json({error:'الاسم مطلوب'});
-  if(denyHigherRankTarget(req.user,name,res))return;
-  const result=await withChatPersistenceTransaction(async()=>{
-    const had=Object.prototype.hasOwnProperty.call(db.roomMutes,room),previous=db.roomMutes[room];
-    db.roomMutes[room]=(previous||[]).filter(x=>keyName(x)!==name);
-    try{await saveAsync();return {ok:true};}
-    catch(error){if(had)db.roomMutes[room]=previous;else delete db.roomMutes[room];console.error('Room unmute save failed:',error.message);return {error};}
-  });
-  if(result.error)return res.status(500).json({error:'تعذر حفظ رفع الكتم'});
-  return res.json({ok:true});
-});
-async function roomAction(type,req,res){
-  const room=String(req.body.room||'public'),name=keyName(req.body.name);
-  if(!name)return res.status(400).json({error:'الاسم مطلوب'});
-  if((isOwnerName(name)||isOwner({name,role:(getUser(name)||getGuest(name)||{}).role}))&&!isOwner(req.user)){notifyOwnerProtectedAttempt(req.user,type==='roomBans'?'حظرك في الغرفة':'كتمك في الغرفة');return res.status(403).json({error:'حساب صاحب الموقع محمي ولا يحق للإداري اتخاذ إجراء عليه'});}
-  if(denyHigherRankTarget(req.user,name,res))return;
-  const result=await withChatPersistenceTransaction(async()=>{
-    const hadRoom=Object.prototype.hasOwnProperty.call(db[type],room);
-    const previousRoom=Array.isArray(db[type][room])?db[type][room].slice():db[type][room];
-    db[type][room]=db[type][room]||[];
-    if(type==='roomMutes'){if(!db[type][room].includes(name))db[type][room].push(name);}
-    else if(type==='roomBans'){db[type][room]=db[type][room].filter(x=>typeof x==='string'?x!==name:keyName(x?.name)!==name);db[type][room].push({name,until:Date.now()+15*60*1000});}
-    else db[type][room]=db[type][room].filter(x=>x!==name);
-    try{await saveAsync();return {ok:true};}
-    catch(error){if(hadRoom)db[type][room]=previousRoom;else delete db[type][room];console.error('Room moderation save failed:',error.message);return {error};}
-  });
-  if(result.error)return res.status(500).json({error:'تعذر حفظ إجراء الغرفة'});
-  for(const [sid,u] of socketUsers){
-    if(keyName(u.name)!==name||u.room!==room)continue;
-    const s=io.sockets.sockets.get(sid);
-    if(type==='roomBans'){s?.leave(room);removeSessionFromRoomRuntime(sid,room);if(s?.data?.user)s.data.user.room='';if(socketUsers.get(sid))socketUsers.get(sid).room='';s?.emit('kicked',{room,banned:true});}
-    else if(type==='roomMutes')s?.emit('error-msg',{error:'تم كتمك في هذه الغرفة'});
-  }
-  emitState();return res.json({ok:true});
-}
 
-app.post('/api/admin/kick',requireAdmin,(req,res)=>{const room=String(req.body.room||'public'),name=keyName(req.body.name);if(!name)return res.status(400).json({error:'الاسم مطلوب'});if((isOwnerName(name)||isOwner({name,role:(getUser(name)||getGuest(name)||{}).role}))&&!isOwner(req.user)){notifyOwnerProtectedAttempt(req.user,'طردك من الغرفة');return res.status(403).json({error:'حساب صاحب الموقع محمي ولا يحق للإداري اتخاذ إجراء عليه'});}if(denyHigherRankTarget(req.user,name,res))return;for(const [sid2,u2] of socketUsers){if(keyName(u2.name)===name&&u2.room===room){const so=socketBySession(sid2);so?.leave(room);removeSessionFromRoomRuntime(sid2,room);if(so?.data?.user)so.data.user.room='';if(socketUsers.get(sid2))socketUsers.get(sid2).room='';so?.emit('kicked',{room});}}emitState();res.json({ok:true});});
 app.post('/api/admin/profile/status',requireAdmin,async(req,res)=>{
   const name=accountKey(cleanName(req.body?.name)),target=getUser(name)||getGuest(name);
   if(!name||!target)return res.status(404).json({error:'العضو غير موجود'});
@@ -2953,20 +2916,10 @@ app.post('/api/admin/profile/status',requireAdmin,async(req,res)=>{
   io.emit('profile-changed',{name,profile:result.profile,displayName:result.profile.displayName||cleanName(name)});
   return res.json({ok:true,name,status:result.profile.status});
 });
-app.post('/api/admin/mute',requireAdmin,async(req,res)=>roomAction('roomMutes',req,res));
-app.post('/api/admin/ban',requireAdmin,async(req,res)=>roomAction('roomBans',req,res));
-app.post('/api/admin/unban',requireAdmin,async(req,res)=>{
-  const room=String(req.body.room||'public'),name=keyName(req.body.name);
-  if(!name)return res.status(400).json({error:'الاسم مطلوب'});
-  if(denyHigherRankTarget(req.user,name,res))return;
-  const result=await withChatPersistenceTransaction(async()=>{
-    const had=Object.prototype.hasOwnProperty.call(db.roomBans,room),previous=db.roomBans[room];
-    db.roomBans[room]=(previous||[]).filter(x=>typeof x==='string'?x!==name:keyName(x?.name)!==name);
-    try{await saveAsync();return {ok:true};}
-    catch(error){if(had)db.roomBans[room]=previous;else delete db.roomBans[room];console.error('Room unban save failed:',error.message);return {error};}
-  });
-  if(result.error)return res.status(500).json({error:'تعذر حفظ رفع الحظر'});
-  return res.json({ok:true});
+registerRoomModerationRoutes(app, {
+  requireAdmin, db, keyName, denyHigherRankTarget, withChatPersistenceTransaction, saveAsync,
+  isOwnerName, isOwner, getUser, getGuest, notifyOwnerProtectedAttempt, socketUsers,
+  socketBySession, removeSessionFromRoomRuntime, emitState, logger: console
 });
 
 app.post('/api/ignore',requireAuth,async(req,res)=>{const n=cleanName(req.body.name);if(!n||keyName(n)===keyName(req.user.name))return res.status(400).json({error:'اسم غير صحيح'});const me=keyName(req.user.name),other=keyName(n);const result=await withChatPersistenceTransaction(async()=>{const previous=db.ignored,next={...(db.ignored||{})},list=Array.isArray(next[me])?next[me].slice():[],i=list.findIndex(x=>keyName(x)===other);if(i>=0)list.splice(i,1);else list.push(other);next[me]=list;db.ignored=next;try{await saveAsync();return {ignored:i<0};}catch(error){if(previous===undefined)delete db.ignored;else db.ignored=previous;console.error('Ignore-list save failed:',error.message);return {error};}});if(result.error)return res.status(500).json({error:'تعذر حفظ قائمة التجاهل'});res.json({ok:true,ignored:result.ignored});});
