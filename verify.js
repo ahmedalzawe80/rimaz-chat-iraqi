@@ -1759,8 +1759,11 @@ try {
   const validationCount = uploadSources.reduce((total, content) => total + (content.match(/validateUploadedContent\(/g) || []).length, 0);
   if (uploadCount >= 5 && validationCount >= uploadCount) pass(`all ${uploadCount} upload routes validate file content`);
   else fail('all upload routes validate file content', `validated ${validationCount}/${uploadCount}`);
-  const messageRoute = source.match(/app\.post\('\/api\/message',[\s\S]*?\n\}\);/);
-  if (messageRoute && messageRoute[0].includes('so.data?.sid===sessionId') && messageRoute[0].includes('so.rooms.has(room)')) pass('HTTP messages require active membership in the requested room');
+  const publicMessageHandlers = fs.readFileSync(path.join(root, 'lib/chat/public-message-handlers.js'), 'utf8');
+  const messageRouteStart = publicMessageHandlers.indexOf("app.post('/api/message'");
+  const messageRouteEnd = publicMessageHandlers.indexOf('return { routes: 1 }', messageRouteStart);
+  const messageRoute = messageRouteStart >= 0 && messageRouteEnd > messageRouteStart ? publicMessageHandlers.slice(messageRouteStart, messageRouteEnd) : '';
+  if (messageRoute.includes('socket.data?.sid === sessionId') && messageRoute.includes('socket.rooms.has(room)')) pass('HTTP messages require active membership in the requested room');
   else fail('HTTP messages require active membership in the requested room');
   if (source.includes('db.privateMessages=[...previousPrivateMessages,m].slice(-5000)') && source.includes('removePrivateMediaIfUnreferenced(oldMessage.media.url)') && source.includes('privateMessages: []') && source.includes('db.wall=previousWall')) pass('private media stays in memory, evicted media is removed only when unreferenced, and wall posts retain rollback protection');
   else fail('private media stays in memory while wall posts retain rollback protection');
@@ -4493,9 +4496,10 @@ try {
  // Chat delivery protocol regression tests.
 try {
  const source=fs.readFileSync(server,'utf8');
+ const publicHandlers=fs.readFileSync(path.join(root,'lib/chat/public-message-handlers.js'),'utf8');
  const client=fs.readFileSync(path.join(root,'public','index.html'),'utf8');
  const checks=[
-  ['public Socket.IO acknowledgement follows durable save and broadcast',/await addMessage\(message\)[\s\S]*?io\.to\(room\)\.emit\('message',message\)[\s\S]*?return \{ok:true,messageId:message\.id\}/.test(source)],
+  ['public Socket.IO acknowledgement follows durable save and broadcast',/await addMessage\(message\)[\s\S]*?io\.to\(room\)\.emit\('message', message\)[\s\S]*?return \{ ok: true, messageId: message\.id \}/.test(publicHandlers)],
   ['private Socket.IO acknowledgement follows accepted message delivery',/emitToUser\(to, 'private-message', message\)[\s\S]*?socket\.emit\('private-message', message\)[\s\S]*?return \{ ok: true, messageId: message\.id \}/.test(fs.readFileSync(path.join(root,'lib/chat/private-message-handler.js'),'utf8'))],
   ['public and private requests use separate bounded idempotency scopes',publicHandlers.includes('data?.requestId')&&publicHandlers.includes("'public'")&&fs.readFileSync(path.join(root,'lib/chat/private-message-handler.js'),'utf8').includes('data?.requestId')&&fs.readFileSync(path.join(root,'lib/chat/private-message-handler.js'),'utf8').includes("'private'")&&source.includes('socketMessageRequestCache')],
    ['idempotency cache hard-caps pending entries and refuses admission when no settled entry can be evicted',source.includes('createSocketMessageRequestCache')&&source.includes('maxEntries:SOCKET_MESSAGE_REQUEST_LIMIT')&&fs.readFileSync(path.join(root,'lib/chat/socket-message-request-cache.js'),'utf8').includes('cache.size >= maxEntries')&&fs.readFileSync(path.join(root,'lib/chat/socket-message-request-cache.js'),'utf8').includes('if (evictableKey === null)')],
