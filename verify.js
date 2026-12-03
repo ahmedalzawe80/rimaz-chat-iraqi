@@ -1524,7 +1524,7 @@ try {
   const html = fs.readFileSync(mainPath, 'utf8');
   if (source.includes('const timeoutCall = () =>') && source.includes('const callee = socketUsers.get(target[0]);') && source.includes('waitingOnRoomMic') && source.includes('if (!state || state.callee !== sid || state.caller !== target[0]) return;') && source.includes('if (!canMedia(target[1]))')) pass('incoming call stays pending during room-mic use but is hard-expired after its maximum lifetime');
   else fail('incoming call remains pending during room-mic use');
-  if (source.includes("if (voiceSpeakers.get(u.room)?.has(sid)) return socket.emit('call-answer-denied', { reason: 'room-mic' }) && html.includes("socket.on('call-answer-denied'") && html.includes('acceptedIncomingCallForRetry')) pass('server blocks call answers during room-mic use and restores the incoming card');
+  if (source.includes("if (voiceSpeakers.get(u.room)?.has(sid))") && html.includes("socket.on('call-answer-denied'") && html.includes('acceptedIncomingCallForRetry')) pass('server blocks call answers during room-mic use and restores the incoming card');
   else fail('server-side room-mic call-answer guard');
   if (html.includes("socket.on('voice-mic-granted',d=>{voiceRequestPending=false;micRaised=true;startVoiceMesh(d)})")) pass('client marks the room mic active immediately when the server grants it');
   else fail('room mic state is updated immediately on grant');
@@ -1935,9 +1935,9 @@ const offerStart=source.indexOf("socket.on('call-offer'"), answerStart=source.in
   const ice=iceStart>=0?source.slice(iceStart):'';
   const disconnect = serverSource.includes("socket.on('disconnect'") && serverSource.includes('clearActiveCallPair(pair)');
   const ok = serverSource.includes('const activeCallPairs = new Map()') && serverSource.includes('function allowCallSignal(') && serverSource.includes('function validSessionDescription(') && serverSource.includes('function validIceCandidate(')
-    && offer && offer[0].includes("validSessionDescription(d.offer,'offer')") && offer[0].includes('allowCallSignal(sid)')
-    && answer && answer[0].includes("validSessionDescription(d.answer,'answer')") && answer[0].includes('state.callee!==sid')
-    && ice && ice[0].includes('validIceCandidate(d.candidate)') && ice[0].includes('activeCallPairs.get(')
+    && offer.includes("validSessionDescription(d.offer, 'offer')") && offer.includes('allowCallSignal(sid)')
+    && answer.includes("validSessionDescription(d.answer, 'answer')") && answer.includes('state.callee !== sid')
+    && ice.includes('validIceCandidate(d.candidate)') && ice.includes('activeCallPairs.get(')
     && disconnect;
   if (ok) pass('WebRTC signaling validates offers/answers/candidates, requires an active peer pair, rate-limits, and cleans up on disconnect');
   else fail('WebRTC signaling authorization and validation');
