@@ -48,7 +48,7 @@ test('rescheduling replaces prior timers and cancellation is idempotent', () => 
   assert.equal(state.scheduler.sessionTimers.size, 0);
 });
 
-test('private cleanup retries after save failure and respects reconnection', async () => {
+test('private cleanup retries save failures and skips work after reconnection', async () => {
   let connected = false, attempts = 0;
   const state = fixture({ isUserConnected: () => connected, cleanupPrivateConversation: async () => ++attempts > 1 });
   state.scheduler.schedulePrivate('Guest');
@@ -56,7 +56,7 @@ test('private cleanup retries after save failure and respects reconnection', asy
   assert.equal(state.scheduler.privateTimers.size, 1);
   connected = true;
   await state.tasks[1].fn();
-  assert.equal(attempts, 2);
+  assert.equal(attempts, 1, 'a reconnect cancels the pending destructive cleanup');
   assert.equal(state.scheduler.privateTimers.size, 0);
 });
 

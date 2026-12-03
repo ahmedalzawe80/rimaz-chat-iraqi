@@ -3144,33 +3144,17 @@ try {
   else fail('startup orphaned-session cleanup',JSON.stringify({grace,sessionKeys:[...sessions.keys()],dbSessionKeys:Object.keys(db.sessions),guest:!!db.guests['stale-guest'],wallReadAt:db.wallReadAt,saves,emits,cleared}));
 } catch(error) { fail('startup orphaned-session cleanup',error.message); }
 
-// Disconnected sessions retain their identity for five minutes, and reconnecting cancels cleanup.
+// Disconnect timer orchestration is covered at its extracted dependency-injected boundary.
 try {
-  const source=fs.readFileSync(server,'utf8');
-  const start=source.indexOf('function cancelSessionDisconnectCleanup(sid){');
-  const end=source.indexOf('\nconst startupSessionDatabase=db;',start);
-  if(start<0||end<0)throw new Error('session disconnect cleanup helpers were not found');
-  const block=source.slice(start,end);
-  const callbacks=[],cleared=[];
-  const sid='grace-session',user={name:'grace-member',type:'member'};
-  const sessionDisconnectTimers=new Map(),sessions=new Map([[sid,user]]);
-  const context={sessionDisconnectTimers,sessions,socketUsers:new Map(),welcomeSentSessions:new Set(),
-    db:{sessions:{[sid]:user}},SESSION_DISCONNECT_GRACE_MS:5*60*1000,
-    setTimeout:(fn,ms)=>{const timer={fn,ms,unref(){}};callbacks.push(timer);return timer;},
-    clearTimeout:timer=>cleared.push(timer),console:{error(){}},save:()=>{},clearSessionTransientState:()=>{},emitState:()=>{},keyName:x=>String(x||'').toLowerCase()
-  };
-  vm.createContext(context);
-  vm.runInContext(block+';globalThis.schedule=scheduleSessionDisconnectCleanup;globalThis.cancel=cancelSessionDisconnectCleanup;',context);
-  context.schedule(sid,user);
-  const first=callbacks[0];
-  context.schedule(sid,user);
-  const second=callbacks[1];
-  const rescheduled=first?.ms===300000&&second?.ms===300000&&cleared.includes(first)&&sessionDisconnectTimers.get(sid)===second;
-  context.cancel(sid);
-  const canceled=!sessionDisconnectTimers.has(sid)&&cleared.includes(second);
-  if(rescheduled&&canceled)pass('session disconnect grace is five minutes and reconnect/reschedule cancels the prior cleanup timer');
-  else fail('five-minute session disconnect grace',JSON.stringify({callbacks:callbacks.map(x=>x.ms),cleared:cleared.length,remaining:sessionDisconnectTimers.size}));
-} catch(error) { fail('five-minute session disconnect grace',error.message); }
+  const schedulerSource=fs.readFileSync(path.join(root,'lib/chat/disconnect-cleanup-scheduler.js'),'utf8');
+  const serverSource=fs.readFileSync(server,'utf8');
+  const checks=[
+    ['session disconnect grace remains five minutes',schedulerSource.includes('sessionGraceMs = 5 * 60 * 1000')],
+    ['reconnect cancellation clears the owned session timer',schedulerSource.includes('function cancelSession(sessionId)')&&schedulerSource.includes('clearTimeoutFn(timer)')],
+    ['server delegates reconnect scheduling to the isolated lifecycle service',serverSource.includes('disconnectCleanupScheduler.scheduleSession(sid,user)')]
+  ];
+  for(const [label,ok] of checks)ok?pass(label):fail(label);
+} catch(error) { fail('disconnect cleanup scheduler boundary',error.message); }
 
 // Startup snapshot references are released even when every session reconnects or restore replaces the database.
 try {
@@ -3866,21 +3850,20 @@ try {
 } catch(error) { fail('logout reconnect-grace rollback regression checks',error.message); }
 
 
-// Disconnected-session cleanup must retry after a transient durable-save failure.
+// Disconnected-session persistence remains transactional; timer retries live in the scheduler service.
 try {
   const source=fs.readFileSync(server,'utf8');
-  const start=source.indexOf('function scheduleSessionDisconnectCleanup(sid,user){');
-  const end=source.indexOf('const startupSessionDatabase=',start);
-  const helper=start>=0&&end>start?source.slice(start,end):'';
-  const failure=helper;
+  const scheduler=fs.readFileSync(path.join(root,'lib/chat/disconnect-cleanup-scheduler.js'),'utf8');
+  const start=source.indexOf('async function performSessionDisconnectCleanup(sid,user){');
+  const end=source.indexOf('const startupSessionDatabase=db;',start);
+  const cleanup=start>=0&&end>start?source.slice(start,end):'';
   const checks=[
-    ['disconnected-session cleanup restores the session and exact persisted guest/session roots after a failed durable save',failure.includes('sessions.set(sid,current);')&&failure.includes('if(hadDbSession){db.sessions=db.sessions||{};db.sessions[sid]=previousDbSession;}')&&failure.includes('return {error,current};')],
-    ['failed disconnected-session cleanup schedules a fresh bounded reconnect-grace retry after leaving the persistence queue',helper.includes('if(result.error)')&&helper.includes('scheduleSessionDisconnectCleanup(sid,result.current);')],
-    ['transient state is cleared only after the cleanup save succeeds',helper.indexOf('clearSessionTransientState(sid);')>helper.indexOf('if(result.committed)')]
+    ['disconnected-session cleanup restores the session and exact persisted guest/session roots after a failed durable save',cleanup.includes('sessions.set(sid,current);')&&cleanup.includes('if(hadDbSession){db.sessions=db.sessions||{};db.sessions[sid]=previousDbSession;}')&&cleanup.includes('return {error,current};')],
+    ['failed disconnected-session cleanup schedules a bounded retry through the lifecycle service',scheduler.includes('if (result?.error)')&&scheduler.includes('scheduleSession(sessionId, result.current || user)')],
+    ['transient state is cleared only after durable cleanup succeeds',scheduler.includes('if (result?.committed) onSessionCommitted(sessionId, result)')&&source.includes('onSessionCommitted:(sid)=>{clearSessionTransientState(sid);emitState();}')]
   ];
   for(const [label,ok] of checks)ok?pass(label):fail(label);
 } catch(error) { fail('disconnected-session cleanup retry regression checks',error.message); }
-
 
 // Rejected blocked terms must not consume the public-chat anti-spam quota in either transport.
 try {
