@@ -33,6 +33,7 @@ const { createRoomRuntime } = require('./lib/chat/room-runtime');
 const { createSessionTransientState } = require('./lib/chat/session-transient-state');
 const { registerVoicePeerSignaling } = require('./lib/chat/voice-peer-signaling');
 const { registerRoomMicrophoneControls } = require('./lib/chat/room-microphone-controls');
+const { registerRoomMembershipHandlers } = require('./lib/chat/room-membership');
 const { registerPrivateCallSignaling } = require('./lib/chat/private-call-signaling');
 const { registerPrivateTyping } = require('./lib/chat/private-typing');
 const { createBuiltInBotCommandHandler } = require('./lib/chat/bot-commands');
@@ -3243,41 +3244,36 @@ function executeSocketMessageRequest(sid,requestId,scope,task,payloadFingerprint
 }
 
 io.on('connection',socket=>{
-  socket.on('join',async({sid,room='public',password=''}={})=>{
-    // A socket may join initially or move rooms, but a superseded socket must never reclaim the same session.
-    const requestedSid=String(sid||'');
-    if(socket.data.sid&&(socket.data.sid!==requestedSid||!isCurrentSessionSocket(socket)))return;
-    const u=sessionUser(requestedSid); if(!u){socket.emit('session-expired',{error:'انتهت جلسة الدخول؛ سجّل الدخول مرة أخرى'});return;}
-    const targetRoom=db.rooms.find(r=>r.id===room); if(!targetRoom){socket.emit('join-error',{error:'الغرفة غير موجودة'});return;}if(targetRoom.kind==='voice'&&!siteModuleEnabled('voiceRooms')){socket.emit('join-error',{error:'الغرف الصوتية متوقفة من إدارة الموقع'});return;}
-    if(targetRoom.passwordHash&&!bcrypt.compareSync(String(password||''),targetRoom.passwordHash)){socket.emit('join-error',{error:'الغرفة مقفلة؛ أدخل الباسورد الصحيح'});return;} 
-    // Validate access before changing the active room, then move this socket atomically.
-    if(globalBanned(u.name,socketClientIp(socket))){socket.emit('join-error',{error:'عنوان الإنترنت محظور من الدردشة، حاول بعد انتهاء 5 دقائق'});return;}
-    if(roomBanned(u.name,room)){socket.emit('join-error',{error:'أنت محظور من هذه الغرفة'});return;}
-    const capacity=Math.max(1,Number(targetRoom.capacity)||200);
-    const roomAccounts=new Set([...socketUsers.entries()].filter(([activeSid,active])=>activeSid!==sid&&active.room===room).map(([,active])=>keyName(active.name)));
-    if(!roomAccounts.has(keyName(u.name))&&roomAccounts.size>=capacity){socket.emit('join-error',{error:'الغرفة ممتلئة؛ اختر غرفة أخرى'});return;}
-    const previousSocket=socketBySession(sid);
-    const replacingSocket=!!previousSocket&&previousSocket.id!==socket.id;
-    const previousRoom=socket.data.user?.room||socketUsers.get(sid)?.room||'';
-    const alreadyInPreviousRoom=!!previousRoom&&[...socketUsers.entries()].some(([otherSid,active])=>otherSid!==sid&&active.room===previousRoom&&keyName(active.name)===keyName(u.name));
-    const alreadyInTargetRoom=previousRoom===room||[...socketUsers.entries()].some(([otherSid,active])=>otherSid!==sid&&active.room===room&&keyName(active.name)===keyName(u.name));
-    if(previousRoom && previousRoom!==room){
-      if(replacingSocket)previousSocket.leave(previousRoom);else socket.leave(previousRoom);
-      removeSessionFromRoomRuntime(sid,previousRoom);
-      if(!u.ghost&&!alreadyInPreviousRoom){const leaveNotice={id:crypto.randomUUID(),room:previousRoom,from:u.name,displayName:displayName(u.name),type:'presence',presenceAction:'move',exitKind:'room',targetRoom:room,text:'',at:Date.now(),profile:profile(u.name),role:u.role,presenceVisibility:u.hidden?'staff':'public'};try{await addMessage(leaveNotice);emitPresenceToRoom(previousRoom,leaveNotice)}catch(e){console.warn('Room-move presence could not be saved:',e.message)}}
-      emitVoiceState(previousRoom);
-      const oldMembers=roomSockets.get(previousRoom)||new Set();
-      for(const memberSid of [...oldMembers]){const active=socketUsers.get(memberSid);if(!active||active.room!==previousRoom)oldMembers.delete(memberSid);}
-      if(oldMembers.size===0)roomSockets.delete(previousRoom);
-    }
-    if(replacingSocket&&previousRoom===room){removeSessionFromRoomRuntime(sid,previousRoom);}
-    cancelSessionDisconnectCleanup(sid);cancelPrivateConversationCleanup(u.name);if(replacingSocket)clearActiveCallPairsForSession(sid,u.name);socket.data.sid=sid;socket.data.user={...u,room};socketUsers.set(sid,{...u,room,socketId:socket.id,joinedAt:Date.now()});
-    if(replacingSocket)previousSocket.disconnect(true);
-    socket.join(room); if(!roomSockets.has(room))roomSockets.set(room,new Set());roomSockets.get(room).add(sid);
-    socket.emit('room-joined',{room});
-    // Deliver welcome cards before the room history so the entry sequence is stable and predictable.
-    if(!welcomeSentSessions.has(sid)){for(const item of (db.welcomeMessages||[]).filter(x=>x.enabled!==false&&String(x.text||'').trim())){const welcome={id:'welcome-'+crypto.randomUUID(),room,from:'شات ريماز',displayName:item.title||'الترحيب',type:'welcome',text:item.text,at:Date.now(),profile:{nameColor:'#2877b9',bgColor:'#eaf5ff'}};socket.emit('message',welcome);}welcomeSentSessions.add(sid);}
-    socket.emit('history',{room,items:roomHistoryWithAnnouncements(room,u,Number(u.created)||0)}); if(!u.ghost&&!alreadyInTargetRoom){const pm={id:crypto.randomUUID(),room,from:u.name,displayName:displayName(u.name),type:'presence',presenceAction:'join',text:'',at:Date.now(),profile:profile(u.name),role:u.role,presenceVisibility:u.hidden?'staff':'public'};try{await addMessage(pm);emitPresenceToRoom(room,pm)}catch(e){console.warn('Join presence could not be saved:',e.message)}const bot=normalizedBotSettings(db.botSettings).welcome;if(bot.enabled===true&&room==='public'){const welcomeText=String(bot.text||'أهلاً وسهلاً بك في دردشة رماز ❤️').slice(0,240);const welcomeMessage={id:crypto.randomUUID(),room,from:'رماز بوت',displayName:'🤖 رماز بوت',type:'text',text:welcomeText.replace(/\{name\}/g,displayName(u.name)),at:Date.now(),role:'bot',bot:true};try{await addMessage(welcomeMessage);io.to(room).emit('message',welcomeMessage)}catch(error){console.warn('Welcome bot message failed:',error.message)}}} emitState(); const joinedRoom=db.rooms.find(r=>r.id===room); if(joinedRoom?.kind==='voice'){for(const [speakerSid,speaker] of (voiceSpeakers.get(room)||new Map()))socketBySession(speakerSid)?.emit('voice-peer-joined',{room,sid,name:u.name});emitVoiceState(room);}
+  registerRoomMembershipHandlers(socket, {
+    isCurrentSessionSocket,
+    sessionUser,
+    getRoom: room => db.rooms.find(item => item.id === room),
+    siteModuleEnabled,
+    comparePassword: (password, hash) => bcrypt.compareSync(password, hash),
+    globalBanned,
+    socketClientIp,
+    roomBanned,
+    socketUsers,
+    keyName,
+    socketBySession,
+    removeSessionFromRoomRuntime,
+    displayName,
+    profile,
+    createId: () => crypto.randomUUID(),
+    addMessage,
+    emitPresenceToRoom,
+    emitVoiceState,
+    cancelSessionDisconnectCleanup,
+    cancelPrivateConversationCleanup,
+    clearActiveCallPairsForSession,
+    roomSockets,
+    welcomeSentSessions,
+    getWelcomeMessages: () => db.welcomeMessages || [],
+    getBotWelcomeSettings: () => normalizedBotSettings(db.botSettings).welcome,
+    emitState,
+    roomHistoryWithAnnouncements,
+    getVoiceSpeakers: room => voiceSpeakers.get(room) || new Map(),
+    emitToRoom: (room, event, payload) => io.to(room).emit(event, payload)
   });
   registerRoomMicrophoneControls(socket, {
     isCurrentSessionSocket,
