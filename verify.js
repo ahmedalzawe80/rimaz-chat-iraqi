@@ -1053,7 +1053,7 @@ try {
   const notifyFn=source.match(/function notify\(name,item\)\{[\s\S]*?\n\}/)?.[0];
   const roomFn=source.match(/function roomBanned\(name,room\)\{[\s\S]*?\n\}/)?.[0];
   const globalFn=source.match(/function globalBanStatus\(name,ip,now=Date\.now\(\)\)\{[\s\S]*?\n\}/)?.[0];
-  if(!notifyFn||!roomFn||!globalFn)throw new Error('transaction helper source missing');
+  if(!notifyFn||!roomFn||!globalFn)throw new Error('transaction helper source missing: '+JSON.stringify({notify:!!notifyFn,room:!!roomFn,global:!!globalFn}));
   const { createSessionCreator }=require(path.join(root,'lib/auth/session-creator'));
   const sessionState={sessions:new Map(),db:{sessions:{}},cleanupScheduled:false};
   const sessionCreator=createSessionCreator({
@@ -4704,8 +4704,8 @@ try {
   assert.match(source,/createSessionCreator/,'server composes the isolated session creator');
   const loginHistory=auditSource.match(/async function recordLoginEvent\(req, name, type, mode = 'normal'\)\s*\{[\s\S]*?\n  \}/)?.[0]||'';
   assert.match(sessionSource,/async function createSession/);
-  assert.match(sessionSource,/await saveAsync\\(\\)/);
-  assert.doesNotMatch(sessionSource,/\\bsave\\(\\)/);
+  assert.match(sessionSource,/await saveAsync\(\)/);
+  assert.doesNotMatch(sessionSource,/\bsave\(\)/);
   assert.ok(loginHistory,'async recordLoginEvent is present');
   assert.match(loginHistory,/await saveAsync\(\)/);
   assert.doesNotMatch(loginHistory,/\bsave\(\)/);
