@@ -112,3 +112,18 @@ This remains a source-candidate review checkpoint only. The operational release 
 - The intermediate CI run on the earlier welcome-only commit was superseded by the exact-head run above; run #1708 is the passing evidence for the current candidate.
 
 Operational release blockers remain unchanged: independent live-volume backup and isolated restore proof, full staging coverage including the actual TURN path, hosting telemetry, provider-specific trusted-proxy verification, remaining full-diff review, any required dependency/security audit, and explicit production approval. No merge, deployment, production restart, live-volume mutation, or old-repository deletion has been performed.
+
+
+## Private-call signaling extraction — 2026-12-03
+
+- Exact candidate head: `8a2afe5c6e2b938e8854573daf325567e14c8097`.
+- Extracted the private audio/video call offer, answer, rejection, end, and ICE handlers into `lib/chat/private-call-signaling.js`. The module receives session authorization, site-module policy, sender media eligibility, rate limiting, SDP/ICE validation, peer maps, profile adapters, and timer adapters through explicit dependencies.
+- Kept active-pair timeout cancellation and session/reconnect cleanup in `lib/chat/private-call-state.js`; `server.js` now composes the signaling module and retains disconnect/replacement lifecycle ownership.
+- Added `tests/private-call-signaling.test.js` for offer/answer authorization, caller-only media threshold, recipient revalidation, room-mic waiting, hard negotiation expiry, rejection/end, ICE relay, and invalid dependencies.
+- Updated `verify.js`, `docs/REPOSITORY-STRUCTURE.md`, and `docs/architecture/README.md` to follow the extracted boundary.
+- Exact-head GitHub Actions run [#1733](https://github.com/ahmedalzawe80/rimaz-chat-iraqi/actions/runs/47086598928) passed locked dependency installation, dependency-tree verification, JavaScript syntax, the complete regression and focused test suite, production Docker build, and constrained HTTP/Socket.IO container smoke test.
+- PR #27 remains open, draft, and unmerged. Production `main` remains at `6f15bc5282e51427a34b05c2c571b96eb663d74c`. No production deployment, persistent-volume change, or old-repository deletion was performed.
+
+### Release decision
+
+This extraction and exact-head CI pass validate the candidate code only. Do not merge into the auto-deployed production branch until the independent Deplexo persistent-volume backup has been restored successfully in isolation, staging coverage (including actual TURN/WebRTC) has passed, hosting memory/restart/OOM telemetry has been reviewed, and the provider's trusted-proxy CIDRs/header behavior has been confirmed.
