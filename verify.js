@@ -675,7 +675,7 @@ try {
     ['member visibility reuses the account-group index instead of rescanning and allocating from every active session', source.includes('const active=context.sessionsByAccount.get(keyName(name))||[];') && !source.includes('const active=[...context.sessionsBySid.entries()].filter(([sid,u])=>keyName(u.name)===keyName(name));')],
     ['connected-session lookup short-circuits without materializing all socket users', source.includes("function hasConnectedSessionForUser(name){const wanted=keyName(name);if(!wanted)return false;for(const active of socketUsers.values())if(keyName(active?.name)===wanted)return true;return false;}") && !source.includes('function hasConnectedSessionForUser(name){return [...socketUsers.values()].some(active=>keyName(active?.name)===keyName(name));}')],
     ['hidden join/leave notices are staff-only and ghost emits no presence notices', source.includes("presenceVisibility:u.hidden?'staff':'public'") && source.includes('function emitPresenceToRoom(room,notice)')],
-    ['private conversation history is memory-only and cleared after full disconnect', source.includes('privateMessages: []') && source.includes('function clearPrivateConversationForUser(name)') && source.includes('schedulePrivateConversationCleanup(u.name)')],
+    ['private conversation history is memory-only and cleared after full disconnect', source.includes('privateMessages: []') && source.includes('async function clearPrivateConversationForUser(name,isCleanupCurrent=()=>true)') && source.includes('schedulePrivateConversationCleanup(u.name)')],
     ['existing private conversations can be reopened even when the peer is not publicly online', html.includes("const existing=contacts.find(x=>key(x.name)===key(name))")]
   ];
   for (const [label, ok] of checks) ok ? pass(label) : fail(label);
@@ -1373,7 +1373,7 @@ try {
     ['private read-all persists a bounded 500-contact cursor map and rolls back on failure',readAll.includes('withChatPersistenceTransaction')&&readAll.includes('await saveAsync()')&&readAll.includes('Object.fromEntries(Object.entries(mine).sort')&&readAll.includes('.slice(0,500)')&&readAll.includes('catch(error){if(previous===undefined)delete db.privateRead;else db.privateRead=previous')],
     ['private hide clones nested state before mutation and restores whole roots if save fails',hide.includes('previousHidden=db.privateHidden,previousRead=db.privateRead')&&hide.includes('hiddenRoot[me]=hiddenList')&&hide.includes('if(previousHidden===undefined)delete db.privateHidden;else db.privateHidden=previousHidden')&&hide.includes('if(previousRead===undefined)delete db.privateRead;else db.privateRead=previousRead')],
     ['private hide caps stored contacts, persists before reference-aware media cleanup, and never unlinks media directly',hide.includes('withChatPersistenceTransaction')&&hide.includes('hiddenList.length>=500')&&hide.indexOf('try{await saveAsync();}')<hide.indexOf('removePrivateMediaIfUnreferenced(message?.media?.url)')&&hide.includes('removePrivateMediaIfUnreferenced(message?.media?.url)')&&!hide.includes('fs.unlinkSync(path.join(PRIVATE_MEDIA_DIR,filename))')],
-    ['disconnect cleanup uses shared reference-aware private media deletion after durable save',source.includes('for(const message of removed)removePrivateMediaIfUnreferenced(message?.media?.url);')&&source.includes("async function clearPrivateConversationForUser(name){")&&!source.slice(source.indexOf('async async function clearPrivateConversationForUser(name){'),source.indexOf('function schedulePrivateConversationCleanup',source.indexOf('async function clearPrivateConversationForUser(name){'))).includes('fs.unlinkSync(path.join(PRIVATE_MEDIA_DIR,filename))')],
+    ['disconnect cleanup uses shared reference-aware private media deletion after durable save',source.includes('for(const message of removed)removePrivateMediaIfUnreferenced(message?.media?.url);')&&source.includes("async function clearPrivateConversationForUser(name,isCleanupCurrent=()=>true){")&&!source.slice(source.indexOf('async function clearPrivateConversationForUser(name,isCleanupCurrent=()=>true){'),source.indexOf('function schedulePrivateConversationCleanup',source.indexOf('async function clearPrivateConversationForUser(name,isCleanupCurrent=()=>true){'))).includes('fs.unlinkSync(path.join(PRIVATE_MEDIA_DIR,filename))')],
     ['rank assignment clones audit history before mutation and rank permission rollback restores updatedAt',source.includes('db.rankAudit=Array.isArray(db.rankAudit)?db.rankAudit.slice():[]')&&permissionRoutes.includes('if(hadUpdatedAt)definition.updatedAt=previousUpdatedAt;else delete definition.updatedAt')&&source.includes("app.post('/api/admin/rank',requireAdmin,async(req,res)=>{")&&source.includes('withChatPersistenceTransaction(async()=>')&&source.includes('await saveAsync()')]
   ];
   for(const [label,ok] of checks)ok?pass(label):fail(label);
@@ -2946,7 +2946,7 @@ try {
 ;(async()=>{
 try {
   const source=fs.readFileSync(server,'utf8');
-  const start=source.indexOf('async function clearPrivateConversationForUser(name){');
+  const start=source.indexOf('async function clearPrivateConversationForUser(name,isCleanupCurrent=()=>true){');
   const end=source.indexOf('\nfunction schedulePrivateConversationCleanup',start);
   if(start<0||end<0)throw new Error('private conversation cleanup function not found');
   const runtimeSource=source.slice(start,end);
@@ -3008,6 +3008,27 @@ try {
   assert.equal(failureDb.privateHidden,previous.hidden);
   assert.equal(failureDb.notifications,previous.notifications);
   assert.equal(failureEvents.length,0);
+
+  const reconnectDb={privateMessages:[{id:'race-1',from:'Alice',to:'Cara',text:'must survive'}],privateRead:{alice:{cara:5}},privateHidden:{alice:['Cara']},notifications:{alice:[{type:'private-message',from:'Cara'}]}};
+  const originalRaceMessages=reconnectDb.privateMessages;
+  let aliceOnline=false,saveCalls=0;
+  const raceEvents=[];
+  const raceCtx={db:reconnectDb,keyName:value=>String(value||'').trim().toLowerCase(),
+    hasConnectedSessionForUser:name=>String(name||'').toLowerCase()==='alice'&&aliceOnline,
+    withChatPersistenceTransaction:work=>work(),
+    saveAsync:async()=>{saveCalls++;if(saveCalls===1)aliceOnline=true;},
+    removePrivateMediaIfUnreferenced:url=>raceEvents.push(['unlink',url]),
+    emitToUser:(...args)=>raceEvents.push(['emit',...args]),console:{error:()=>{}}
+  };
+  vm.createContext(raceCtx);vm.runInContext(runtimeSource+';globalThis.cleanup=test=>clearPrivateConversationForUser(test);',raceCtx);
+  assert.equal(await raceCtx.cleanup('Alice'),true);
+  assert.equal(reconnectDb.privateMessages,originalRaceMessages);
+  assert.equal(reconnectDb.privateMessages.length,1);
+  assert.equal(reconnectDb.privateRead.alice.cara,5);
+  assert.equal(reconnectDb.privateHidden.alice[0],'Cara');
+  assert.equal(saveCalls,2,'the tentative deletion is durably rolled back after reconnect');
+  assert.equal(raceEvents.length,0,'no media cleanup or end event occurs after reconnect wins');
+  pass('private cleanup durably restores the exact conversation state when reconnect occurs during persistence');
   pass('private cleanup preserves conversations with online peers and removes only fully offline pairs');
   pass('failed asynchronous private cleanup restores all memory roots and emits no deletion side effects');
 } catch(error) { fail('private conversation pair-retention regression',error.message); }
@@ -3118,7 +3139,7 @@ try {
 try {
   const source=fs.readFileSync(server,'utf8');
   const start=source.indexOf('const startupSessionDatabase=db;');
-  const end=source.indexOf('async function clearPrivateConversationForUser(name){',start);
+  const end=source.indexOf('async function clearPrivateConversationForUser(name,isCleanupCurrent=()=>true){',start);
   if(start<0||end<0)throw new Error('startup session cleanup block was not found');
   const block=source.slice(start,end);
   const stale={name:'stale-guest',type:'guest'};
