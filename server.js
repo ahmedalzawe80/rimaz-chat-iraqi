@@ -1180,15 +1180,12 @@ async function makeSession(name,type,visibility={}){
 }
 async function revokeUncommittedSession(sid,name){
   if(!sid)return false;
-  const hadSession=sessions.has(sid),previousSession=sessions.get(sid);
-  const hadDatabaseSession=Object.prototype.hasOwnProperty.call(db.sessions||{},sid);
-  const previousDatabaseSession=db.sessions?.[sid];
+  // Revoke in memory immediately; a failed disk write must not reactivate the
+  // uncommitted session. The deferred save retries persistence of this deletion.
   sessions.delete(sid);
   if(db.sessions)delete db.sessions[sid];
   try{await saveAsync();}
   catch(error){
-    if(hadSession)sessions.set(sid,previousSession);
-    if(hadDatabaseSession){db.sessions=db.sessions||{};db.sessions[sid]=previousDatabaseSession;}
     scheduleDeferredMaintenanceSave('uncommitted session revocation');
     console.error('Uncommitted session revocation save failed; durable retry scheduled:',error.message);
     throw error;
