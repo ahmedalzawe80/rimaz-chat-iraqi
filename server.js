@@ -2759,9 +2759,10 @@ app.post('/api/admin/restore/database/confirm',requireAdmin,async(req,res)=>{
  let databasePersisted=false;
  let recoveryFile='';
  let recoveryReady=false;
+ let hadDatabaseFile=false;
  try{
   if(await saveAsync()===false)throw new Error('Current database snapshot was superseded before restore');
-  const hadDatabaseFile=fs.existsSync(DB_FILE);
+  hadDatabaseFile=fs.existsSync(DB_FILE);
   if(hadDatabaseFile){
    recoveryFile=DB_FILE+'.pre-restore-'+Date.now()+'.json';
    // Copy disk-to-disk so the live database is never duplicated into a full RAM Buffer.
