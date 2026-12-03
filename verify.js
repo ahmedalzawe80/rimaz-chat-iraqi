@@ -931,7 +931,7 @@ try {
   const notifyStart=source.indexOf("app.post('/api/notifications/read'");
   const notify=source.slice(notifyStart,source.indexOf("\n\napp.post('/api/message'",notifyStart));
   const checks=[
-    ['room mute/ban operations serialize durable commits, restore original lists on failure, and disconnect only after commit',room.includes('withChatPersistenceTransaction(async()=>')&&room.includes('previousRoom=Array.isArray(db[type][room])?db[type][room].slice():db[type][room]')&&room.includes('catch(error){if(hadRoom)db[type][room]=previousRoom;else delete db[type][room]')&&room.includes('await saveAsync()')&&room.indexOf('await saveAsync()')<room.indexOf('for(const [sid,u] of socketUsers)')],
+    ['room mute/ban operations serialize durable commits, restore original lists on failure, and disconnect only after commit',room.includes('withChatPersistenceTransaction(async()=>')&&room.includes('previousRoom=Array.isArray(db[type][room])?db[type][room].slice():db[type][room]')&&room.includes('catch(error){if(hadRoom)db[type][room]=previousRoom;else delete db[type][room]')&&room.includes('await saveAsync()')&&room.indexOf('await saveAsync()')<room.indexOf('for(const [sid,user] of socketUsers)')],
     ['unmute and unban serialize durable commits and preserve the previous list when saving fails',unmute.includes('withChatPersistenceTransaction(async()=>')&&unmute.includes('await saveAsync()')&&unmute.includes('if(had)db.roomMutes[room]=previous')&&unban.includes('withChatPersistenceTransaction(async()=>')&&unban.includes('await saveAsync()')&&unban.includes('if(had)db.roomBans[room]=previous')],
     ['ignore-list toggles replace a copied map and restore the original map on save failure',ignore.includes('previous=db.ignored,next={...(db.ignored||{})')&&ignore.includes('catch(error){if(previous===undefined)delete db.ignored;else db.ignored=previous')],
     ['notification read-all restores the previous unread list if save fails',notify.includes('had=Object.prototype.hasOwnProperty.call(db.notifications,key),previous=db.notifications[key]')&&notify.includes('catch(error){if(had)db.notifications[key]=previous;else delete db.notifications[key]')]
@@ -1093,6 +1093,7 @@ try {
   const subscriptionRoutes=fs.readFileSync(path.join(root,'lib/admin/subscription-routes.js'),'utf8');
   const adRoutes=fs.readFileSync(path.join(root,'lib/admin/ad-campaign-routes.js'),'utf8');
   const controlCenterRoutes=fs.readFileSync(path.join(root,'lib/admin/control-center-routes.js'),'utf8');
+  const roomModeration=fs.readFileSync(path.join(root,'lib/admin/room-moderation-routes.js'),'utf8');
   const mapping=source.match(/function permissionForAdminPath\(req\)\{[\s\S]*?\n\}/)?.[0]||'';
   const guard=source.match(/function requireAdmin\(req,res,next\)\{[\s\S]*?\n\}/)?.[0]||'';
   const checks=[
@@ -2879,7 +2880,7 @@ try {
     ['private-window close still performs cleanup but no longer relies on a success toast', html.includes("function closePrivateConversation(){") && html.includes('clearPrivateMediaObjectUrls();closeLayer();toast(')],
     ['admin action notice uses the incoming notice without a redundant top toast', html.includes("socket.on('admin-action-notice',d=>{const title=d?.title||'تنبيه من الإدارة',text=d?.text||'';showIncomingNotice(title,text);});")],
     ['owner protection attempts are persisted, delivered live, and surfaced once after a later login', source.includes('function protectedOwnerAccountName()') && source.includes('function notifyOwnerProtectedAttempt(actor,action)') && source.includes("notify(ownerName,{type:'admin-protected-attempt',title,from:actorName,text})") && source.includes("emitToUser(ownerName,'admin-action-notice',{title,text})") && html.includes("notifications.find(item=>item?.type==='admin-protected-attempt'") && html.includes('rimaz_owner_alert_seen_')],
-    ['owner avatar deletion, kick/ban, profile colors/name and member decoration attempts trigger owner alerts', source.includes("notifyOwnerProtectedAttempt(req.user,'حذف صورتك الشخصية')") && source.includes("notifyOwnerProtectedAttempt(req.user,'طردك من الغرفة')") && source.includes("type==='roomBans'?'حظرك في الغرفة':'كتمك في الغرفة'") && source.includes("'تغيير زخرفة اسمك'") && source.includes("'تغيير ألوان ملفك'") && source.includes("'تغيير زخرفة/شعار حسابك'")],
+    ['owner avatar deletion, kick/ban, profile colors/name and member decoration attempts trigger owner alerts', source.includes("notifyOwnerProtectedAttempt(req.user,'حذف صورتك الشخصية')") && roomModeration.includes("notifyOwnerProtectedAttempt(req.user,'طردك من الغرفة')") && roomModeration.includes("type==='roomBans'?'حظرك في الغرفة':'كتمك في الغرفة'") && source.includes("'تغيير زخرفة اسمك'") && source.includes("'تغيير ألوان ملفك'") && source.includes("'تغيير زخرفة/شعار حسابك'")],
     ['both browser entry files remain identical', html === publicHtml]
   ];
   for (const [label, ok] of checks) ok ? pass(label) : fail(label);
@@ -3293,11 +3294,12 @@ try {
 // All server-side removal paths must use the same room cleanup routine.
 try {
   const source=fs.readFileSync(server,'utf8');
+  const roomModeration=fs.readFileSync(path.join(root,'lib/admin/room-moderation-routes.js'),'utf8');
   const checks=[
     ['global kick/ban clears room runtime state',source.includes("so.leave(oldRoom);removeSessionFromRoomRuntime(sid2,oldRoom)")],
     ['member-card kick/ban clears room runtime state',source.includes("so?.leave(room);removeSessionFromRoomRuntime(sid2,room)")],
-    ['room ban clears runtime state and active room metadata',source.includes("s?.leave(room);removeSessionFromRoomRuntime(sid,room);if(s?.data?.user)s.data.user.room='';")],
-    ['admin kick clears runtime state and active room metadata',source.includes("so?.leave(room);removeSessionFromRoomRuntime(sid2,room);if(so?.data?.user)so.data.user.room='';")],
+    ['room ban clears runtime state and active room metadata',roomModeration.includes("socket?.leave(room);removeSessionFromRoomRuntime(sid,room);")&&roomModeration.includes("socket.data.user.room=''")],
+    ['admin kick clears runtime state and active room metadata',roomModeration.includes("socket?.leave(room);removeSessionFromRoomRuntime(sid,room);")&&roomModeration.includes("socket.data.user.room=''")],
     ['room move and replacement clear prior room runtime state',fs.readFileSync(path.join(root,'lib/chat/room-membership.js'),'utf8').includes('removeSessionFromRoomRuntime(sid, previousRoom)')],
     ['explicit leave and disconnect clear room runtime state',fs.readFileSync(path.join(root,'lib/chat/room-membership.js'),'utf8').includes('socket.leave(room);\n    removeSessionFromRoomRuntime(sid, room);')&&fs.readFileSync(path.join(root,'lib/chat/session-disconnect.js'),'utf8').includes('removeSessionFromRoomRuntime(sid, room)')],
   ];
