@@ -647,6 +647,8 @@ try {
 // Privileged login and role-aware presence visibility are enforced server-side.
 try {
   const source = fs.readFileSync(server, 'utf8');
+  const membershipSource = fs.readFileSync(path.join(root, 'lib/chat/room-membership.js'), 'utf8');
+  const disconnectSource = fs.readFileSync(path.join(root, 'lib/chat/session-disconnect.js'), 'utf8');
   const authSource = fs.readFileSync(path.join(root, 'lib/auth/entry-routes.js'), 'utf8');
   const privileged = authSource.slice(authSource.indexOf("app.post('/api/login-privileged'"));
   const html = fs.readFileSync(mainPath, 'utf8');
@@ -674,8 +676,8 @@ try {
     ['member directory omits accounts hidden from the current viewer', source.includes('if(hasInvisibleActiveSession(name,req.user,presence))continue')],
     ['member visibility reuses the account-group index instead of rescanning and allocating from every active session', source.includes('const active=context.sessionsByAccount.get(keyName(name))||[];') && !source.includes('const active=[...context.sessionsBySid.entries()].filter(([sid,u])=>keyName(u.name)===keyName(name));')],
     ['connected-session lookup short-circuits without materializing all socket users', source.includes("function hasConnectedSessionForUser(name){const wanted=keyName(name);if(!wanted)return false;for(const active of socketUsers.values())if(keyName(active?.name)===wanted)return true;return false;}") && !source.includes('function hasConnectedSessionForUser(name){return [...socketUsers.values()].some(active=>keyName(active?.name)===keyName(name));}')],
-    ['hidden join/leave notices are staff-only and ghost emits no presence notices', source.includes("presenceVisibility:u.hidden?'staff':'public'") && source.includes('function emitPresenceToRoom(room,notice)')],
-    ['private conversation history is memory-only and cleared after full disconnect', source.includes('privateMessages: []') && source.includes('async function clearPrivateConversationForUser(name,isCleanupCurrent=()=>true)') && source.includes('schedulePrivateConversationCleanup(u.name)')],
+    ['hidden join/leave notices are staff-only and ghost emits no presence notices', (membershipSource.includes("presenceVisibility: user.hidden ? 'staff' : 'public'") || disconnectSource.includes("presenceVisibility: user.hidden ? 'staff' : 'public'")) && source.includes('function emitPresenceToRoom(room,notice)')],
+    ['private conversation history is memory-only and cleared after full disconnect', source.includes('privateMessages: []') && source.includes('async function clearPrivateConversationForUser(name,isCleanupCurrent=()=>true)') && disconnectSource.includes('schedulePrivateConversationCleanup(user.name)')],
     ['existing private conversations can be reopened even when the peer is not publicly online', html.includes("const existing=contacts.find(x=>key(x.name)===key(name))")]
   ];
   for (const [label, ok] of checks) ok ? pass(label) : fail(label);
@@ -714,13 +716,14 @@ try {
 // Voice rooms use one room-scoped WebRTC mesh and a single active mic-seat flow.
 try {
   const source = fs.readFileSync(server, 'utf8');
+  const disconnectSource = fs.readFileSync(path.join(root, 'lib/chat/session-disconnect.js'), 'utf8');
   const html = fs.readFileSync(mainPath, 'utf8');
   const voicePeerSource=fs.readFileSync(path.join(root,'lib/chat/voice-peer-signaling.js'),'utf8');
   const micControlSource=fs.readFileSync(path.join(root,'lib/chat/room-microphone-controls.js'),'utf8');
   const checks = [
     ['voice room uses server-authorized mic seats and emits a peer roster', micControlSource.includes("socket.emit('voice-mic-granted'") && micControlSource.includes("socket.on('request-mic'") && source.includes('registerRoomMicrophoneControls(socket') && fs.readFileSync(path.join(root,'lib/chat/room-membership.js'),'utf8').includes('voice-peer-joined')],
     ['voice WebRTC offers are speaker-authorized while answers/ICE include room listeners', voicePeerSource.includes("socket.on('voice-peer-offer'") && voicePeerSource.includes("socket.on('voice-peer-answer'") && voicePeerSource.includes("socket.on('voice-peer-ice'") && voicePeerSource.includes('speakers?.has(sid)') && voicePeerSource.includes('members?.has(d.to)') && voicePeerSource.includes('activeVoicePairs')],
-    ['room-mic signaling has a separate rate limit from private calls', source.includes('const voiceSignalWindows = new Map()') && source.includes('function allowVoiceSignal(sid)') && voicePeerSource.includes("socket.on('voice-peer-offer',d=>") && voicePeerSource.includes('allowVoiceSignal(sid)') && source.includes('voiceSignalWindows.delete(sid)')],
+    ['room-mic signaling has a separate rate limit from private calls', source.includes('const voiceSignalWindows = new Map()') && source.includes('function allowVoiceSignal(sid)') && voicePeerSource.includes("socket.on('voice-peer-offer',d=>") && voicePeerSource.includes('allowVoiceSignal(sid)') && disconnectSource.includes('voiceSignalWindows.delete(sid)')],
     ['voice peers are removed on room leave and disconnect', fs.readFileSync(path.join(root,'lib/chat/room-runtime.js'),'utf8').includes("socketBySession(peerSessionId)?.emit('voice-peer-left'") && fs.readFileSync(path.join(root,'lib/chat/session-disconnect.js'),'utf8').includes("socket.on('disconnect'")],
     ['client captures microphone audio and creates room peer connections', html.includes('navigator.mediaDevices.getUserMedia({audio:') && html.includes('new RTCPeerConnection') && html.includes("'voice-peer-offer'" )],
     ['lowering a room mic removes only the outgoing audio track and preserves listening peer connections', html.includes('function stopRoomMicrophone()') && html.includes('sender.replaceTrack(null)') && html.includes('voiceRequestPending=true') && html.includes('voiceMicRequestId') && html.includes("socket.on('voice-mic-lowered',()=>stopRoomMicrophone())") && !html.includes("socket.on('voice-mic-lowered',()=>{micRaised=false;closeVoiceAudio()})")],
@@ -939,6 +942,7 @@ try {
 // Likes, gifts, profile settings, and wall administration commit before notifying clients.
 try {
   const source=fs.readFileSync(server,'utf8');
+  const disconnectSource=fs.readFileSync(path.join(root,'lib/chat/session-disconnect.js'),'utf8');
   const wallRoutes=fs.readFileSync(path.join(root,'lib/chat/wall-routes.js'),'utf8');
   const likeStart=source.indexOf("app.post('/api/like'");
   const grantStart=source.indexOf("app.post('/api/admin/grant-like'");
@@ -1536,6 +1540,7 @@ try {
 try {
   const source=fs.readFileSync(path.join(root,'lib/chat/private-call-signaling.js'),'utf8');
   const serverSource=fs.readFileSync(server,'utf8');
+  const disconnectSource=fs.readFileSync(path.join(root,'lib/chat/session-disconnect.js'),'utf8');
   const {createPrivateCallState}=require('./lib/chat/private-call-state');
   const cleared=[],events=[],activeCallPairs=new Map();
   const socketBySession=sid=>({emit:(...args)=>events.push([sid,...args])});
@@ -1561,7 +1566,7 @@ const offerStart=source.indexOf("socket.on('call-offer'");
   assert.ok(offerHandler.indexOf('now() - state.created > 120000',timeoutStart)<offerHandler.indexOf('voiceSpeakers.get(callee.room)',timeoutStart),'room microphone must not extend pending call retention beyond the negotiation TTL');
   assert.ok(answerHandler.includes('cancelTimeout(state.timeout)')&&answerHandler.includes('state.timeout = null'));
   for(const line of source.split('\\n').filter(line=>line.includes("socket.on('call-reject'")||line.includes("socket.on('call-end'")||line.includes("socket.on('disconnect'")))assert.ok(!line.includes('activeCallPairs.delete('));
-  assert.ok(serverSource.includes('clearActiveCallPairsForSession(sid,u?.name||\'\')'));
+  assert.ok(disconnectSource.includes("clearActiveCallPairsForSession(sid, user?.name || '')"));
   assert.ok(fs.readFileSync(path.join(root,'lib/chat/room-membership.js'),'utf8').includes('if (replacingSocket) clearActiveCallPairsForSession(sid, user.name)'));
   assert.ok(serverSource.includes('for(const pair of activeCallPairs.keys())clearActiveCallPair(pair);'));
   pass('private-call timeout handles and peer state are cleared on answer, rejection, end, disconnect, replacement, expiry, and database restore');
@@ -3088,9 +3093,9 @@ try {
   const html=fs.readFileSync(mainPath,'utf8');
   const publicHtml=fs.readFileSync(publicPath,'utf8');
   const checks=[
-    ['presence only counts the socket that currently owns a login session',source.includes('function isCurrentSessionSocket(socket)')&&source.includes('active?.socketId===socket.id')&&source.includes('if(!sid||!active||active.socketId!==socket.id)return;')],
-    ['late disconnect events cannot remove a newer socket for the same session',source.includes('A late disconnect from a superseded socket must never evict the new live session')&&source.includes('active.socketId!==socket.id)return;')],
-    ['session and private conversation cleanup both use a five-minute grace, and private cleanup waits for both participants to be offline',source.includes('SESSION_DISCONNECT_GRACE_MS=5*60*1000')&&source.includes('PRIVATE_DISCONNECT_GRACE_MS=5*60*1000')&&source.includes('eligiblePeers=new Set([...peers].filter(peer=>!hasConnectedSessionForUser(peer)))')&&source.includes('scheduleSessionDisconnectCleanup(sid,u)')&&source.includes('cancelSessionDisconnectCleanup(sid)')&&source.includes('previousGuestWallReadAt')],
+    ['presence only counts the socket that currently owns a login session',source.includes('function isCurrentSessionSocket(socket)')&&source.includes('active?.socketId===socket.id')&&disconnectSource.includes('if (!sid || !active || active.socketId !== socket.id) return;')],
+    ['late disconnect events cannot remove a newer socket for the same session',disconnectSource.includes('A late disconnect from a superseded socket must never evict the new live session')&&disconnectSource.includes('active.socketId !== socket.id) return;')],
+    ['session and private conversation cleanup both use a five-minute grace, and private cleanup waits for both participants to be offline',source.includes('SESSION_DISCONNECT_GRACE_MS=5*60*1000')&&source.includes('PRIVATE_DISCONNECT_GRACE_MS=5*60*1000')&&source.includes('eligiblePeers=new Set([...peers].filter(peer=>!hasConnectedSessionForUser(peer)))')&&disconnectSource.includes('scheduleSessionDisconnectCleanup(sid, user)')&&source.includes('cancelSessionDisconnectCleanup(sid)')&&source.includes('previousGuestWallReadAt')],
     ['online projection ignores disconnected or superseded sockets',source.includes('if (!so?.connected || so.data?.sid !== sid || !user || so.id !== active.socketId) continue;')],
     ['online count and per-room count deduplicate multiple sessions before building the public projection',source.includes('const arr=[],seen=new Set();')&&source.includes('for(const [sid,u] of context.activeEntries)')&&source.includes('const seen=new Set();')&&source.includes('return seen.size;')],
     ['room capacity is enforced server-side using distinct accounts',fs.readFileSync(path.join(root,'lib/chat/room-membership.js'),'utf8').includes('const roomAccounts = new Set(')&&fs.readFileSync(path.join(root,'lib/chat/room-membership.js'),'utf8').includes('roomAccounts.size >= capacity')],
