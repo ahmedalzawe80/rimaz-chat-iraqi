@@ -25,6 +25,7 @@ const { createChatMessagePolicy } = require('./lib/chat/message-policy');
 const { createPrivateMediaTicketStore } = require('./lib/chat/private-media-tickets');
 const { createTransactionQueue } = require('./lib/persistence/transaction-queue');
 const { cloneDatabaseSnapshot } = require('./lib/persistence/database-snapshot');
+const { createDatabaseSaveDiagnostics } = require('./lib/persistence/save-diagnostics');
 const { createSocketMessageRequestCache } = require('./lib/chat/socket-message-request-cache');
 const { createPublicRetentionService } = require('./lib/chat/public-retention');
 const { createRoomRuntime } = require('./lib/chat/room-runtime');
@@ -43,7 +44,7 @@ const loginAttemptLimiter = createLoginAttemptLimiter();
 const multer = require('multer');
 const { Server } = require('socket.io');
 // Initialized before startup migrations, which may call save().
-const databaseSaveDiagnostics={count:0,failures:0,lastDurationMs:0,maxDurationMs:0,lastBytes:0,lastPhasesMs:{},lastError:''};
+const { databaseSaveDiagnostics, recordDatabaseSaveDiagnostic } = createDatabaseSaveDiagnostics();
 const chatPathDiagnostics={public:{count:0,lastMs:0,maxMs:0,totalMs:0},private:{count:0,lastMs:0,maxMs:0,totalMs:0},wallSave:{count:0,lastMs:0,maxMs:0,totalMs:0},publicQueueWait:{count:0,lastMs:0,maxMs:0,totalMs:0},publicCommit:{count:0,lastMs:0,maxMs:0,totalMs:0}};
 // Initialized before any startup migration can invoke the durable save path.
 let databaseSyncSaveGeneration=0;
@@ -435,16 +436,7 @@ function saveAsync(){
   return operation;
 }
 
-function recordDatabaseSaveDiagnostic(startedAt,phases,bytes,error){
-  const duration=Math.max(0,Date.now()-startedAt);
-  databaseSaveDiagnostics.count++;
-  if(error)databaseSaveDiagnostics.failures++;
-  databaseSaveDiagnostics.lastDurationMs=duration;
-  databaseSaveDiagnostics.maxDurationMs=Math.max(databaseSaveDiagnostics.maxDurationMs,duration);
-  databaseSaveDiagnostics.lastBytes=bytes;
-  databaseSaveDiagnostics.lastPhasesMs={...phases};
-  databaseSaveDiagnostics.lastError=error?String(error.message||error).slice(0,240):'';
-}
+
 function save(){
   // Startup migrations and legacy low-frequency paths retain the synchronous durable contract.
   // Runtime chat writes use saveAsync() and are fenced against this commit generation.
