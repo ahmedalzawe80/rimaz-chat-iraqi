@@ -6,6 +6,7 @@ const { registerAdCampaignRoutes } = require('../lib/admin/ad-campaign-routes');
 
 function setup(overrides = {}) {
   const routes = new Map(), effects = [];
+  const state = { allowedOverride: null, revokeDuringUpload: false, uploadParses: 0 };
   const db = { adCampaigns: [], adminAuditLogs: [], ...overrides.db };
   const app = {
     get(path, ...handlers) { routes.set(`GET ${path}`, handlers); },
@@ -17,9 +18,9 @@ function setup(overrides = {}) {
     requireAdmin: (_req, _res, next) => next(),
     requireAuth: (_req, _res, next) => next(),
     isOwner: user => user?.role === 'owner',
-    hasPermission: (user, permission) => user?.permissions?.includes(permission),
+    hasPermission: (user, permission) => state.allowedOverride === null ? user?.permissions?.includes(permission) : state.allowedOverride,
     db,
-    uploadImage: { single: () => (_req, _res, next) => next() },
+    uploadImage: { single: () => (_req, _res, next) => { state.uploadParses++; if (state.revokeDuringUpload) state.allowedOverride = false; next(); } },
     validateUploadedContent: () => (_req, _res, next) => next(),
     removeUploadedFile: file => effects.push(`remove-upload:${file?.filename || ''}`),
     removePublicUploadIfUnreferenced: url => effects.push(`remove-public:${url}`),
@@ -40,13 +41,27 @@ function setup(overrides = {}) {
     json(value) { this.body = value; return this; }
   });
   async function call(method, path, req = {}) {
-    const handlers = routes.get(`${method} ${path}`);
-    assert.ok(handlers, `Missing route ${method} ${path}`);
+    const handlers = routes.get(method + ' ' + path);
+    assert.ok(handlers, 'Missing route ' + method + ' ' + path);
     const res = response();
-    await handlers[handlers.length - 1]({ body: {}, params: {}, ...req }, res);
+    const request = { body: {}, params: {}, ...req };
+    async function run(index) {
+      if (index >= handlers.length) return;
+      let called = false;
+      let nextPromise;
+      const next = error => {
+        if (error) throw error;
+        called = true;
+        nextPromise = run(index + 1);
+        return nextPromise;
+      };
+      await handlers[index](request, res, next);
+      if (called) await nextPromise;
+    }
+    await run(0);
     return res;
   }
-  return { routes, db, effects, call };
+  return { routes, db, effects, state, call };
 }
 
 test('registers existing admin and public campaign endpoints without changing their paths', () => {
@@ -67,6 +82,20 @@ test('campaign listing is permission-gated and uncached', async () => {
   const allowed = await call('GET', '/api/admin/ads', { user: { name: 'staff', permissions: ['ads_manage'] } });
   assert.equal(allowed.statusCode, 200);
   assert.equal(allowed.headers['Cache-Control'], 'no-store');
+});
+
+test('campaign creation rechecks management permission after multipart parsing', async () => {
+  const h = setup();
+  h.state.revokeDuringUpload = true;
+  const result = await h.call('POST', '/api/admin/ads', {
+    user: { name: 'admin', permissions: ['ads_manage'] },
+    body: { title: 'Campaign' },
+    file: { filename: 'revoked.png' }
+  });
+  assert.equal(result.statusCode, 403);
+  assert.equal(h.state.uploadParses, 1);
+  assert.deepEqual(h.db.adCampaigns, []);
+  assert.ok(h.effects.includes('remove-upload:revoked.png'));
 });
 
 test('campaign creation validates fields, records audit, and rolls back failed persistence', async () => {
