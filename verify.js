@@ -718,7 +718,7 @@ try {
   const voicePeerSource=fs.readFileSync(path.join(root,'lib/chat/voice-peer-signaling.js'),'utf8');
   const micControlSource=fs.readFileSync(path.join(root,'lib/chat/room-microphone-controls.js'),'utf8');
   const checks = [
-    ['voice room uses server-authorized mic seats and emits a peer roster', micControlSource.includes("socket.emit('voice-mic-granted'") && micControlSource.includes("socket.on('request-mic'") && source.includes('registerRoomMicrophoneControls(socket') && source.includes('voice-peer-joined')],
+    ['voice room uses server-authorized mic seats and emits a peer roster', micControlSource.includes("socket.emit('voice-mic-granted'") && micControlSource.includes("socket.on('request-mic'") && source.includes('registerRoomMicrophoneControls(socket') && fs.readFileSync(path.join(root,'lib/chat/room-membership.js'),'utf8').includes('voice-peer-joined')],
     ['voice WebRTC offers are speaker-authorized while answers/ICE include room listeners', voicePeerSource.includes("socket.on('voice-peer-offer'") && voicePeerSource.includes("socket.on('voice-peer-answer'") && voicePeerSource.includes("socket.on('voice-peer-ice'") && voicePeerSource.includes('speakers?.has(sid)') && voicePeerSource.includes('members?.has(d.to)') && voicePeerSource.includes('activeVoicePairs')],
     ['room-mic signaling has a separate rate limit from private calls', source.includes('const voiceSignalWindows = new Map()') && source.includes('function allowVoiceSignal(sid)') && voicePeerSource.includes("socket.on('voice-peer-offer',d=>") && voicePeerSource.includes('allowVoiceSignal(sid)') && source.includes('voiceSignalWindows.delete(sid)')],
     ['voice peers are removed on room leave and disconnect', fs.readFileSync(path.join(root,'lib/chat/room-runtime.js'),'utf8').includes("socketBySession(peerSessionId)?.emit('voice-peer-left'") && source.includes("socket.on('disconnect'")],
@@ -1562,7 +1562,7 @@ const offerStart=source.indexOf("socket.on('call-offer'");
   assert.ok(answerHandler.includes('cancelTimeout(state.timeout)')&&answerHandler.includes('state.timeout = null'));
   for(const line of source.split('\\n').filter(line=>line.includes("socket.on('call-reject'")||line.includes("socket.on('call-end'")||line.includes("socket.on('disconnect'")))assert.ok(!line.includes('activeCallPairs.delete('));
   assert.ok(serverSource.includes('clearActiveCallPairsForSession(sid,u?.name||\'\')'));
-  assert.ok(serverSource.includes('if(replacingSocket)clearActiveCallPairsForSession(sid,u.name)'));
+  assert.ok(fs.readFileSync(path.join(root,'lib/chat/room-membership.js'),'utf8').includes('if (replacingSocket) clearActiveCallPairsForSession(sid, user.name)'));
   assert.ok(serverSource.includes('for(const pair of activeCallPairs.keys())clearActiveCallPair(pair);'));
   pass('private-call timeout handles and peer state are cleared on answer, rejection, end, disconnect, replacement, expiry, and database restore');
 } catch(error) { fail('private-call timer memory cleanup',error.message); }
@@ -1713,8 +1713,8 @@ try {
 // Socket.IO session ownership: a superseded socket must not reclaim a session by emitting join again.
 try {
   const source = fs.readFileSync(server, 'utf8');
-  const joinHandler = source.match(/socket\.on\('join',[\s\S]*?\n  \}\);/);
-  if (joinHandler && joinHandler[0].includes('socket.data.sid!==requestedSid||!isCurrentSessionSocket(socket)') && joinHandler[0].includes('sessionUser(requestedSid)')) pass('superseded Socket.IO sessions cannot reclaim ownership through join');
+  const joinHandler = fs.readFileSync(path.join(root,'lib/chat/room-membership.js'),'utf8');
+  if (joinHandler.includes('socket.data.sid && (socket.data.sid !== requestedSid || !isCurrentSessionSocket(socket))') && joinHandler.includes('sessionUser(requestedSid)')) pass('superseded Socket.IO sessions cannot reclaim ownership through join');
   else fail('superseded Socket.IO sessions cannot reclaim ownership through join');
 } catch (error) { fail('Socket.IO session ownership guard', error.message); }
 
@@ -1922,7 +1922,7 @@ try {
   const routeStart=source.indexOf("app.post('/api/admin/broadcast'");
   const routeEnd=source.indexOf("\n});",routeStart);
   const route=routeStart>=0&&routeEnd>=0?source.slice(routeStart,routeEnd+4):'';
-  if (route && route.includes('publishAnnouncement(item,{register:true})') && route.includes('Announcement publication transaction failed') && route.includes('scheduleAnnouncementExpiry(item)') && route.includes('schedulePermanentAnnouncement(item)') && source.includes("const ANNOUNCEMENT_INTERVAL_MS=15*60*1000") && source.includes("room:'__broadcast__'") && source.includes("io.emit('message',message)") && source.includes('function roomHistoryWithAnnouncements(roomId,viewer,createdAt=0)') && source.includes('roomHistoryWithAnnouncements(room,u,Number(u.created)||0)') && source.includes("title:item.title||'إعلان إداري'")) pass('site-wide announcement publication commits its record, message and schedule metadata before broadcasting');
+  if (route && route.includes('publishAnnouncement(item,{register:true})') && route.includes('Announcement publication transaction failed') && route.includes('scheduleAnnouncementExpiry(item)') && route.includes('schedulePermanentAnnouncement(item)') && source.includes("const ANNOUNCEMENT_INTERVAL_MS=15*60*1000") && source.includes("room:'__broadcast__'") && source.includes("io.emit('message',message)") && source.includes('function roomHistoryWithAnnouncements(roomId,viewer,createdAt=0)') && fs.readFileSync(path.join(root,'lib/chat/room-membership.js'),'utf8').includes('roomHistoryWithAnnouncements(room, user, Number(user.created) || 0)') && source.includes("title:item.title||'إعلان إداري'")) pass('site-wide announcement publication commits its record, message and schedule metadata before broadcasting');
   else fail('site-wide announcement delivery is persisted atomically and timed correctly');
 } catch(error){fail('unified permission persistence checks',error.message)}
 
@@ -2308,7 +2308,7 @@ try {
     ['site settings API is owner/delegated-site-admin protected and persists only known module switches', fs.readFileSync(path.join(root,'lib/admin/site-settings-routes.js'),'utf8').includes("!isOwner(req.user) && !hasPermission(req.user, 'site_admin')") && fs.readFileSync(path.join(root,'lib/admin/site-settings-routes.js'),'utf8').includes('Object.keys(DEFAULT_SITE_MODULES)') && fs.readFileSync(path.join(root,'lib/admin/site-settings-routes.js'),'utf8').includes('modules[key] = body.modules[key] === true')],
     ['wall module is enforced on read, write, and like endpoints', wallRoutes.includes("app.get('/api/wall',requireAuth,(req,res)=>{if(!siteModuleEnabled('wall'))") && wallRoutes.includes("app.post('/api/wall',requireAuth,async(req,res)=>{if(!siteModuleEnabled('wall'))") && wallRoutes.includes("if(!siteModuleEnabled('wall'))return res.status(403)")],
     ['private chat module is enforced on history, contacts, media, and Socket.IO send', serverText.includes("app.get('/api/private/history',requireAuth,(req,res)=>{if(!siteModuleEnabled('privateChat'))") && serverText.includes("app.get('/api/private/contacts',requireAuth,(req,res)=>{\n  if(!siteModuleEnabled('privateChat'))") && serverText.includes("socket.on('private-message',async(d,acknowledge)=>{") && serverText.includes("if(!siteModuleEnabled('privateChat'))")],
-    ['voice room module is enforced on join, mic requests, and peer signaling', serverText.includes("targetRoom.kind==='voice'&&!siteModuleEnabled('voiceRooms')") && micControlSource.includes("socket.on('request-mic', ({ room, raised, seatIndex } = {}) => {") && micControlSource.includes("if (!siteModuleEnabled('voiceRooms'))") && voicePeerRoutes.includes("socket.on('voice-peer-offer',d=>{\n    if(!isCurrentSessionSocket(socket)||!siteModuleEnabled('voiceRooms'))")],
+    ['voice room module is enforced on join, mic requests, and peer signaling', fs.readFileSync(path.join(root,'lib/chat/room-membership.js'),'utf8').includes("targetRoom.kind === 'voice' && !siteModuleEnabled('voiceRooms')") && micControlSource.includes("socket.on('request-mic', ({ room, raised, seatIndex } = {}) => {") && micControlSource.includes("if (!siteModuleEnabled('voiceRooms'))") && voicePeerRoutes.includes("socket.on('voice-peer-offer',d=>{\n    if(!isCurrentSessionSocket(socket)||!siteModuleEnabled('voiceRooms'))")],
     ['video-call module is enforced on call offer and answer', fs.readFileSync(path.join(root,'lib/chat/private-call-signaling.js'),'utf8').includes("socket.on('call-offer', d => {\n    if (!isCurrentSessionSocket(socket)) return;\n    if (!siteModuleEnabled('videoCalls'))") && fs.readFileSync(path.join(root,'lib/chat/private-call-signaling.js'),'utf8').includes("socket.on('call-answer', d => {\n    if (!isCurrentSessionSocket(socket)) return;\n    if (!siteModuleEnabled('videoCalls')) return")],
     ['gift module is enforced on send, upload, and catalogue deletion', serverText.includes("app.post('/api/admin/gift',requireAdmin,requireAuth,async(req,res)=>{") && serverText.includes("app.post('/api/admin/gifts/catalog/upload',requireAdmin,(req,res,next)=>requireAuth(req,res,()=>{if(!siteModuleEnabled('gifts'))") && serverText.includes("if(!hasPermission(req.user,'gift_catalog_manage'))return res.status(403)") && serverText.includes("}),uploadSmallImage.single('file'),validateUploadedContent('image')") && serverText.includes("app.post('/api/admin/gifts/catalog/delete',requireAdmin,async(req,res)=>{")],
     ['admin UI exposes all five module switches and saves them', ['moduleWall','modulePrivateChat','moduleVoiceRooms','moduleVideoCalls','moduleGifts'].every(id=>htmlText.includes(id)) && htmlText.includes('saveSiteSettings()') && htmlText.includes('إدارة الإضافات والوحدات المدمجة')],
@@ -3292,8 +3292,8 @@ try {
     ['member-card kick/ban clears room runtime state',source.includes("so?.leave(room);removeSessionFromRoomRuntime(sid2,room)")],
     ['room ban clears runtime state and active room metadata',source.includes("s?.leave(room);removeSessionFromRoomRuntime(sid,room);if(s?.data?.user)s.data.user.room='';")],
     ['admin kick clears runtime state and active room metadata',source.includes("so?.leave(room);removeSessionFromRoomRuntime(sid2,room);if(so?.data?.user)so.data.user.room='';")],
-    ['room move and replacement clear prior room runtime state',source.includes("removeSessionFromRoomRuntime(sid,previousRoom)")],
-    ['explicit leave and disconnect clear room runtime state',source.includes("socket.leave(room);removeSessionFromRoomRuntime(sid,room)")&&source.includes("removeSessionFromRoomRuntime(sid,room);\n    }")],
+    ['room move and replacement clear prior room runtime state',fs.readFileSync(path.join(root,'lib/chat/room-membership.js'),'utf8').includes('removeSessionFromRoomRuntime(sid, previousRoom)')],
+    ['explicit leave and disconnect clear room runtime state',fs.readFileSync(path.join(root,'lib/chat/room-membership.js'),'utf8').includes('socket.leave(room);\n    removeSessionFromRoomRuntime(sid, room);')&&source.includes("removeSessionFromRoomRuntime(sid,room);\n    }")],
   ];
   for(const [label,ok] of checks)ok?pass(label):fail(label);
 } catch(error) { fail('room cleanup call-site regression',error.message); }
@@ -3485,7 +3485,7 @@ try{
 // Socket leave-room requests must be bound to the authenticated socket's current room.
 try {
   const handler=fs.readFileSync(path.join(root,'lib/chat/room-membership.js'),'utf8');
-  const ok=handler.includes('room!==u.room')&&handler.includes('!socket.rooms.has(room)')&&handler.includes('removeSessionFromRoomRuntime(sid,room)')&&handler.includes("socket.data.user.room=''");
+  const ok=handler.includes('room !== user.room')&&handler.includes('!socket.rooms.has(room)')&&handler.includes('removeSessionFromRoomRuntime(sid, room)')&&handler.includes("socket.data.user.room = ''");
   if(ok)pass('leave-room handler verifies active room and Socket.IO membership before mutating room state');else fail('leave-room room-membership authorization',handler.slice(0,500));
 } catch(error) { fail('leave-room room-membership authorization',error.message); }
 
@@ -4463,7 +4463,7 @@ try {
   ['composers wait for acknowledgements and preserve drafts on timeout',client.includes('socket.timeout(15000).emit(event')&&client.includes('احتفظنا برسالتك')&&client.includes('احتفظنا برسالتك الخاصة')],
   ['private history merges live messages and rejects stale async results',client.includes('renderMergedPrivateHistory')&&client.includes('privateMessageBuffer.values()')&&client.includes('historyGeneration!==privateHistoryLoadGeneration')],
   ['locked-room password stays in page memory and is reused on reconnect',client.includes('currentRoomPassword')&&client.includes('joinRoom(currentRoom,currentRoomPassword)')],
-  ['expired sessions are reported by server and handled by client',source.includes("socket.emit('session-expired'")&&client.includes("socket.on('session-expired'")],
+  ['expired sessions are reported by server and handled by client',fs.readFileSync(path.join(root,'lib/chat/room-membership.js'),'utf8').includes("socket.emit('session-expired'")&&client.includes("socket.on('session-expired'")],
  ];
  for(const [label,ok] of checks)ok?pass(label):fail(label);
 } catch(error) { fail('chat delivery protocol regression tests',error.message); }
