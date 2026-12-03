@@ -721,7 +721,7 @@ try {
     ['voice room uses server-authorized mic seats and emits a peer roster', micControlSource.includes("socket.emit('voice-mic-granted'") && micControlSource.includes("socket.on('request-mic'") && source.includes('registerRoomMicrophoneControls(socket') && fs.readFileSync(path.join(root,'lib/chat/room-membership.js'),'utf8').includes('voice-peer-joined')],
     ['voice WebRTC offers are speaker-authorized while answers/ICE include room listeners', voicePeerSource.includes("socket.on('voice-peer-offer'") && voicePeerSource.includes("socket.on('voice-peer-answer'") && voicePeerSource.includes("socket.on('voice-peer-ice'") && voicePeerSource.includes('speakers?.has(sid)') && voicePeerSource.includes('members?.has(d.to)') && voicePeerSource.includes('activeVoicePairs')],
     ['room-mic signaling has a separate rate limit from private calls', source.includes('const voiceSignalWindows = new Map()') && source.includes('function allowVoiceSignal(sid)') && voicePeerSource.includes("socket.on('voice-peer-offer',d=>") && voicePeerSource.includes('allowVoiceSignal(sid)') && source.includes('voiceSignalWindows.delete(sid)')],
-    ['voice peers are removed on room leave and disconnect', fs.readFileSync(path.join(root,'lib/chat/room-runtime.js'),'utf8').includes("socketBySession(peerSessionId)?.emit('voice-peer-left'") && source.includes("socket.on('disconnect'")],
+    ['voice peers are removed on room leave and disconnect', fs.readFileSync(path.join(root,'lib/chat/room-runtime.js'),'utf8').includes("socketBySession(peerSessionId)?.emit('voice-peer-left'") && fs.readFileSync(path.join(root,'lib/chat/session-disconnect.js'),'utf8').includes("socket.on('disconnect'")],
     ['client captures microphone audio and creates room peer connections', html.includes('navigator.mediaDevices.getUserMedia({audio:') && html.includes('new RTCPeerConnection') && html.includes("'voice-peer-offer'" )],
     ['lowering a room mic removes only the outgoing audio track and preserves listening peer connections', html.includes('function stopRoomMicrophone()') && html.includes('sender.replaceTrack(null)') && html.includes('voiceRequestPending=true') && html.includes('voiceMicRequestId') && html.includes("socket.on('voice-mic-lowered',()=>stopRoomMicrophone())") && !html.includes("socket.on('voice-mic-lowered',()=>{micRaised=false;closeVoiceAudio()})")],
     ['voice room layout uses circular mic seats and five default seats', html.includes('border-radius:50%!important') && html.includes('id="publicRoomMics" type="number" min="1" max="20" value="5"') && html.includes('id="rmics" type="number" min="1" max="20" value="5"')],
@@ -1935,7 +1935,8 @@ const offerStart=source.indexOf("socket.on('call-offer'"), answerStart=source.in
   const offer=offerStart>=0&&answerStart>offerStart?source.slice(offerStart,answerStart):'';
   const answer=answerStart>=0&&rejectStart>answerStart?source.slice(answerStart,rejectStart):'';
   const ice=iceStart>=0?source.slice(iceStart):'';
-  const disconnect = serverSource.includes("socket.on('disconnect'") && serverSource.includes('clearActiveCallPair(pair)');
+  const disconnectSource = fs.readFileSync(path.join(root,'lib/chat/session-disconnect.js'),'utf8');
+  const disconnect = disconnectSource.includes("socket.on('disconnect'") && disconnectSource.includes("clearActiveCallPairsForSession(sid, user?.name || '')");
   const ok = serverSource.includes('const activeCallPairs = new Map()') && serverSource.includes('function allowCallSignal(') && serverSource.includes('function validSessionDescription(') && serverSource.includes('function validIceCandidate(')
     && offer.includes("validSessionDescription(d.offer, 'offer')") && offer.includes('allowCallSignal(sid)')
     && answer.includes("validSessionDescription(d.answer, 'answer')") && answer.includes('state.callee !== sid')
@@ -3293,7 +3294,7 @@ try {
     ['room ban clears runtime state and active room metadata',source.includes("s?.leave(room);removeSessionFromRoomRuntime(sid,room);if(s?.data?.user)s.data.user.room='';")],
     ['admin kick clears runtime state and active room metadata',source.includes("so?.leave(room);removeSessionFromRoomRuntime(sid2,room);if(so?.data?.user)so.data.user.room='';")],
     ['room move and replacement clear prior room runtime state',fs.readFileSync(path.join(root,'lib/chat/room-membership.js'),'utf8').includes('removeSessionFromRoomRuntime(sid, previousRoom)')],
-    ['explicit leave and disconnect clear room runtime state',fs.readFileSync(path.join(root,'lib/chat/room-membership.js'),'utf8').includes('socket.leave(room);\n    removeSessionFromRoomRuntime(sid, room);')&&source.includes("removeSessionFromRoomRuntime(sid,room);\n    }")],
+    ['explicit leave and disconnect clear room runtime state',fs.readFileSync(path.join(root,'lib/chat/room-membership.js'),'utf8').includes('socket.leave(room);\n    removeSessionFromRoomRuntime(sid, room);')&&fs.readFileSync(path.join(root,'lib/chat/session-disconnect.js'),'utf8').includes('removeSessionFromRoomRuntime(sid, room)')],
   ];
   for(const [label,ok] of checks)ok?pass(label):fail(label);
 } catch(error) { fail('room cleanup call-site regression',error.message); }

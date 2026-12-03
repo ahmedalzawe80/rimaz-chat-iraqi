@@ -34,6 +34,7 @@ const { createSessionTransientState } = require('./lib/chat/session-transient-st
 const { registerVoicePeerSignaling } = require('./lib/chat/voice-peer-signaling');
 const { registerRoomMicrophoneControls } = require('./lib/chat/room-microphone-controls');
 const { registerRoomMembershipHandlers } = require('./lib/chat/room-membership');
+const { registerSessionDisconnectHandler } = require('./lib/chat/session-disconnect');
 const { registerPrivateCallSignaling } = require('./lib/chat/private-call-signaling');
 const { registerPrivateTyping } = require('./lib/chat/private-typing');
 const { createBuiltInBotCommandHandler } = require('./lib/chat/bot-commands');
@@ -3294,7 +3295,6 @@ io.on('connection',socket=>{
     socketUsers,pruneActiveVoicePairs,voiceRoomPairKey,activeVoicePairs,
     maxActivePairs:MAX_ACTIVE_VOICE_PAIRS,pairTtlMs:VOICE_PAIR_TTL_MS,socketBySession
   });
-  socket.on('leave-room',async({room}={})=>{const u=socket.data.user,sid=socket.data.sid;if(!isCurrentSessionSocket(socket)||!u||!room||room!==u.room||!socket.rooms.has(room))return;const accountStillInRoom=[...socketUsers.entries()].some(([otherSid,active])=>otherSid!==sid&&active.room===room&&keyName(active.name)===keyName(u.name));socket.leave(room);removeSessionFromRoomRuntime(sid,room);if(socketUsers.get(sid))socketUsers.get(sid).room='';if(socket.data.user)socket.data.user.room='';if(!u.ghost&&!accountStillInRoom){const pm={id:crypto.randomUUID(),room,from:u.name,displayName:displayName(u.name),type:'presence',presenceAction:'leave',exitKind:'room',text:'',at:Date.now(),profile:profile(u.name),role:u.role,presenceVisibility:u.hidden?'staff':'public'};try{await addMessage(pm);emitPresenceToRoom(room,pm)}catch(e){console.warn('Leave presence could not be saved:',e.message)}}{const members=roomSockets.get(room)||new Set();for(const memberSid of [...members]){const active=socketUsers.get(memberSid);if(!active||active.room!==room)members.delete(memberSid);}if(members.size===0)roomSockets.delete(room);}emitState();});
   socket.on('send-message',async(d,acknowledge)=>{
     const sid=socket.data.sid;
     const result=await executeSocketMessageRequest(sid,d?.requestId,'public',async()=>{
@@ -3415,31 +3415,12 @@ io.on('connection',socket=>{
     userLikes,
     privateMediaLikesRequired: PRIVATE_MEDIA_LIKES_REQUIRED
   });
-  socket.on('disconnect',async()=>{
-    if(socket.data.privateTypingTimer){clearTimeout(socket.data.privateTypingTimer);socket.data.privateTypingTimer=null;}if(socket.data.privateTypingTo){emitToUser(socket.data.privateTypingTo,'private-typing',{from:socket.data.user?.name||'',typing:false});socket.data.privateTypingTo='';}
-    const sid=socket.data.sid,u=socket.data.user,active=sid?socketUsers.get(sid):null;
-    // A late disconnect from a superseded socket must never evict the new live session.
-    if(!sid||!active||active.socketId!==socket.id)return;
-    const room=active.room||u?.room||'';
-    socketUsers.delete(sid);
-    clearActiveCallPairsForSession(sid,u?.name||'');
-    for(const [pair,state] of activeVoicePairs){if(state.a===sid||state.b===sid)activeVoicePairs.delete(pair);}
-    callSignalWindows.delete(sid);voiceSignalWindows.delete(sid);
-    if(room){
-      removeSessionFromRoomRuntime(sid,room);
-    }
-    const accountStillInRoom=!!room&&[...socketUsers.values()].some(other=>other.room===room&&keyName(other.name)===keyName(u?.name));
-    if(u&&room&&!u.ghost&&!accountStillInRoom){
-      const pm={id:crypto.randomUUID(),room,from:u.name,displayName:displayName(u.name),type:'presence',presenceAction:'leave',exitKind:'chat',text:'',at:Date.now(),profile:profile(u.name),role:u.role,presenceVisibility:u.hidden?'staff':'public'};
-      try{await addMessage(pm);emitPresenceToRoom(room,pm)}catch(e){console.warn('Disconnect presence could not be saved:',e.message)}
-    }
-    if(room){
-      const members=roomSockets.get(room)||new Set();
-      for(const memberSid of [...members]){const current=socketUsers.get(memberSid);if(!current||current.room!==room)members.delete(memberSid);}
-      if(members.size===0)roomSockets.delete(room);
-    }
-    if(u?.name){schedulePrivateConversationCleanup(u.name);scheduleSessionDisconnectCleanup(sid,u);}
-    emitState();
+  registerSessionDisconnectHandler(socket, {
+    socketUsers, activeVoicePairs, callSignalWindows, voiceSignalWindows, roomSockets,
+    emitToUser, clearActiveCallPairsForSession, removeSessionFromRoomRuntime, keyName,
+    addMessage, emitPresenceToRoom, createId: () => crypto.randomUUID(),
+    now: () => Date.now(), displayName, profile,
+    schedulePrivateConversationCleanup, scheduleSessionDisconnectCleanup, emitState
   });
 });
 
