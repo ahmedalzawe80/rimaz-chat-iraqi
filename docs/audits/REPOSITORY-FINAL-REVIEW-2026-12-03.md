@@ -140,3 +140,13 @@ This extraction and exact-head CI pass validate the candidate code only. Do not 
 - PR #27 remains open, draft, and unmerged; production `main` remains unchanged. No live hosting data, configuration, or deployment was modified.
 
 This is another completed service boundary, not final application-wide decomposition or production release approval. The live-volume backup/isolated restore, staging, hosting telemetry, and trusted-proxy gates above remain mandatory before merging into the auto-deployed production branch.
+
+
+## Built-in bot command extraction — 2026-12-03
+
+- Added `lib/chat/bot-commands.js` to own built-in command parsing and dispatch for help, games, account/online/chat statistics, and administrative room announcements.
+- The module receives settings, account/profile/statistics readers, authorization, random source, and room message/event adapters through explicit dependency injection. It owns no Express, Socket.IO server, database, or persistence globals.
+- Added `tests/bot-commands.test.js` for command aliases, disabled feature groups, permission denial, announcement validation/truncation, statistics read models, and deterministic game results.
+- Updated the legacy regression guard to inspect the extracted module rather than relying on implementation text remaining inside `server.js`.
+- Exact candidate head `600473d6a66c4301ca911d7b52eb87512b996584` passed GitHub Actions run [#1756](https://github.com/ahmedalzawe80/rimaz-chat-iraqi/actions/runs/47088852454): locked dependency installation/tree verification, JavaScript syntax, full `npm test`, production Docker build, and constrained HTTP/Socket.IO smoke tests.
+- No production database, uploads, persistent volume, hosting configuration, merge, deployment, or old-repository deletion was changed. The PR remains draft pending the documented live-volume backup/restore, staging, telemetry, and trusted-proxy release gates.
