@@ -965,7 +965,7 @@ try {
   const wallStart=wallRoutes.indexOf("app.post('/api/admin/wall/control'");
   const profileStart=selfProfileCompact.indexOf("app.post('/api/profile',requireAuth,async(req,res)=>{");
   const avatarStart=selfProfileCompact.indexOf("app.post('/api/profile/avatar',requireAuth,");
-  const like=likeRoutesCompact.slice(likeStart,grantStart),grant=likeRoutesCompact.slice(grantStart,resetStart),reset=likeRoutesCompact.slice(resetStart),gift=source.slice(giftStart,giftDeleteStart),giftDelete=source.slice(giftDeleteStart,source.indexOf('\\nfunction countGifImageFrames',giftDeleteStart)),wall=wallRoutes.slice(wallStart,wallRoutes.indexOf("\\n  app.post('/api/notify'",wallStart)),profile=selfProfileCompact.slice(profileStart,avatarStart);
+  const like=likeRoutesCompact.slice(likeStart,grantStart),grant=likeRoutesCompact.slice(grantStart,resetStart),reset=likeRoutesCompact.slice(resetStart),gift=source.slice(giftStart,giftDeleteStart),giftDelete=source.slice(giftDeleteStart,source.indexOf('\nfunction countGifImageFrames',giftDeleteStart)),wall=wallRoutes.slice(wallStart,wallRoutes.indexOf("\n  app.post('/api/notify'",wallStart)),profile=selfProfileCompact.slice(profileStart,avatarStart);
   const notifyStart=source.indexOf('function notify(name,item)');
   const notifyEnd=source.indexOf('\nfunction protectedOwnerAccountName()',notifyStart);
   const notifyBlock=source.slice(notifyStart,notifyEnd);
