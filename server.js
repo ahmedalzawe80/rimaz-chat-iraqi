@@ -41,6 +41,7 @@ const { createBuiltInBotCommandHandler } = require('./lib/chat/bot-commands');
 const { registerEntryRoutes } = require('./lib/auth/entry-routes');
 const { createSessionRevoker } = require('./lib/auth/session-revoker');
 const { createLoginAuditRecorder } = require('./lib/auth/login-audit-recorder');
+const { createSessionCreator } = require('./lib/auth/session-creator');
 const { registerBotRoutes } = require('./lib/admin/bot-routes');
 const { registerWelcomeMessageRoutes } = require('./lib/admin/welcome-message-routes');
 const { registerRankPermissionRoutes } = require('./lib/admin/rank-permission-routes');
@@ -1172,14 +1173,17 @@ for (const name of Object.keys(db.profiles||{})) {
 if(statusMigrated){try{save();}catch(error){for(const [p,previous] of migratedProfileStatuses){if(previous===undefined)delete p.status;else p.status=previous;}console.error('Profile status migration save failed:',error.message);}}
 function displayName(name){ return profile(name).displayName || cleanName(name); }
 function sessionUser(sid){ const s=sessions.get(sid); if(!s)return null; const role=roleOf(s); return {...s, memberNumber:getMemberNumber(s.name,s.type), role, owner:isOwner(s), admin:isAdmin(s), fullAdmin:isFullPermissionAdmin(s), staff:isStaff(s), myPermissions:Object.keys(PERMISSION_CATALOG).filter(permission=>hasPermission(s,permission)), panelAccess:isOwner(s)||hasPermission(s,'panel_access')||hasPermission(s,'health_view'), vip:vipActive(s.name), likes:isOwner(s)?999999:userLikes(s)}; }
-async function makeSession(name,type,visibility={}){
-  cancelPrivateConversationCleanup(name);
-  const sid=crypto.randomBytes(24).toString('hex');
-  const s={name,type,memberNumber:getMemberNumber(name,type),created:Date.now(),hidden:!!visibility.hidden,ghost:!!visibility.ghost};
-  sessions.set(sid,s);db.sessions[sid]=s;
-  try{await saveAsync();}catch(error){sessions.delete(sid);delete db.sessions[sid];schedulePrivateConversationCleanup(name);console.error('Session creation save failed:',error.message);throw error;}
-  return sid;
-}
+const { createSession: makeSession } = createSessionCreator({
+  sessions,
+  getDatabase:()=>db,
+  randomBytes:crypto.randomBytes,
+  getMemberNumber,
+  now:Date.now,
+  cancelPrivateConversationCleanup,
+  schedulePrivateConversationCleanup,
+  saveAsync,
+  logger:console
+});
 const { revokeUncommittedSession } = createSessionRevoker({
   sessions,
   getDatabase:()=>db,
