@@ -42,6 +42,7 @@ This guide explains why each top-level area exists and which files must remain i
 │   │   ├── private-call-signaling.js
 │   │   ├── private-call-state.js
 │   │   ├── private-media-tickets.js
+│   │   ├── private-media-routes.js
 │   │   ├── private-typing.js
 │   │   ├── public-retention.js
 │   │   ├── room-runtime.js
@@ -77,6 +78,7 @@ This guide explains why each top-level area exists and which files must remain i
 │   ├── private-call-signaling.test.js
 │   ├── private-call-state.test.js
 │   ├── private-media-tickets.test.js
+│   ├── private-media-routes.test.js
 │   ├── private-typing.test.js
 │   ├── public-retention.test.js
 │   ├── room-membership.test.js
@@ -167,6 +169,7 @@ The repository root currently has 16 tracked files. Each has an identified runti
 - `lib/chat/private-call-state.js` owns pair cancellation, timeout-handle release, and peer notification when a session is replaced or disconnected.
 - `lib/chat/private-typing.js` owns authenticated private-typing indicator relays, recipient privacy/ignore/online checks, recipient switching, and bounded three-second timer cleanup through injected dependencies.
 - `lib/chat/private-media-tickets.js` owns short-lived private-media ticket creation, same-file reuse, account binding, expiry, and global/per-account capacity limits; HTTP routes consume the store through a narrow interface.
+- `lib/chat/private-media-routes.js` owns the three private-media HTTP endpoints, validates safe filenames and storage paths, rechecks message participation for both ticket issuance and playback, and applies private no-store response headers; ticket lifecycle remains in the separate store.
 - `lib/persistence/transaction-queue.js` serializes ordered chat mutations and keeps a rejected transaction from poisoning later queued work; domain modules retain ownership of the actual database writes.
 - `lib/chat/socket-message-request-cache.js` owns bounded Socket.IO idempotency keys, payload fingerprints, pending-request deduplication, expiry, settled-entry eviction, and session cleanup; socket handlers supply tasks and message scope.
 - `lib/chat/public-retention.js` applies public message and wall retention transactionally, restores the previous database roots after a failed save, and only emits deletions/removes media after a durable commit.
@@ -181,7 +184,7 @@ The repository root currently has 16 tracked files. Each has an identified runti
 - `lib/auth/entry-routes.js` owns registration, guest entry, and normal/privileged login HTTP handlers and receives application services through dependency injection.
 - `lib/http/seo-routes.js` owns public-origin validation, server-rendered homepage metadata, and crawler routes; it receives its filesystem, settings, and logging dependencies from the application composition root.
 - `lib/http/static-asset-routes.js` owns public upload, smiley, gift, and VIP-gift static mounts plus compatibility redirects for historical smiley URLs.
-- `tests/*.test.js` contains focused Node.js unit and route-behavior tests, including private-call signaling/state, private-typing timer/authorization, chat-policy, and private-media-ticket lifecycle coverage; `verify.js` remains the legacy broad regression suite while it is being decomposed.
+- `tests/*.test.js` contains focused Node.js unit and route-behavior tests, including private-call signaling/state, private-typing timer/authorization, chat-policy, private-media ticket lifecycle, and private-media HTTP authorization/streaming coverage; `verify.js` remains the legacy broad regression suite while it is being decomposed.
 - `lib/cgroup-metrics.js` reads optional cgroup v2 memory/OOM/CPU counters for the owner health panel.
 - `scripts/chat-integration-smoke.js` runs authenticated server-side integration checks from CI against the constrained production container.
 - Keep persistence helpers separate from `server.js` so file-format and failure behavior can be regression-tested independently.
