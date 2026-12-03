@@ -1049,16 +1049,22 @@ try {
 ;(async()=>{
  try {
   const source=fs.readFileSync(server,'utf8');
-  const sessionFn=source.match(/async function makeSession\(name,type,visibility=\{\}\)\{[\s\S]*?\n\}/)?.[0];
+  // Session rollback is exercised against the extracted service below.
   const notifyFn=source.match(/function notify\(name,item\)\{[\s\S]*?\n\}/)?.[0];
   const roomFn=source.match(/function roomBanned\(name,room\)\{[\s\S]*?\n\}/)?.[0];
   const globalFn=source.match(/function globalBanStatus\(name,ip,now=Date\.now\(\)\)\{[\s\S]*?\n\}/)?.[0];
-  if(!sessionFn||!notifyFn||!roomFn||!globalFn)throw new Error('transaction helper source missing');
-  let cleanupScheduled=false;
-  const sessionContext={sessions:new Map(),db:{sessions:{}},crypto:{randomBytes:()=>({toString:()=> 'sid-1'})},Date,getMemberNumber:()=>7,cancelPrivateConversationCleanup:()=>{},schedulePrivateConversationCleanup:()=>{cleanupScheduled=true;},saveAsync:async()=>{throw new Error('disk failure');}};
-  vm.createContext(sessionContext);vm.runInContext(sessionFn+';globalThis.run=makeSession;',sessionContext);
-  let sessionThrew=false;try{await sessionContext.run('member','member');}catch{sessionThrew=true;}
-  const sessionRollback=sessionThrew&&sessionContext.sessions.size===0&&!Object.hasOwn(sessionContext.db.sessions,'sid-1')&&cleanupScheduled;
+  if(!notifyFn||!roomFn||!globalFn)throw new Error('transaction helper source missing');
+  const { createSessionCreator }=require(path.join(root,'lib/auth/session-creator'));
+  const sessionState={sessions:new Map(),db:{sessions:{}},cleanupScheduled:false};
+  const sessionCreator=createSessionCreator({
+    sessions:sessionState.sessions,getDatabase:()=>sessionState.db,
+    randomBytes:()=>({toString:()=> 'sid-1'}),getMemberNumber:()=>7,now:()=>100,
+    cancelPrivateConversationCleanup:()=>{},
+    schedulePrivateConversationCleanup:()=>{sessionState.cleanupScheduled=true;},
+    saveAsync:async()=>{throw new Error('disk failure');},logger:{error:()=>{}}
+  });
+  let sessionThrew=false;try{await sessionCreator.createSession('member','member');}catch{sessionThrew=true;}
+  const sessionRollback=sessionThrew&&sessionState.sessions.size===0&&!Object.hasOwn(sessionState.db.sessions,'sid-1')&&sessionState.cleanupScheduled;
   const notifications={member:[{id:'old'}]},previousNotifications=notifications.member;
   const notifyContext={db:{notifications},accountKey:x=>x,crypto:{randomUUID:()=> 'new'},Date,withChatPersistenceTransaction:work=>Promise.resolve().then(work),saveAsync:async()=>{throw new Error('disk failure');},save:()=>{throw new Error('sync disk failure');},console:{error:()=>{},warn:()=>{}}};
   vm.createContext(notifyContext);vm.runInContext(notifyFn+';globalThis.run=notify;',notifyContext);
@@ -4694,11 +4700,12 @@ try {
   const source=fs.readFileSync(server,'utf8');
   const authSource=fs.readFileSync(path.join(root,'lib/auth/entry-routes.js'),'utf8');
   const auditSource=fs.readFileSync(path.join(root,'lib/auth/login-audit-recorder.js'),'utf8');
-  const session=source.match(/async function makeSession\(name,type,visibility=\{\}\)\{[\s\S]*?\n\}/)?.[0]||'';
+  const sessionSource=fs.readFileSync(path.join(root,'lib/auth/session-creator.js'),'utf8');
+  assert.match(source,/createSessionCreator/,'server composes the isolated session creator');
   const loginHistory=auditSource.match(/async function recordLoginEvent\(req, name, type, mode = 'normal'\)\s*\{[\s\S]*?\n  \}/)?.[0]||'';
-  assert.ok(session,'async makeSession is present');
-  assert.match(session,/await saveAsync\(\)/);
-  assert.doesNotMatch(session,/\bsave\(\)/);
+  assert.match(sessionSource,/async function createSession/);
+  assert.match(sessionSource,/await saveAsync\\(\\)/);
+  assert.doesNotMatch(sessionSource,/\\bsave\\(\\)/);
   assert.ok(loginHistory,'async recordLoginEvent is present');
   assert.match(loginHistory,/await saveAsync\(\)/);
   assert.doesNotMatch(loginHistory,/\bsave\(\)/);
