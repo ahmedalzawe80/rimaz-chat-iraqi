@@ -2296,6 +2296,7 @@ try {
   const serverText = fs.readFileSync(server, 'utf8');
   const wallRoutes = fs.readFileSync(path.join(root, 'lib/chat/wall-routes.js'), 'utf8');
   const voicePeerRoutes = fs.readFileSync(path.join(root, 'lib/chat/voice-peer-signaling.js'), 'utf8');
+  const micControlSource = fs.readFileSync(path.join(root, 'lib/chat/room-microphone-controls.js'), 'utf8');
   const htmlText = fs.readFileSync(mainPath, 'utf8');
   const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
   const checks = [
