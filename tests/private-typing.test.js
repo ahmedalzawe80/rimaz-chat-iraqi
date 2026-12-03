@@ -68,6 +68,7 @@ test('switching recipients clears the previous timer and stops the previous indi
   const state = fixture();
   state.handlers.get('private-typing')({ to: 'Recipient', typing: true });
   const firstTimer = state.timers[0];
+  state.setCanClosed(true);
   state.handlers.get('private-typing')({ to: 'Closed', typing: true });
   assert.deepEqual(state.cleared, [firstTimer]);
   assert.deepEqual(state.events.map(event => [event.name, event.payload.typing]), [
