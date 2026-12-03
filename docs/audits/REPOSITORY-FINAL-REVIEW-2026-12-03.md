@@ -4,17 +4,17 @@
 
 - Repository: `ahmedalzawe80/rimaz-chat-iraqi`
 - Branch: `refactor/professional-two-phase`
-- Exact reviewed head: `4fcb31ada704339f6808ff3cca9048a654914388`
+- Exact reviewed head: `e5d32652c22e5c1cffdf748f06c9775af254a0d7`
 - Pull request: [#27 — Two-phase modernization](https://github.com/ahmedalzawe80/rimaz-chat-iraqi/pull/27)
 - PR state: open, draft, unmerged; GitHub reports mergeable.
 - Base branch: `main`, exact base SHA `6f15bc5282e51427a34b05c2c571b96eb663d74c`.
-- Compare result: 179 commits ahead, 0 behind; 61 changed files.
-- The reviewed head is a documentation-only follow-up to the previously inspected source tree; no application source or runtime asset changed in that follow-up.
+- Compare result: 181 commits ahead, 0 behind; 61 changed files.
+- The latest candidate includes a focused source/test fix for in-flight Socket.IO request idempotency; no production data, hosting configuration, or runtime assets were changed.
 - No merge, deployment, production restart, persistent-volume mutation, or old-repository deletion was performed.
 
 ## Exact-head CI evidence
 
-[GitHub Actions run #1685](https://github.com/ahmedalzawe80/rimaz-chat-iraqi/actions/runs/47074336419) completed successfully for the exact reviewed head above.
+[GitHub Actions run #1687](https://github.com/ahmedalzawe80/rimaz-chat-iraqi/actions/runs/47076003175) completed successfully for the exact reviewed head above.
 
 Every step in the `validate` job passed:
 - Checkout and Node.js 24 setup.
@@ -34,6 +34,8 @@ An earlier exact-source run [#1684](https://github.com/ahmedalzawe80/rimaz-chat-
 The candidate's changed domain boundaries and their focused tests were reviewed, including:
 
 - Persistence: asynchronous snapshot writer, generation fence, atomic replacement, last-known-good refresh, FIFO transaction queue, and rollback behavior.
+
+- Socket.IO request idempotency: pending public/private message requests are now exempt from TTL pruning until their task settles; completion starts the full retention TTL. A focused regression test advances the injected clock beyond TTL during a delayed task and verifies a retry shares the original promise and does not execute twice.
 - Disconnect lifecycle: session/private-conversation cleanup leases, reconnect invalidation, and private conversation retention while either participant remains online.
 - Calls and room voice: private-call pair cleanup on replacement/disconnect, room membership cleanup, speaker authorization, pair expiry/capacity, and ICE/SDP validation.
 - Private media: authenticated ticket issuance, account/filename binding, TTL and capacity limits, stream-time expiry and conversation-reference checks, and path confinement.
@@ -74,7 +76,7 @@ The connected GitHub workflow cannot inspect or back up the live hosting volume,
 
 ## Final disposition
 
-- Exact-head CI run #1685: **passed**.
+- Exact-head CI run #1687: **passed**.
 - Repository-tree inspection: **completed for the source tree described above**; the latest follow-up changed documentation only.
 - Targeted module and regression review: **completed for the areas listed above**; remaining full-diff and operational gates are still open.
 - Pull request #27: **keep open and draft**.
