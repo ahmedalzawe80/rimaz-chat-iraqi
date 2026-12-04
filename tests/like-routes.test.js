@@ -150,3 +150,16 @@ test('reset requires explicit permission and protects owner accounts', async () 
   assert.equal((await h.call('/api/admin/reset-likes', { body: { name: 'owner' } })).statusCode, 403);
   assert.equal((await h.call('/api/admin/reset-likes', { body: { name: 'target' } })).statusCode, 200);
 });
+
+
+test('admin like grants require the dedicated grant_likes permission', async () => {
+  const h = harness();
+  h.state.permission = false;
+  const before = h.users.get('target').likes;
+  const result = await h.call('/api/admin/grant-like', { body: { name: 'target', amount: 10 } });
+  assert.equal(result.statusCode, 403);
+  assert.equal(h.users.get('target').likes, before);
+  assert.equal(h.state.saves, 0);
+  assert.equal(h.state.events.length, 0);
+  assert.equal(h.state.notifications.length, 0);
+});
