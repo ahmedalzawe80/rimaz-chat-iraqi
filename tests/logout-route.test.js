@@ -21,7 +21,7 @@ function fixture({ failSave = false, type = 'guest' } = {}) {
   const app = { post(path, ...handlers) { routes.set(path, handlers); } };
   const dependencies = {
     requireAuth: (_req, _res, next) => next(), sessions, db,
-    keyName: value => String(value).trim().toLowerCase().replace(/\\s+/g, ''),
+    keyName: value => String(value).trim().toLowerCase().replace(/\s+/g, ''),
     welcomeSentSessions, saveAsync: async () => { calls.saved++; if (failSave) throw new Error('disk unavailable'); },
     cancelSessionDisconnectCleanup: value => calls.cancel.push(value),
     clearSessionTransientState: value => calls.transient.push(value),
