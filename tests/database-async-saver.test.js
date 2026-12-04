@@ -9,7 +9,7 @@ const crypto = require('node:crypto');
 const { writeJsonAsync } = require('../lib/json-writer');
 const { validateJsonFileAsync } = require('../lib/json-reader');
 const { cloneDatabaseSnapshot } = require('../lib/persistence/database-snapshot');
-const { createDatabaseAsyncSaver } = require('../lib/persistence/database-async-saver');
+const { createDatabaseAsyncSaver, createCommittedSave } = require('../lib/persistence/database-async-saver');
 
 function fixture(overrides = {}) {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'rimaz-async-save-'));
@@ -93,4 +93,17 @@ test('skips queued work superseded by a synchronous save generation', async t =>
 
 test('rejects missing persistence collaborators', () => {
   assert.throws(() => createDatabaseAsyncSaver(), /fsImpl/);
+});
+
+
+test('committed-save adapter rejects superseded snapshots and preserves saver errors', async () => {
+  const committed = createCommittedSave(async () => true);
+  assert.equal(await committed(), true);
+
+  const superseded = createCommittedSave(async () => false);
+  await assert.rejects(superseded(), /superseded before durable commit/);
+
+  const failed = createCommittedSave(async () => { throw new Error('disk unavailable'); });
+  await assert.rejects(failed(), /disk unavailable/);
+  assert.throws(() => createCommittedSave(null), /saveAsync must be a function/);
 });
