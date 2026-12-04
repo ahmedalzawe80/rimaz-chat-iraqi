@@ -2011,7 +2011,7 @@ registerMemberActionRoutes(app, {
   socketBySession, removeSessionFromRoomRuntime, logger: console
 });
 registerAnnouncementRoutes(app, {
-  requireAdmin, crypto, db, displayName, roleOf, profile,
+  requireAdmin, hasPermission, crypto, db, displayName, roleOf, profile,
   publishAnnouncement, scheduleAnnouncementExpiry, schedulePermanentAnnouncement,
   removeAnnouncement, withChatPersistenceTransaction, saveAsync,
   removePublicUploadIfUnreferenced, io, logger: console
