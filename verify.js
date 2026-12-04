@@ -599,7 +599,7 @@ try {
 
 // Startup data migrations must fail closed when their durable commit fails.
 try {
-  const source = (fs.readFileSync(server, 'utf8') + '\n' + memberDecorationRoutesSource + '\n' + chatToolsRoutesSource + '\n' + memberProfileRoutesSource);
+  const source = (fs.readFileSync(server, 'utf8') + '\n' + memberDecorationRoutesSource + '\n' + chatToolsRoutesSource + '\n' + memberProfileRoutesSource + '\n' + mediaUploadRoutesSource);
   const checks = [
     ['smiley gallery migration aborts startup when persistence fails', source.includes("FATAL: could not persist smiley gallery migration; startup stopped:") && source.includes('Smiley gallery migration could not be persisted; refusing to start with uncommitted startup state.')],
     ['welcome-message migration aborts startup when persistence fails', source.includes("FATAL: could not persist welcome-message defaults/migration; startup stopped:") && source.includes('Welcome-message migration could not be persisted; refusing to start with uncommitted startup state.')],
@@ -2841,7 +2841,7 @@ const offerStart=callSource.indexOf("socket.on('call-offer'"), answerStart=callS
     ['private media UI uses 500 sender likes or full-admin exemption', client.includes('function sharePrivate(){if(me.likes<500&&!me.fullAdmin)') && !client.includes('function sharePrivate(){if(me.likes<500&&!me.admin)')],
     ['private call UI uses 500 sender likes or full-admin exemption', client.includes('function startCall(camera){if(Number(me.likes||0)<500&&!me.fullAdmin)') && !client.includes('function startCall(camera){if(me.likes<500&&!me.admin)')],
     ['session payload exposes a distinct full-permission admin flag', source.includes('fullAdmin:isFullPermissionAdmin(s)')],
-    ['private media endpoint uses the same sender-side 500-like gate', source.includes("if(scope==='private'&&!canMedia(u))") && !source.includes('canSendPrivateMedia')],
+    ['private media endpoint uses the same sender-side 500-like gate', mediaUploadRoutesSource.includes('if (scope === \'private\' && !canMedia(user))') && source.includes('privateMediaLikesRequired: PRIVATE_MEDIA_LIKES_REQUIRED') && !source.includes('canSendPrivateMedia')],
     ['notices use the sender-side 400-like gate only', source.includes('const NOTICE_LIKES_REQUIRED=400;') && source.includes('function canNotice(u){ return !!u&&(isFullPermissionAdmin(u)||userLikes(u)>=NOTICE_LIKES_REQUIRED); }')],
     ['voice-room mic uses the fixed 30-like gate on the server', source.includes('const ROOM_MIC_LIKES_REQUIRED=30;') && micControlSource.includes('if (!canRaiseRoomMic(user))') && micControlSource.includes('roomMicLikesRequired') && !micLine.includes('micLikesRequired') && !source.includes('voice_mic_override')],
     ['voice-room client blocks zero-like users before requesting microphone access', client.includes("if(Number(me.likes||0)<30&&!me.fullAdmin)return toast('رفع المايك في الغرف الصوتية يفتح عند 30 إعجاب')") && client.indexOf("if(Number(me.likes||0)<30&&!me.fullAdmin)") < client.indexOf('navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true},video:false})')],
@@ -3146,7 +3146,7 @@ try {
   const source=(fs.readFileSync(server,'utf8')+'\n'+memberDecorationRoutesSource+'\n'+chatToolsRoutesSource + '\n' + memberProfileRoutesSource);
   const checks=[
     ['private text history remains globally capped at 5,000 messages',fs.readFileSync(path.join(root,'lib/chat/private-message-handler.js'),'utf8').includes('previousPrivateMessages.length + 1 - 5000')&&fs.readFileSync(path.join(root,'lib/chat/private-message-handler.js'),'utf8').includes('db.privateMessages = [...previousPrivateMessages, message].slice(-5000)')],
-    ['private media history uses the same 5,000-message cap',source.includes('db.privateMessages=[...previousPrivateMessages,m].slice(-5000)')],
+    ['private media history uses the same 5,000-message cap',mediaUploadRoutesSource.includes('db.privateMessages = [...previousMessages, message].slice(-5000)')],
     ['private uploads are disk-backed rather than Multer memory buffers',source.includes('const uploadStorage = multer.diskStorage')&&source.includes('storage:uploadStorage')&&!source.includes('multer.memoryStorage()')]
   ];
   for(const [label,ok] of checks)ok?pass(label):fail(label);
