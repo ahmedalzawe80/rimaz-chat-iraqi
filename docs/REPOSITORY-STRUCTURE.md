@@ -70,6 +70,7 @@ This guide explains why each top-level area exists and which files must remain i
 │   │   └── transaction-queue.js
 │   ├── profile/
 │   │   ├── like-routes.js
+│   │   ├── member-read-routes.js
 │   │   ├── notification-routes.js
 │   │   ├── personal-banner-routes.js
 │   │   └── self-profile-routes.js
