@@ -47,6 +47,16 @@ test('reduces IPv6 addresses before persisting the audit event', async () => {
   assert.equal(state.database.loginHistory[0].ip, '2001:db8:abcd:1234::');
 });
 
+test('handles compressed IPv6 addresses without retaining host bits', async () => {
+  const compressed = fixture({ ip: '2001:db8::1' });
+  await compressed.service.recordLoginEvent(compressed.req, 'member', 'member');
+  assert.equal(compressed.database.loginHistory[0].ip, '2001:db8:0:0::');
+
+  const embeddedIpv4 = fixture({ ip: '2001:db8::192.0.2.129' });
+  await embeddedIpv4.service.recordLoginEvent(embeddedIpv4.req, 'member', 'member');
+  assert.equal(embeddedIpv4.database.loginHistory[0].ip, '2001:db8:0:0::');
+});
+
 test('caps login history at one thousand entries', async () => {
   const state = fixture({ history: Array.from({ length: 1000 }, (_, id) => ({ id })) });
   await state.service.recordLoginEvent(state.req, 'member', 'member');
