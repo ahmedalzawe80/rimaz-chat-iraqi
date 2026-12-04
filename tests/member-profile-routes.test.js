@@ -18,7 +18,7 @@ function harness(options = {}) {
       owner: { avatar: '/uploads/owner.webp' }
     }
   };
-  const permissions = new Set(options.permissions || ['grant_likes', 'panel_access']);
+  const permissions = new Set(options.permissions || ['grant_likes', 'panel_access', 'profile_edit', 'avatar_delete', 'member_status_manage']);
   const pass = (_req, _res, next) => next();
   const app = {
     patch(path, ...handlers) { routes.set('PATCH ' + path, handlers); },
@@ -177,4 +177,15 @@ test('admin status updates enforce owner and hierarchy protections and roll back
   assert.equal(success.status, 200);
   assert.equal(success.body.status, 'Busy');
   assert.equal(h.events[0][0], 'profile-changed');
+});
+
+
+test('profile edit, avatar deletion and status updates each require their own permission', async () => {
+  const h = harness({ permissions: ['grant_likes', 'panel_access'] });
+  assert.equal((await h.invoke('PATCH', '/api/admin/profile/:name', { params: { name: 'alice' }, body: { displayName: 'Changed' } })).status, 403);
+  assert.equal((await h.invoke('DELETE', '/api/admin/avatar/:name', { params: { name: 'alice' } })).status, 403);
+  assert.equal((await h.invoke('POST', '/api/admin/profile/status', { body: { name: 'alice', status: 'Busy' } })).status, 403);
+  assert.equal(h.state.saves, 0);
+  assert.deepEqual(h.events, []);
+  assert.deepEqual(h.removed, []);
 });
