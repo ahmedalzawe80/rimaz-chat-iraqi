@@ -1967,8 +1967,8 @@ try {
 try {
   const source = (fs.readFileSync(server, 'utf8') + '\n' + memberDecorationRoutesSource + '\n' + chatToolsRoutesSource + '\n' + memberProfileRoutesSource + '\n' + announcementRoutesSource);
   const routeStart=source.indexOf("app.post('/api/admin/broadcast'");
-  const routeEnd=source.indexOf("\n});",routeStart);
-  const route=routeStart>=0&&routeEnd>=0?source.slice(routeStart,routeEnd+4):'';
+  const routeEnd=source.indexOf("\n  });",routeStart);
+  const route=routeStart>=0&&routeEnd>=0?source.slice(routeStart,routeEnd+6):'';
   if (route && route.replace(/\s+/g,'').includes('publishAnnouncement(item,{register:true})') && route.includes('Announcement publication transaction failed') && route.includes('scheduleAnnouncementExpiry(item)') && route.includes('schedulePermanentAnnouncement(item)') && source.includes("const ANNOUNCEMENT_INTERVAL_MS=15*60*1000") && source.includes("room:'__broadcast__'") && source.includes("io.emit('message',message)") && source.includes('function roomHistoryWithAnnouncements(roomId,viewer,createdAt=0)') && fs.readFileSync(path.join(root,'lib/chat/room-membership.js'),'utf8').includes('roomHistoryWithAnnouncements(room, user, Number(user.created) || 0)') && source.includes("title:item.title||'إعلان إداري'")) pass('site-wide announcement publication commits its record, message and schedule metadata before broadcasting');
   else fail('site-wide announcement delivery is persisted atomically and timed correctly');
 } catch(error){fail('unified permission persistence checks',error.message)}
