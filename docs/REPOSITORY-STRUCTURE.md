@@ -290,3 +290,12 @@ The exact-head validation is GitHub Actions run [#46981567116](https://github.co
 
 - `lib/admin/chat-tools-routes.js` — authenticated chat-tools feed, smiley uploads, and shortcut/smiley catalogue updates.
 - `tests/chat-tools-routes.test.js` — permission filtering, route registration, catalogue safety, and persistence rollback.
+
+
+## Chat media upload boundary
+
+- `lib/chat/media-upload-routes.js` owns the authenticated `POST /api/media` route for private media and wall media.
+- The route receives upload validation, storage, permission, recipient, persistence, and event-delivery adapters from the composition root; it does not own the global upload pipeline or database.
+- Private media remains ephemeral and protected. If a sender's message reopens a previously hidden conversation, that state is durably committed before delivery, matching private text-message behavior.
+- A failed unhide save or transaction queue operation removes the newly moved private media file and does not publish a message.
+- `tests/media-upload-routes.test.js` covers route registration, durable conversation reopening, failure cleanup, ephemeral delivery, and wall-media persistence.
