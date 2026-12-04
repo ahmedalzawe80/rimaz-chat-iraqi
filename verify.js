@@ -502,17 +502,30 @@ try {
   const start = source.indexOf("app.put('/api/admin/rank-art/assign'");
   const end = source.indexOf("\n  });", start);
   const route = start >= 0 && end > start ? source.slice(start, end) : '';
-  const saveIndex = route.indexOf('await saveCommitted()');
+  const saveIndex = route.indexOf('await saveAsync()');
   const catchStart = route.indexOf('catch(error){', saveIndex);
   const checks = [
     ['rank-art assignment captures prior art ID and URL before mutation',route.includes('const old={artId:definition.artId,artUrl:definition.artUrl}')],
-    ['rank-art assignment treats a superseded async snapshot as a failed commit',memberDecorationRoutesSource.includes('const committed = await saveAsync();')&&memberDecorationRoutesSource.includes('if (committed !== true) throw new Error(')],
     ['rank-art assignment restores prior art ID or removes newly introduced ID on save failure',route.includes('if(old.artId!==undefined)definition.artId=old.artId;else delete definition.artId;')],
     ['rank-art assignment restores prior art URL or removes newly introduced URL on save failure',route.includes('if(old.artUrl!==undefined)definition.artUrl=old.artUrl;else delete definition.artUrl;')],
     ['rank-art assignment emits update only after durable save succeeds',saveIndex>=0&&route.indexOf("io.emit('rank-art-updated'")>saveIndex&&catchStart>=0]
   ];
   for (const [label, ok] of checks) ok ? pass(label) : fail(label);
+
 } catch (error) { fail('rank-art assignment exact rollback regression checks', error.message); }
+
+
+// Every ordinary async persistence call must reject a superseded snapshot.
+// Only generation-aware rollback/restore paths use the raw boolean-returning saver.
+try {
+  const saverSource = fs.readFileSync(path.join(root, 'lib/persistence/database-async-saver.js'), 'utf8');
+  const ok = serverText.includes('const saveAsync=createCommittedSave(saveAsyncRaw);') &&
+    saverSource.includes('if (committed !== true)') &&
+    serverText.includes('const saved=await saveAsyncRaw();') &&
+    serverText.includes('if(await saveAsyncRaw()===false)');
+  if (ok) pass('ordinary async writes require a confirmed durable commit while generation-aware rollback paths retain the raw saver result');
+  else fail('async persistence must distinguish committed saves from superseded snapshots');
+} catch (error) { fail('async persistence commit-contract regression check', error.message); }
 
 
 // Startup private-history purge must durably save notification-only cleanup.
