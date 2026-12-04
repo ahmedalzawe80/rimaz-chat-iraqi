@@ -20,6 +20,7 @@ function setup(overrides = {}) {
   const state = { published: [], expiry: [], permanent: [], removedAnnouncements: [], saves: 0 };
   const deps = {
     requireAdmin: (_req, _res, next) => next(),
+    hasPermission: () => true,
     crypto: { randomUUID: () => 'generated-id' },
     db,
     displayName: name => 'Display ' + name,
@@ -128,5 +129,17 @@ test('failed message deletion restores the exact message array and skips side ef
   assert.equal(result.statusCode, 500);
   assert.equal(h.db.messages, previous);
   assert.deepEqual(h.removedMedia, []);
+  assert.deepEqual(h.events, []);
+});
+
+
+test('broadcast, announcement deletion and message deletion enforce separate permissions', async () => {
+  const h = setup({ hasPermission: () => false });
+  assert.equal((await h.call('POST', '/api/admin/broadcast', { body: { text: 'hello' } })).statusCode, 403);
+  assert.equal((await h.call('DELETE', '/api/admin/announcement/:id', { params: { id: 'announcement-1' } })).statusCode, 403);
+  assert.equal((await h.call('DELETE', '/api/admin/message/:id', { params: { id: 'message-1' } })).statusCode, 403);
+  assert.equal(h.state.published.length, 0);
+  assert.deepEqual(h.state.removedAnnouncements, []);
+  assert.equal(h.state.saves, 0);
   assert.deepEqual(h.events, []);
 });
