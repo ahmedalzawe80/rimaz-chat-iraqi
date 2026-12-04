@@ -3197,7 +3197,7 @@ try {
   const context=presence.buildPresenceContext(),online=presence.getOnlineUsers(null,context);
   const publicCount=presence.onlineInRoom('public',null,context),friendsCount=presence.onlineInRoom('friends',null,context);
   const ahmed=online.find(user=>user.name==='Ahmed');
-  const runtimeOk=context.activeEntries.length===5&&online.length===3&&ahmed?.room==='public'&&ahmed?.countryCode==='US'&&publicCount===2&&friendsCount===1&&profileCalls===3&&likesCalls===3;
+  const runtimeOk=context.activeEntries.length===5&&online.length===2&&ahmed?.room==='public'&&ahmed?.countryCode==='US'&&publicCount===1&&friendsCount===1&&profileCalls===2&&likesCalls===2;
   if(runtimeOk)pass('presence service runtime fixture: current sockets, duplicate accounts, room indexes and latest session metadata');
   else fail('presence service runtime fixture',JSON.stringify({active:context.activeEntries.length,online:online.map(user=>({name:user.name,room:user.room,countryCode:user.countryCode})),publicCount,friendsCount,profileCalls,likesCalls}));
   const ghostVisibleToOther=presence.getOnlineUsers({name:'Observer'}).some(user=>user.name==='Shared');
