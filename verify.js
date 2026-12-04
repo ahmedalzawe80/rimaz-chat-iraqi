@@ -28,6 +28,7 @@ const memberDecorationRoutesSource = fs.readFileSync(path.join(root, 'lib/admin/
 const memberProfileRoutesSource = fs.readFileSync(path.join(root, 'lib/admin/member-profile-routes.js'), 'utf8');
 const memberProfileRoutesCompact = memberProfileRoutesSource.replace(/\s+/g, '');
 const chatToolsRoutesSource = fs.readFileSync(path.join(root, 'lib/admin/chat-tools-routes.js'), 'utf8');
+const announcementRoutesSource = fs.readFileSync(path.join(root, 'lib/admin/announcement-routes.js'), 'utf8');
 const runtimeInfoRoutesSource = fs.readFileSync(path.join(root, 'lib/http/runtime-info-routes.js'), 'utf8');
 const chatReadRoutesSource = fs.readFileSync(path.join(root, 'lib/http/chat-read-routes.js'), 'utf8');
 const memberReadRoutesSource = fs.readFileSync(path.join(root, 'lib/profile/member-read-routes.js'), 'utf8');
@@ -264,7 +265,7 @@ try{
 
 // Database save must validate its candidate and preserve only a parseable previous generation.
 try{
-  const source=(fs.readFileSync(server,'utf8')+'\n'+memberDecorationRoutesSource+'\n'+chatToolsRoutesSource + '\n' + memberProfileRoutesSource);
+  const source=(fs.readFileSync(server,'utf8')+'\n'+memberDecorationRoutesSource+'\n'+chatToolsRoutesSource + '\n' + memberProfileRoutesSource + '\n' + announcementRoutesSource);
   const saveStart=source.indexOf('function save(){');
   const saveEnd=source.indexOf('// v46.82.0:',saveStart);
   const saveBody=source.slice(saveStart,saveEnd);
@@ -465,7 +466,7 @@ try {
 
 // Startup expiry cleanup must use the canonical atomic save path, which also keeps private DMs off disk.
 try {
-  const source = (fs.readFileSync(server, 'utf8') + '\n' + memberDecorationRoutesSource + '\n' + chatToolsRoutesSource + '\n' + memberProfileRoutesSource);
+  const source = (fs.readFileSync(server, 'utf8') + '\n' + memberDecorationRoutesSource + '\n' + chatToolsRoutesSource + '\n' + memberProfileRoutesSource + '\n' + announcementRoutesSource);
   const cleanupStart = source.indexOf('// Remove expired timed announcements after restarts;');
   const cleanupEnd = source.indexOf('// Direct private conversations and the wall are separate', cleanupStart);
   const cleanup = cleanupStart >= 0 && cleanupEnd > cleanupStart ? source.slice(cleanupStart, cleanupEnd) : '';
