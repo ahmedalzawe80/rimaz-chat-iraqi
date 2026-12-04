@@ -30,6 +30,7 @@ const memberProfileRoutesCompact = memberProfileRoutesSource.replace(/\s+/g, '')
 const chatToolsRoutesSource = fs.readFileSync(path.join(root, 'lib/admin/chat-tools-routes.js'), 'utf8');
 const runtimeInfoRoutesSource = fs.readFileSync(path.join(root, 'lib/http/runtime-info-routes.js'), 'utf8');
 const chatReadRoutesSource = fs.readFileSync(path.join(root, 'lib/http/chat-read-routes.js'), 'utf8');
+const memberReadRoutesSource = fs.readFileSync(path.join(root, 'lib/profile/member-read-routes.js'), 'utf8');
 const failures = [];
 const pass = (label) => console.log(`✓ ${label}`);
 const fail = (label, detail) => { failures.push(label); console.error(`✗ ${label}${detail ? `: ${detail}` : ''}`); };
@@ -3527,7 +3528,7 @@ try{
 try{
   const source=(fs.readFileSync(server,'utf8')+'\n'+memberDecorationRoutesSource+'\n'+chatToolsRoutesSource + '\n' + memberProfileRoutesSource);
   const adminStart=source.indexOf('function requireAdmin('),adminEnd=source.indexOf('// Presence visibility',adminStart),admin=source.slice(adminStart,adminEnd);
-  const stateStart=source.indexOf("app.get('/api/state'"),stateEnd=source.indexOf("app.get('/api/members'",stateStart),state=source.slice(stateStart,stateEnd);
+  const state=memberReadRoutesSource;
   if(admin.includes('withChatPersistenceTransaction(async()=>')&&admin.includes('await saveAsync()')&&!admin.includes('try{save();}'))pass('admin audit logging commits asynchronously after successful responses');
   else fail('admin audit logging commits asynchronously after successful responses');
   if(state.includes('async(req,res)=>')&&state.includes('withChatPersistenceTransaction(async()=>')&&state.includes('await saveAsync()')&&state.includes('if(hadProfile)p.status=previous;else delete db.profiles[u.name]'))pass('guest entry status commits asynchronously and restores absent profiles on failure');
