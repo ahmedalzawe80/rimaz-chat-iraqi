@@ -3933,22 +3933,20 @@ try {
 // Logout must not cancel reconnect-grace cleanup until the durable session deletion succeeds.
 try {
   const route = logoutRouteSource;
-  const start=source.indexOf("app.post('/api/logout',requireAuth");
-  const end=source.indexOf("\n});",start);
-  const route=start>=0&&end>start?source.slice(start,end):'';
+  const saveIndex = route.indexOf('await saveAsync()');
+  const failureIndex = route.indexOf('تعذر حفظ تسجيل الخروج، حاول مرة أخرى');
+  const cancelIndex = route.indexOf('cancelSessionDisconnectCleanup(sid);');
   const clearIndex = route.indexOf('clearSessionTransientState(sid);');
   const disconnectIndex = route.indexOf('socket.disconnect(true)');
   const saveBeforeFailure = saveIndex >= 0 && failureIndex > saveIndex;
   const rollbackRestoresSession = route.includes('sessions.set(sid, user);') && route.includes('db.sessions[sid] = user;');
   const checks = [
-  const checks=[
     ['logout keeps the reconnect-grace timer active until session deletion is durably saved', saveBeforeFailure && cancelIndex > failureIndex],
     ['failed logout restores the session and returns without clearing transient reconnect state', rollbackRestoresSession && failureIndex > 0 && clearIndex > failureIndex],
     ['successful logout cancels the grace timer before clearing transient state and disconnecting sockets', cancelIndex >= 0 && clearIndex > cancelIndex && disconnectIndex > clearIndex]
   ];
-  for(const [label,ok] of checks)ok?pass(label):fail(label);
-} catch(error) { fail('logout reconnect-grace rollback regression checks',error.message); }
-
+  for (const [label, ok] of checks) ok ? pass(label) : fail(label);
+} catch (error) { fail('logout reconnect-grace rollback regression checks', error.message); }
 
 // Disconnected-session persistence remains transactional; timer retries live in the scheduler service.
 try {
