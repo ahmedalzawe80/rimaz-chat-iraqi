@@ -912,12 +912,13 @@ try {
 
 // Admin member changes must not leave memory ahead of durable storage after a failed save.
 try {
-  const source=(fs.readFileSync(server,'utf8')+'\n'+memberDecorationRoutesSource+'\n'+chatToolsRoutesSource + '\n' + memberProfileRoutesSource);
+  const source=(fs.readFileSync(server,'utf8')+'\n'+memberDecorationRoutesSource+'\n'+chatToolsRoutesSource + '\n' + memberProfileRoutesSource + '\n' + announcementRoutesSource);
   const messageStart=source.indexOf("app.delete('/api/admin/message/:id'");
   const profileStart=source.indexOf("app.patch('/api/admin/profile/:name'");
   const statsStart=source.indexOf("app.patch('/api/admin/member-stats/:name'");
   const avatarStart=source.indexOf("app.delete('/api/admin/avatar/:name'");
-  const message=source.slice(messageStart,source.indexOf("\napp.patch",messageStart));
+  const messageEnd=announcementRoutesSource.indexOf("\n  });",announcementRoutesSource.indexOf("app.delete('/api/admin/message/:id'"));
+  const message=announcementRoutesSource.slice(announcementRoutesSource.indexOf("app.delete('/api/admin/message/:id'"),messageEnd+5);
   const profile=source.slice(profileStart,statsStart);
   const stats=source.slice(statsStart,avatarStart);
   const avatar=memberProfileRoutesSource.slice(memberProfileRoutesSource.indexOf("app.delete('/api/admin/avatar/:name'"),memberProfileRoutesSource.indexOf("app.post('/api/admin/profile/status'"));
@@ -1963,7 +1964,7 @@ try {
 })();// Announcement fan-out is one transaction: do not leave a partial broadcast
 // across rooms if the database write fails.
 try {
-  const source = (fs.readFileSync(server, 'utf8') + '\n' + memberDecorationRoutesSource + '\n' + chatToolsRoutesSource + '\n' + memberProfileRoutesSource);
+  const source = (fs.readFileSync(server, 'utf8') + '\n' + memberDecorationRoutesSource + '\n' + chatToolsRoutesSource + '\n' + memberProfileRoutesSource + '\n' + announcementRoutesSource);
   const routeStart=source.indexOf("app.post('/api/admin/broadcast'");
   const routeEnd=source.indexOf("\n});",routeStart);
   const route=routeStart>=0&&routeEnd>=0?source.slice(routeStart,routeEnd+4):'';
