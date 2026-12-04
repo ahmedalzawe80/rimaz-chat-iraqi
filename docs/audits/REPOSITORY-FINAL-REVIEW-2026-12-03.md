@@ -356,3 +356,16 @@ The code-head review also includes the presence-service extraction:
 - The documentation-only head `f232fd3` also passed push run [#47350642131](https://github.com/ahmedalza80/rimaz-chat-iraqi/actions/runs/47350642131) and pull-request run [#47350650386](https://github.com/ahmedalza80/rimaz-chat-iraqi/actions/runs/47350650386).
 
 This section corrects the report's chronology; it does not expand the scope of the independent source audit. The remaining full-diff review and all operational release blockers above remain open. PR #27 remains draft, open, and unmerged. No merge, deployment, live-volume change, hosting configuration change, or old-repository deletion was performed.
+
+
+## Exact-head follow-up review — 2026-12-04
+
+- Exact candidate head: `c220c27266c481e0b0ecf2d7261269e7b6649bb2`.
+- The preceding documentation-consistency checkpoint recorded the prior head `0037f0a77bd115a7fc31156f5be27551611cbeec`. The candidate subsequently received a focused SEO metadata correctness fix and a regression test; this section records the new exact head and supersedes the prior checkpoint for current CI evidence.
+- Fixed metadata replacement so literal dollar replacement tokens in site descriptions (including `$&`) are inserted as data rather than interpreted by JavaScript's replacement-string syntax. The SEO regression test verifies the expected HTML-escaped output for both description and Open Graph description.
+- The first test iteration exposed an incorrect expectation about HTML escaping; it was corrected before the passing exact-head runs. The intermediate failing CI run is not treated as passing evidence.
+- Continued targeted review of persistence snapshot cloning, async commit-generation fencing, diagnostics, transaction queueing, Socket.IO request idempotency, reconnect cleanup leases, room membership, microphone authorization, voice-peer signaling, private-call state, public retention, and their focused tests. No additional confirmed regression requiring a code change was identified in this pass. This is targeted review evidence, not a claim that every line of the complete diff has received an independent security audit.
+- Exact-head push validation [#47370408300](https://github.com/ahmedalzawe80/rimaz-chat-iraqi/actions/runs/47370408300) and pull-request validation [#47370426778](https://github.com/ahmedalzawe80/rimaz-chat-iraqi/actions/runs/47370426778) both completed successfully. The jobs passed locked dependency installation, dependency-tree verification, production dependency audit, JavaScript syntax, all 343 tests in the project test run, production Docker build, and constrained HTTP/Socket.IO container smoke tests.
+- The push and pull-request validations are isolated CI checks; they do not replace live Deplexo volume backup/restore, representative staging, actual TURN/WebRTC testing, provider memory/restart/OOM telemetry, or trusted-proxy verification.
+- Current PR #27 head is `c220c27266c481e0b0ecf2d7261269e7b6649bb2`, base `main` at `72b8928bd722b553e3ac9cd4346f09c2c9eae987`; GitHub reports 538 commits ahead, 0 behind, and 123 changed files. The ahead count is branch history, not unfinished work.
+- PR #27 remains open, draft, and unmerged. No merge, deployment, production restart, live-volume mutation, hosting configuration change, or old-repository deletion was performed.
