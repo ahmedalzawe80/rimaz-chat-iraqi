@@ -342,3 +342,17 @@ This is another completed service boundary, not final application-wide decomposi
 - Repository safety finding: GitHub currently reports branch protection disabled for `main` (no required status checks). Before production use, configure a protected default branch with required successful CI checks and prevent accidental direct pushes, using settings appropriate to the owner's workflow.
 - Production release blockers remain: independent consistent backup of the live persistent volume and successful isolated restore; representative Deplexo staging for authentication/reconnect, public/private chat, room moderation, uploads/private media, multi-device, backup/restore, and actual TURN/WebRTC; provider memory/restart/OOM telemetry; confirmation of provider trusted-proxy CIDRs/header behavior; completion of the remaining full-diff/security review; and explicit production approval.
 - No merge, deployment, production restart, live database/upload/volume mutation, hosting configuration change, or old-repository deletion was performed. Keep PR #27 draft until the operational gates and the owner's explicit release decision are complete.
+
+
+## Documentation consistency checkpoint — 2026-12-04
+
+The previous final-candidate section above records the application-code head `d25beda761acc1a17a8b898e4310923167c4d767`. The branch subsequently received a documentation-only commit, `f232fd3988e80bd91db414492a5ee624983af9d6`; the code tested at `d25beda` was not changed by that commit.
+
+The code-head review also includes the presence-service extraction:
+- Added `lib/chat/presence-service.js` to own viewer-aware presence context construction, hidden/ghost visibility, visible-room projections, online-member projections, and presence event emission through injected dependencies.
+- Added `tests/presence-service.test.js` with seven focused tests and updated `verify.js` plus the architecture map to follow the module boundary.
+- `server.js` was reduced from 2,899 to 2,820 lines in that extraction. It remains a substantial composition root; this is not a claim that all startup and persistence orchestration has been extracted.
+- Exact application-code validation on `d25beda` passed both push run [#47349468591](https://github.com/ahmedalzawe80/rimaz-chat-iraqi/actions/runs/47349468591) and pull-request run [#47349482892](https://github.com/ahmedalzawe80/rimaz-chat-iraqi/actions/runs/47349482892).
+- The documentation-only head `f232fd3` also passed push run [#47350642131](https://github.com/ahmedalza80/rimaz-chat-iraqi/actions/runs/47350642131) and pull-request run [#47350650386](https://github.com/ahmedalza80/rimaz-chat-iraqi/actions/runs/47350650386).
+
+This section corrects the report's chronology; it does not expand the scope of the independent source audit. The remaining full-diff review and all operational release blockers above remain open. PR #27 remains draft, open, and unmerged. No merge, deployment, live-volume change, hosting configuration change, or old-repository deletion was performed.
