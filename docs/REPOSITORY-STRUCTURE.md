@@ -59,6 +59,7 @@ This guide explains why each top-level area exists and which files must remain i
 │   │   ├── voice-signal-security.js
 │   │   └── wall-routes.js
 │   ├── http/
+│   │   ├── chat-read-routes.js
 │   │   ├── runtime-info-routes.js
 │   │   ├── seo-routes.js
 │   │   └── static-asset-routes.js
@@ -171,6 +172,7 @@ The repository root currently has 16 tracked files. Each has an identified runti
 - `lib/http/seo-routes.js` owns public-origin validation, server-rendered homepage metadata, and crawler routes; it receives its filesystem, settings, and logging dependencies from the application composition root.
 - `lib/http/static-asset-routes.js` owns public upload, smiley, gift, and VIP-gift static mounts plus compatibility redirects for historical smiley URLs.
 - `lib/http/runtime-info-routes.js` owns the authenticated RTC/STUN/TURN configuration and the deliberately limited public online-member projection; both endpoints retain no-store responses.
+- `lib/http/chat-read-routes.js` owns authenticated room-history and visible-room-list reads, preserving per-user visibility, account-age filtering, and no-store cache headers.
 - `tests/*.test.js` contains focused Node.js unit and route-behavior tests, including private-call signaling/state, private-typing timer/authorization, chat-policy, private-media ticket lifecycle, and private-media HTTP authorization/streaming coverage; `verify.js` remains the legacy broad regression suite while it is being decomposed.
 - `lib/cgroup-metrics.js` reads optional cgroup v2 memory/OOM/CPU counters for the owner health panel.
 - `scripts/chat-integration-smoke.js` runs authenticated server-side integration checks from CI against the constrained production container.
