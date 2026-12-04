@@ -12,7 +12,8 @@ function harness() {
     removed: [],
     ownerAttempts: [],
     logs: [],
-    hierarchyDenied: false
+    hierarchyDenied: false,
+    deniedPermission: ''
   };
   const db = {
     roomMutes: { public: ['Bob'] },
@@ -31,6 +32,7 @@ function harness() {
 
   registerRoomModerationRoutes(app, {
     requireAdmin: pass,
+    hasPermission: (_user, permission) => permission !== state.deniedPermission,
     db,
     keyName: value => String(value || '').trim().toLowerCase(),
     denyHigherRankTarget: (_actor, _name, res) => {
@@ -149,5 +151,20 @@ test('owner protection and hierarchy checks run before moderation mutations', as
   const denied = await h.invoke('/api/admin/kick', { body: { name: 'Bob' } });
   assert.equal(denied.status, 403);
   assert.equal(h.state.saves, 0);
+  assert.equal(h.socket.rooms.has('public'), true);
+});
+
+test('room moderation endpoints enforce their matching granular permission', async () => {
+  const h = harness();
+  h.state.deniedPermission = 'kick_room';
+  assert.equal((await h.invoke('/api/admin/kick', { body: { name: 'Bob' } })).status, 403);
+  h.state.deniedPermission = 'mute_room';
+  assert.equal((await h.invoke('/api/admin/mute', { body: { name: 'Bob' } })).status, 403);
+  assert.equal((await h.invoke('/api/admin/unmute', { body: { name: 'Bob' } })).status, 403);
+  h.state.deniedPermission = 'ban_room';
+  assert.equal((await h.invoke('/api/admin/ban', { body: { name: 'Bob' } })).status, 403);
+  assert.equal((await h.invoke('/api/admin/unban', { body: { name: 'Bob' } })).status, 403);
+  assert.equal(h.state.saves, 0);
+  assert.equal(h.state.events, 0);
   assert.equal(h.socket.rooms.has('public'), true);
 });
