@@ -18,6 +18,7 @@ This guide explains why each top-level area exists and which files must remain i
 ├── lib/
 │   ├── admin/
 │   │   ├── ad-campaign-routes.js
+│   │   ├── announcement-routes.js
 │   │   ├── bot-routes.js
 │   │   ├── chat-tools-routes.js
 │   │   ├── control-center-routes.js
