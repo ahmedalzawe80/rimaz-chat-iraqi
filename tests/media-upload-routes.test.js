@@ -134,6 +134,21 @@ test('failed conversation-unhide persistence rolls back state and removes the mo
   assert.deepEqual(h.emissions, []);
 });
 
+test('transaction queue failure also removes the moved private media file', async () => {
+  const h = harness({ deps: {
+    withChatPersistenceTransaction: async () => { throw new Error('queue unavailable'); }
+  } });
+  const previousHidden = h.db.privateHidden;
+  const result = await h.invoke({
+    user: { name: 'Alice' }, body: { to: 'Bob', scope: 'private' }, file: uploadedFile()
+  });
+  assert.equal(result.statusCode, 500);
+  assert.equal(h.db.privateHidden, previousHidden);
+  assert.deepEqual(h.db.privateMessages, []);
+  assert.deepEqual(h.state.removedPrivate, ['/api/private/media/photo.jpg']);
+  assert.deepEqual(h.emissions, []);
+});
+
 test('private media with no hidden conversation does not perform an unnecessary database save', async () => {
   const h = harness({ db: { privateHidden: {} } });
   const result = await h.invoke({
