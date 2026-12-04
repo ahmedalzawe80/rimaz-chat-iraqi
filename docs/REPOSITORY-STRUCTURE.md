@@ -34,6 +34,7 @@ This guide explains why each top-level area exists and which files must remain i
 │   ├── auth/
 │   │   ├── entry-routes.js
 │   │   ├── login-audit-recorder.js
+│   │   ├── logout-route.js
 │   │   ├── session-creator.js
 │   │   └── session-revoker.js
 │   ├── chat/
@@ -170,6 +171,7 @@ The repository root currently has 16 tracked files. Each has an identified runti
 - `lib/admin/subscription-routes.js` owns subscription plans, member grants/renewals, cancellation, duplicate-active diagnostics, and durable-save rollback; the shared audit writer remains in the composition root for other admin domains.
 - `lib/admin/site-settings-routes.js` owns public settings output and owner/delegated `site_admin` settings reads/writes, retaining module allowlisting, audit logging, rollback, and socket notification.
 - `lib/auth/entry-routes.js` owns registration, guest entry, and normal/privileged login HTTP handlers and receives application services through dependency injection.
+- `lib/auth/logout-route.js` owns authenticated logout, transactional guest cleanup/rollback, and post-commit reconnect/transient/socket cleanup.
 - `lib/http/seo-routes.js` owns public-origin validation, server-rendered homepage metadata, and crawler routes; it receives its filesystem, settings, and logging dependencies from the application composition root.
 - `lib/http/static-asset-routes.js` owns public upload, smiley, gift, and VIP-gift static mounts plus compatibility redirects for historical smiley URLs.
 - `lib/http/runtime-info-routes.js` owns the authenticated RTC/STUN/TURN configuration and the deliberately limited public online-member projection; both endpoints retain no-store responses.
