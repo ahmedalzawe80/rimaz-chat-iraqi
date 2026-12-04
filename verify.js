@@ -32,6 +32,8 @@ const announcementRoutesSource = fs.readFileSync(path.join(root, 'lib/admin/anno
 const runtimeInfoRoutesSource = fs.readFileSync(path.join(root, 'lib/http/runtime-info-routes.js'), 'utf8');
 const chatReadRoutesSource = fs.readFileSync(path.join(root, 'lib/http/chat-read-routes.js'), 'utf8');
 const memberReadRoutesSource = fs.readFileSync(path.join(root, 'lib/profile/member-read-routes.js'), 'utf8');
+const presenceServiceSource = fs.readFileSync(path.join(root, 'lib/chat/presence-service.js'), 'utf8');
+const presenceServiceCompact = presenceServiceSource.replace(/\s+/g, '');
 const logoutRouteSource = fs.readFileSync(path.join(root, 'lib/auth/logout-route.js'), 'utf8');
 const failures = [];
 const pass = (label) => console.log(`✓ ${label}`);
@@ -692,15 +694,15 @@ try {
     ['public Arabic shortcut messages stay on one RTL line with horizontal access and no forced wrap', html.includes('.msgtext{display:block;min-width:0;max-width:100%;direction:ltr;text-align:left;unicode-bidi:plaintext;white-space:nowrap;overflow-x:auto;overflow-y:hidden;word-break:normal;scrollbar-width:none;}') && !html.includes('.msg .msgtext{display:block!important;clear:both!important;white-space:pre!important;')],
     ['ghost login is restricted to owner or explicitly authorized admin', privileged.includes("mode === 'ghost' && !isOwner(account) && !hasPermission(account, 'ghost_login')")],
     ['hidden login remains restricted to staff or panel-authorized rank', privileged.includes("mode === 'hidden' && !isOwner(account) && !hasPermission(account, 'hidden_login')")],
-    ['presence visibility is viewer-aware and ghost is invisible to others', source.includes('function canSeePresence(viewer,target,context=null)') && source.includes('if(target.ghost)return false')],
-    ['hidden presence is visible only to staff and self', source.includes("if(target.hidden)return !!viewer&&(isOwner(viewer)||hasPermission(viewer,'presence_hidden_view'))")],
-    ['live presence state is emitted individually per viewer', source.includes("const context=buildPresenceContext()") && source.includes("so.emit('live-state',{online:getOnlineUsers(viewer,context),rooms:visibleRooms(viewer,context)})")],
+    ['presence visibility is viewer-aware and ghost is invisible to others', presenceServiceSource.includes('function canSeePresence(viewer, target, context = null)') && presenceServiceCompact.includes('iftarget.ghost)returnfalse;')],
+    ['hidden presence is visible only to staff and self', presenceServiceCompact.includes("iftarget.hidden)return!!viewer&&(isOwner(viewer)||hasPermission(viewer,'presence_hidden_view'))")],
+    ['live presence state is emitted individually per viewer', presenceServiceSource.includes('const context = buildPresenceContext();') && presenceServiceSource.includes("socket.emit('live-state'") && presenceServiceSource.includes('online: getOnlineUsers(viewer, context)')],
     ['built-in media are served as disk files without Base64 packs loaded into memory', fs.readFileSync(path.join(root, 'lib/http/static-asset-routes.js'), 'utf8').includes("staticMiddleware(directory,{maxAge:'1y',immutable:true,fallthrough:true})") && !source.includes('decodePackedAssets') && !source.includes('SMILEY_PACK') && !source.includes('GIFT_PACK')],
     ['legacy smiley URLs redirect after correcting asset file extensions', fs.readFileSync(path.join(root, 'lib/http/static-asset-routes.js'), 'utf8').includes('SMILEY_FILE_ALIASES') && fs.readFileSync(path.join(root, 'lib/http/static-asset-routes.js'), 'utf8').includes("res.set('Cache-Control','no-store').redirect(302,'/smileys/'+target)")],
     ['unhandled errors log the HTTP method, safe request path, and stack trace', source.includes('Unhandled request error on ${req.method} ${req.path}:') && source.includes('err.stack ? err.stack : err')],
-    ['presence broadcasts reuse indexed session and socket lookups', source.includes('function buildPresenceContext()') && source.includes('sessionsBySid') && source.includes('sessionsByAccount') && source.includes('socketsBySid')],
+    ['presence broadcasts reuse indexed session and socket lookups', presenceServiceSource.includes('function buildPresenceContext()') && presenceServiceSource.includes('sessionsBySid') && presenceServiceSource.includes('sessionsByAccount') && presenceServiceSource.includes('socketsBySid')],
     ['member directory omits accounts hidden from the current viewer', memberReadRoutesSource.includes('if (hasInvisibleActiveSession(name, req.user, presence)) continue;')],
-    ['member visibility reuses the account-group index instead of rescanning and allocating from every active session', source.includes('const active=context.sessionsByAccount.get(keyName(name))||[];') && !source.includes('const active=[...context.sessionsBySid.entries()].filter(([sid,u])=>keyName(u.name)===keyName(name));')],
+    ['member visibility reuses the account-group index instead of rescanning and allocating from every active session', presenceServiceCompact.includes('constactive=context.sessionsByAccount.get(keyName(name))||[];') && !presenceServiceCompact.includes('constactive=[...context.sessionsBySid.entries()].filter(([sid,u])=>keyName(u.name)===keyName(name));')],
     ['connected-session lookup short-circuits without materializing all socket users', source.includes("function hasConnectedSessionForUser(name){const wanted=keyName(name);if(!wanted)return false;for(const active of socketUsers.values())if(keyName(active?.name)===wanted)return true;return false;}") && !source.includes('function hasConnectedSessionForUser(name){return [...socketUsers.values()].some(active=>keyName(active?.name)===keyName(name));}')],
     ['hidden join/leave notices are staff-only and ghost emits no presence notices', (membershipSource.includes("presenceVisibility: user.hidden ? 'staff' : 'public'") || disconnectSource.includes("presenceVisibility: user.hidden ? 'staff' : 'public'")) && source.includes('function emitPresenceToRoom(room,notice)')],
     ['private conversation history is memory-only and cleared after full disconnect', source.includes('privateMessages: []') && source.includes('async function clearPrivateConversationForUser(name,isCleanupCurrent=()=>true)') && disconnectSource.includes('schedulePrivateConversationCleanup(user.name)')],
@@ -2577,13 +2579,13 @@ try {
 
 // v46.93.72: bound transient session state, disk-stage restore previews, and index room presence.
 try {
-  const serverText = (fs.readFileSync(server, 'utf8') + '\n' + memberDecorationRoutesSource + '\n' + chatToolsRoutesSource + '\n' + memberProfileRoutesSource);
+  const serverText = fs.readFileSync(server, 'utf8') + '\n' + presenceServiceSource;
   const checks = [
     ['anti-spam state is deleted when a disconnected session is finally removed', serverText.includes('clearSessionTransientState(sid);') && serverText.includes('function clearSessionTransientState(sid){return sessionTransientState.clearSession(sid);}')],
     ['orphaned anti-spam windows are pruned by the injected session policy while reconnect grace is preserved', serverText.includes('function pruneOrphanedSessionState(){return sessionTransientState.pruneOrphanedSessions();}') && serverText.includes('setInterval(pruneOrphanedSessionState,5*60*1000)')],
     ['logout and successful database restore clear transient session state', logoutRouteSource.includes('clearSessionTransientState(sid);') && logoutRouteSource.includes('socket.disconnect(true)') && serverText.includes('botMessageWindows.clear();') && serverText.includes('callSignalWindows.clear();') && serverText.includes('voiceSignalWindows.clear();') && serverText.includes('welcomeSentSessions.clear();') && serverText.includes('voiceSpeakers.clear();') && serverText.includes('privateMediaPlaybackTickets.clear();')],
-    ['presence context indexes active sessions by room and room counts use that index', serverText.includes('const activeByRoom = new Map()') && serverText.includes('activeByRoom.set(roomKey,roomEntries=[])') && serverText.includes('context.activeByRoom?.get(String(room))')],
-    ['live presence projection resolves profile and likes once per visible session', (()=>{const start=serverText.indexOf('function getOnlineUsers(');const end=serverText.indexOf('function onlineInRoom(',start);const block=serverText.slice(start,end);return block.includes('const userProfile=profile(u.name),likes=userLikes(u);')&&block.includes('displayName:userProfile.displayName||cleanName(u.name)')&&block.includes('likes,level:level(likes),profile:userProfile')&&!block.includes('userLikes(u),level:level(userLikes(u))')&&!block.includes('displayName(u.name)');})()],
+    ['presence context indexes active sessions by room and room counts use that index', presenceServiceCompact.includes('constactiveByRoom=newMap()') && presenceServiceCompact.includes('activeByRoom.set(roomKey,roomEntries=[])') && presenceServiceCompact.includes('context.activeByRoom?.get(String(room))')],
+    ['live presence projection resolves profile and likes once per visible session', (()=>{const start=presenceServiceSource.indexOf('function getOnlineUsers(');const end=presenceServiceSource.indexOf('function emitState(',start);const block=presenceServiceSource.slice(start,end);return block.includes('const userProfile = profile(user.name);')&&block.includes('const likes = userLikes(user);')&&block.includes('level: level(likes)')&&block.includes('profile: userProfile')&&!block.includes('userLikes(user), level: level(userLikes(user))');})()],
     ['restore confirmation is transactional before active sockets are disconnected', (()=>{const start=serverText.indexOf("app.post('/api/admin/restore/database/confirm'");const end=serverText.indexOf("\\napp.get('/api/admin/data'",start);const block=serverText.slice(start,end);const audit=block.indexOf('db.adminAuditLogs.unshift');const save=block.indexOf('await saveAsyncRaw()',audit);const disconnect=block.indexOf('io.disconnectSockets(true)');return audit>=0&&save>audit&&disconnect>save&&block.includes('withChatPersistenceTransaction(async()=>')&&!/\bsave\s*\(/.test(block);})()]
   ];
   for (const [label, ok] of checks) ok ? pass(label) : fail(label);
@@ -3150,7 +3152,7 @@ try {
 
 // v46.93.37: authoritative presence ownership and reliable private/wall unread counters.
 try {
-  const source=(fs.readFileSync(server,'utf8')+'\n'+memberDecorationRoutesSource+'\n'+chatToolsRoutesSource + '\n' + memberProfileRoutesSource);
+  const source=fs.readFileSync(server,'utf8')+'\n'+presenceServiceSource+'\n'+memberDecorationRoutesSource+'\n'+chatToolsRoutesSource + '\n' + memberProfileRoutesSource;
   const disconnectSource=fs.readFileSync(path.join(root,'lib/chat/session-disconnect.js'),'utf8');
   const wallRoutes=fs.readFileSync(path.join(root,'lib/chat/wall-routes.js'),'utf8');
   const html=fs.readFileSync(mainPath,'utf8');
@@ -3159,8 +3161,8 @@ try {
     ['presence only counts the socket that currently owns a login session',source.includes('function isCurrentSessionSocket(socket)')&&source.includes('active?.socketId===socket.id')&&disconnectSource.includes('if (!sid || !active || active.socketId !== socket.id) return;')],
     ['late disconnect events cannot remove a newer socket for the same session',disconnectSource.includes('A late disconnect from a superseded socket must never evict the new live session')&&disconnectSource.includes('active.socketId !== socket.id) return;')],
     ['session and private conversation cleanup both use a five-minute grace, and private cleanup waits for both participants to be offline',source.includes('SESSION_DISCONNECT_GRACE_MS=5*60*1000')&&source.includes('PRIVATE_DISCONNECT_GRACE_MS=5*60*1000')&&source.includes('eligiblePeers=new Set([...peers].filter(peer=>!hasConnectedSessionForUser(peer)))')&&disconnectSource.includes('scheduleSessionDisconnectCleanup(sid, user)')&&logoutRouteSource.includes('cancelSessionDisconnectCleanup(sid)')&&logoutRouteSource.includes('previousGuestWallReadAt')],
-    ['online projection ignores disconnected or superseded sockets',source.includes('if (!so?.connected || so.data?.sid !== sid || !user || so.id !== active.socketId) continue;')],
-    ['online count and per-room count deduplicate multiple sessions before building the public projection',source.includes('const arr=[],seen=new Set();')&&source.includes('for(const [sid,u] of context.activeEntries)')&&source.includes('const seen=new Set();')&&source.includes('return seen.size;')],
+    ['online projection ignores disconnected or superseded sockets',presenceServiceSource.includes('if (!socket?.connected || socket.data?.sid !== sid || !user || socket.id !== active.socketId) continue;')],
+    ['online count and per-room count deduplicate multiple sessions before building the public projection',presenceServiceCompact.includes('constresult=[],seen=newSet();')&&presenceServiceCompact.includes('for(const[sid,user]ofcontext.activeEntries)')&&presenceServiceCompact.includes('constseen=newSet();')&&presenceServiceCompact.includes('returnseen.size;')],
     ['room capacity is enforced server-side using distinct accounts',fs.readFileSync(path.join(root,'lib/chat/room-membership.js'),'utf8').includes('const roomAccounts = new Set(')&&fs.readFileSync(path.join(root,'lib/chat/room-membership.js'),'utf8').includes('roomAccounts.size >= capacity')],
     ['duplicate tabs do not emit duplicate room join/leave presence notices',fs.readFileSync(path.join(root,'lib/chat/room-membership.js'),'utf8').includes('alreadyInTargetRoom = previousRoom === room')&&fs.readFileSync(path.join(root,'lib/chat/room-membership.js'),'utf8').includes('!user.ghost && !alreadyInTargetRoom')&&fs.readFileSync(path.join(root,'lib/chat/room-membership.js'),'utf8').includes('!user.ghost && !alreadyInPreviousRoom')&&fs.readFileSync(path.join(root,'lib/chat/room-membership.js'),'utf8').includes('!user.ghost && !accountStillInRoom')],
     ['private contacts use the same canonical online projection as the member list',fs.readFileSync(path.join(root,'lib/chat/private-conversation-routes.js'),'utf8').includes('new Map(getOnlineUsers(req.user).map(user => [keyName(user.name), user]))')],
@@ -3173,40 +3175,39 @@ try {
     ['browser entry files remain identical after the presence and unread-counter changes',html===publicHtml]
   ];
   for(const [label,ok] of checks)ok?pass(label):fail(label);
-  const start=source.indexOf('function buildPresenceContext(){');
-  const end=source.indexOf('function emitPresenceToRoom(room,notice){',start);
-  if(start<0||end<0)throw new Error('presence projection functions not found');
-  const runtimeSource=source.slice(start,end);
-  const socketOld={id:'socket-old',connected:false,data:{sid:'session-a'},handshake:{headers:{'cf-ipcountry':'IQ'}},emit(){}};
-  const socketA={id:'socket-a',connected:true,data:{sid:'session-a'},handshake:{headers:{'cf-ipcountry':'IQ'}},emit(){}};
-  const socketB={id:'socket-b',connected:true,data:{sid:'session-b'},handshake:{headers:{'cf-ipcountry':'US'}},emit(){}};
-  const socketC={id:'socket-c',connected:true,data:{sid:'session-c'},handshake:{headers:{}},emit(){}};
-  const sockets=new Map([[socketOld.id,socketOld],[socketA.id,socketA],[socketB.id,socketB],[socketC.id,socketC]]);
-  const sessionData=new Map([['session-a',{name:'Ahmed',type:'member',created:1}],['session-b',{name:'Ahmed',type:'member',created:2}],['session-c',{name:'Other',type:'guest',created:3}],['session-stale',{name:'Ghosted',type:'member',created:4}]]);
-  const activeData=new Map([['session-a',{name:'Ahmed',room:'public',socketId:'socket-a',joinedAt:100}],['session-b',{name:'Ahmed',room:'public',socketId:'socket-b',joinedAt:200}],['session-c',{name:'Other',room:'friends',socketId:'socket-c',joinedAt:150}],['session-stale',{name:'Ghosted',room:'public',socketId:'missing-socket',joinedAt:300}]]);
+  const { createPresenceService } = require('./lib/chat/presence-service');
+  const sessions = new Map([
+    ['session-a',{name:'Ahmed',type:'member'}],['session-b',{name:'Ahmed',type:'member'}],
+    ['session-c',{name:'Other',type:'guest'}],['session-ghost',{name:'Shared',type:'member',ghost:true}],
+    ['session-normal',{name:'Shared',type:'member'}]
+  ]);
+  const socketUsers=new Map(),sockets=new Map(),roomSockets=new Map();
+  const makeSocket=(sid,country='')=>({id:sid,connected:true,data:{sid},handshake:{headers:country?{'cf-ipcountry':country}:{}},emit(){}});
+  for(const [sid,room,joinedAt,country] of [['session-a','public',100,'IQ'],['session-b','public',200,'US'],['session-c','friends',150,''],['session-ghost','public',400,''],['session-normal','public',300,'']]){
+    const socket=makeSocket(sid,country);sockets.set(sid,socket);socketUsers.set(sid,{name:sessions.get(sid).name,room,socketId:sid,joinedAt});
+  }
+  const db={rooms:[{id:'public',name:'العام',passwordHash:'secret'},{id:'friends',name:'الأصدقاء'}],memberNumbers:{}};
   let profileCalls=0,likesCalls=0;
-  const ctx={io:{sockets:{sockets}},socketUsers:activeData,sessions:sessionData,db:{rooms:[]},keyName:x=>String(x||'').trim().toLowerCase(),cleanName:x=>String(x||''),isOwner:()=>false,hasPermission:()=>false,roleOf:()=> 'member',displayName:x=>x,userLikes:()=>{likesCalls++;return 0;},level:()=>1,profile:()=>{profileCalls++;return {};},sessionUser:sid=>sessionData.get(sid)};
-  vm.createContext(ctx);
-  vm.runInContext(runtimeSource+`\nglobalThis.testContext=buildPresenceContext;globalThis.testOnline=getOnlineUsers;globalThis.testRoom=onlineInRoom;globalThis.testSocket=socketBySession;globalThis.testCurrent=isCurrentSessionSocket;`,ctx);
-  const presence=ctx.testContext(),online=ctx.testOnline(null,presence),publicCount=ctx.testRoom('public',null,presence),friendsCount=ctx.testRoom('friends',null,presence);
-  const ahmed=online.find(x=>x.name==='Ahmed');
-  const runtimeOk=presence.activeEntries.length===3&&online.length===2&&ahmed?.room==='public'&&ahmed?.countryCode==='US'&&publicCount===1&&friendsCount===1&&profileCalls===2&&likesCalls===2&&ctx.testSocket('session-a')===socketA&&ctx.testCurrent(socketA)&&!ctx.testCurrent(socketOld);
-  if(runtimeOk)pass('presence runtime fixture: stale socket ignored, duplicate account counted once, latest session metadata selected');
-  else fail('presence runtime fixture',JSON.stringify({active:presence.activeEntries.length,online:online.map(x=>({name:x.name,room:x.room,countryCode:x.countryCode})),publicCount,friendsCount}));
-  const ghostSocket={id:'socket-ghost',connected:true,data:{sid:'session-ghost'},handshake:{headers:{}},emit(){}};
-  const normalSocket={id:'socket-normal',connected:true,data:{sid:'session-normal'},handshake:{headers:{}},emit(){}};
-  sockets.set(ghostSocket.id,ghostSocket);sockets.set(normalSocket.id,normalSocket);
-  sessionData.set('session-ghost',{name:'Shared',type:'member',ghost:true});
-  sessionData.set('session-normal',{name:'Shared',type:'member'});
-  activeData.set('session-ghost',{name:'Shared',room:'public',socketId:ghostSocket.id,joinedAt:400});
-  activeData.set('session-normal',{name:'Shared',room:'public',socketId:normalSocket.id,joinedAt:300});
-  const ghostPresence=ctx.testContext();
-  const ghostVisibleToOther=ctx.testOnline({name:'Observer'},ghostPresence).some(x=>x.name==='Shared');
-  const ghostVisibleToSelf=ctx.testOnline(sessionData.get('session-ghost'),ghostPresence).some(x=>x.name==='Shared');
-  const ghostCacheOk=ghostPresence.ghostAccounts.has('shared')&&!ghostVisibleToOther&&ghostVisibleToSelf;
-  if(ghostCacheOk)pass('presence ghost-account index preserves cross-tab invisibility and self visibility');
-  else fail('presence ghost-account index',JSON.stringify({ghostAccounts:[...ghostPresence.ghostAccounts],ghostVisibleToOther,ghostVisibleToSelf}));
-} catch(error) { fail('v46.93.37 presence and unread-counter regression suite',error.message); }
+  const presence=createPresenceService({
+    socketUsers,sessions,roomSockets,io:{sockets:{sockets}},getRooms:()=>db.rooms,getDatabase:()=>db,
+    keyName:value=>String(value||'').trim().toLowerCase(),isOwner:()=>false,hasPermission:()=>false,
+    roleOf:()=> 'member',sessionUser:sid=>sessions.get(sid),profile:()=>{profileCalls++;return {};},
+    userLikes:()=>{likesCalls++;return 0;},memberNumberIdentity:()=>'',level:()=>1,socketBySession:sid=>sockets.get(sid)||null
+  });
+  const context=presence.buildPresenceContext(),online=presence.getOnlineUsers(null,context);
+  const publicCount=presence.onlineInRoom('public',null,context),friendsCount=presence.onlineInRoom('friends',null,context);
+  const ahmed=online.find(user=>user.name==='Ahmed');
+  const runtimeOk=context.activeEntries.length===5&&online.length===3&&ahmed?.room==='public'&&ahmed?.countryCode==='US'&&publicCount===2&&friendsCount===1&&profileCalls===3&&likesCalls===3;
+  if(runtimeOk)pass('presence service runtime fixture: current sockets, duplicate accounts, room indexes and latest session metadata');
+  else fail('presence service runtime fixture',JSON.stringify({active:context.activeEntries.length,online:online.map(user=>({name:user.name,room:user.room,countryCode:user.countryCode})),publicCount,friendsCount,profileCalls,likesCalls}));
+  const ghostVisibleToOther=presence.getOnlineUsers({name:'Observer'}).some(user=>user.name==='Shared');
+  const ghostVisibleToSelf=presence.getOnlineUsers({name:'Shared',ghost:true}).some(user=>user.name==='Shared');
+  if(context.ghostAccounts.has('shared')&&!ghostVisibleToOther&&ghostVisibleToSelf)pass('presence service ghost-account index preserves cross-tab invisibility and self visibility');
+  else fail('presence service ghost-account visibility');
+  const lockedRooms=presence.visibleRooms({name:'Ahmed'});
+  if(!Object.hasOwn(lockedRooms[0],'passwordHash')&&lockedRooms[0].locked===true)pass('presence service never exposes room password hashes');
+  else fail('presence service room password projection');
+
 
 
 // v46.93.43: public chat input and sent messages start from the left; private/wall defaults stay scoped.
