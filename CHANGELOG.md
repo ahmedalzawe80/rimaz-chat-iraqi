@@ -1,3 +1,9 @@
+## Public runtime-information route extraction — 2026-12-04 (no application version change)
+
+- Moved authenticated RTC/STUN/TURN configuration and the public online-member projection from `server.js` into `lib/http/runtime-info-routes.js`.
+- Preserved default STUN servers, optional TURN credential gating, legacy `TURN_URL` support, public presence field allowlisting, response shapes, and no-store cache headers.
+- Added focused tests and updated the legacy regression guard, repository map, and architecture notes.
+
 ## Administrative member profile route extraction — 2026-12-04 (no application version change)
 
 - Moved administrative member profile styling, status updates, likes/points adjustments, and avatar removal from `server.js` into `lib/admin/member-profile-routes.js`.
