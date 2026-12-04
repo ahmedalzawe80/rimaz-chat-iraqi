@@ -82,3 +82,14 @@ test('chat-tools refuses an accidental empty smiley catalog unless explicitly co
   assert.equal(res.statusCode, 409);
   assert.equal(db.customSmileys.length, 1);
 });
+
+
+test('smiley image upload checks smileys_manage before multipart processing', async () => {
+  const { routes } = harness({ hasPermission: () => false });
+  const route = routes.find(item => item.path === '/api/admin/chat-tools/smiley-upload');
+  const res = response();
+  let continued = false;
+  await route.handlers[1]({ user: {} }, res, () => { continued = true; });
+  assert.equal(res.statusCode, 403);
+  assert.equal(continued, false);
+});
