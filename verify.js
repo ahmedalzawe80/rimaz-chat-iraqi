@@ -31,6 +31,7 @@ const chatToolsRoutesSource = fs.readFileSync(path.join(root, 'lib/admin/chat-to
 const runtimeInfoRoutesSource = fs.readFileSync(path.join(root, 'lib/http/runtime-info-routes.js'), 'utf8');
 const chatReadRoutesSource = fs.readFileSync(path.join(root, 'lib/http/chat-read-routes.js'), 'utf8');
 const memberReadRoutesSource = fs.readFileSync(path.join(root, 'lib/profile/member-read-routes.js'), 'utf8');
+const logoutRouteSource = fs.readFileSync(path.join(root, 'lib/auth/logout-route.js'), 'utf8');
 const failures = [];
 const pass = (label) => console.log(`✓ ${label}`);
 const fail = (label, detail) => { failures.push(label); console.error(`✗ ${label}${detail ? `: ${detail}` : ''}`); };
@@ -232,8 +233,8 @@ try{
 // Last-known-good recovery rotation must validate, restrict, sync, and atomically replace its candidate.
 try{
   const source=(fs.readFileSync(server,'utf8')+'\n'+memberReadRoutesSource+'\n'+memberDecorationRoutesSource+'\n'+chatToolsRoutesSource + '\n' + memberProfileRoutesSource + '\n' + runtimeInfoRoutesSource);
-  const start=source.indexOf('function refreshLastKnownGoodDatabase(){');
-  const end=source.indexOf('\nconst databaseAsyncSaver=',start);
+  const saveIndex = route.indexOf('await saveAsync()');
+  const failureIndex = route.indexOf('تعذر حفظ تسجيل الخروج، حاول مرة أخرى');
   if(start<0||end<0)throw new Error('last-known-good rotation function not found');
   const fn=source.slice(start,end);
   const tempDir=fs.mkdtempSync(path.join(os.tmpdir(),'rimaz-last-known-good-'));
@@ -3365,7 +3366,7 @@ try {
 try {
   const source=fs.readFileSync(path.join(root,'lib/admin/room-administration-routes.js'),'utf8');
   const start=source.indexOf("app.delete('/api/admin/room/:id'");
-  const route=start>=0?source.slice(start):'';
+  const cancelIndex = route.indexOf('cancelSessionDisconnectCleanup(sid);');
   const ok=route.includes('clearDeletedRoomRuntime(roomId)')&&route.indexOf('clearDeletedRoomRuntime(roomId)')>route.indexOf('await saveAsync()')&&route.includes("result.removed.image&&String(result.removed.image).startsWith('/uploads/')")&&route.indexOf('removePublicUploadIfUnreferenced(result.removed.image)')>route.indexOf('await saveAsync()');
   if(ok)pass('room deletion invokes runtime cleanup only after the database save succeeds');
   else fail('room deletion cleanup ordering');
@@ -3931,19 +3932,19 @@ try {
 
 // Logout must not cancel reconnect-grace cleanup until the durable session deletion succeeds.
 try {
-  const source=(fs.readFileSync(server,'utf8')+'\n'+memberDecorationRoutesSource+'\n'+chatToolsRoutesSource + '\n' + memberProfileRoutesSource);
+  const route = logoutRouteSource;
   const start=source.indexOf("app.post('/api/logout',requireAuth");
   const end=source.indexOf("\n});",start);
   const route=start>=0&&end>start?source.slice(start,end):'';
-  const saveIndex=route.indexOf('try{await saveAsync()}catch(e)');
-  const failureIndex=route.indexOf("return res.status(500).json({error:'تعذر حفظ تسجيل الخروج، حاول مرة أخرى'})");
-  const cancelIndex=route.indexOf('cancelSessionDisconnectCleanup(sid);');
-  const clearIndex=route.indexOf('clearSessionTransientState(sid);');
-  const disconnectIndex=route.indexOf('so.disconnect(true)');
+  const clearIndex = route.indexOf('clearSessionTransientState(sid);');
+  const disconnectIndex = route.indexOf('socket.disconnect(true)');
+  const saveBeforeFailure = saveIndex >= 0 && failureIndex > saveIndex;
+  const rollbackRestoresSession = route.includes('sessions.set(sid, user);') && route.includes('db.sessions[sid] = user;');
+  const checks = [
   const checks=[
-    ['logout keeps the reconnect-grace timer active until session deletion is durably saved',saveIndex>=0&&failureIndex>saveIndex&&cancelIndex>failureIndex],
-    ['failed logout restores the session and returns without clearing transient reconnect state',route.includes('sessions.set(sid,u);db.sessions[sid]=u;')&&failureIndex>0&&clearIndex>failureIndex],
-    ['successful logout cancels the grace timer before clearing transient state and disconnecting sockets',cancelIndex>=0&&clearIndex>cancelIndex&&disconnectIndex>clearIndex]
+    ['logout keeps the reconnect-grace timer active until session deletion is durably saved', saveBeforeFailure && cancelIndex > failureIndex],
+    ['failed logout restores the session and returns without clearing transient reconnect state', rollbackRestoresSession && failureIndex > 0 && clearIndex > failureIndex],
+    ['successful logout cancels the grace timer before clearing transient state and disconnecting sockets', cancelIndex >= 0 && clearIndex > cancelIndex && disconnectIndex > clearIndex]
   ];
   for(const [label,ok] of checks)ok?pass(label):fail(label);
 } catch(error) { fail('logout reconnect-grace rollback regression checks',error.message); }
@@ -4723,9 +4724,9 @@ try {
   }
   assert.match(authSource,/const sessionId = await makeSession/);
   assert.match(authSource,/await recordLoginEvent/);
-  const logoutStart=source.indexOf("app.post('/api/logout',requireAuth,async(req,res)=>{");
-  const logoutEnd=source.indexOf("\n});",logoutStart);
-  const logout=logoutStart>=0&&logoutEnd>logoutStart?source.slice(logoutStart,logoutEnd):'';
+  const logout = logoutRouteSource;
+  assert.match(logout, /await saveAsync\(\)/);
+  assert.doesNotMatch(logout, /\bsave\(\)/);
   assert.match(logout,/await saveAsync\(\)/);
   assert.doesNotMatch(logout,/\bsave\(\)/);
   pass('register, member/privileged/guest login, login history and logout use awaited asynchronous durable persistence');
