@@ -116,3 +116,14 @@ test('rank-art assignment rolls back when async persistence reports a superseded
   assert.deepEqual(definition, { id: 'member', artId: 'old-id', artUrl: '/uploads/old.png' });
   assert.deepEqual(events, []);
 });
+
+
+test('chat banner deletion requires chat_banners_manage', async () => {
+  const { routes, definition } = createHarness({ hasPermission: () => false });
+  definition.bannerUrl = '/uploads/banner.png';
+  const route = routes.find(item => item.method === 'delete' && item.path === '/api/admin/chat-banners/:rank');
+  const res = response();
+  await route.handlers[1]({ user: {}, params: { rank: 'member' } }, res);
+  assert.equal(res.statusCode, 403);
+  assert.equal(definition.bannerUrl, '/uploads/banner.png');
+});
