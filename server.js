@@ -25,6 +25,7 @@ const { createChatMessagePolicy } = require('./lib/chat/message-policy');
 const { createPrivateMediaTicketStore } = require('./lib/chat/private-media-tickets');
 const { registerPrivateMediaRoutes } = require('./lib/chat/private-media-routes');
 const { registerPrivateConversationRoutes } = require('./lib/chat/private-conversation-routes');
+const { registerMediaUploadRoute } = require('./lib/chat/media-upload-routes');
 const { registerPrivateMessageHandler } = require('./lib/chat/private-message-handler');
 const { registerPublicMessageRoutes, registerPublicMessageSocketHandler } = require('./lib/chat/public-message-handlers');
 const { createTransactionQueue } = require('./lib/persistence/transaction-queue');
@@ -2454,53 +2455,15 @@ registerPersonalBannerRoutes(app, {
   io, emitState, cleanName, logger: console
 });
 
-app.post('/api/media',requireAuth,upload.single('file'),validateUploadedContent('media'),async(req,res)=>{
-  const u=req.user, to=cleanName(req.body.to||''), scope=String(req.body.scope||'private');
-  if(!req.file)return res.status(400).json({error:'لم يتم اختيار ملف'});
-  if(scope==='private'&&!siteModuleEnabled('privateChat')){removeUploadedFile(req.file);return res.status(403).json({error:'المحادثات الخاصة متوقفة من إدارة الموقع'});}
-  if(scope==='wall'&&!siteModuleEnabled('wall')){removeUploadedFile(req.file);return res.status(403).json({error:'ميزة الحائط متوقفة من إدارة الموقع'});}
-  if(globalBanned(u.name,requestClientIp(req))){removeUploadedFile(req.file);return res.status(403).json({error:'لا يمكنك إرسال الوسائط أثناء الحظر العام'});}
-  if(scope==='private'&&!canMedia(u)){removeUploadedFile(req.file);return res.status(403).json({error:`الصور والفيديو والصوت والاتصال تفتح عند ${PRIVATE_MEDIA_LIKES_REQUIRED} إعجاب من المرسل`});}
-  if(scope==='wall'&&db.wallEnabled===false){removeUploadedFile(req.file);return res.status(403).json({error:'الجدار متوقف مؤقتاً من الإدارة'});}
-  if(scope==='wall'&&!/^image\//.test(req.file.mimetype)&&!/^video\//.test(req.file.mimetype)){removeUploadedFile(req.file);return res.status(400).json({error:'الحائط يسمح بصورة أو فيديو فقط'});}
-  const media={url:'/uploads/'+req.file.filename,mime:req.file.mimetype,name:req.file.originalname};
-  if(scope==='private'){
-    const target=getUser(to)||getGuest(to)||null; if(!target){removeUploadedFile(req.file);return res.status(404).json({error:'العضو غير موجود'});}
-    const tp=profile(to); if(tp.privateOpen===false&&!canMessageClosedPrivate(u)){removeUploadedFile(req.file);return res.status(403).json({error:`لقد أغلق ${displayName(to)} المحادثة الخاصة`});}
-    const ignored=(db.ignored?.[keyName(to)]||[]).some(x=>keyName(x)===keyName(u.name)); if(ignored){removeUploadedFile(req.file);return res.status(403).json({error:`لقد قام ${displayName(to)} بتجاهلك`});}
-    if(!hasConnectedSessionForUser(to)){removeUploadedFile(req.file);return res.status(403).json({error:'هذا المستخدم غير متصل'});}
-    const privateFilename=path.basename(req.file.filename),privatePath=path.join(PRIVATE_MEDIA_DIR,privateFilename);
-    try{
-      fs.renameSync(req.file.path,privatePath);
-      req.file.path=privatePath;
-      // Persist both sides of the cross-directory move before exposing the
-      // protected-media URL to either participant.
-      syncFileAndDirectory(privatePath,PRIVATE_MEDIA_DIR);
-      syncDirectory(UP_DIR);
-      media.url='/api/private/media/'+privateFilename;
-    }catch(error){
-      // A failed cross-directory move must not strand the upload in either
-      // storage area. Each cleanup helper enforces its own path/reference guard.
-      removeUploadedFile(req.file);
-      removePrivateMediaIfUnreferenced('/api/private/media/'+privateFilename);
-      console.error('Private media durable move failed:',error.message);
-      return res.status(500).json({error:'تعذر تأمين تخزين الوسائط الخاصة'});
-    }
-    const m={id:crypto.randomUUID(),room:'__private__',from:u.name,fromDisplayName:displayName(u.name),to,type:'media',media,at:Date.now(),profile:profile(u.name),role:roleOf(u),vip:vipActive(u.name),likes:userLikes(u)};
-    const toKey=keyName(to),fromKey=keyName(u.name);
-    const previousPrivateMessages=Array.isArray(db.privateMessages)?db.privateMessages:[];
-    const privateMessageOverflow=Math.max(0,previousPrivateMessages.length+1-5000);
-    const evictedPrivateMessages=privateMessageOverflow?previousPrivateMessages.slice(0,privateMessageOverflow):[];
-    db.privateMessages=[...previousPrivateMessages,m].slice(-5000);
-    for(const oldMessage of evictedPrivateMessages)if(oldMessage?.media?.url)removePrivateMediaIfUnreferenced(oldMessage.media.url);
-    if(db.privateHidden?.[toKey])db.privateHidden[toKey]=db.privateHidden[toKey].filter(x=>keyName(x)!==fromKey);
-    if(db.privateHidden?.[fromKey])db.privateHidden[fromKey]=db.privateHidden[fromKey].filter(x=>keyName(x)!==toKey);
-    // Match text-DM delivery: fan out to every currently owned socket for this account.
-    // Selecting only the first session can miss the recipient's active private-chat tab.
-    emitToUser(to,'private-media',m); return res.json(m);
-  }
-  if(scope!=='wall'){removeUploadedFile(req.file);return res.status(400).json({error:'نوع إرسال الوسائط غير صحيح'});}
-  const post={id:crypto.randomUUID(),from:u.name,text:'',media,at:Date.now(),likes:0};let removed;try{removed=await appendWallPost(post)}catch(e){removeUploadedFile(req.file);console.error('Wall media save failed:',e.message);return res.status(500).json({error:'تعذر حفظ الوسائط على الحائط'});}if(removed.length)io.emit('wall-retention-cleaned',{ids:removed.map(item=>String(item.id))});io.emit('wall-new',post);res.json(post);
+registerMediaUploadRoute(app, {
+  requireAuth, upload, validateUploadedContent, cleanName, siteModuleEnabled,
+  globalBanned, requestClientIp, canMedia, privateMediaLikesRequired: PRIVATE_MEDIA_LIKES_REQUIRED,
+  db, getUser, getGuest, profile, canMessageClosedPrivate, displayName, keyName,
+  hasConnectedSessionForUser, fs, path, privateMediaDirectory: PRIVATE_MEDIA_DIR,
+  uploadDirectory: UP_DIR, syncFileAndDirectory, syncDirectory,
+  removeUploadedFile, removePrivateMediaIfUnreferenced, crypto, roleOf, vipActive,
+  userLikes, withChatPersistenceTransaction, saveAsync, emitToUser,
+  appendWallPost, io, logger: console
 });
 
 const chatMessagePolicy=createChatMessagePolicy({getChatFilter:()=>db.chatFilter,getAntiSpamConfig:()=>normalizedBotSettings(db.botSettings).antiSpam});
