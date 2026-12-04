@@ -1,3 +1,9 @@
+## Authenticated member read route extraction — 2026-12-04 (no application version change)
+
+- Moved `GET /api/state` and `GET /api/members` from `server.js` into `lib/profile/member-read-routes.js`.
+- Preserved guest-entry status persistence and rollback, user capability projections, visible-room resolution, online presence projection, hidden-session filtering, registered-member/online-guest rules, ignored-member flags, and rank/likes ordering.
+- Added focused route tests and redirected the legacy guest-entry regression guard to the extracted module; updated repository and architecture maps.
+
 ## Authenticated chat read route extraction — 2026-12-04 (no application version change)
 
 - Moved `GET /api/history` and `GET /api/rooms` from `server.js` into `lib/http/chat-read-routes.js`.
