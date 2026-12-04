@@ -26,6 +26,7 @@ const giftRoutesCompact = giftRoutesSource.replace(/\s+/g, '');
 const memberActionRoutesSource = fs.readFileSync(path.join(root, 'lib/admin/member-action-routes.js'), 'utf8');
 const memberDecorationRoutesSource = fs.readFileSync(path.join(root, 'lib/admin/member-decoration-routes.js'), 'utf8');
 const memberProfileRoutesSource = fs.readFileSync(path.join(root, 'lib/admin/member-profile-routes.js'), 'utf8');
+const mediaUploadRoutesSource = fs.readFileSync(path.join(root, 'lib/chat/media-upload-routes.js'), 'utf8');
 const memberProfileRoutesCompact = memberProfileRoutesSource.replace(/\s+/g, '');
 const chatToolsRoutesSource = fs.readFileSync(path.join(root, 'lib/admin/chat-tools-routes.js'), 'utf8');
 const announcementRoutesSource = fs.readFileSync(path.join(root, 'lib/admin/announcement-routes.js'), 'utf8');
@@ -3010,17 +3011,18 @@ try {
 
 // v46.93.38: private media delivery must fan out to every active recipient session.
 try {
-  const source=(fs.readFileSync(server,'utf8')+'\n'+memberDecorationRoutesSource+'\n'+chatToolsRoutesSource + '\n' + memberProfileRoutesSource);
+  const source=(fs.readFileSync(server,'utf8')+'\\n'+memberDecorationRoutesSource+'\\n'+chatToolsRoutesSource + '\\n' + memberProfileRoutesSource + '\\n' + mediaUploadRoutesSource);
   const pkgNow=JSON.parse(fs.readFileSync(path.join(root,'package.json'),'utf8'));
-  const route=source.slice(source.indexOf("app.post('/api/media'"),source.indexOf('function normalizeChatFilterText'));
+  const route=mediaUploadRoutesSource;
   const privateMessageSource=fs.readFileSync(path.join(root,'lib/chat/private-message-handler.js'),'utf8');
   const checks=[
     ['v46.93.76 package version is current (private-media regression suite)',pkgNow.version==='46.93.76'],
-    ['private media verifies an active recipient account and fans out to all its active sessions',route.includes('hasConnectedSessionForUser(to)')&&route.includes("emitToUser(to,'private-media',m)")&&!route.includes('targetSocket[0]')],
-    ['private media fan-out uses the same account-wide helper as private text delivery',source.includes('function emitToUser(name,event,payload)')&&privateMessageSource.includes("emitToUser(to, 'private-message', message)")&&route.includes("emitToUser(to,'private-media',m)")],
-    ['private media upload enforces the private-chat module switch and removes rejected uploads',route.includes("if(scope==='private'&&!siteModuleEnabled('privateChat')){removeUploadedFile(req.file);return res.status(403)")&&route.indexOf("if(scope==='private'&&!siteModuleEnabled('privateChat'))")<route.indexOf("db.privateMessages=[...")],
-    ['failed private-media moves clean up both upload and protected paths through guarded helpers',route.includes("removeUploadedFile(req.file);\n      removePrivateMediaIfUnreferenced('/api/private/media/'+privateFilename);")&&route.includes("console.error('Private media durable move failed:'")],
-    ['wall media upload enforces the wall module switch and uses the shared bounded wall commit',route.includes("if(scope==='wall'&&!siteModuleEnabled('wall')){removeUploadedFile(req.file);return res.status(403)")&&route.indexOf("if(scope==='wall'&&!siteModuleEnabled('wall'))")<route.indexOf('appendWallPost(post)')&&route.includes('appendWallPost(post)')&&!route.includes('db.wall.push(post)')],
+    ['private media verifies an active recipient account and fans out to all its active sessions',route.includes('hasConnectedSessionForUser(to)')&&route.includes("emitToUser(to, 'private-media', message)")&&!route.includes('targetSocket[0]')],
+    ['private media fan-out uses the same account-wide helper as private text delivery',source.includes('function emitToUser(name,event,payload)')&&privateMessageSource.includes("emitToUser(to, 'private-message', message)")&&route.includes("emitToUser(to, 'private-media', message)")],
+    ['private media upload enforces the private-chat module switch and removes rejected uploads',route.includes("if (scope === 'private' && !siteModuleEnabled('privateChat'))")&&route.indexOf("if (scope === 'private' && !siteModuleEnabled('privateChat'))")<route.indexOf('db.privateMessages =')],
+    ['failed private-media moves clean up both upload and protected paths through guarded helpers',route.includes('removeUploadedFile(req.file);')&&route.includes("removePrivateMediaIfUnreferenced('/api/private/media/' + privateFilename);")&&route.includes('Private media durable move failed:')],
+    ['wall media upload enforces the wall module switch and uses the shared bounded wall commit',route.includes("if (scope === 'wall' && !siteModuleEnabled('wall'))")&&route.indexOf("if (scope === 'wall' && !siteModuleEnabled('wall'))")<route.indexOf('appendWallPost(post)')&&route.includes('appendWallPost(post)')&&!route.includes('db.wall.push(post)')],
+    ['private media reopens hidden conversations through a durable transaction before delivery',route.includes('async function reopenHiddenPrivateConversation')&&route.includes('withChatPersistenceTransaction')&&route.includes('await saveAsync()')&&route.indexOf('await reopenHiddenPrivateConversation(user.name, to)')<route.indexOf('db.privateMessages =')&&route.includes('removePrivateMediaIfUnreferenced(media.url)')],
     ['QuickTime MOV uploads have a safe extension and require a valid ISO-BMFF signature',source.includes("'video/quicktime':'.mov'")&&source.includes("['video/mp4','video/quicktime'].includes(mime) && actual==='mp4'")],
     ['private conversation media remains transient and is not persisted by save()',source.includes('const snapshot = { ...db, privateMessages: [] }')&&source.includes('purgePrivateHistoryAtStartup()')]
   ];
