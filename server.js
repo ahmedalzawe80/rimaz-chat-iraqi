@@ -2063,7 +2063,7 @@ app.post('/api/admin/rank',requireAdmin,async(req,res)=>{
   });
   return res.json({ok:true,rank,rankName:definition?.name||'بدون رتبة إضافية',rankUntil:result.profile.rankUntil||null,name:n,type:guest?'guest':'member',cardQueued:!!definition,notificationId:result.inboxItem.id});
 });
-app.get('/api/admin/member-ip/:name' ,requireAdmin,(req,res)=>{const n=keyName(req.params.name);if(isOwnerName(n))return res.status(403).json({error:'معلومات اتصال صاحب الموقع محمية'});if(denyHigherRankTarget(req.user,n,res))return;const matches=[];for(const so of io.sockets.sockets.values()){const sid2=so.data?.sid,u2=so.data?.user||socketUsers.get(sid2);if(u2&&keyName(u2.name)===n){matches.push({ip:socketClientIp(so),room:u2.room||'',connected:true});}}res.json({name:req.params.name,connections:matches});});
+app.get('/api/admin/member-ip/:name' ,requireAdmin,(req,res)=>{if(!hasPermission(req.user,'member_ip'))return res.status(403).json({error:'ما عندك صلاحية عرض معلومات الاتصال'});const n=keyName(req.params.name);if(isOwnerName(n))return res.status(403).json({error:'معلومات اتصال صاحب الموقع محمية'});if(denyHigherRankTarget(req.user,n,res))return;const matches=[];for(const so of io.sockets.sockets.values()){const sid2=so.data?.sid,u2=so.data?.user||socketUsers.get(sid2);if(u2&&keyName(u2.name)===n){matches.push({ip:socketClientIp(so),room:u2.room||'',connected:true});}}res.json({name:req.params.name,connections:matches});});
 function canManageRankArt(user){return isOwner(user)||hasPermission(user,'rank_art_manage')||hasPermission(user,'member_decoration_manage');}
 registerMemberDecorationRoutes(app, {
   requireAdmin, isOwner, hasPermission, canManageRankArt,
@@ -2091,6 +2091,7 @@ registerChatToolsRoutes(app, {
 });
 
 app.put('/api/admin/chat-filter',requireAdmin,async(req,res)=>{
+  if(!hasPermission(req.user,'chat_filter_manage'))return res.status(403).json({error:'ما عندك صلاحية إدارة فلتر الكلمات'});
   const enabled=req.body?.enabled===true,raw=Array.isArray(req.body?.words)?req.body.words:[];
   if(raw.length>200)return res.status(400).json({error:'الحد الأعلى 200 كلمة'});
   const words=[...new Set(raw.map(x=>String(x||'').trim().replace(/\s+/g,' ').slice(0,60)).filter(Boolean))];
@@ -2098,7 +2099,7 @@ app.put('/api/admin/chat-filter',requireAdmin,async(req,res)=>{
   if(result.error)return res.status(500).json({error:'تعذر حفظ إعدادات الفلتر'});
   return res.json({ok:true,chatFilter:result.filter});
 });
-app.get('/api/admin/audit-logs',requireAdmin,(req,res)=>{res.set('Cache-Control','no-store');res.json({items:(db.adminAuditLogs||[]).slice(0,500),total:(db.adminAuditLogs||[]).length});});
+app.get('/api/admin/audit-logs',requireAdmin,(req,res)=>{if(!hasPermission(req.user,'audit_view'))return res.status(403).json({error:'ما عندك صلاحية عرض سجل العمليات'});res.set('Cache-Control','no-store');res.json({items:(db.adminAuditLogs||[]).slice(0,500),total:(db.adminAuditLogs||[]).length});});
 // Stream a standards-compliant USTAR archive without loading uploads into RAM.
 function tarOctal(value,length){return Buffer.from(Math.max(0,Number(value)||0).toString(8).padStart(length-1,'0')+'\0','ascii');}
 function tarHeader(name,size,mtime){
