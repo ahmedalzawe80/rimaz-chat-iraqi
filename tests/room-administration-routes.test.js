@@ -14,7 +14,8 @@ function harness(options = {}) {
     cleanup: [],
     uploadParses: 0,
     logs: [],
-    allowed: options.allowed !== false
+    allowed: options.allowed !== false,
+    deniedPermission: ''
   };
   const db = {
     rooms: [
@@ -59,7 +60,7 @@ function harness(options = {}) {
     removeUploadedFile: file => { if (file) state.removed.push(file.filename); },
     removePublicUploadIfUnreferenced: value => state.removed.push(value),
     isOwner: user => user?.owner === true,
-    hasPermission: (_user, permission) => permission === 'room_image_manage' && state.allowed,
+    hasPermission: (_user, permission) => state.allowed && permission !== state.deniedPermission,
     emitState: () => { state.events++; },
     clearDeletedRoomRuntime: id => state.cleanup.push(id),
     logger: { error: (...args) => state.logs.push(args) }
@@ -240,4 +241,26 @@ test('admin image replacement and clearing remove old media only after commit', 
   assert.equal(clear.status, 200);
   assert.equal(clear.body.image, null);
   assert.ok(h.state.removed.includes('/uploads/new.png'));
+});
+
+test('admin room mutations require their exact capability before persistence', async () => {
+  const h = harness();
+  const checks = [
+    ['POST', '/api/admin/room', 'room_create', { body: { name: 'جديدة' } }],
+    ['POST', '/api/admin/room/:id/lock', 'room_lock', { params: { id: 'custom' }, body: { password: 'secret' } }],
+    ['DELETE', '/api/admin/room/:id/lock', 'room_lock', { params: { id: 'custom' } }],
+    ['PATCH', '/api/admin/room/:id', 'room_edit', { params: { id: 'custom' }, body: { desc: 'تعديل' } }],
+    ['DELETE', '/api/admin/room/:id', 'room_delete', { params: { id: 'custom' } }],
+    ['POST', '/api/admin/room/:id/image', 'room_image_manage', { params: { id: 'custom' }, file: { filename: 'denied.png', mimetype: 'image/png' } }],
+    ['DELETE', '/api/admin/room/:id/image', 'room_image_manage', { params: { id: 'custom' } }]
+  ];
+  for (const [method, path, permission, options] of checks) {
+    h.state.deniedPermission = permission;
+    const result = await h.invoke(method, path, options);
+    assert.equal(result.status, 403, permission + ' must be required');
+  }
+  assert.equal(h.state.saves, 0);
+  assert.equal(h.state.events, 0);
+  assert.equal(h.state.uploadParses, 0);
+  assert.equal(h.db.rooms.length, 3);
 });
