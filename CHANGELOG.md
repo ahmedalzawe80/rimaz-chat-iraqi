@@ -1,3 +1,9 @@
+## Administrative member profile route extraction — 2026-12-04 (no application version change)
+
+- Moved administrative member profile styling, status updates, likes/points adjustments, and avatar removal from `server.js` into `lib/admin/member-profile-routes.js`.
+- Preserved owner and hierarchy protections, exact permission checks, validation limits, durable-save rollback, post-commit Socket.IO events, and reference-aware avatar cleanup.
+- Added focused route tests for authorization, validation, rollback, and side-effect ordering; `server.js` remains the composition root.
+
 ## Notification HTTP route extraction — 2026-12-04 (no application version change)
 
 - Moved notice sending, the private notification feed, and read-all state handling into `lib/profile/notification-routes.js`.
