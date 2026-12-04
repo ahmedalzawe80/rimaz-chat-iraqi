@@ -231,7 +231,7 @@ try{
 
 // Last-known-good recovery rotation must validate, restrict, sync, and atomically replace its candidate.
 try{
-  const source=(fs.readFileSync(server,'utf8')+'\n'+memberDecorationRoutesSource+'\n'+chatToolsRoutesSource + '\n' + memberProfileRoutesSource + '\n' + runtimeInfoRoutesSource);
+  const source=(fs.readFileSync(server,'utf8')+'\n'+memberReadRoutesSource+'\n'+memberDecorationRoutesSource+'\n'+chatToolsRoutesSource + '\n' + memberProfileRoutesSource + '\n' + runtimeInfoRoutesSource);
   const start=source.indexOf('function refreshLastKnownGoodDatabase(){');
   const end=source.indexOf('\nconst databaseAsyncSaver=',start);
   if(start<0||end<0)throw new Error('last-known-good rotation function not found');
@@ -683,7 +683,7 @@ try {
     ['legacy smiley URLs redirect after correcting asset file extensions', fs.readFileSync(path.join(root, 'lib/http/static-asset-routes.js'), 'utf8').includes('SMILEY_FILE_ALIASES') && fs.readFileSync(path.join(root, 'lib/http/static-asset-routes.js'), 'utf8').includes("res.set('Cache-Control','no-store').redirect(302,'/smileys/'+target)")],
     ['unhandled errors log the HTTP method, safe request path, and stack trace', source.includes('Unhandled request error on ${req.method} ${req.path}:') && source.includes('err.stack ? err.stack : err')],
     ['presence broadcasts reuse indexed session and socket lookups', source.includes('function buildPresenceContext()') && source.includes('sessionsBySid') && source.includes('sessionsByAccount') && source.includes('socketsBySid')],
-    ['member directory omits accounts hidden from the current viewer', source.includes('if(hasInvisibleActiveSession(name,req.user,presence))continue')],
+    ['member directory omits accounts hidden from the current viewer', memberReadRoutesSource.includes('if (hasInvisibleActiveSession(name, req.user, presence)) continue;')],
     ['member visibility reuses the account-group index instead of rescanning and allocating from every active session', source.includes('const active=context.sessionsByAccount.get(keyName(name))||[];') && !source.includes('const active=[...context.sessionsBySid.entries()].filter(([sid,u])=>keyName(u.name)===keyName(name));')],
     ['connected-session lookup short-circuits without materializing all socket users', source.includes("function hasConnectedSessionForUser(name){const wanted=keyName(name);if(!wanted)return false;for(const active of socketUsers.values())if(keyName(active?.name)===wanted)return true;return false;}") && !source.includes('function hasConnectedSessionForUser(name){return [...socketUsers.values()].some(active=>keyName(active?.name)===keyName(name));}')],
     ['hidden join/leave notices are staff-only and ghost emits no presence notices', (membershipSource.includes("presenceVisibility: user.hidden ? 'staff' : 'public'") || disconnectSource.includes("presenceVisibility: user.hidden ? 'staff' : 'public'")) && source.includes('function emitPresenceToRoom(room,notice)')],
@@ -2136,10 +2136,10 @@ try {
 try {
   const repairServer = (fs.readFileSync(server, 'utf8') + '\n' + memberDecorationRoutesSource + '\n' + chatToolsRoutesSource + '\n' + memberProfileRoutesSource);
   const repairHtml = fs.readFileSync(mainPath, 'utf8');
-  const membersRoute = repairServer.match(/app\.get\('\/api\/members',[\s\S]*?\n\}\);/);
+  const membersRoute = fs.readFileSync(path.join(root, 'lib/profile/member-read-routes.js'), 'utf8');
   const adminDataRoute = repairServer.match(/app\.get\('\/api\/admin\/data',[\s\S]*?\n\}\);/);
   if (!repairHtml.includes('rimaz-member-layout-single-source-v46937') || repairHtml.includes('rimaz-final-online-presence-and-permission-repair-v46-29') || repairHtml.includes('rimaz-chat-members-rank-alignment-fix-v1') || repairHtml.includes('rimaz-online-members-status-final-v2')) throw new Error('legacy online layout rules remain or unified layout is missing');
-  if (!membersRoute || !membersRoute[0].includes('registeredKeys.has(normalized)') || !membersRoute[0].includes('seenMemberKeys.has(normalized)')) throw new Error('member directory does not suppress legacy guest/registered duplicates');
+  if (!membersRoute.includes('registeredKeys.has(normalized)') || !membersRoute.includes('seenMemberKeys.has(normalized)')) throw new Error('member directory does not suppress legacy guest/registered duplicates');
   if (!repairServer.includes('const registeredAccountKeys=new Set(Object.keys(db.users||{}).map(keyName))') || !repairServer.includes('registeredAccountKeys.has(k)||seenAdminAccountKeys.has(k)')) throw new Error('admin data does not suppress duplicate account identities');
   if (!fs.readFileSync(path.join(root,'lib/admin/welcome-message-routes.js'),'utf8').includes("if (!hasPermission(req.user, 'welcome_manage'))")) throw new Error('welcome-message GET route still blocks rank permission');
   if (!repairHtml.includes("welcome:hasClientPermission('welcome_manage')") || !repairHtml.includes("if(!allowedTabs[t])")) throw new Error('welcome editor is not gated by the exact welcome_manage permission');
