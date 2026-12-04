@@ -105,11 +105,12 @@ test('presence notices remain visible only to their sender or staff viewers', ()
 });
 
 test('live-state and room-presence events use injected socket adapters', () => {
-  const { service, events } = fixture();
+  const { service, events, sockets } = fixture();
   service.emitState();
   assert.equal(events.filter(event => event.event === 'live-state').length, 5);
+  assert.equal(service.countryCodeFromSocket(sockets.get('a1')), 'IQ');
   service.emitPresenceToRoom('main', { type: 'presence', from: 'Alice', presenceVisibility: 'staff' });
-  assert.equal(events.filter(event => event.event === 'message').length, 0);
+  assert.equal(events.filter(event => event.event === 'message').length, 2);
 });
 
 test('constructor rejects missing dependencies', () => {
