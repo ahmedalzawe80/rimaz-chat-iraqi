@@ -23,7 +23,7 @@ function createHarness(overrides = {}) {
     rankDefinition: () => definition, db, cleanName: String,
     removeUploadedFile: noop, uploadSmallImage: { single: () => noop },
     validateUploadedContent: () => noop, crypto: { randomUUID: () => 'new-id' },
-    withChatPersistenceTransaction: async fn => fn(), saveAsync: async () => {},
+    withChatPersistenceTransaction: async fn => fn(), saveAsync: async () => true,
     logger: { error: noop }, io: { emit: noop }, removePublicUploadIfUnreferenced: noop,
     emitState: noop, uploadImage: { single: () => noop }, accountKey: String,
     getUser: () => ({ name: 'target', role: 'member' }), getGuest: () => null,
@@ -95,4 +95,22 @@ test('member-decoration route remains protected by its dedicated permission befo
   await route.handlers[1]({ user: {}, body: { name: 'target', artId: 'art-1' } }, res);
   assert.equal(res.statusCode, 403);
   assert.deepEqual(res.body, { error: 'ما عندك صلاحية تخصيص زخرفة الأعضاء' });
+});
+
+
+test('rank-art assignment rolls back when async persistence reports a superseded snapshot', async () => {
+  const definition = { id: 'member', artId: 'old-id', artUrl: '/uploads/old.png' };
+  const events = [];
+  const { routes } = createHarness({
+    rankDefinition: () => definition,
+    saveAsync: async () => false,
+    io: { emit: (...args) => events.push(args) }
+  });
+  const route = routes.find(item => item.path === '/api/admin/rank-art/assign');
+  const res = response();
+  await route.handlers[1]({ user: {}, body: { rank: 'member', artId: 'art-1' } }, res);
+
+  assert.equal(res.statusCode, 500);
+  assert.deepEqual(definition, { id: 'member', artId: 'old-id', artUrl: '/uploads/old.png' });
+  assert.deepEqual(events, []);
 });
