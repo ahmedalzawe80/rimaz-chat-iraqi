@@ -2414,7 +2414,7 @@ app.get('/api/admin/data',requireAdmin,(req,res)=>{
  if(!can('chat_filter_manage'))payload.chatFilter={enabled:false,words:[]};
  if(!can('stats_view'))payload.stats={};
  if(!can('rank_assign'))payload.rankDefinitions=[];
- if(!can('gifts')&&!can('gift_catalog_manage'))payload.giftCatalog=[];
+ if(!can('gifts')&&!can('gift_catalog_manage')){payload.giftCatalog=[];payload.vipGiftCatalog=[];}
  if(!can('shortcuts_manage'))payload.chatShortcuts=[];
  if(!can('smileys_manage'))payload.customSmileys=[];
  if(!['wall_stop','wall_restart','wall_clear','wall_delete_user'].some(can)){payload.wallEnabled=null;payload.wallCount=0;}
