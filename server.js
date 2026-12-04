@@ -59,6 +59,7 @@ const { registerRoomModerationRoutes } = require('./lib/admin/room-moderation-ro
 const { registerSelfProfileRoutes } = require('./lib/profile/self-profile-routes');
 const { registerPersonalBannerRoutes } = require('./lib/profile/personal-banner-routes');
 const { registerMemberReadRoutes } = require('./lib/profile/member-read-routes');
+const { registerLogoutRoute } = require('./lib/auth/logout-route');
 const { registerNotificationRoutes } = require('./lib/profile/notification-routes');
 const { registerRuntimeInfoRoutes } = require('./lib/http/runtime-info-routes');
 const { registerChatReadRoutes } = require('./lib/http/chat-read-routes');
@@ -1918,23 +1919,18 @@ registerEntryRoutes(app, {
   hasPermission,
   loginAttemptLimiter
 });
-app.post('/api/logout',requireAuth,async(req,res)=>{
-  const sid=req.get('x-session'),u=sessions.get(sid),name=u?.name||req.user?.name;
-  const previousMessages=db.messages;
-  const previousGuest=u?.type==='guest'?db.guests[u.name]:undefined;
-  const previousProfile=u?.type==='guest'?db.profiles[u.name]:undefined;
-  const guestWallReadKey=u?.type==='guest'?keyName(u.name):'';
-  const previousGuestWallReadAt=guestWallReadKey?db.wallReadAt?.[guestWallReadKey]:undefined;
-  const hadWelcome=welcomeSentSessions.has(sid);
-  if(name)db.messages=(db.messages||[]).filter(m=>!(m?.type==='presence'&&keyName(m.from)===keyName(name)));
-  if(u?.type==='guest'){delete db.guests[u.name];delete db.profiles[u.name];delete db.wallReadAt[guestWallReadKey];}
-  sessions.delete(sid);welcomeSentSessions.delete(sid);delete db.sessions[sid];
-  try{await saveAsync()}catch(e){if(previousMessages!==undefined)db.messages=previousMessages;if(u){sessions.set(sid,u);db.sessions[sid]=u;if(u.type==='guest'){if(previousGuest!==undefined)db.guests[u.name]=previousGuest;if(previousProfile!==undefined)db.profiles[u.name]=previousProfile;if(previousGuestWallReadAt!==undefined)db.wallReadAt[guestWallReadKey]=previousGuestWallReadAt;}if(hadWelcome)welcomeSentSessions.add(sid);}console.error('Logout persistence failed:',e.message);return res.status(500).json({error:'تعذر حفظ تسجيل الخروج، حاول مرة أخرى'});}
-  cancelSessionDisconnectCleanup(sid);
-  clearSessionTransientState(sid);
-  for(const so of [...io.sockets.sockets.values()])if(so.data?.sid===sid)so.disconnect(true);
-  if(name)schedulePrivateConversationCleanup(name);
-  res.json({ok:true});
+registerLogoutRoute(app, {
+  requireAuth,
+  sessions,
+  db,
+  keyName,
+  welcomeSentSessions,
+  saveAsync,
+  cancelSessionDisconnectCleanup,
+  clearSessionTransientState,
+  io,
+  schedulePrivateConversationCleanup,
+  logger: console
 });
 
 registerRuntimeInfoRoutes(app, {
