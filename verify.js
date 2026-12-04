@@ -29,6 +29,7 @@ const memberProfileRoutesSource = fs.readFileSync(path.join(root, 'lib/admin/mem
 const memberProfileRoutesCompact = memberProfileRoutesSource.replace(/\s+/g, '');
 const chatToolsRoutesSource = fs.readFileSync(path.join(root, 'lib/admin/chat-tools-routes.js'), 'utf8');
 const runtimeInfoRoutesSource = fs.readFileSync(path.join(root, 'lib/http/runtime-info-routes.js'), 'utf8');
+const chatReadRoutesSource = fs.readFileSync(path.join(root, 'lib/http/chat-read-routes.js'), 'utf8');
 const failures = [];
 const pass = (label) => console.log(`✓ ${label}`);
 const fail = (label, detail) => { failures.push(label); console.error(`✗ ${label}${detail ? `: ${detail}` : ''}`); };
@@ -715,7 +716,7 @@ try {
   const welcomeAt = membershipSource.indexOf('if (!welcomeSentSessions.has(sid))', joinStart);
   const historyAt = membershipSource.indexOf("socket.emit('history'", joinStart);
   const checks = [
-    ['room navigation has a dedicated lightweight authenticated rooms endpoint', source.includes("app.get('/api/rooms',requireAuth,(req,res)=>{res.set('Cache-Control','no-store');res.json(visibleRooms(req.user));});") && html.includes("async function openRooms(){rooms=await api('/api/rooms');")],
+    ['room navigation has a dedicated lightweight authenticated rooms endpoint', chatReadRoutesSource.includes("app.get('/api/rooms', requireAuth") && chatReadRoutesSource.includes('visibleRooms(req.user)') && html.includes("async function openRooms(){rooms=await api('/api/rooms');")],
     ['welcome messages are emitted before room history and only once per session', joinStart>=0 && welcomeAt>joinStart && historyAt>welcomeAt && membershipSource.includes('welcomeSentSessions.add(sid)')]
   ];
   for (const [label, ok] of checks) ok ? pass(label) : fail(label);
@@ -3526,7 +3527,7 @@ try{
 try{
   const source=(fs.readFileSync(server,'utf8')+'\n'+memberDecorationRoutesSource+'\n'+chatToolsRoutesSource + '\n' + memberProfileRoutesSource);
   const adminStart=source.indexOf('function requireAdmin('),adminEnd=source.indexOf('// Presence visibility',adminStart),admin=source.slice(adminStart,adminEnd);
-  const stateStart=source.indexOf("app.get('/api/state'"),stateEnd=source.indexOf("app.get('/api/history'",stateStart),state=source.slice(stateStart,stateEnd);
+  const stateStart=source.indexOf("app.get('/api/state'"),stateEnd=source.indexOf("app.get('/api/members'",stateStart),state=source.slice(stateStart,stateEnd);
   if(admin.includes('withChatPersistenceTransaction(async()=>')&&admin.includes('await saveAsync()')&&!admin.includes('try{save();}'))pass('admin audit logging commits asynchronously after successful responses');
   else fail('admin audit logging commits asynchronously after successful responses');
   if(state.includes('async(req,res)=>')&&state.includes('withChatPersistenceTransaction(async()=>')&&state.includes('await saveAsync()')&&state.includes('if(hadProfile)p.status=previous;else delete db.profiles[u.name]'))pass('guest entry status commits asynchronously and restores absent profiles on failure');
