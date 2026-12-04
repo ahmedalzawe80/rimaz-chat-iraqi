@@ -60,6 +60,7 @@ const { registerSelfProfileRoutes } = require('./lib/profile/self-profile-routes
 const { registerPersonalBannerRoutes } = require('./lib/profile/personal-banner-routes');
 const { registerNotificationRoutes } = require('./lib/profile/notification-routes');
 const { registerRuntimeInfoRoutes } = require('./lib/http/runtime-info-routes');
+const { registerChatReadRoutes } = require('./lib/http/chat-read-routes');
 const { registerLikeRoutes } = require('./lib/profile/like-routes');
 const { registerGiftRoutes } = require('./lib/admin/gift-routes');
 const { registerMemberActionRoutes } = require('./lib/admin/member-action-routes');
@@ -1941,6 +1942,11 @@ registerRuntimeInfoRoutes(app, {
   defaultStatus,
   env: process.env
 });
+registerChatReadRoutes(app, {
+  requireAuth,
+  roomHistoryWithAnnouncements,
+  visibleRooms
+});
 app.get('/api/state',requireAuth,async(req,res)=>{
   const u=req.user;
   // A guest starts each fresh app entry with the default status; registered members keep their saved status.
@@ -1954,8 +1960,7 @@ app.get('/api/state',requireAuth,async(req,res)=>{
   const likes=userLikes(u); const rooms=visibleRooms(u);
   res.json({user:{...u,likes,level:level(likes),admin:isAdmin(u),owner:isOwner(u),staff:isStaff(u),role:roleOf(u),vip:vipActive(u.name),profile:profile(u.name),notice:canNotice(u),media:canMedia(u)}, rooms, online:getOnlineUsers(u).map(x=>({name:x.name,type:x.type,likes:x.likes,level:x.level,profile:x.profile,online:true,role:x.role||roleOf(x),admin:isAdmin(x),vip:vipActive(x.name)}))});
 });
-app.get('/api/history',requireAuth,(req,res)=>{ const room=String(req.query.room||'public'),started=Number(req.user.created)||0;res.set('Cache-Control','no-store');res.json(roomHistoryWithAnnouncements(room,req.user,started)); });
-app.get('/api/rooms',requireAuth,(req,res)=>{res.set('Cache-Control','no-store');res.json(visibleRooms(req.user));});
+
 app.get('/api/members',requireAuth,(req,res)=>{const presence=buildPresenceContext();const online=new Map(getOnlineUsers(req.user,presence).map(x=>[keyName(x.name),x]));const rows=[];const registeredKeys=new Set(Object.keys(db.users).map(keyName));const seenMemberKeys=new Set();for(const [name,u] of Object.entries(db.users)){const normalized=keyName(name);if(hasInvisibleActiveSession(name,req.user,presence))continue;if(seenMemberKeys.has(normalized))continue;seenMemberKeys.add(normalized);const x=online.get(keyName(name));rows.push({name,type:'member',memberNumber:getMemberNumber(name,'member'),likes:Number(u.likes)||0,points:Number(u.points)||0,level:level(Number(u.likes)||0),profile:profile(name),online:!!x,room:x?.room||'',countryCode:x?.countryCode||'',role:isOwnerName(name)?'owner':'member',vip:vipActive(name)});}for(const [name,g] of Object.entries(db.guests)){const normalized=keyName(name);if(registeredKeys.has(normalized)||seenMemberKeys.has(normalized)||hasInvisibleActiveSession(name,req.user,presence))continue;const x=online.get(normalized);if(x){seenMemberKeys.add(normalized);rows.push({name,type:'guest',memberNumber:getMemberNumber(name,'guest'),likes:Number(g.likes)||0,points:Number(g.points)||0,level:level(Number(g.likes)||0),profile:profile(name),online:true,room:x?.room||'',countryCode:x?.countryCode||'',ignoredByMe:(db.ignored?.[keyName(req.user.name)]||[]).some(x=>keyName(x)===normalized),role:isOwnerName(name)?'owner':'member',vip:false});}}const rank=x=>{if(x.role==='owner')return 0;const r=x.profile?.rank||'';const rankOrder={'admin-full':1,'admin-shield':2,'crown-gold':3,'crown-silver':4,'super-black':5,'super-white':6,'super-red':7};if(rankOrder[r]!==undefined)return rankOrder[r];if(x.vip)return 8;if((x.profile?.gifts||[]).length)return 9;if(x.type==='guest')return 11;return 10;};rows.sort((a,b)=>rank(a)-rank(b)||b.likes-a.likes||a.name.localeCompare(b.name,'ar'));res.json(rows);});
 registerWallRoutes(app, {
   requireAuth,
