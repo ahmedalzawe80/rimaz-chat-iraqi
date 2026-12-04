@@ -19,6 +19,7 @@ This guide explains why each top-level area exists and which files must remain i
 │   ├── admin/
 │   │   ├── ad-campaign-routes.js
 │   │   ├── announcement-routes.js
+│   │   ├── audit-log-policy.js
 │   │   ├── bot-routes.js
 │   │   ├── chat-tools-routes.js
 │   │   ├── control-center-routes.js
@@ -271,6 +272,12 @@ The exact-head validation is GitHub Actions run [#46981567116](https://github.co
 ## Notification route ownership
 
 `lib/profile/notification-routes.js` owns the three notification HTTP endpoints (`/api/notify`, `/api/notifications`, and `/api/notifications/read`). Its focused regression coverage lives in `tests/notification-routes.test.js`. The module receives authentication, recipient/profile policy, persistence, and delivery adapters from `server.js`; it does not own database or Socket.IO globals.
+
+
+### Audit log visibility policy
+
+- `lib/admin/audit-log-policy.js` — projects audit entries into a fixed safe shape and exposes target/action/details only when the viewer has the separate `audit_details_view` capability.
+- `tests/audit-log-policy.test.js` — verifies redaction, authorized detail visibility, unknown-field exclusion, and non-mutation.
 
 
 ### Rank decoration administration
