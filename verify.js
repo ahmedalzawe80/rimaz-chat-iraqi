@@ -22,7 +22,7 @@ const { isWithinPersistentRoot, resolveDataDirectory, canInitializeEmptyDatabase
 
 const root = __dirname;
 const giftRoutesSource = fs.readFileSync(path.join(root, 'lib/admin/gift-routes.js'), 'utf8');
-const giftRoutesCompact = giftRoutesSource.replace(/\\s+/g, '');
+const giftRoutesCompact = giftRoutesSource.replace(/\s+/g, '');
 const memberActionRoutesSource = fs.readFileSync(path.join(root, 'lib/admin/member-action-routes.js'), 'utf8');
 const memberDecorationRoutesSource = fs.readFileSync(path.join(root, 'lib/admin/member-decoration-routes.js'), 'utf8');
 const memberProfileRoutesSource = fs.readFileSync(path.join(root, 'lib/admin/member-profile-routes.js'), 'utf8');
@@ -919,7 +919,7 @@ try {
   const avatarStart=source.indexOf("app.delete('/api/admin/avatar/:name'");
   const messageEnd=announcementRoutesSource.indexOf("\n  });",announcementRoutesSource.indexOf("app.delete('/api/admin/message/:id'"));
   const message=announcementRoutesSource.slice(announcementRoutesSource.indexOf("app.delete('/api/admin/message/:id'"),messageEnd+5);
-  const messageCompact=message.replace(/\\s+/g,'');
+  const messageCompact=message.replace(/\s+/g,'');
   const profile=source.slice(profileStart,statsStart);
   const stats=source.slice(statsStart,avatarStart);
   const avatar=memberProfileRoutesSource.slice(memberProfileRoutesSource.indexOf("app.delete('/api/admin/avatar/:name'"),memberProfileRoutesSource.indexOf("app.post('/api/admin/profile/status'"));
@@ -1531,7 +1531,7 @@ try {
   const publish = source.match(/async function publishAnnouncement\([\s\S]*?\n}/);
   if (publish && source.includes("room:'__broadcast__'") && publish[0].includes("io.emit('message',message)") && !publish[0].includes('io.to(')) pass('announcements are broadcast once to all connected users regardless of room');
   else fail('announcements reach users outside rooms without duplicate room fan-out');
-  if (announcementRoutesSource.replace(/\\s+/g,'').includes('constpublished=awaitpublishAnnouncement(item,{register:true});if(!published.length)thrownewError')) pass('both temporary and administrative announcements publish immediately after durable commit');
+  if (announcementRoutesSource.replace(/\s+/g,'').includes('constpublished=awaitpublishAnnouncement(item,{register:true});if(!published.length)thrownewError')) pass('both temporary and administrative announcements publish immediately after durable commit');
   else fail('both announcement types publish immediately on creation');
   if (html.includes("socket.on('message',async m=>") && html.includes('await ensureChatToolsLoaded()') && !html.includes("m.role==='owner'?'صاحب الموقع'")) pass('clients display global announcements and omit redundant owner/admin role text');
   else fail('client global announcement display and concise author identity');
@@ -1969,7 +1969,7 @@ try {
   const routeStart=source.indexOf("app.post('/api/admin/broadcast'");
   const routeEnd=source.indexOf("\n});",routeStart);
   const route=routeStart>=0&&routeEnd>=0?source.slice(routeStart,routeEnd+4):'';
-  if (route && route.replace(/\\s+/g,'').includes('publishAnnouncement(item,{register:true})') && route.includes('Announcement publication transaction failed') && route.includes('scheduleAnnouncementExpiry(item)') && route.includes('schedulePermanentAnnouncement(item)') && source.includes("const ANNOUNCEMENT_INTERVAL_MS=15*60*1000") && source.includes("room:'__broadcast__'") && source.includes("io.emit('message',message)") && source.includes('function roomHistoryWithAnnouncements(roomId,viewer,createdAt=0)') && fs.readFileSync(path.join(root,'lib/chat/room-membership.js'),'utf8').includes('roomHistoryWithAnnouncements(room, user, Number(user.created) || 0)') && source.includes("title:item.title||'إعلان إداري'")) pass('site-wide announcement publication commits its record, message and schedule metadata before broadcasting');
+  if (route && route.replace(/\s+/g,'').includes('publishAnnouncement(item,{register:true})') && route.includes('Announcement publication transaction failed') && route.includes('scheduleAnnouncementExpiry(item)') && route.includes('schedulePermanentAnnouncement(item)') && source.includes("const ANNOUNCEMENT_INTERVAL_MS=15*60*1000") && source.includes("room:'__broadcast__'") && source.includes("io.emit('message',message)") && source.includes('function roomHistoryWithAnnouncements(roomId,viewer,createdAt=0)') && fs.readFileSync(path.join(root,'lib/chat/room-membership.js'),'utf8').includes('roomHistoryWithAnnouncements(room, user, Number(user.created) || 0)') && source.includes("title:item.title||'إعلان إداري'")) pass('site-wide announcement publication commits its record, message and schedule metadata before broadcasting');
   else fail('site-wide announcement delivery is persisted atomically and timed correctly');
 } catch(error){fail('unified permission persistence checks',error.message)}
 
@@ -2324,7 +2324,7 @@ try {
 try {
  const src=(fs.readFileSync(server,'utf8')+'\n'+memberDecorationRoutesSource+'\n'+chatToolsRoutesSource + '\n' + memberProfileRoutesSource), html=fs.readFileSync(mainPath,'utf8');
  const bannerRoutes=fs.readFileSync(path.join(root,'lib/profile/personal-banner-routes.js'),'utf8');
- const bannerSource=bannerRoutes.replace(/\\s+/g,'');
+ const bannerSource=bannerRoutes.replace(/\s+/g,'');
  const checks=[
   ['health_view is a distinct permission in the server catalogue',src.includes("health_view:'مراقبة صحة الخادم واستهلاك الذاكرة'")],
   ['health API allows only owner, site_admin or health_view',src.includes("!hasPermission(req.user,'health_view')&&!hasPermission(req.user,'site_admin')")],
