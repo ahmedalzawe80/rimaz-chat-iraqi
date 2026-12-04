@@ -317,3 +317,12 @@ This is another completed service boundary, not final application-wide decomposi
 - Push smoke cgroup-v2 memory: current 51,032,064 bytes; peak 102,486,016 bytes; hard limit 134,217,728 bytes; anonymous 46,972,928 bytes, file 110,592 bytes, kernel 3,395,584 bytes; `oom_kill=0`.
 - Pull-request smoke cgroup-v2 memory: current 44,515,328 bytes; peak 111,271,936 bytes; same hard limit; anonymous 40,148,992 bytes, file 110,592 bytes, kernel 3,264,512 bytes; `oom_kill=0`.
 - The PR smoke peak is approximately 83% of the container limit. It remains below the limit, but live provider telemetry and a representative concurrent-load staging run remain release gates.
+
+## Async persistence commit-contract hardening — 2026-12-04
+
+- Exact candidate head: `d997a50eaf10504634273460e6c6b19db12fd972`.
+- Added `createCommittedSave()` beside the asynchronous database saver. The low-level saver still reports a superseded generation as `false`; the application-facing `saveAsync` adapter now rejects that outcome instead of allowing ordinary request handlers to report a successful commit.
+- `server.js` exposes the raw boolean result only as `saveAsyncRaw()` in generation-aware private-conversation cleanup and database-restore flows, where the caller explicitly handles supersession and retries/rolls back. All ordinary server writes and injected route/service dependencies use the commit-required adapter.
+- Added regression coverage for successful, superseded, and rejected save outcomes, and for rank-art assignment rollback with no post-commit event when the snapshot is superseded. Updated legacy source guards and runtime fixtures to distinguish the raw generation-aware saver from the commit-required application API.
+- Exact-head GitHub Actions push run [#2263](https://github.com/ahmedalzawe80/rimaz-chat-iraqi/actions/runs/47346543038) and pull-request run [#2264](https://github.com/ahmedalzawe80/rimaz-chat-iraqi/actions/runs/47346553181) both passed: locked dependency install/tree verification, production dependency audit, JavaScript syntax, full `npm test`, production Docker build, and constrained HTTP/Socket.IO smoke tests.
+- PR #27 remains open, draft, and unmerged. At this checkpoint the branch is 517 commits ahead of `main`, 0 behind, with 121 changed files. Production `main`, live data, hosting configuration, deployment, and the old repository remain untouched. The independent live-volume backup/restore, actual TURN staging, hosting telemetry, and trusted-proxy checks remain mandatory release gates.
