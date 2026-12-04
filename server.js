@@ -34,6 +34,7 @@ const { createDatabaseAsyncSaver, createCommittedSave } = require('./lib/persist
 const { createSocketMessageRequestCache } = require('./lib/chat/socket-message-request-cache');
 const { createPublicRetentionService } = require('./lib/chat/public-retention');
 const { createRoomRuntime } = require('./lib/chat/room-runtime');
+const { createPresenceService } = require('./lib/chat/presence-service');
 const { createSessionTransientState } = require('./lib/chat/session-transient-state');
 const { registerVoicePeerSignaling } = require('./lib/chat/voice-peer-signaling');
 const { registerRoomMicrophoneControls } = require('./lib/chat/room-microphone-controls');
@@ -1454,66 +1455,14 @@ function requireAdmin(req,res,next){
     return next();
   });
 }
-// Presence visibility is enforced per viewer on the server. A ghost is visible only
-// to its own session; hidden accounts are visible to staff ranks and their own session.
-// A short-lived context avoids repeatedly scanning all sessions and sockets while
-// broadcasting one live-state update. It is rebuilt per broadcast so it cannot go stale.
-function buildPresenceContext(){
-  const socketsBySid = new Map();
-  const activeEntries = [];
-  const sessionsBySid = new Map();
-  const sessionsByAccount = new Map();
-  const activeByRoom = new Map();
-  for (const [sid,active] of socketUsers) {
-    const so = active?.socketId ? io.sockets.sockets.get(active.socketId) : null;
-    const user = sessions.get(sid);
-    if (!so?.connected || so.data?.sid !== sid || !user || so.id !== active.socketId) continue;
-    socketsBySid.set(sid,so);
-    activeEntries.push([sid,user]);
-    sessionsBySid.set(sid,user);
-    const roomKey=String(active.room||user.room||'');
-    if(roomKey){let roomEntries=activeByRoom.get(roomKey);if(!roomEntries)activeByRoom.set(roomKey,roomEntries=[]);roomEntries.push([sid,user]);}
-    const accountKey = keyName(user.name);
-    let group = sessionsByAccount.get(accountKey);
-    if (!group) sessionsByAccount.set(accountKey, group = []);
-    group.push(user);
-  }
-  const ghostAccounts=new Set();
-  for(const [accountKey,group] of sessionsByAccount)if(group.some(user=>user.ghost))ghostAccounts.add(accountKey);
-  activeEntries.sort((a,b)=>Number(socketUsers.get(b[0])?.joinedAt||0)-Number(socketUsers.get(a[0])?.joinedAt||0));
-  return { socketsBySid, activeEntries, sessionsBySid, sessionsByAccount, activeByRoom, ghostAccounts };
-}
-function canSeePresence(viewer,target,context=null){
-  if(!target)return false;
-  if(viewer&&keyName(viewer.name)===keyName(target.name))return true;
-  const accountKey=keyName(target.name);
-  const hasGhostSession=context
-    ? context.ghostAccounts.has(accountKey)
-    : [...buildPresenceContext().sessionsBySid.values()].some(u=>keyName(u.name)===accountKey&&u.ghost);
-  if(hasGhostSession)return false;
-  if(target.ghost)return false;
-  if(target.hidden)return !!viewer&&(isOwner(viewer)||hasPermission(viewer,'presence_hidden_view'));
-  return true;
-}
-function canSeePresenceNotice(viewer,notice){
-  if(!notice||notice.presenceVisibility!=='staff')return true;
-  return !!viewer&&(keyName(viewer.name)===keyName(notice.from)||isOwner(viewer)||hasPermission(viewer,'presence_hidden_view'));
-}
-function visibleRooms(viewer,context=null){context=context||buildPresenceContext();return db.rooms.map(r=>{const {passwordHash,...safe}=r;return {...safe,locked:!!passwordHash,online:onlineInRoom(r.id,viewer,context)};});}
-function hasInvisibleActiveSession(name,viewer,context=null){
-  context=context||buildPresenceContext();
-  const active=context.sessionsByAccount.get(keyName(name))||[];
-  return active.length>0&&!active.some(u=>canSeePresence(viewer,u,context));
-}
-function emitState(){
-  const context=buildPresenceContext();
-  for(const so of context.socketsBySid.values()){
-    const viewer=sessionUser(so.data?.sid);
-    if(!viewer)continue;
-    so.emit('live-state',{online:getOnlineUsers(viewer,context),rooms:visibleRooms(viewer,context)});
-  }
-}
-// Each authenticated tab/session owns exactly one live Socket.IO connection.
+// Presence policy and public online projections are owned by one injected service.
+let presenceService;
+function buildPresenceContext(){return presenceService.buildPresenceContext();}
+function canSeePresence(viewer,target,context=null){return presenceService.canSeePresence(viewer,target,context);}
+function canSeePresenceNotice(viewer,notice){return presenceService.canSeePresenceNotice(viewer,notice);}
+function visibleRooms(viewer,context=null){return presenceService.visibleRooms(viewer,context);}
+function hasInvisibleActiveSession(name,viewer,context=null){return presenceService.hasInvisibleActiveSession(name,viewer,context);}
+function emitState(){return presenceService.emitState();}
 function socketBySession(sid){
   const active=socketUsers.get(sid);
   if(!active?.socketId)return null;
@@ -1530,43 +1479,15 @@ function emitToUser(name,event,payload){
     if(keyName(u.name)===target)socketBySession(sid)?.emit(event,payload);
   }
 }
-function countryCodeFromSocket(so){
-  const headers=so?.handshake?.headers||{};
-  const candidates=[headers['cf-ipcountry'],headers['x-country-code'],headers['x-vercel-ip-country'],headers['fly-client-country'],headers['cloudfront-viewer-country']];
-  for(const candidate of candidates){const code=String(candidate||'').trim().toUpperCase();if(/^[A-Z]{2}$/.test(code)&&code!=='XX'&&code!=='T1')return code;}
-  return '';
-}
-function getOnlineUsers(viewer=null,context=null){
-  context=context||buildPresenceContext();
-  const arr=[],seen=new Set();
-  for(const [sid,u] of context.activeEntries){
-    if(!canSeePresence(viewer,u,context))continue;
-    // activeEntries is newest-first. Select the same first visible tab as the
-    // former final filter, but do so before building the expensive public projection.
-    const accountKey=keyName(u.name);
-    if(seen.has(accountKey))continue;
-    seen.add(accountKey);
-    const role=roleOf(u),so=context.socketsBySid.get(sid),active=socketUsers.get(sid);
-    const userProfile=profile(u.name),likes=userLikes(u);
-    arr.push({...u,memberNumber:Number(u.memberNumber||db.memberNumbers?.[memberNumberIdentity(u.name,u.type)]||0),role,owner:role==='owner',admin:['owner','admin'].includes(role),staff:['owner','admin','banner','super'].includes(role),panelAccess:role==='owner'||hasPermission(u,'panel_access'),room:active?.room||u.room||'',countryCode:countryCodeFromSocket(so),displayName:userProfile.displayName||cleanName(u.name),likes,level:level(likes),profile:userProfile});
-  }
-  return arr;
-}
-function onlineInRoom(room,viewer=null,context=null){
-  context=context||buildPresenceContext();
-  const seen=new Set();
-  for(const [,user] of (context.activeByRoom?.get(String(room))||[])){
-    if(!canSeePresence(viewer,user,context))continue;
-    const account=keyName(user.name);if(account)seen.add(account);
-  }
-  return seen.size;
-}
-function emitPresenceToRoom(room,notice){
-  for(const sid of (roomSockets.get(room)||[])){
-    const viewer=sessionUser(sid);
-    if(canSeePresenceNotice(viewer,notice))socketBySession(sid)?.emit('message',notice);
-  }
-}
+function countryCodeFromSocket(so){return presenceService.countryCodeFromSocket(so);}
+function getOnlineUsers(viewer=null,context=null){return presenceService.getOnlineUsers(viewer,context);}
+function onlineInRoom(room,viewer=null,context=null){return presenceService.onlineInRoom(room,viewer,context);}
+function emitPresenceToRoom(room,notice){return presenceService.emitPresenceToRoom(room,notice);}
+presenceService=createPresenceService({
+  socketUsers,io,sessions,getRooms:()=>db.rooms,getDatabase:()=>db,keyName,
+  isOwner,hasPermission,roleOf,sessionUser,profile,userLikes,memberNumberIdentity,level,
+  roomSockets,socketBySession
+});
 function roomBanned(name,room){
   const list=Array.isArray(db.roomBans[room])?db.roomBans[room]:[];
   const n=keyName(name),now=Date.now();let changed=false;
