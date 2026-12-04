@@ -3365,7 +3365,7 @@ try {
 try {
   const source=fs.readFileSync(path.join(root,'lib/admin/room-administration-routes.js'),'utf8');
   const start=source.indexOf("app.delete('/api/admin/room/:id'");
-  const end=source.indexOf("\\n  });",start);
+  const end=source.indexOf("\n  });",start);
   const route=start>=0&&end>start?source.slice(start,end):'';
   const ok=route.includes('clearDeletedRoomRuntime(roomId)')&&route.indexOf('clearDeletedRoomRuntime(roomId)')>route.indexOf('await saveAsync()')&&route.includes("result.removed.image&&String(result.removed.image).startsWith('/uploads/')")&&route.indexOf('removePublicUploadIfUnreferenced(result.removed.image)')>route.indexOf('await saveAsync()');
   if(ok)pass('room deletion invokes runtime cleanup only after the database save succeeds');
