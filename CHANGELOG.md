@@ -1,3 +1,9 @@
+## Administrative announcement route extraction — 2026-12-04 (no application version change)
+
+- Moved administrative broadcast publication, announcement deletion, and message deletion into `lib/admin/announcement-routes.js` with explicit dependencies.
+- Preserved temporary/permanent publication scheduling, durable announcement delegation, message-delete rollback, and post-commit media cleanup and Socket.IO notification.
+- Added focused lifecycle and failure tests; updated legacy regression guards and repository/architecture maps.
+
 ## Authenticated logout route extraction — 2026-12-04 (no application version change)
 
 - Moved `POST /api/logout` from `server.js` into `lib/auth/logout-route.js` with explicit dependencies.
