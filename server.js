@@ -2398,7 +2398,7 @@ app.get('/api/admin/data',requireAdmin,(req,res)=>{
  // Always shape the response by the caller's exact permissions. panel_access
  // opens the panel only; it never grants access to every dataset or button.
  const can=p=>hasPermission(req.user,p);
- const needsTargets=['kick_room','ban_room','mute_room','global_kick','global_ban','grant_likes','reset_likes','vip','gifts','rank_assign','permission_manage','profile_edit','avatar_delete','member_ip','member_status_manage','room_move','wall_delete_user'].some(can);
+ const needsTargets=['kick_room','ban_room','mute_room','global_kick','global_ban','grant_likes','reset_likes','vip','gifts','rank_assign','permission_manage','profile_edit','avatar_delete','member_ip','member_status_manage','member_decoration_manage','room_move','wall_delete_user'].some(can);
  if(!can('users_view')){
    if(!needsTargets){payload.users=[];payload.guests=[];}
    else {const safe=u=>({name:u.name,type:u.type,role:u.role,online:u.online,room:u.room,profile:{status:u.profile?.status,displayName:u.profile?.displayName,rank:u.profile?.rank}});payload.users=payload.users.map(safe);payload.guests=payload.guests.map(safe);}
