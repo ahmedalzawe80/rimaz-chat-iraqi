@@ -3531,7 +3531,7 @@ try{
   const state=memberReadRoutesSource;
   if(admin.includes('withChatPersistenceTransaction(async()=>')&&admin.includes('await saveAsync()')&&!admin.includes('try{save();}'))pass('admin audit logging commits asynchronously after successful responses');
   else fail('admin audit logging commits asynchronously after successful responses');
-  if(state.includes('async(req,res)=>')&&state.includes('withChatPersistenceTransaction(async()=>')&&state.includes('await saveAsync()')&&state.includes('if(hadProfile)p.status=previous;else delete db.profiles[u.name]'))pass('guest entry status commits asynchronously and restores absent profiles on failure');
+  if(state.includes("app.get('/api/state', requireAuth, async")&&state.includes('withChatPersistenceTransaction(async () =>')&&state.includes('await saveAsync()')&&state.includes('if (hadProfile) current.status = previous;')&&state.includes('else delete db.profiles[user.name]'))pass('guest entry status commits asynchronously and restores absent profiles on failure');
   else fail('guest entry status commits asynchronously and restores absent profiles on failure');
 }catch(error){fail('audit and guest entry persistence regression',error.message);}
 
