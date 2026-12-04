@@ -3,6 +3,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { registerMemberDecorationRoutes } = require('../lib/admin/member-decoration-routes');
+const { createCommittedSave } = require('../lib/persistence/database-async-saver');
 
 function createHarness(overrides = {}) {
   const routes = [];
@@ -29,7 +30,8 @@ function createHarness(overrides = {}) {
     getUser: () => ({ name: 'target', role: 'member' }), getGuest: () => null,
     isOwnerName: () => false, notifyOwnerProtectedAttempt: noop,
     denyHigherRankTarget: () => false, profile: () => db.profiles.target,
-    ...overrides
+    ...overrides,
+    saveAsync: createCommittedSave(overrides.saveAsync || (async () => true))
   };
   registerMemberDecorationRoutes(app, deps);
   return { routes, deps, db, definition };
