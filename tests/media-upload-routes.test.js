@@ -8,7 +8,7 @@ function harness(overrides = {}) {
   const routes = new Map();
   const events = [];
   const emissions = [];
-  const state = { saves: 0, moved: [], syncedFiles: [], syncedDirectories: [], removedUploads: [], removedPrivate: [], failSave: false };
+  const state = { logs: [], saves: 0, moved: [], syncedFiles: [], syncedDirectories: [], removedUploads: [], removedPrivate: [], failSave: false };
   const db = {
     privateHidden: { bob: ['alice', 'other'], alice: ['bob'] },
     privateMessages: [],
