@@ -1,3 +1,9 @@
+## Authenticated chat read route extraction — 2026-12-04 (no application version change)
+
+- Moved `GET /api/history` and `GET /api/rooms` from `server.js` into `lib/http/chat-read-routes.js`.
+- Preserved authentication, public-room defaulting, account creation-time filtering, visibility delegation, response payloads, and no-store headers.
+- Added focused route tests and updated the legacy regression guard and architecture documentation.
+
 ## Public runtime-information route extraction — 2026-12-04 (no application version change)
 
 - Moved authenticated RTC/STUN/TURN configuration and the public online-member projection from `server.js` into `lib/http/runtime-info-routes.js`.
