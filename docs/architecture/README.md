@@ -9,7 +9,7 @@ This document records the current application boundaries and the rules for conti
 - Node.js 24 is the supported runtime.
 - Express owns HTTP middleware and API routes.
 - Socket.IO owns real-time chat, room, voice, and call signaling.
-- `server.js` is still the application composition root and contains legacy runtime setup, persistence orchestration, and most route/socket registration.
+- `server.js` remains the application composition root for runtime setup, persistence orchestration, and route/socket registration; viewer-aware presence policy and online projections are owned by `lib/chat/presence-service.js`.
 - `index.html` is the browser entry point. `public/index.html` is a synchronized fallback copy and must remain byte-identical.
 - Runtime database and uploaded media belong under the configured persistent `DATA_DIR`, never in the source tree.
 
@@ -47,6 +47,7 @@ This document records the current application boundaries and the rules for conti
 | `lib/chat/private-media-routes.js` | Private media tickets and authenticated/ticket-bound media streaming | Receives authentication, message-ownership checks, ticket storage, and filesystem adapters; revalidates access at issue and stream time and keeps private no-store headers |
 | `lib/chat/wall-routes.js` | Existing wall feed, read markers, posts, likes, and admin controls | Receives auth, persistence, rank-protection, media-cleanup, and Socket.IO dependencies; preserves API paths and event contracts |
 | `lib/chat/message-policy.js` | Arabic chat-filter normalization, blocked-term matching, public/private anti-spam windows, and session cleanup | Receives filter/settings readers, clock, and optional window maps; owns no Express, Socket.IO, database, or filesystem state |
+| `lib/chat/presence-service.js` | Viewer-aware online presence, hidden/ghost visibility, room counts, and live-state projections | Receives session/socket indexes, room data, profile/permission readers, and socket emitters; keeps room-password fields private and owns no server globals |
 | `lib/chat/private-call-signaling.js` | Private audio/video call offer, answer, rejection, end, and ICE relay handlers | Receives session authorization, module policy, media eligibility, peer maps, rate-limit/SDP/ICE validators, and timer adapters; preserves caller-only media threshold, recipient revalidation, room-mic waiting behavior, and the hard 120-second negotiation lifetime |
 | `lib/chat/private-call-state.js` | Active private-call pair cleanup | Cancels timeout handles, clears pair state idempotently, and notifies the remaining peer on session cleanup; receives the pair map and socket lookup adapter |
 | `lib/chat/private-typing.js` | Authenticated private-chat typing indicator relay | Receives session/module checks, recipient lookup, privacy/ignore policy, socket event adapter, and timer adapters; owns recipient switching and the three-second expiry without importing database or server globals |
