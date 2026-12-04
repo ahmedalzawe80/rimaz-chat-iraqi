@@ -68,7 +68,18 @@ test('SEO renderer uses saved settings, escapes metadata, and updates canonical 
 });
 
 test('SEO renderer preserves literal dollar replacement tokens in saved metadata', () => {
-  const tagline = "literal test('SEO renderer caps the saved description at 300 characters', () => { token";
+  const tagline = "literal $& token";
+  const html = renderSeoIndex({
+    indexFile: '/virtual/index.html',
+    publicSiteUrl: 'https://seo-test.example',
+    siteSettings: { tagline },
+    fsImpl: { readFileSync: () => fixtureHtml }
+  });
+  assert.ok(html.includes('name="description" content="literal $& token"'));
+  assert.ok(html.includes('property="og:description" content="literal $& token"'));
+});
+
+test('SEO renderer caps the saved description at 300 characters', () => { token";
   const html = renderSeoIndex({
     indexFile: '/virtual/index.html',
     publicSiteUrl: 'https://seo-test.example',
