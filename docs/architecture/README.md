@@ -177,3 +177,8 @@ This branch and its draft pull request are not a deployment. No production datab
 - `server.js` keeps that raw result behind `saveAsyncRaw()` for the private-conversation cleanup and database-restore flows that explicitly inspect the generation result and perform their own retry or rollback.
 - Ordinary application writes use the `saveAsync` adapter created by `createCommittedSave()`. A superseded snapshot becomes a rejected operation, so existing transaction rollback and post-commit side-effect boundaries cannot mistake it for success.
 - `tests/database-async-saver.test.js` covers committed, superseded, and rejected saver outcomes; `tests/member-decoration-routes.test.js` covers rollback and suppressed events when a save is superseded.
+
+
+## Authenticated media upload boundary
+
+`lib/chat/media-upload-routes.js` owns the HTTP upload route for private conversations and the wall. It preserves the existing upload/signature-validation middleware order, protected private-media move and directory sync, private-recipient policy, account-wide delivery, and bounded wall append service. Reopening a hidden conversation is committed through the persistence transaction before the ephemeral media message is emitted; failed commits clean up the newly moved protected file. Focused behavior and failure tests live in `tests/media-upload-routes.test.js`.
