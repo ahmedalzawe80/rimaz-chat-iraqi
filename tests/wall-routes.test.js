@@ -7,6 +7,8 @@ const { registerWallRoutes } = require('../lib/chat/wall-routes');
 function setup(overrides = {}) {
   const routes = new Map();
   const events = [];
+  const denied = { permission: '' };
+  let saves = 0;
   const db = {
     wall: [
       { id: 'old', from: 'other', at: 10, text: 'old' },
@@ -23,11 +25,12 @@ function setup(overrides = {}) {
   const deps = {
     requireAuth: (_req, _res, next) => next(),
     requireAdmin: (_req, _res, next) => next(),
+    hasPermission: (_user, permission) => permission !== denied.permission,
     db,
     siteModuleEnabled: () => true,
     keyName: value => String(value || '').trim().toLowerCase(),
     withChatPersistenceTransaction: fn => fn(),
-    saveAsync: async () => {},
+    saveAsync: async () => { saves++; },
     cleanName: value => String(value || '').trim(),
     crypto: { randomUUID: () => 'generated-id' },
     appendWallPost: async post => { db.wall.push(post); return []; },
@@ -58,7 +61,7 @@ function setup(overrides = {}) {
     await handlers[handlers.length - 1]({ body: {}, query: {}, params: {}, ...req }, res);
     return res;
   }
-  return { routes, events, db, deps, call };
+  return { routes, events, db, deps, call, denied, get saves() { return saves; } };
 }
 
 test('registers the existing wall endpoints without changing their paths', () => {
@@ -122,4 +125,27 @@ test('failed wall read persistence restores the previous read marker', async () 
   assert.equal(res.statusCode, 500);
   assert.equal(res.body.error, 'تعذر تحديث قراءة الحائط');
   assert.equal(db.wallReadAt.member, 15);
+});
+
+
+test('each wall administration action requires its own permission before mutation', async () => {
+  const h = setup();
+  const actions = [
+    ['stop', 'wall_stop'],
+    ['restart', 'wall_restart'],
+    ['clear', 'wall_clear'],
+    ['delete-user', 'wall_delete_user']
+  ];
+  for (const [action, permission] of actions) {
+    h.denied.permission = permission;
+    const result = await h.call('POST', '/api/admin/wall/control', {
+      user: { name: 'moderator' },
+      body: { action, name: 'other' }
+    });
+    assert.equal(result.statusCode, 403, permission + ' must be required');
+  }
+  assert.equal(h.db.wall.length, 2);
+  assert.equal(h.db.wallEnabled, true);
+  assert.equal(h.saves, 0);
+  assert.deepEqual(h.events, []);
 });
