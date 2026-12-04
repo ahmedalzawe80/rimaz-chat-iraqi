@@ -63,6 +63,7 @@ const { registerLikeRoutes } = require('./lib/profile/like-routes');
 const { registerGiftRoutes } = require('./lib/admin/gift-routes');
 const { registerMemberActionRoutes } = require('./lib/admin/member-action-routes');
 const { registerMemberDecorationRoutes } = require('./lib/admin/member-decoration-routes');
+const { registerAdminMemberProfileRoutes } = require('./lib/admin/member-profile-routes');
 const { registerChatToolsRoutes } = require('./lib/admin/chat-tools-routes');
 const loginAttemptLimiter = createLoginAttemptLimiter();
 const multer = require('multer');
@@ -2100,65 +2101,6 @@ app.delete('/api/admin/message/:id',requireAdmin,async(req,res)=>{
   for(const message of result.removed)if(message?.media?.url)removePublicUploadIfUnreferenced(message.media.url);
   io.emit('message-deleted',{id});return res.json({ok:true});
 });
-app.patch('/api/admin/profile/:name',requireAdmin,async(req,res)=>{
-  const n=accountKey(req.params.name),protectedTarget=getUser(n)||getGuest(n);
-  if((isOwnerName(n)||isOwner({name:n,role:protectedTarget?.role}))&&!isOwner(req.user)){
-    const action=req.body?.displayName!==undefined?'تغيير زخرفة اسمك':(req.body?.nameColor!==undefined||req.body?.fontColor!==undefined||req.body?.bgColor!==undefined?'تغيير ألوان ملفك':'تعديل ملفك');
-    notifyOwnerProtectedAttempt(req.user,action);return res.status(403).json({error:'ملف صاحب الموقع محمي من الإداريين'});
-  }
-  if(denyHigherRankTarget(req.user,n,res))return;
-  if(!getUser(n)&&!getGuest(n))return res.status(404).json({error:'العضو غير موجود'});
-  const updates={};
-  if(req.body.displayName!==undefined){const dn=cleanName(req.body.displayName);if(!dn)return res.status(400).json({error:'الزخرفة لا يمكن أن تكون فارغة'});updates.displayName=dn;}
-  for(const [field,label] of [['nameColor','لون الاسم'],['fontColor','لون الخط'],['bgColor','لون الخلفية']]){
-    if(req.body[field]===undefined)continue;
-    const color=String(req.body[field]||'');
-    if(!/^#[0-9a-fA-F]{6}$/.test(color))return res.status(400).json({error:label+' غير صحيح'});
-    updates[field]=color;
-  }
-  const result=await withChatPersistenceTransaction(async()=>{
-    const p=profile(n),previous={...p};Object.assign(p,updates);
-    try{await saveAsync();return {profile:p};}
-    catch(error){for(const key of Object.keys(p))delete p[key];Object.assign(p,previous);console.error('Admin profile update save failed:',error.message);return {error};}
-  });
-  if(result.error)return res.status(500).json({error:'تعذر حفظ تعديلات الملف الشخصي'});
-  io.emit('profile-changed',{name:n,profile:result.profile,displayName:result.profile.displayName||cleanName(n)});
-  return res.json({ok:true,profile:result.profile,displayName:result.profile.displayName||cleanName(n)});
-});
-app.patch('/api/admin/member-stats/:name',requireAdmin,async(req,res)=>{
-  const n=accountKey(req.params.name);
-  if(denyHigherRankTarget(req.user,n,res))return;
-  const field=String(req.body.field||''),value=Number(req.body.value),user=getUser(n),guest=getGuest(n),target=user||guest;
-  if(!target)return res.status(404).json({error:'العضو غير موجود'});
-  if(isOwner({name:n,role:target.role})&&!(isOwner(req.user)&&keyName(req.user.name)===keyName(n)))return res.status(403).json({error:'حساب صاحب الموقع محمي من تعديل البيانات'});
-  if(!Number.isInteger(value)||value<0||value>1000000)return res.status(400).json({error:'القيمة يجب أن تكون عدداً صحيحاً بين 0 و1000000'});
-  if(field!=='likes'&&field!=='points')return res.status(400).json({error:'نوع القيمة غير معروف'});
-  if(field==='likes'&&!hasPermission(req.user,'grant_likes'))return res.status(403).json({error:'ما عندك صلاحية تعديل اللايكات'});
-  if(field==='points'&&!hasPermission(req.user,'panel_access'))return res.status(403).json({error:'ما عندك صلاحية تعديل النقاط'});
-  const result=await withChatPersistenceTransaction(async()=>{
-    const previous=target[field];target[field]=value;
-    try{await saveAsync();return {ok:true};}
-    catch(error){target[field]=previous;console.error('Member stats save failed:',error.message);return {error};}
-  });
-  if(result.error)return res.status(500).json({error:'تعذر حفظ بيانات العضو'});
-  if(field==='likes')io.emit('likes-changed',{name:n,likes:value,level:level(value)});
-  else io.emit('member-stats-changed',{name:n,points:value});
-  emitState();return res.json({ok:true,field,[field]:value});
-});
-app.delete('/api/admin/avatar/:name',requireAdmin,async(req,res)=>{
-  const n=accountKey(req.params.name),target=getUser(n)||getGuest(n),ownerNames=new Set(['owner',keyName(process.env.OWNER_NAME||'owner')]);
-  if((ownerNames.has(keyName(n))||isOwnerName(n)||isOwner({name:n,role:target?.role}))&&!isOwner(req.user)){notifyOwnerProtectedAttempt(req.user,'حذف صورتك الشخصية');return res.status(403).json({error:'صورة صاحب الموقع محمية من الإداريين'});}
-  if(denyHigherRankTarget(req.user,n,res))return;
-  if(!target)return res.status(404).json({error:'العضو غير موجود'});
-  const result=await withChatPersistenceTransaction(async()=>{
-    const p=profile(n),previous=p.avatar||'';p.avatar='';
-    try{await saveAsync();return {previous,profile:p};}
-    catch(error){p.avatar=previous;console.error('Admin avatar deletion save failed:',error.message);return {error};}
-  });
-  if(result.error)return res.status(500).json({error:'تعذر حفظ حذف الصورة'});
-  if(result.previous.startsWith('/uploads/'))removePublicUploadIfUnreferenced(result.previous);
-  io.emit('profile-changed',{name:n,profile:result.profile});return res.json({ok:true});
-});
 app.post('/api/admin/rank',requireAdmin,async(req,res)=>{
   const actor=req.user,n=accountKey(cleanName(req.body.name)),rank=String(req.body.rank||'');
   if(!hasPermission(actor,'rank_assign'))return res.status(403).json({error:'ما عندك صلاحية منح الرتب'});
@@ -2569,26 +2511,18 @@ registerRoomAdministrationRoutes(app, {
 });
 
 
-app.post('/api/admin/profile/status',requireAdmin,async(req,res)=>{
-  const name=accountKey(cleanName(req.body?.name)),target=getUser(name)||getGuest(name);
-  if(!name||!target)return res.status(404).json({error:'العضو غير موجود'});
-  if(isOwnerName(name)||roleOf({name,role:target.role})==='owner'){if(!isOwner(req.user))notifyOwnerProtectedAttempt(req.user,'تغيير حالتك الشخصية');return res.status(403).json({error:'حالة صاحب الموقع محمية'});}
-  if(denyHigherRankTarget(req.user,name,res))return;
-  const status=String(req.body?.status||'').trim().slice(0,100);
-  const result=await withChatPersistenceTransaction(async()=>{
-    const hadProfile=Object.prototype.hasOwnProperty.call(db.profiles,name),p=profile(name),previous={...p};
-    p.status=status||defaultStatus(name);p.statusUpdatedAt=Date.now();p.statusUpdatedBy=String(req.user?.name||'').slice(0,32);
-    try{await saveAsync();return {profile:p};}
-    catch(error){if(hadProfile){for(const key of Object.keys(p))delete p[key];Object.assign(p,previous);}else delete db.profiles[name];console.error('Admin profile status save failed:',error.message);return {error};}
-  });
-  if(result.error)return res.status(500).json({error:'تعذر حفظ الحالة'});
-  io.emit('profile-changed',{name,profile:result.profile,displayName:result.profile.displayName||cleanName(name)});
-  return res.json({ok:true,name,status:result.profile.status});
-});
 registerRoomModerationRoutes(app, {
   requireAdmin, db, keyName, denyHigherRankTarget, withChatPersistenceTransaction, saveAsync,
   isOwnerName, isOwner, getUser, getGuest, notifyOwnerProtectedAttempt, socketUsers,
   socketBySession, removeSessionFromRoomRuntime, emitState, logger: console
+});
+
+registerAdminMemberProfileRoutes(app, {
+  requireAdmin, accountKey, keyName, getUser, getGuest, isOwnerName, isOwner,
+  denyHigherRankTarget, notifyOwnerProtectedAttempt, cleanName, profile,
+  withChatPersistenceTransaction, saveAsync, io, hasPermission, level, emitState,
+  removePublicUploadIfUnreferenced, defaultStatus, roleOf, env: process.env, db,
+  logger: console
 });
 
 registerSelfProfileRoutes(app, {
