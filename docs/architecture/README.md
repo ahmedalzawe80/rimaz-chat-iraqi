@@ -157,3 +157,11 @@ This branch and its draft pull request are not a deployment. No production datab
 - STUN defaults, optional TURN credential gating, legacy `TURN_URL` compatibility, and the existing response shapes remain unchanged.
 - The public presence endpoint exposes only its established allowlisted member fields; it does not serialize complete profile records.
 - Both endpoints retain `Cache-Control: no-store`; focused behavior tests live in `tests/runtime-info-routes.test.js`.
+
+
+## Authenticated chat read HTTP boundary
+
+- `lib/http/chat-read-routes.js` owns `GET /api/history` and `GET /api/rooms`.
+- The history route delegates room authorization/history shaping to the existing `roomHistoryWithAnnouncements` service and preserves the caller's account creation timestamp.
+- The room-list route delegates visibility filtering to `visibleRooms`; both routes retain authentication and `Cache-Control: no-store`.
+- Focused behavior tests live in `tests/chat-read-routes.test.js`.
