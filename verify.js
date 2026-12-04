@@ -519,6 +519,7 @@ try {
 // Only generation-aware rollback/restore paths use the raw boolean-returning saver.
 try {
   const saverSource = fs.readFileSync(path.join(root, 'lib/persistence/database-async-saver.js'), 'utf8');
+  const serverText = fs.readFileSync(server, 'utf8');
   const ok = serverText.includes('const saveAsync=createCommittedSave(saveAsyncRaw);') &&
     saverSource.includes('if (committed !== true)') &&
     serverText.includes('const saved=await saveAsyncRaw();') &&
