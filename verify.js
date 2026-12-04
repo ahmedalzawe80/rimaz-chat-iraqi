@@ -233,9 +233,9 @@ try{
 // Last-known-good recovery rotation must validate, restrict, sync, and atomically replace its candidate.
 try{
   const source=(fs.readFileSync(server,'utf8')+'\n'+memberReadRoutesSource+'\n'+memberDecorationRoutesSource+'\n'+chatToolsRoutesSource + '\n' + memberProfileRoutesSource + '\n' + runtimeInfoRoutesSource);
-  const saveIndex = route.indexOf('await saveAsync()');
-  const failureIndex = route.indexOf('تعذر حفظ تسجيل الخروج، حاول مرة أخرى');
-  if(start<0||end<0)throw new Error('last-known-good rotation function not found');
+  const start=source.indexOf('function refreshLastKnownGoodDatabase(){');
+  const end=source.indexOf('\n\nfunction withChatPersistenceTransaction',start);
+  const fn=source.slice(start,end);
   const fn=source.slice(start,end);
   const tempDir=fs.mkdtempSync(path.join(os.tmpdir(),'rimaz-last-known-good-'));
   try{
@@ -2564,7 +2564,7 @@ try {
   const checks = [
     ['anti-spam state is deleted when a disconnected session is finally removed', serverText.includes('clearSessionTransientState(sid);') && serverText.includes('function clearSessionTransientState(sid){return sessionTransientState.clearSession(sid);}')],
     ['orphaned anti-spam windows are pruned by the injected session policy while reconnect grace is preserved', serverText.includes('function pruneOrphanedSessionState(){return sessionTransientState.pruneOrphanedSessions();}') && serverText.includes('setInterval(pruneOrphanedSessionState,5*60*1000)')],
-    ['logout and successful database restore clear transient session state', serverText.includes('clearSessionTransientState(sid);\n  for(const so') && serverText.includes('botMessageWindows.clear();') && serverText.includes('callSignalWindows.clear();') && serverText.includes('voiceSignalWindows.clear();') && serverText.includes('welcomeSentSessions.clear();') && serverText.includes('voiceSpeakers.clear();') && serverText.includes('privateMediaPlaybackTickets.clear();')],
+    ['logout and successful database restore clear transient session state', logoutRouteSource.includes('clearSessionTransientState(sid);') && logoutRouteSource.includes('socket.disconnect(true)') && serverText.includes('botMessageWindows.clear();') && serverText.includes('callSignalWindows.clear();') && serverText.includes('voiceSignalWindows.clear();') && serverText.includes('welcomeSentSessions.clear();') && serverText.includes('voiceSpeakers.clear();') && serverText.includes('privateMediaPlaybackTickets.clear();')],
     ['presence context indexes active sessions by room and room counts use that index', serverText.includes('const activeByRoom = new Map()') && serverText.includes('activeByRoom.set(roomKey,roomEntries=[])') && serverText.includes('context.activeByRoom?.get(String(room))')],
     ['live presence projection resolves profile and likes once per visible session', (()=>{const start=serverText.indexOf('function getOnlineUsers(');const end=serverText.indexOf('function onlineInRoom(',start);const block=serverText.slice(start,end);return block.includes('const userProfile=profile(u.name),likes=userLikes(u);')&&block.includes('displayName:userProfile.displayName||cleanName(u.name)')&&block.includes('likes,level:level(likes),profile:userProfile')&&!block.includes('userLikes(u),level:level(userLikes(u))')&&!block.includes('displayName(u.name)');})()],
     ['restore confirmation is transactional before active sockets are disconnected', (()=>{const start=serverText.indexOf("app.post('/api/admin/restore/database/confirm'");const end=serverText.indexOf("\\napp.get('/api/admin/data'",start);const block=serverText.slice(start,end);const audit=block.indexOf('db.adminAuditLogs.unshift');const save=block.indexOf('await saveAsync()',audit);const disconnect=block.indexOf('io.disconnectSockets(true)');return audit>=0&&save>audit&&disconnect>save&&block.includes('withChatPersistenceTransaction(async()=>')&&!/\bsave\s*\(/.test(block);})()]
@@ -3141,7 +3141,7 @@ try {
   const checks=[
     ['presence only counts the socket that currently owns a login session',source.includes('function isCurrentSessionSocket(socket)')&&source.includes('active?.socketId===socket.id')&&disconnectSource.includes('if (!sid || !active || active.socketId !== socket.id) return;')],
     ['late disconnect events cannot remove a newer socket for the same session',disconnectSource.includes('A late disconnect from a superseded socket must never evict the new live session')&&disconnectSource.includes('active.socketId !== socket.id) return;')],
-    ['session and private conversation cleanup both use a five-minute grace, and private cleanup waits for both participants to be offline',source.includes('SESSION_DISCONNECT_GRACE_MS=5*60*1000')&&source.includes('PRIVATE_DISCONNECT_GRACE_MS=5*60*1000')&&source.includes('eligiblePeers=new Set([...peers].filter(peer=>!hasConnectedSessionForUser(peer)))')&&disconnectSource.includes('scheduleSessionDisconnectCleanup(sid, user)')&&source.includes('cancelSessionDisconnectCleanup(sid)')&&source.includes('previousGuestWallReadAt')],
+    ['session and private conversation cleanup both use a five-minute grace, and private cleanup waits for both participants to be offline',source.includes('SESSION_DISCONNECT_GRACE_MS=5*60*1000')&&source.includes('PRIVATE_DISCONNECT_GRACE_MS=5*60*1000')&&source.includes('eligiblePeers=new Set([...peers].filter(peer=>!hasConnectedSessionForUser(peer)))')&&disconnectSource.includes('scheduleSessionDisconnectCleanup(sid, user)')&&logoutRouteSource.includes('cancelSessionDisconnectCleanup(sid)')&&logoutRouteSource.includes('previousGuestWallReadAt')],
     ['online projection ignores disconnected or superseded sockets',source.includes('if (!so?.connected || so.data?.sid !== sid || !user || so.id !== active.socketId) continue;')],
     ['online count and per-room count deduplicate multiple sessions before building the public projection',source.includes('const arr=[],seen=new Set();')&&source.includes('for(const [sid,u] of context.activeEntries)')&&source.includes('const seen=new Set();')&&source.includes('return seen.size;')],
     ['room capacity is enforced server-side using distinct accounts',fs.readFileSync(path.join(root,'lib/chat/room-membership.js'),'utf8').includes('const roomAccounts = new Set(')&&fs.readFileSync(path.join(root,'lib/chat/room-membership.js'),'utf8').includes('roomAccounts.size >= capacity')],
@@ -3366,8 +3366,8 @@ try {
 try {
   const source=fs.readFileSync(path.join(root,'lib/admin/room-administration-routes.js'),'utf8');
   const start=source.indexOf("app.delete('/api/admin/room/:id'");
-  const cancelIndex = route.indexOf('cancelSessionDisconnectCleanup(sid);');
-  const ok=route.includes('clearDeletedRoomRuntime(roomId)')&&route.indexOf('clearDeletedRoomRuntime(roomId)')>route.indexOf('await saveAsync()')&&route.includes("result.removed.image&&String(result.removed.image).startsWith('/uploads/')")&&route.indexOf('removePublicUploadIfUnreferenced(result.removed.image)')>route.indexOf('await saveAsync()');
+  const end=source.indexOf("\n  });",start);
+  const route=start>=0&&end>start?source.slice(start,end):'';
   if(ok)pass('room deletion invokes runtime cleanup only after the database save succeeds');
   else fail('room deletion cleanup ordering');
 } catch(error) { fail('room deletion cleanup ordering',error.message); }
