@@ -17,17 +17,17 @@ This guide explains why each top-level area exists and which files must remain i
 │   └── project/
 ├── lib/
 │   ├── admin/
-│   │   ├── member-action-routes.js
-│   │   ├── gift-routes.js
-│   │   ├── gift-routes.js
-│   ├── ad-campaign-routes.js
+│   │   ├── ad-campaign-routes.js
 │   │   ├── bot-routes.js
+│   │   ├── chat-tools-routes.js
 │   │   ├── control-center-routes.js
+│   │   ├── gift-routes.js
+│   │   ├── member-action-routes.js
+│   │   ├── member-decoration-routes.js
+│   │   ├── member-profile-routes.js
+│   │   ├── rank-permission-routes.js
 │   │   ├── room-administration-routes.js
 │   │   ├── room-moderation-routes.js
-│   │   ├── self-profile-routes.js
-│   │   ├── personal-banner-routes.js
-│   │   ├── rank-permission-routes.js
 │   │   ├── site-settings-routes.js
 │   │   ├── subscription-routes.js
 │   │   └── welcome-message-routes.js
@@ -38,79 +38,53 @@ This guide explains why each top-level area exists and which files must remain i
 │   │   └── session-revoker.js
 │   ├── chat/
 │   │   ├── bot-commands.js
+│   │   ├── disconnect-cleanup-scheduler.js
 │   │   ├── message-policy.js
-│   │   ├── room-membership.js
-│   │   ├── session-disconnect.js
-│   │   ├── room-microphone-controls.js
 │   │   ├── private-call-signaling.js
 │   │   ├── private-call-state.js
-│   │   ├── private-media-tickets.js
-│   │   ├── public-message-handlers.js
 │   │   ├── private-conversation-routes.js
-│   │   ├── private-message-handler.js
 │   │   ├── private-media-routes.js
+│   │   ├── private-media-tickets.js
+│   │   ├── private-message-handler.js
 │   │   ├── private-typing.js
+│   │   ├── public-message-handlers.js
 │   │   ├── public-retention.js
+│   │   ├── room-membership.js
+│   │   ├── room-microphone-controls.js
 │   │   ├── room-runtime.js
+│   │   ├── session-disconnect.js
+│   │   ├── session-transient-state.js
 │   │   ├── socket-message-request-cache.js
 │   │   ├── voice-peer-signaling.js
 │   │   ├── voice-signal-security.js
 │   │   └── wall-routes.js
-│   ├── persistence/
-│   │   └── transaction-queue.js
-│   ├── profile/
-│   │   ├── notification-routes.js
-│   │   └── like-routes.js
 │   ├── http/
 │   │   ├── seo-routes.js
 │   │   └── static-asset-routes.js
+│   ├── persistence/
+│   │   ├── database-async-saver.js
+│   │   ├── database-snapshot.js
+│   │   ├── save-diagnostics.js
+│   │   └── transaction-queue.js
+│   ├── profile/
+│   │   ├── like-routes.js
+│   │   ├── notification-routes.js
+│   │   ├── personal-banner-routes.js
+│   │   └── self-profile-routes.js
 │   ├── backup-media-snapshot.js
 │   ├── backup-temp-cleanup.js
 │   ├── cgroup-metrics.js
 │   ├── client-ip.js
 │   ├── data-directory.js
+│   ├── durable-file.js
 │   ├── json-reader.js
 │   ├── json-writer.js
 │   ├── login-attempt-limiter.js
-│   └── restore-inspector.js
-├── tests/
-│   ├── ad-campaign-routes.test.js
-│   ├── bot-commands.test.js
-│   ├── bot-routes.test.js
-│   ├── control-center-routes.test.js
-│   ├── entry-routes.test.js
-│   ├── login-audit-recorder.test.js
-│   ├── session-creator.test.js
-│   ├── session-revoker.test.js
-│   ├── login-attempt-limiter.test.js
-│   ├── message-policy.test.js
-│   ├── private-call-signaling.test.js
-│   ├── private-call-state.test.js
-│   ├── private-media-tickets.test.js
-│   ├── private-media-routes.test.js
-│   ├── private-typing.test.js
-│   ├── public-retention.test.js
-│   ├── room-membership.test.js
-│   ├── session-disconnect.test.js
-│   ├── room-microphone-controls.test.js
-│   ├── room-runtime.test.js
-│   ├── transaction-queue.test.js
-│   ├── socket-message-request-cache.test.js
-│   ├── room-administration-routes.test.js
-│   ├── room-moderation-routes.test.js
-│   ├── self-profile-routes.test.js
-│   ├── personal-banner-routes.test.js
-│   ├── rank-permission-routes.test.js
-│   ├── seo-routes.test.js
-│   ├── site-settings-routes.test.js
-│   ├── static-asset-routes.test.js
-│   ├── member-action-routes.test.js
-│   ├── gift-routes.test.js
-│   ├── subscription-routes.test.js
-│   ├── voice-peer-signaling.test.js
-│   ├── voice-signal-security.test.js
-│   ├── wall-routes.test.js
-│   └── welcome-message-routes.test.js
+│   ├── memory-sampler.js
+│   ├── restore-inspector.js
+│   ├── smiley-asset-urls.js
+│   ├── smiley-catalogue-seed.js
+│   └── smiley-integrity.js
 ├── public/
 │   ├── gifts/
 │   ├── smileys/
