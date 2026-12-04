@@ -149,3 +149,11 @@ This branch and its draft pull request are not a deployment. No production datab
 - `lib/admin/member-profile-routes.js` owns administrative profile styling, member status updates, likes/points adjustments, and avatar removal.
 - Owner and higher-rank protections, exact permission gates, field validation, durable persistence rollback, Socket.IO notifications, and post-commit media cleanup remain part of the route contract.
 - `tests/member-profile-routes.test.js` covers validation, authorization, persistence failures, and side-effect ordering.
+
+
+## Public runtime-information HTTP boundary
+
+- `lib/http/runtime-info-routes.js` owns the RTC configuration endpoint and the public online-member projection.
+- STUN defaults, optional TURN credential gating, legacy `TURN_URL` compatibility, and the existing response shapes remain unchanged.
+- The public presence endpoint exposes only its established allowlisted member fields; it does not serialize complete profile records.
+- Both endpoints retain `Cache-Control: no-store`; focused behavior tests live in `tests/runtime-info-routes.test.js`.
