@@ -3207,7 +3207,7 @@ try {
   const lockedRooms=presence.visibleRooms({name:'Ahmed'});
   if(!Object.hasOwn(lockedRooms[0],'passwordHash')&&lockedRooms[0].locked===true)pass('presence service never exposes room password hashes');
   else fail('presence service room password projection');
-
+} catch(error) { fail('v46.93.37 presence and unread-counter regression suite',error.message); }
 
 
 // v46.93.43: public chat input and sent messages start from the left; private/wall defaults stay scoped.
