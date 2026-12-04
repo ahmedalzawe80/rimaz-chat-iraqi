@@ -21,6 +21,7 @@ This document records the current application boundaries and the rules for conti
 | `lib/auth/session-creator.js` | Create authenticated sessions and persist them asynchronously | Receives session/database maps, ID generation, member-number lookup, clock, cleanup schedulers, persistence, and logger; rolls back both in-memory and durable session maps and restores delayed private cleanup if saving fails |
 | `lib/auth/session-revoker.js` | Revoke a session created during an uncommitted login flow | Removes the session immediately, persists asynchronously, schedules durable retry on failure, and delays private cleanup until durable removal succeeds |
 | `lib/auth/login-audit-recorder.js` | Record bounded login audit events with privacy-preserving IP data | Receives database, persistence, IP resolver, ID generator, clock, and logger; rolls back history on persistence failure |
+| `lib/admin/member-profile-routes.js` | Administrative member profile styling, status, likes/points, and avatar removal | Keeps owner/hierarchy protection, field and permission validation, durable-save rollback, post-commit Socket.IO events, and reference-aware avatar cleanup behind explicit dependencies |
 | `lib/admin/member-action-routes.js` | Consolidated member-card moderation and award actions: global kick/ban, room kick/ban/mute, likes, VIP, and gifts | Injects the audited admin guard, rank/owner checks, room/session maps, notification, persistence, and Socket.IO adapters; commits durable changes before side effects and restores previous maps/profile fields on save failure |
 | `lib/admin/gift-routes.js` | Administrative gift send/delete, animated GIF catalogue upload/deletion, and manual VIP grant/revoke | Receives authorization, profile, upload, persistence, and Socket.IO adapters; validates animated GIF frame structure, preserves rank/owner protection, rolls back profile/catalogue state on failed saves, and removes uploads only after durable catalogue deletion |
 | `lib/admin/ad-campaign-routes.js` | Campaign listing, uploads, scheduling, updates, and public feed | Receives upload middleware, audit and persistence services; preserves `ads_manage`, rollback, schedule filtering, and reference-aware cleanup after commit |
@@ -141,3 +142,10 @@ This branch and its draft pull request are not a deployment. No production datab
 - `lib/admin/chat-tools-routes.js` owns the authenticated chat-tools feed, smiley uploads, and shortcut/smiley catalogue updates.
 - The module keeps the gifts-permission filter, per-section management checks, upload validation, catalogue limits, explicit empty-catalogue confirmation, durable-save rollback, and reference-aware cleanup.
 - Focused route behavior coverage lives in `tests/chat-tools-routes.test.js`.
+
+
+## Administrative member profile boundary
+
+- `lib/admin/member-profile-routes.js` owns administrative profile styling, member status updates, likes/points adjustments, and avatar removal.
+- Owner and higher-rank protections, exact permission gates, field validation, durable persistence rollback, Socket.IO notifications, and post-commit media cleanup remain part of the route contract.
+- `tests/member-profile-routes.test.js` covers validation, authorization, persistence failures, and side-effect ordering.
