@@ -3493,7 +3493,7 @@ try {
 
 // v46.93.55: permanent member/visitor numbers and number-first online-member search.
 try {
-  const source=(fs.readFileSync(server,'utf8')+'\n'+memberDecorationRoutesSource+'\n'+chatToolsRoutesSource + '\n' + memberProfileRoutesSource);
+    const source=(fs.readFileSync(server,'utf8')+'\n'+memberReadRoutesSource+'\n'+memberDecorationRoutesSource+'\n'+chatToolsRoutesSource + '\n' + memberProfileRoutesSource);
   const authSrc=fs.readFileSync(path.join(root,'lib/auth/entry-routes.js'),'utf8');
   const html=fs.readFileSync(mainPath,'utf8');
   const checks=[
