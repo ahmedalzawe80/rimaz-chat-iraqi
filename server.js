@@ -30,7 +30,7 @@ const { registerPublicMessageRoutes, registerPublicMessageSocketHandler } = requ
 const { createTransactionQueue } = require('./lib/persistence/transaction-queue');
 const { cloneDatabaseSnapshot } = require('./lib/persistence/database-snapshot');
 const { createDatabaseSaveDiagnostics } = require('./lib/persistence/save-diagnostics');
-const { createDatabaseAsyncSaver } = require('./lib/persistence/database-async-saver');
+const { createDatabaseAsyncSaver, createCommittedSave } = require('./lib/persistence/database-async-saver');
 const { createSocketMessageRequestCache } = require('./lib/chat/socket-message-request-cache');
 const { createPublicRetentionService } = require('./lib/chat/public-retention');
 const { createRoomRuntime } = require('./lib/chat/room-runtime');
@@ -412,7 +412,8 @@ const databaseAsyncSaver=createDatabaseAsyncSaver({
   recordDatabaseSaveDiagnostic,
   logger:console
 });
-function saveAsync(){return databaseAsyncSaver.saveAsync();}
+function saveAsyncRaw(){return databaseAsyncSaver.saveAsync();}
+const saveAsync=createCommittedSave(saveAsyncRaw);
 
 function save(){
   // Startup migrations and legacy low-frequency paths retain the synchronous durable contract.
@@ -979,13 +980,13 @@ async function clearPrivateConversationForUser(name,isCleanupCurrent=()=>true){
       // A stale async snapshot may have lost a race with the synchronous saver.
       // Restore through the async queue first, then use the synchronous durable
       // contract as a last resort so a failed rollback cannot be mistaken for success.
-      try{if(await saveAsync())return true;}
+      try{if(await saveAsyncRaw())return true;}
       catch(error){console.error('Transient private conversation cleanup async rollback save failed:',error.message);}
       try{save();return true;}
       catch(error){console.error('Transient private conversation cleanup rollback save failed:',error.message);return false;}
     };
     try{
-      const saved=await saveAsync();
+      const saved=await saveAsyncRaw();
       if(saved!==true)throw new Error('private cleanup snapshot was superseded by a newer synchronous save');
     }catch(error){
       restorePreviousPrivateState();
@@ -2394,7 +2395,7 @@ app.post('/api/admin/restore/database/confirm',requireAdmin,async(req,res)=>{
  let recoveryReady=false;
  let hadDatabaseFile=false;
  try{
-  if(await saveAsync()===false)throw new Error('Current database snapshot was superseded before restore');
+  if(await saveAsyncRaw()===false)throw new Error('Current database snapshot was superseded before restore');
   hadDatabaseFile=fs.existsSync(DB_FILE);
   if(hadDatabaseFile){
    recoveryFile=DB_FILE+'.pre-restore-'+Date.now()+'.json';
@@ -2421,7 +2422,7 @@ app.post('/api/admin/restore/database/confirm',requireAdmin,async(req,res)=>{
   db.adminAuditLogs=Array.isArray(db.adminAuditLogs)?db.adminAuditLogs:[];
   db.adminAuditLogs.unshift({id:crypto.randomUUID(),at:Date.now(),actor:String(req.user.name||'المالك').slice(0,32),method:'POST',path:'/api/admin/restore/database/confirm',status:200});
   db.adminAuditLogs=db.adminAuditLogs.slice(0,500);
-  if(await saveAsync()===false)throw new Error('Restored database snapshot was superseded before commit');
+  if(await saveAsyncRaw()===false)throw new Error('Restored database snapshot was superseded before commit');
   databasePersisted=true;
   discardDatabaseRestorePreview(token,pending);
   // A restored database has a different announcement schedule; discard every old timer and rebuild from committed data.
