@@ -4644,7 +4644,7 @@ try {
     ['private media shared elsewhere in database is preserved',sharedPreserved],
     ['unreferenced evicted private media is removed from protected storage',orphanRemoved],
     ['private media cleanup rejects traversal and nested paths',invalidPreserved],
-    ['both private media and text message retention paths invoke reference-aware cleanup',fs.readFileSync(path.join(root,'lib/chat/private-message-handler.js'),'utf8').includes('removePrivateMediaIfUnreferenced(mediaUrl)')&&source.includes('removePrivateMediaIfUnreferenced(oldMessage.media.url)')]
+    ['both private media and text message retention paths invoke reference-aware cleanup',fs.readFileSync(path.join(root,'lib/chat/private-message-handler.js'),'utf8').includes('removePrivateMediaIfUnreferenced(mediaUrl)')&&mediaUploadRoutesSource.includes('removePrivateMediaIfUnreferenced(oldMessage.media.url)')]
   ];
   for(const [label,ok] of checks)ok?pass(label):fail(label);
 } catch(error) { fail('private-media retention cleanup regression checks',error.message); }
