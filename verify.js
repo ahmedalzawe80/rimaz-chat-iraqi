@@ -502,10 +502,11 @@ try {
   const start = source.indexOf("app.put('/api/admin/rank-art/assign'");
   const end = source.indexOf("\n  });", start);
   const route = start >= 0 && end > start ? source.slice(start, end) : '';
-  const saveIndex = route.indexOf('await saveAsync()');
+  const saveIndex = route.indexOf('await saveCommitted()');
   const catchStart = route.indexOf('catch(error){', saveIndex);
   const checks = [
     ['rank-art assignment captures prior art ID and URL before mutation',route.includes('const old={artId:definition.artId,artUrl:definition.artUrl}')],
+    ['rank-art assignment treats a superseded async snapshot as a failed commit',memberDecorationRoutesSource.includes('const committed = await saveAsync();')&&memberDecorationRoutesSource.includes('if (committed !== true) throw new Error(')],
     ['rank-art assignment restores prior art ID or removes newly introduced ID on save failure',route.includes('if(old.artId!==undefined)definition.artId=old.artId;else delete definition.artId;')],
     ['rank-art assignment restores prior art URL or removes newly introduced URL on save failure',route.includes('if(old.artUrl!==undefined)definition.artUrl=old.artUrl;else delete definition.artUrl;')],
     ['rank-art assignment emits update only after durable save succeeds',saveIndex>=0&&route.indexOf("io.emit('rank-art-updated'")>saveIndex&&catchStart>=0]
