@@ -1894,6 +1894,7 @@ registerMemberReadRoutes(app, {
 registerWallRoutes(app, {
   requireAuth,
   requireAdmin,
+  hasPermission,
   db,
   siteModuleEnabled,
   keyName,
