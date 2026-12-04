@@ -1,3 +1,9 @@
+## Authenticated logout route extraction — 2026-12-04 (no application version change)
+
+- Moved `POST /api/logout` from `server.js` into `lib/auth/logout-route.js` with explicit dependencies.
+- Preserved durable session deletion, guest/profile/wall-read/presence rollback on save failure, reconnect-grace timer ordering, transient cleanup, socket disconnection, and delayed private-conversation cleanup.
+- Added focused success/failure tests and redirected legacy logout regression guards to the extracted auth module; updated repository and architecture maps.
+
 ## Authenticated member read route extraction — 2026-12-04 (no application version change)
 
 - Moved `GET /api/state` and `GET /api/members` from `server.js` into `lib/profile/member-read-routes.js`.
