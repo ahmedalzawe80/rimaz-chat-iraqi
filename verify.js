@@ -229,7 +229,7 @@ try{
 
 // Last-known-good recovery rotation must validate, restrict, sync, and atomically replace its candidate.
 try{
-  const source=(fs.readFileSync(server,'utf8')+'\n'+memberDecorationRoutesSource+'\n'+chatToolsRoutesSource + '\n' + memberProfileRoutesSource);
+  const source=(fs.readFileSync(server,'utf8')+'\n'+memberDecorationRoutesSource+'\n'+chatToolsRoutesSource + '\n' + memberProfileRoutesSource + '\n' + runtimeInfoRoutesSource);
   const start=source.indexOf('function refreshLastKnownGoodDatabase(){');
   const end=source.indexOf('\nconst databaseAsyncSaver=',start);
   if(start<0||end<0)throw new Error('last-known-good rotation function not found');
@@ -2257,7 +2257,7 @@ try {
     ['incoming video call installs remote offer before adding local tracks and creating answer', html.includes('await pc.setRemoteDescription(incoming.offer);await flushCallIce();addPrivateCallTracks(localStream);const answer=await pc.createAnswer()')],
     ['outgoing video call adds local tracks before creating offer', html.includes('addPrivateCallTracks(localStream);const offer=await pc.createOffer()')],
     ['private call obtains server ICE configuration and preserves STUN fallback', html.includes("api('/api/rtc-config')") && html.includes('function configureCallPeer(peerName,iceServers)')],
-    ['server supports authenticated optional TURN configuration', runtimeInfoRoutesSource.includes("app.get('/api/rtc-config', requireAuth") && serverText.includes('process.env.TURN_URLS') && serverText.includes('process.env.TURN_USERNAME') && serverText.includes('process.env.TURN_CREDENTIAL')],
+    ['server supports authenticated optional TURN configuration', runtimeInfoRoutesSource.includes("app.get('/api/rtc-config', requireAuth") && runtimeInfoRoutesSource.includes('env.TURN_URLS') && runtimeInfoRoutesSource.includes('env.TURN_USERNAME') && runtimeInfoRoutesSource.includes('env.TURN_CREDENTIAL')],
     ['camera-call dimensions remain at the previously approved medium size', html.includes('.call.cameraCall{width:min(390px,calc(100% - 36px));height:min(560px,calc(100% - 110px))}')],
     ['video call window remains absolutely positioned and centered', html.includes('.call.cameraCall{position:absolute;background:#080808}') && html.includes('.call{inset:auto;left:50%;top:50%;transform:translate(-50%,-50%)')],
     ['camera opens facing front and switch button initially targets rear camera', html.includes("callFacingMode='user'") && html.includes("video:{facingMode:{ideal:'user'}}") && html.includes('title="تبديل الكاميرا" aria-label="تبديل الكاميرا"') && html.includes('>⇄ الكاميرا الخلفية</button>')],
