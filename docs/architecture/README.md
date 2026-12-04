@@ -169,3 +169,10 @@ This branch and its draft pull request are not a deployment. No production datab
 - The history route delegates room authorization/history shaping to the existing `roomHistoryWithAnnouncements` service and preserves the caller's account creation timestamp.
 - The room-list route delegates visibility filtering to `visibleRooms`; both routes retain authentication and `Cache-Control: no-store`.
 - Focused behavior tests live in `tests/chat-read-routes.test.js`.
+
+## Asynchronous database commit contract
+
+- `createDatabaseAsyncSaver().saveAsync()` remains the low-level generation-aware writer and returns `true` only when its snapshot is committed; it returns `false` when a newer synchronous generation supersedes that snapshot.
+- `server.js` keeps that raw result behind `saveAsyncRaw()` for the private-conversation cleanup and database-restore flows that explicitly inspect the generation result and perform their own retry or rollback.
+- Ordinary application writes use the `saveAsync` adapter created by `createCommittedSave()`. A superseded snapshot becomes a rejected operation, so existing transaction rollback and post-commit side-effect boundaries cannot mistake it for success.
+- `tests/database-async-saver.test.js` covers committed, superseded, and rejected saver outcomes; `tests/member-decoration-routes.test.js` covers rollback and suppressed events when a save is superseded.
