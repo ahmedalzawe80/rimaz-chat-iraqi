@@ -121,6 +121,7 @@ test('public and admin room creation validate limits and emit only after save', 
   assert.equal(adminRoom.status, 200);
   assert.equal(adminRoom.body.room.kind, 'private');
   assert.equal(adminRoom.body.room.welcomeMessage, 'أهلاً {name}');
+  assert.equal(adminRoom.body.room.theme, 'red');
   assert.equal(h.state.events, 2);
 });
 
@@ -283,7 +284,7 @@ test('admin room mutations require their exact capability before persistence', a
     ['POST', '/api/admin/room', 'room_create', { body: { name: 'جديدة' } }],
     ['POST', '/api/admin/room/:id/lock', 'room_lock', { params: { id: 'custom' }, body: { password: 'secret' } }],
     ['DELETE', '/api/admin/room/:id/lock', 'room_lock', { params: { id: 'custom' } }],
-    ['PATCH', '/api/admin/room/:id', 'room_edit', { params: { id: 'custom' }, body: { desc: 'تعديل' } }],
+    ['PATCH', '/api/admin/room/:id', 'room_edit', { params: { id: 'custom' }, body: { desc: 'تعديل', theme: 'black' } }],
     ['DELETE', '/api/admin/room/:id', 'room_delete', { params: { id: 'custom' } }],
     ['POST', '/api/admin/room/:id/image', 'room_image_manage', { params: { id: 'custom' }, file: { filename: 'denied.png', mimetype: 'image/png' } }],
     ['DELETE', '/api/admin/room/:id/image', 'room_image_manage', { params: { id: 'custom' } }]
@@ -297,4 +298,20 @@ test('admin room mutations require their exact capability before persistence', a
   assert.equal(h.state.events, 0);
   assert.equal(h.state.uploadParses, 0);
   assert.equal(h.db.rooms.length, 3);
+});
+
+test('room color accepts only supported themes and rolls back on failed saves', async () => {
+  const h = harness();
+  const changed = await h.invoke('PATCH', '/api/admin/room/:id', { params: { id: 'custom' }, body: { theme: 'black' } });
+  assert.equal(changed.status, 200);
+  assert.equal(h.db.rooms[2].theme, 'black');
+
+  const invalid = await h.invoke('PATCH', '/api/admin/room/:id', { params: { id: 'custom' }, body: { theme: 'javascript:alert(1)' } });
+  assert.equal(invalid.status, 400);
+  assert.equal(h.db.rooms[2].theme, 'black');
+
+  h.state.failSave = true;
+  const failed = await h.invoke('PATCH', '/api/admin/room/:id', { params: { id: 'custom' }, body: { theme: 'red' } });
+  assert.equal(failed.status, 500);
+  assert.equal(h.db.rooms[2].theme, 'black');
 });
