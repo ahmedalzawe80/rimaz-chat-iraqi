@@ -42,6 +42,12 @@ If `/data` exists and `DATA_DIR` is not explicitly set, the server defaults to `
 
 **Important:** the small root-level `data.json` tracked in Git is an initial placeholder with a warning, not the live database. Never copy it over the persistent database. Keep the hosting volume and its contents when rebuilding or deploying the application.
 
+### Private conversation retention and backup scope
+
+One-to-one private conversations are intentionally transient. Their messages are held in runtime memory rather than committed to the durable database. When both participants are offline, the conversation and its associated private media are removed after the five-minute disconnect grace period. Any remaining private history and files are also purged at server startup. Do not promise users that private conversations or private-media files survive a restart.
+
+The JSON database backup and the full archive do not contain private messages or the `private-media/` directory. The full archive includes the durable database snapshot and the referenced public uploads; it is not a copy of transient private conversations. Restoring a database also clears active sessions and private messages. Before treating a backup as production recovery, verify it on an isolated environment with the same persistent-volume layout and separately account for any data that the application intentionally treats as temporary.
+
 ## Public configuration
 
 - `PORT`: HTTP port; defaults to `3000`.
