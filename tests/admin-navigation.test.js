@@ -147,7 +147,7 @@ test('virtual-account manager is separate from command bots and uses its own cap
 
 test('managed snapshot routes pass the central admin gate with backup_manage instead of site_admin', () => {
   const server = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
-  const snapshotRule = server.indexOf("if(p.startsWith('/api/admin/backup/snapshots'))return 'backup_manage';");
+  const snapshotRule = server.indexOf("if(p==='/api/admin/backup/snapshots'||p.startsWith('/api/admin/backup/snapshots/'))return 'backup_manage';");
   const legacyBackupRule = server.indexOf("if(p.startsWith('/api/admin/backup/'))return 'site_admin';");
   assert.ok(snapshotRule >= 0 && legacyBackupRule > snapshotRule);
 });
