@@ -45,7 +45,7 @@ Scope: compare the two supplied legacy Phone Host recordings against the current
 | Disable/enable notifications for one member | Added by PR #29 as a dedicated route and independent permission. Current audit found notification suppression is not yet comprehensive across every notification type. | Partial in PR #29; broaden enforcement before calling global |
 | Change member password | Added a dedicated `member_password_reset` permission and a password field in the active member profile. The server validates byte length, hashes with bcrypt cost 12, saves transactionally, revokes/disconnects current sessions, and binds new sessions to the credential version verified at login so an in-flight old-password login cannot survive a reset. | Implemented on PR branch; route/login/session tests added. CI at current branch head is pending. Owner remains protected. |
 | Lock/unlock a member account | Added a dedicated `member_account_lock` rank permission and member-profile lock/unlock controls. The server persists `adminLocked`, protects the owner and higher ranks, removes all active member sessions transactionally, disconnects their sockets after commit, blocks normal and privileged login, and rejects stale HTTP sessions. | Implemented on PR branch; automated route/login tests added. CI at the current branch head is pending. |
-| Force reconnect / disconnect a member session | Ordinary disconnect/reconnect lifecycle exists, but no explicit target-member reconnect control was found in the audited admin profile actions. | Missing in audited paths |
+| Force reconnect / disconnect a member session | Added a dedicated `member_reconnect` permission and an action on an online non-owner member profile. The server sends a targeted reconnect request to that member's active socket(s); the client reconnects using its existing session and rejoins the current room. The session itself is not revoked. | Implemented on PR branch; route tests cover permission, owner protection, online/offline behavior, and preservation of the session. CI at current branch head is pending. |
 | Member announcement/notice | A direct notice flow exists separately from the profile action grid. | Present, different location |
 | Font size / profile media styling | Name and color styling and avatar deletion exist; a complete per-member font-size control was not found in the audited active profile flow. | Partial; verify before implementing |
 
@@ -192,6 +192,14 @@ The recording does not clearly identify the exact purpose of the second default-
 - Added restart-recovery tests for interruption after upload installation, interruption after both database and uploads installation, committed-journal cleanup, malformed journals, and symlinked journal files.
 - The archive upload, database inspection, media-reference parity checks, preview token/manifest verification, explicit confirmation route, and isolated end-to-end TAR.GZ fixture are now implemented. The archive excludes private-media storage and private messages by design. Recovery copies are retained after commit. Current PR-head CI and release review must still pass before the feature is considered production-ready.
 
+
+### Follow-up implementation: selected-member reconnect
+
+- Added a dedicated `member_reconnect` rank permission in the existing members/administration permission group, preserving the existing group and tab order.
+- The profile action appears only for online, non-owner targets when the permission is enabled.
+- The server verifies the target and hierarchy, then sends a targeted reconnect request to each active socket for that member. The client closes and reconnects its current Socket.IO connection and rejoins the same room with the existing session.
+- The action does not revoke the member's login session or alter account data. Offline targets receive a conflict response instead of a false success.
+- Added route tests for permission denial, owner protection, offline targets, active socket request, and session preservation. CI at the current branch head is pending.
 
 ### Follow-up implementation: member password reset
 
