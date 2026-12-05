@@ -69,7 +69,7 @@ test('rank artwork, chat banners and member decoration endpoints are registered 
   assert.deepEqual(routes.map(route => route.path), [
     '/api/admin/rank-art', '/api/admin/rank-art/upload', '/api/admin/rank-art/assign',
     '/api/admin/rank-art/:id', '/api/admin/chat-banners', '/api/admin/chat-banners/:rank',
-    '/api/admin/chat-banners/:rank', '/api/admin/member-banner/:name', '/api/admin/member-banner/:name', '/api/admin/member-decoration'
+    '/api/admin/chat-banners/:rank', '/api/admin/member-decoration'
   ]);
   assert.ok(routes.every(route => route.handlers.length > 0));
 });
