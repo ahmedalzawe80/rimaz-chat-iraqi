@@ -80,6 +80,17 @@ test('rejects traversal paths, unexpected files, and non-regular TAR entries', a
   }
 });
 
+test('removes the private staging tree when extraction rejects an archive', async () => {
+  const f = setup(archiveFile([
+    tarEntry('database/rimaz-database.json', '{}'),
+    tarEntry('uploads/../escape.png', 'unsafe')
+  ]));
+  try {
+    await assert.rejects(extractFullBackupArchive(f.archive, f.destination), /Unsafe TAR entry path/);
+    assert.equal(fs.existsSync(f.destination), false);
+  } finally { f.cleanup(); }
+});
+
 test('rejects duplicate entries and duplicate database payloads', async () => {
   const f = setup(archiveFile([
     tarEntry('database/rimaz-database.json', '{}'),
