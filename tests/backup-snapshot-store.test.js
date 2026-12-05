@@ -78,3 +78,20 @@ test('staged deletion can be rolled back when the audit commit fails', () => {
     assert.equal(f.store.list().length, 1);
   } finally { f.cleanup(); }
 });
+
+test('recovers a snapshot left in staged-delete state after a process restart', () => {
+  const f = fixture();
+  try {
+    const record = f.store.create({ users: {} });
+    const staged = f.store.stageRemove(record.id);
+    assert.ok(staged);
+    const restarted = createBackupSnapshotStore({
+      dataDirectory: f.root,
+      crypto,
+      writeJson(fd, value, writeOptions) { fs.writeFileSync(fd, JSON.stringify(value, null, writeOptions.space)); },
+      validateJsonFile(file) { JSON.parse(fs.readFileSync(file, 'utf8')); }
+    });
+    assert.equal(restarted.list().length, 1);
+    assert.ok(restarted.resolve(record.id));
+  } finally { f.cleanup(); }
+});
