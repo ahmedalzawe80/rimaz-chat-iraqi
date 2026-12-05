@@ -331,3 +331,15 @@ test('room pinning requires its own permission, persists changes, and rolls back
   assert.equal(failed.status, 500);
   assert.equal(h.db.rooms[2].pinned, true);
 });
+
+test('creating a pinned room requires the dedicated room_pin permission', async () => {
+  const h = harness();
+  h.state.deniedPermission = 'room_pin';
+  const denied = await h.invoke('POST', '/api/admin/room', { body: { name: 'مثبتة', pinned: true } });
+  assert.equal(denied.status, 403);
+  assert.equal(h.state.saves, 0);
+  h.state.deniedPermission = '';
+  const created = await h.invoke('POST', '/api/admin/room', { body: { name: 'مثبتة', pinned: true } });
+  assert.equal(created.status, 200);
+  assert.equal(created.body.room.pinned, true);
+});
