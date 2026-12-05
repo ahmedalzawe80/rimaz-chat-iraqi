@@ -148,6 +148,46 @@ test('site settings normalize bounded text and only known module switches', asyn
   assert.equal(h.db.adminAuditLogs[0].actor, 'manager');
 });
 
+test('radio station URL is validated, persisted and exposed to chat clients', async () => {
+  const h = harness();
+  const saved = await h.invoke('PUT', '/api/admin/site-settings', {
+    user: { name: 'owner', owner: true },
+    body: { siteName: 'ريماز', radioStationUrl: 'https://radio.example/live.mp3' }
+  });
+  assert.equal(saved.statusCode, 200);
+  assert.equal(saved.body.settings.radioStationUrl, 'https://radio.example/live.mp3');
+  assert.equal(h.state.events.at(-1)[1].radioStationUrl, 'https://radio.example/live.mp3');
+  assert.equal((await h.invoke('GET', '/api/public/settings')).body.radioStationUrl, 'https://radio.example/live.mp3');
+});
+
+test('radio station URL rejects unsafe schemes, credentials and malformed values without persistence', async () => {
+  const h = harness();
+  const previous = h.db.siteSettings;
+  for (const radioStationUrl of ['javascript:alert(1)', 'data:audio/mpeg;base64,AAAA', 'https://user:pass@radio.example/live', 'not a URL', 'https://radio.example/' + 'x'.repeat(2050)]) {
+    const result = await h.invoke('PUT', '/api/admin/site-settings', {
+      user: { name: 'owner', owner: true },
+      body: { siteName: 'ريماز', radioStationUrl }
+    });
+    assert.equal(result.statusCode, 400);
+    assert.equal(h.db.siteSettings, previous);
+  }
+  assert.equal(h.state.saves, 0);
+});
+
+test('radio station URL can be cleared explicitly and is preserved when omitted', async () => {
+  const h = harness();
+  h.db.siteSettings.radioStationUrl = 'https://radio.example/live';
+  const preserved = await h.invoke('PUT', '/api/admin/site-settings', {
+    user: { name: 'owner', owner: true }, body: { siteName: 'ريماز' }
+  });
+  assert.equal(preserved.body.settings.radioStationUrl, 'https://radio.example/live');
+  const cleared = await h.invoke('PUT', '/api/admin/site-settings', {
+    user: { name: 'owner', owner: true }, body: { siteName: 'ريماز', radioStationUrl: '' }
+  });
+  assert.equal(cleared.body.settings.radioStationUrl, '');
+  assert.equal((await h.invoke('GET', '/api/public/settings')).body.radioStationUrl, '');
+});
+
 test('empty site name is rejected before persistence', async () => {
   const h = harness();
   const result = await h.invoke('PUT', '/api/admin/site-settings', { body: { siteName: '   ' } });
