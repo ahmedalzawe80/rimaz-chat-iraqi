@@ -179,3 +179,12 @@ test('unsupported media scope removes the uploaded file and returns a client err
   assert.equal(result.statusCode, 400);
   assert.deepEqual(h.state.removedUploads, ['/data/uploads/photo.jpg']);
 });
+
+test('private media denial uses the configured likes threshold and removes the staged upload', async () => {
+  const h = harness({ deps: { canMedia: () => false, privateMediaLikesRequired: () => 37 } });
+  const file = uploadedFile();
+  const result = await h.invoke({ user: { name: 'Alice' }, body: { to: 'Bob', scope: 'private' }, file });
+  assert.equal(result.statusCode, 403);
+  assert.match(result.body.error, /37 إعجاب/);
+  assert.deepEqual(h.state.removedUploads, [file.path]);
+});
