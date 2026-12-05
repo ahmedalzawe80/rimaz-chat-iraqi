@@ -26,3 +26,18 @@ test('bot editor is rendered inside the admin panel and saves back to that tab',
   assert.match(html, /await adminTab\('bots'\)/);
   assert.doesNotMatch(html, /openBotsPanel/);
 });
+
+
+test('bot permission follows the existing rank-permission editor flow', () => {
+  assert.match(html, /\['البوتات',\['bots_manage'\]\]/);
+  assert.match(html, /bots_manage:'إدارة وتشغيل بوتات الدردشة'/);
+  assert.match(html, /bots:can\('bots_manage'\)/);
+  assert.match(html, /bots:hasClientPermission\('bots_manage'\)/);
+});
+
+test('bot API independently enforces the rank permission for reads and writes', () => {
+  const routes = fs.readFileSync(path.join(__dirname, '..', 'lib', 'admin', 'bot-routes.js'), 'utf8');
+  assert.match(routes, /hasPermission\(user, 'bots_manage'\)/);
+  assert.match(routes, /app\.get\('\/api\/admin\/bots', requireAdmin/);
+  assert.match(routes, /app\.put\('\/api\/admin\/bots', requireAdmin/);
+});
