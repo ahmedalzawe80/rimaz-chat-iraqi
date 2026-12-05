@@ -768,7 +768,7 @@ try {
   const html = fs.readFileSync(mainPath, 'utf8');
   const routes = ['/api/register','/api/login','/api/login-privileged','/api/guest'];
   const checks = [
-    ['registration rejects names already held by registered members or guests', source.includes('function nameTaken(name)') && source.includes('!!findUserKey(n)||!!findGuestKey(n)') && authSource.includes('nameTaken(name) && !ownerRequested')],
+    ['registration rejects existing accounts and reserves the legacy admin display identity', source.includes('function nameTaken(name)') && source.includes("n==='owner'||n==='admin'") && source.includes('!!findUserKey(n)||!!findGuestKey(n)') && authSource.includes('nameTaken(name) && !ownerRequested') && authSource.includes('likes: 0,') && !authSource.includes("likes: keyName(name) === 'admin' ? 999999 : 0")],
     ['guest entry rejects names already held by members or guests', authSource.includes("app.post('/api/guest'") && authSource.includes('if (nameTaken(name)) return res.status(409)')],
     ['all entry routes return remaining global-ban time', routes.every(route => { const start=authSource.indexOf("app.post('"+route+"',"), end=authSource.indexOf('\n  });',start); const block=start>=0&&end>start?authSource.slice(start,end):''; return !!block&&block.includes('globalBanResponse(res, name, requestClientIp(req))'); })],
     ['global-ban response calculates remaining minutes and seconds from stored expiry', source.includes('function globalBanStatus(name,ip,now=Date.now())') && source.includes('remainingSeconds:totalSeconds') && source.includes('remainingText') && source.includes('GLOBAL_BAN_ACTIVE')],
