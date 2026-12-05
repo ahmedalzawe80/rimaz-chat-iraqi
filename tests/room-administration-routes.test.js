@@ -116,12 +116,13 @@ test('public and admin room creation validate limits and emit only after save', 
   assert.equal(publicRoom.body.room.mics, 20);
 
   const adminRoom = await h.invoke('POST', '/api/admin/room', {
-    body: { name: 'خاص', kind: 'private', welcomeMessage: 'أهلاً {name}' }
+    body: { name: 'خاص', kind: 'private', welcomeMessage: 'أهلاً {name}', likesRequired: 25 }
   });
   assert.equal(adminRoom.status, 200);
   assert.equal(adminRoom.body.room.kind, 'private');
   assert.equal(adminRoom.body.room.welcomeMessage, 'أهلاً {name}');
   assert.equal(adminRoom.body.room.theme, 'red');
+  assert.equal(adminRoom.body.room.likesRequired, 25);
   assert.equal(h.state.events, 2);
 });
 
@@ -342,4 +343,11 @@ test('creating a pinned room requires the dedicated room_pin permission', async 
   const created = await h.invoke('POST', '/api/admin/room', { body: { name: 'مثبتة', pinned: true } });
   assert.equal(created.status, 200);
   assert.equal(created.body.room.pinned, true);
+});
+
+test('room likes requirement validates its range before persistence', async () => {
+  const h = harness();
+  assert.equal((await h.invoke('POST', '/api/admin/room', { body: { name: 'سالبة', likesRequired: -1 } })).status, 400);
+  assert.equal((await h.invoke('POST', '/api/admin/room', { body: { name: 'عالية', likesRequired: 1000001 } })).status, 400);
+  assert.equal(h.state.saves, 0);
 });
