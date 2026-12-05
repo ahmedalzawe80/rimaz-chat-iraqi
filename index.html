@@ -2008,7 +2008,7 @@ async function deleteAdCampaign(id){if(!confirm('حذف الحملة وصورت�
 async function saveChatFilter(){
  if(!(me?.owner||hasClientPermission('chat_filter_manage')))return toast('ما عندك صلاحية إدارة فلتر الكلمات');
  const enabled=!!document.getElementById('chatFilterEnabled')?.checked;
- const words=String(document.getElementById('chatFilterWords')?.value||'').split(/\\r?\\n/).map(value=>value.trim().replace(/\\s+/g,' ').slice(0,60)).filter(Boolean);
+ const words=String(document.getElementById('chatFilterWords')?.value||'').split(/\r?\n/).map(value=>value.trim().replace(/\s+/g,' ').slice(0,60)).filter(Boolean);
  if(words.length>200)return toast('الحد الأعلى 200 كلمة أو عبارة');
  try{await api('/api/admin/chat-filter',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({enabled,words})});window.adminCacheValid=false;toast('تم حفظ إعدادات الفلتر');await adminTab('filter')}catch(error){toast('تعذر حفظ إعدادات الفلتر: '+error.message)}
 }
