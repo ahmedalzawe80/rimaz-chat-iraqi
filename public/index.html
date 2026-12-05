@@ -1269,7 +1269,9 @@ async function openMemberProfile(name){
     ['vip','منح VIP 👑',`grantVip(${jsq(name)})`],
     ['profile_edit','تغيير لون العضو 🎨',`adminChangeColor(${jsq(name)})`],
     ['private_chat_manage','إغلاق الخاص للعضو 🔒',`adminSetMemberPreference(${jsq(name)},'privateOpen',false)`],
+    ['private_chat_manage','فتح الخاص للعضو 🔓',`adminSetMemberPreference(${jsq(name)},'privateOpen',true)`],
     ['member_notifications_manage','إيقاف تنبيهات العضو 🔕',`adminSetMemberPreference(${jsq(name)},'notificationsOpen',false)`],
+    ['member_notifications_manage','تشغيل تنبيهات العضو 🔔',`adminSetMemberPreference(${jsq(name)},'notificationsOpen',true)`],
    ];
    const renderAction=([perm,label,action])=>((perm==='ignore_action'||can(perm))?`<button type="button" class="${perm==='ignore_action'?'ignore':''}" onclick="${action}">${label}</button>`:'');
    const mainHtml=primaryRows.map(renderAction).filter(Boolean).join('');
