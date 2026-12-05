@@ -66,3 +66,15 @@ test('does not list or resolve symlinked snapshot entries', () => {
     assert.equal(f.store.remove(id), false);
   } finally { f.cleanup(); }
 });
+
+test('staged deletion can be rolled back when the audit commit fails', () => {
+  const f = fixture();
+  try {
+    const record = f.store.create({ users: {} });
+    const staged = f.store.stageRemove(record.id);
+    assert.ok(staged);
+    assert.equal(f.store.list().length, 0);
+    assert.equal(f.store.rollbackRemove(staged), true);
+    assert.equal(f.store.list().length, 1);
+  } finally { f.cleanup(); }
+});
