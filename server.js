@@ -1524,7 +1524,7 @@ function globalBanStatus(name,ip,now=Date.now()){
 }
 function globalBanResponse(res,name,ip){const ban=globalBanStatus(name,ip);if(!ban)return false;return res.status(403).json({error:`أنت محظور من الدردشة. الوقت المتبقي: ${ban.remainingText}. حاول الدخول بعد انتهاء الحظر.`,code:'GLOBAL_BAN_ACTIVE',...ban});}
 function globalBanned(name,ip){return !!globalBanStatus(name,ip);}
-function nameTaken(name){const n=keyName(name);if(!n)return false;return n==='owner'||(!!process.env.OWNER_NAME&&n===keyName(process.env.OWNER_NAME))||!!findUserKey(n)||!!findGuestKey(n);} 
+function nameTaken(name){const n=keyName(name);if(!n)return false;return n==='owner'||n==='admin'||(!!process.env.OWNER_NAME&&n===keyName(process.env.OWNER_NAME))||!!findUserKey(n)||!!findGuestKey(n);} 
 function removeFromChat(name, banned){ const n=keyName(name); for(const so of io.sockets.sockets.values()){ const sid2=so.data?.sid, u2=so.data?.user||socketUsers.get(sid2); if(!u2||keyName(u2.name)!==n)continue; const oldRoom=u2.room||''; if(oldRoom){so.leave(oldRoom);removeSessionFromRoomRuntime(sid2,oldRoom);} if(so.data?.user)so.data.user.room=''; if(socketUsers.get(sid2))socketUsers.get(sid2).room=''; so.emit('kicked',{global:true,banned:!!banned,room:oldRoom,...(banned?(globalBanStatus(n,'')||{}):{})}); if(banned)so.disconnect(true); } emitState(); }
 let shutdownStarted=false;
 let messageSaveTimer=null;
