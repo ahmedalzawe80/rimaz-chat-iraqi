@@ -236,3 +236,40 @@ The recording does not clearly identify the exact purpose of the second default-
 - Push and pull-request GitHub Actions checks both completed successfully on that head.
 - Automated suite: 483 tests passed, 0 failed. This includes account lock/unlock, secure password reset with credential-version checks, and selected-member reconnect.
 - These changes remain on PR #29; they have not been merged or deployed.
+
+## Follow-up safety review — inactive-account and private-file cleanup
+
+This review follows the account lifecycle and protected private-media paths in the current branch. It intentionally does not add a destructive endpoint until the full ownership and retention rules are explicit.
+
+### Verified account activity signal
+
+- Successful registered-member login records `users[name].lastLoginAt` in the same persistence operation as the bounded login-history entry. If persistence fails, both the previous login-history value and the previous `lastLoginAt` value are restored.
+- Registration creates `users[name].created`, but registration is not recorded as a successful login and does not create `lastLoginAt`.
+- Therefore, an old `created` timestamp is not sufficient evidence that an account became inactive. Accounts with missing, invalid, or future `lastLoginAt` must be excluded from any inactive-account deletion preview.
+- Any future policy must be an explicit owner-only preview followed by a separate confirmation. It must protect the owner and higher-ranked accounts, use a clearly displayed retention threshold, and re-check candidates inside the write transaction immediately before deletion.
+
+### Account data relationships that deletion must account for
+
+The persisted database shape includes more than `users` and `profiles`. The account lifecycle touches or may be referenced by:
+
+- Account identity and authorization: `users`, `profiles`, `accountPermissions`, `memberNumbers`, `sessions`, `rankAudit`, and `loginHistory`.
+- User-facing state: `messages`, `wall`, `wallLikes`, `wallComments`, `wallReadAt`, `notifications`, `ignored`, and `subscriptions`.
+- Moderation and room state: `roomBans`, `roomMutes`, `roomKicks`, `globalBans`, and `globalIpBans`.
+- Operational history: `adminAuditLogs` and other audit records should not be blindly erased as part of account deletion; actor/target references need a documented retention/anonymization policy.
+
+A future deletion transaction must define, field by field, whether related data is retained, anonymized, or removed. It must also clean up public uploads only after checking every remaining database reference, and must be rollback-safe if persistence fails. The existing profile/avatar deletion helper is not by itself a complete account-deletion workflow.
+
+### Private files and private conversations
+
+- Private conversation messages are transient runtime state and are deliberately excluded from database snapshots.
+- On server startup, the application clears stale private-message history, removes private-message notifications, and purges files in the protected private-media directory. This is an existing lifecycle rule, not a missing admin bulk-delete action.
+- During normal operation, a private-media file is removed only after its message reference is removed and the shared reference-check confirms that no retained database branch still points to it.
+- The private conversation “hide/end” route removes the selected pair's transient messages and then invokes the unreferenced-file cleanup. It does not imply that an admin can safely erase every private file while conversations are active.
+- A separate admin control must not bypass the reference checks or purge active conversations. If the legacy video intends an immediate “clear private files” command, its exact scope and confirmation text still need to be verified before implementing it.
+
+### Current disposition
+
+| Item | Verified state | Safe next step |
+|---|---|---|
+| Delete inactive registered accounts after N days | Activity timestamp exists; no deletion policy or route exists. Missing `lastLoginAt` is not a deletion candidate. | Implement an owner-only dry-run preview first; keep deletion disabled until the relationship policy and retention period are confirmed. |
+| Delete private files | Protected storage, per-reference cleanup, and startup purge already exist. No global admin purge control was found. | Do not add a global purge. Verify whether the requested legacy control means orphan-only cleanup or an explicit reset of transient private conversations. |
