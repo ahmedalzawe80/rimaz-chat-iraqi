@@ -885,3 +885,11 @@
 - Fixed the central admin route map for full TAR.GZ restore preview/confirm so both endpoints use the intended `site_admin` permission rather than falling through to generic panel access; added a regression test.
 
 - The site-level gifts switch now also hides both gift catalogs from the authenticated chat-tool response while preserving shortcuts and smileys; gift sending remains blocked server-side when the module is disabled. Added a focused regression test.
+
+
+## 2026-12-06 — Final exact-head CI
+
+- Application-code head `8f128881dcdc6f77e4ae58d2e1f243ed0403abe8` passed both PR workflows: Node.js verification #322 and full validation #2620.
+- **513 tests passed, 0 failed**; dependency-tree verification, production audit (0 vulnerabilities in configured scope), syntax checks, Docker build, and HTTP/Socket.IO container smoke all passed.
+- Container smoke peak memory was 78,139,392 bytes under the 128 MiB cap; OOM and OOM-kill counters remained zero.
+- Automated CI does not replace real-device visual verification or authorize merge/deployment.
