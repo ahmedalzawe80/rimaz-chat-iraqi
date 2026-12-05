@@ -2694,7 +2694,7 @@ process.on('uncaughtExceptionMonitor',(error,origin)=>{
 process.once('exit',code=>{
   console.log(`Rimaz process exiting: code=${code}; ${processLifecycleMemorySummary()}`);
 });
-publicRetentionStartup.then(()=>server.listen(PORT,()=>{
+publicRetentionStartup.then(()=>server.listen(PORT,'0.0.0.0',()=>{
   try { memorySampler.capture(); }
   catch (error) { console.warn('Initial memory diagnostic sample failed:', error.message); }
   memorySamplerTimer=setInterval(()=>{
