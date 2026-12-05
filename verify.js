@@ -3768,6 +3768,7 @@ try {
   const packageManifest = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
   const lockManifest = JSON.parse(fs.readFileSync(path.join(root, 'package-lock.json'), 'utf8'));
   const dockerfile = fs.readFileSync(path.join(root, 'Dockerfile'), 'utf8');
+  const deplexoConfig = fs.readFileSync(path.join(root, 'deplexo.yaml'), 'utf8');
   const sortedDependencies = value => JSON.stringify(Object.entries(value || {}).sort(([a],[b]) => a.localeCompare(b)));
   const nestedLegacy = path.join(root, 'rimaz-chat-iraqi-main');
   const checks = [
@@ -3782,6 +3783,7 @@ try {
     ['Docker build exclusions no longer reference the deleted nested project', !dockerIgnore.includes('rimaz-chat-iraqi-main/')],
     ['committed npm lockfile v3 matches package identity and dependency declarations', lockManifest.lockfileVersion === 3 && !!lockManifest.packages?.[''] && lockManifest.packages[''].name === packageManifest.name && lockManifest.packages[''].version === packageManifest.version && sortedDependencies(lockManifest.packages[''].dependencies) === sortedDependencies(packageManifest.dependencies) && sortedDependencies(lockManifest.packages[''].devDependencies) === sortedDependencies(packageManifest.devDependencies)],
     ['production Docker image installs only the locked production dependency graph', dockerfile.includes('RUN npm ci --omit=dev') && !dockerfile.includes('npm install --omit=dev')],
+    ['Deplexo explicitly selects the root Dockerfile and web port 3000', deplexoConfig.includes('version: 1') && deplexoConfig.includes('type: web') && deplexoConfig.includes('framework: dockerfile') && deplexoConfig.includes('dockerfile: Dockerfile') && deplexoConfig.includes('port: 3000')],
     ['permanent CI requires npm ci and verifies the dependency tree', validateWorkflow.includes('npm ci --no-audit --no-fund') && validateWorkflow.includes('npm ls --depth=0')],
     ['release archive artifact is built only after validation on explicit dispatch for approved branches', (() => { const gate = validateWorkflow.match(/^\s*if:\s*(.+)$/m)?.[1] || ''; const allowed = [...gate.matchAll(/github\.ref == 'refs\/heads\/([^']+)'/g)].map(([, branch]) => branch); const required = ['main', 'safety/validate-and-backup-before-sync', 'review/rimaz-clean-integration-2026-11-27', 'fix/bound-private-media-ticket-cache', 'fix/persistent-data-symlink-boundary']; return validateWorkflow.includes('build-release-archive:') && validateWorkflow.includes('needs: validate') && gate.includes("github.event_name == 'workflow_dispatch'") && required.every(branch => allowed.includes(branch)); })()],
     ['release artifact upload is read-only and does not create bot commits', validateWorkflow.includes('actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9') && validateWorkflow.includes('retention-days: 30') && validateWorkflow.includes('contents: read') && !validateWorkflow.includes('contents: write') && !validateWorkflow.includes('git push') && !validateWorkflow.includes('git add rimaz-final-deep-audit-46.93.73.zip')],
