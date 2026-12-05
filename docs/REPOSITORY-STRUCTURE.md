@@ -305,6 +305,7 @@ The exact-head validation is GitHub Actions run [#46981567116](https://github.co
 
 - `lib/admin/virtual-account-policy.js` — bounded, allowlisted virtual-account normalization and validation.
 - `lib/admin/virtual-account-routes.js` — dedicated permission-gated transactional CRUD API; safe room choices are returned without exposing unrelated admin data.
-- `tests/virtual-account-routes.test.js` — authorization, validation, limits, CRUD, and rollback coverage.
+- `tests/virtual-account-routes.test.js` — authorization, validation, limits, CRUD, image upload, and rollback coverage.
+- `tests/virtual-account-presence.test.js` — safe public projection, offline/disabled filtering, authenticated member-list isolation, and human-count separation.
 - The admin sidebar exposes «الوهمي الناطق» directly after members and before moderation; built-in command-bot controls remain separately after announcements. Manual speech is available only for enabled accounts and is labeled «حساب افتراضي» in the message display name; it does not create online presence. The admin panel now uploads, previews, and replaces account images through the existing image validation/durability pipeline, with rollback cleanup and old-image deletion only after the new reference is saved. Online-list presence is exposed as a separate, safe projection in the authenticated member list and public entry-page feed. Only enabled, non-offline virtual accounts are shown; they are visibly labeled and never enter human sessions, member/guest stores, room occupancy, or human online counts. No autonomous/scheduled speech is enabled.
 
