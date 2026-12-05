@@ -150,3 +150,5 @@ At approximately 81 seconds, the recording shows a separate operational control 
 - Corrected the outer `requireAdmin` permission map for managed backup snapshots: `/api/admin/backup/snapshots...` now maps to `backup_manage` before the legacy `/api/admin/backup/` `site_admin` rule. This restores the dedicated permission promised by the UI and route module without broadening legacy full backup/restore access.
 - Added focused tests for route permission ordering and wall state/cleanup behavior. Latest code CI is running; the Node.js verification job has passed, while the full container validation is still in progress at this checkpoint.
 - Destructive controls not sufficiently specified by the reference evidence remain deferred: inactive-account bulk deletion, global private-media purge, and process restart. No data retention policy was invented and no production process is restarted.
+
+- Corrected the central route map for full TAR.GZ restore as well: preview and confirm now require `site_admin` at the outer `requireAdmin` gate, consistent with the restore module's own authorization. Added a regression assertion alongside the managed-snapshot permission test.
