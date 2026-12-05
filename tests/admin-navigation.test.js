@@ -107,3 +107,15 @@ test('legacy Phone Host core sections keep their recorded vertical order', () =>
   assert.deepEqual(positions, [...positions].sort((a,b) => a-b));
   assert.match(html, /onclick="closeLayer\(\)">خروج<\/button>/);
 });
+
+
+test('add-on navigation groups rank artwork, gift icons, and smileys under one sidebar entry', () => {
+  const navStart = html.indexOf('<div class="tabs">', html.indexOf('async function openAdmin()'));
+  const navEnd = html.indexOf('</div><div id="adminBody"', navStart);
+  const nav = html.slice(navStart, navEnd);
+  assert.ok(!nav.includes("adminTab('roles')"));
+  assert.ok(!nav.includes("adminTab('gifts')"));
+  assert.ok(html.includes('زخارف الرتب والأعضاء'));
+  assert.ok(html.includes('أيقونات الهدايا والهدايا الممنوحة'));
+  assert.ok(html.includes("const activeTab=(t==='roles'||t==='gifts')?'smileys':t"));
+});
