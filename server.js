@@ -281,11 +281,11 @@ for(const [key,value] of Object.entries(DEFAULT_SITE_MODULES))db.siteSettings.mo
 Object.assign(db.siteSettings,{siteName:String(db.siteSettings.siteName||'دردشة ريماز عراقية').slice(0,60),tagline:String(db.siteSettings.tagline||'دردشة ريماز العراقية - دردشة عراقية للتواصل والتعارف والغرف والمحادثات العامة والخاصة.').slice(0,300),notice:String(db.siteSettings.notice||'').slice(0,300),allowRegistration:db.siteSettings.allowRegistration!==false,allowGuests:db.siteSettings.allowGuests!==false});
 function siteModuleEnabled(name){return db.siteSettings?.modules?.[name]!==false;}
 if(!db.chatFilter || typeof db.chatFilter!=='object') db.chatFilter={enabled:false,words:[]};
-if(!Array.isArray(db.chatFilter.words)) db.chatFilter.words=[];
-if(!Array.isArray(db.chatFilter.blockedWords)) db.chatFilter.blockedWords=db.chatFilter.words.slice(0,200);
-if(!Array.isArray(db.chatFilter.allowedWords)) db.chatFilter.allowedWords=[];
-if(!Array.isArray(db.chatFilter.monitoredWords)) db.chatFilter.monitoredWords=[];
-if(!Array.isArray(db.chatFilter.monitorLog)) db.chatFilter.monitorLog=[];
+if(!Array.isArray(db.chatFilter.words)) db.chatFilter.words=[];else db.chatFilter.words=db.chatFilter.words.slice(0,200);
+if(!Array.isArray(db.chatFilter.blockedWords)) db.chatFilter.blockedWords=db.chatFilter.words.slice(0,200);else db.chatFilter.blockedWords=db.chatFilter.blockedWords.slice(0,200);
+if(!Array.isArray(db.chatFilter.allowedWords)) db.chatFilter.allowedWords=[];else db.chatFilter.allowedWords=db.chatFilter.allowedWords.slice(0,200);
+if(!Array.isArray(db.chatFilter.monitoredWords)) db.chatFilter.monitoredWords=[];else db.chatFilter.monitoredWords=db.chatFilter.monitoredWords.slice(0,200);
+if(!Array.isArray(db.chatFilter.monitorLog)) db.chatFilter.monitorLog=[];else db.chatFilter.monitorLog=db.chatFilter.monitorLog.slice(-200);
 if(!Array.isArray(db.chatShortcuts)) db.chatShortcuts=[]; if(!Array.isArray(db.customSmileys)) db.customSmileys=[];
 // Gallery migration v9: install the supplied artwork pack and requested mobile emojis once.
 // Migration v10 repairs an empty/partial built-in catalogue without replacing member-added entries.
@@ -2593,14 +2593,14 @@ function blockedChatTerm(text){return chatMessagePolicy.blockedChatTerm(text);}
 async function recordMonitoredChatTerms(user, room, text, channel='public'){
  const terms=chatMessagePolicy.monitoredChatTerms(text);
  if(!terms.length)return;
- const previous=db.chatFilter;
- const current=previous&&typeof previous==='object'?previous:{enabled:false,words:[],blockedWords:[],allowedWords:[],monitoredWords:[],monitorLog:[]};
  const event={id:crypto.randomUUID(),at:Date.now(),actor:String(user?.name||'حساب افتراضي').slice(0,32),channel:String(channel||'public').slice(0,16),room:channel==='public'||channel==='virtual'?String(room||'').slice(0,80):'',terms};
  try{
   await withChatPersistenceTransaction(async()=>{
+   const previous=db.chatFilter;
+   const current=previous&&typeof previous==='object'?previous:{enabled:false,words:[],blockedWords:[],allowedWords:[],monitoredWords:[],monitorLog:[]};
    db.chatFilter={...current,monitorLog:[...(Array.isArray(current.monitorLog)?current.monitorLog:[]),event].slice(-200)};
    try{await saveAsync();return {ok:true};}
-   catch(error){db.chatFilter=previous;console.warn('Chat filter monitoring log save failed:',error.message);return {ok:false};}
+   catch(error){if(previous===undefined)delete db.chatFilter;else db.chatFilter=previous;console.warn('Chat filter monitoring log save failed:',error.message);return {ok:false};}
   });
  }catch(error){console.warn('Chat filter monitoring transaction failed:',error.message);}
 }
