@@ -77,7 +77,7 @@ The following controls were visible in the newly supplied recording. They are tr
 | Upload default user image(s) | PR #29 adds one site-level default-avatar asset and uses it when a profile has no custom avatar. The video’s second default-image control remains ambiguous. | One default avatar implemented on PR #29 branch; second image role unresolved. |
 | Page title, description, keywords | Admin-editable bounded fields are persisted and used by server-rendered SEO metadata with escaping and safe fallbacks. | Implemented on PR #29 branch; not merged. |
 | Global template/content/button colors | PR #29 adds validated global theme/content/button color fields and applies them to the shared chat theme surfaces. | Implemented on PR #29 branch; not merged. |
-| Daily message interval | The welcome-message editor stores a bounded interval (1–1440 minutes); the server scheduler rotates enabled daily entries into the public room and persists before broadcasting. | Implemented on PR #29 branch; tests authored but not executed. Room entry-like threshold remains separate and unresolved. |
+| Daily message interval | The welcome-message editor stores a bounded interval (1–1440 minutes); the server scheduler rotates enabled daily entries into the public room and persists before broadcasting. | Implemented on PR #29 branch; tests authored but not executed. Room entry-like threshold is now implemented as a per-room minimum-likes gate on join; per-action profile/mic/private-call thresholds remain separate and unresolved. |
 | Per-action like thresholds | The video lists separate thresholds for name/status, profile image, microphone, private conversation, notifications, and private audio/video. Existing general like counters do not establish these individual gates. | Missing / needs a dedicated settings model and enforcement at each corresponding action. |
 | Arbitrary JavaScript field | Not present in Rimaz. | Intentionally excluded: running administrator-supplied JavaScript would introduce stored-XSS and account-takeover risk. |
 
@@ -114,10 +114,9 @@ The following controls were visible in the newly supplied recording. They are tr
 ### Implementation order and safety gates
 
 1. Verify the site identity workflow in the running UI, including the exact in-chat logo placement and the unresolved purpose of the second default-user image.
-2. Define and enforce the room entry-like threshold only after its exact semantics are confirmed; do not infer it from ordinary like counters.
-3. Add action-specific like thresholds only alongside server-side enforcement at every corresponding action.
-4. Complete maintenance/backup history only after defining retention and recovery guarantees. Any destructive bulk action must have preview, explicit confirmation, audit entry, and protected-account safeguards.
-5. Verify each feature against tests and the running UI before classifying it as complete.
+2. Add action-specific like thresholds only alongside server-side enforcement at every corresponding action.
+3. Complete maintenance/backup history only after defining retention and recovery guarantees. Any destructive bulk action must have preview, explicit confirmation, audit entry, and protected-account safeguards.
+4. Verify each feature against tests and the running UI before classifying it as complete.
 
 The recording does not clearly identify the exact purpose of the second default-user image, the repeat-count target, or the precise scope of some extension actions. Those remain explicitly unresolved rather than being guessed.
 
@@ -131,6 +130,14 @@ The recording does not clearly identify the exact purpose of the second default-
 - Added route tests for asset allowlisting, permission denial, MIME rejection, save rollback, deletion cleanup, and public asset settings. Tests are authored but not executed in this environment; no CI workflow run is available for this branch.
 - These changes are only on the open PR branch. No merge or deployment has occurred.
 
+
+### Follow-up implementation: room entry likes threshold
+
+- Added an optional per-room minimum-like count to admin room create/edit; values are restricted to integers from 0 to 1,000,000.
+- The room membership handler checks the member's current likes before changing rooms or joining the target room. Members below the threshold receive a join error and remain in their existing room.
+- Full permission administrators bypass the threshold; ordinary members and guests must meet it.
+- Existing room records are migrated to a safe zero threshold when the field is absent or invalid. The separate microphone likes threshold remains independent.
+- Added tests for range validation, non-mutating invalid edits, and join allow/deny behavior. Tests are authored but not executed in this environment.
 
 ### Follow-up implementation: pinned rooms
 
