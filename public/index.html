@@ -1279,7 +1279,7 @@ async function openMemberProfile(name){
    // Resolve the admin-side member record before reading its profile. Keeping this
    // declaration first avoids the temporal-dead-zone ReferenceError (uAdmin).
    const uAdmin=(window.adminCachedUsers||[]).find(x=>key(x.name)===key(name))||u;
-   if(can('member_account_lock')&&uAdmin.type==='member')secondaryRows.push(uAdmin.locked?['member_account_lock','فتح حساب العضو 🔓',`adminSetMemberAccountLock(${jsq(name)},false)`]:['member_account_lock','قفل حساب العضو 🔒',`adminSetMemberAccountLock(${jsq(name)},true)`]);
+   if(can('member_account_lock')&&uAdmin.type==='member'&&uAdmin.role!=='owner')secondaryRows.push(uAdmin.locked?['member_account_lock','فتح حساب العضو 🔓',`adminSetMemberAccountLock(${jsq(name)},false)`]:['member_account_lock','قفل حساب العضو 🔒',`adminSetMemberAccountLock(${jsq(name)},true)`]);
    const secondaryHtml=secondaryRows.map(renderAction).filter(Boolean).join('');
    const currentAssignedRank=String(uAdmin.profile?.rank||'');
    const currentRankDefinition=(window.rankDefinitions||[]).find(r=>String(r.id)===currentAssignedRank);
