@@ -33,7 +33,7 @@ function harness(overrides = {}) {
     crypto: { randomUUID },
     saveAsync: async () => { state.saves++; if (state.failSave) throw new Error('disk unavailable'); },
     io: { emit: (...args) => state.events.push(args) },
-    uploadImage: { single: () => (_req, _res, next) => next() },
+    uploadImage: { single: () => (_req, _res, next) => { state.uploadParses = (state.uploadParses || 0) + 1; return next(); } },
     validateUploadedContent: () => (_req, _res, next) => next(),
     removeUploadedFile: file => { if (file) state.removedFiles.push(file.filename); },
     removePublicUploadIfUnreferenced: url => state.removedUploads.push(url),
@@ -51,7 +51,20 @@ function harness(overrides = {}) {
       status(code) { result.statusCode = code; return this; },
       json(value) { result.body = value; return this; }
     };
-    await handlers[handlers.length - 1](req, res);
+    async function run(index) {
+      if (index >= handlers.length) return;
+      let called = false;
+      let nextPromise;
+      const next = error => {
+        if (error) throw error;
+        called = true;
+        nextPromise = run(index + 1);
+        return nextPromise;
+      };
+      await handlers[index](req, res, next);
+      if (called) await nextPromise;
+    }
+    await run(0);
     return result;
   }
   return { invoke, state, db };
@@ -198,7 +211,8 @@ test('site identity assets reject unknown fields, unsafe mime types, and missing
   assert.equal((await h.invoke('POST', '/api/admin/site-assets/:asset', {
     params: { asset: 'logo' }, file: { filename: 'x.png', mimetype: 'image/png' }
   })).statusCode, 403);
-  assert.deepEqual(h.state.removedFiles, ['x.svg', 'x.png']);
+  assert.deepEqual(h.state.removedFiles, ['x.svg']);
+  assert.equal(h.state.uploadParses, 1);
 });
 
 test('site banner activation requires a boolean and persists the switch', async () => {
