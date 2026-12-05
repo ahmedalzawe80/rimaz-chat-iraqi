@@ -87,8 +87,7 @@ test('registration enforces the configured password and duplicate-name rules', a
 
 test('the reserved admin display name cannot be claimed by a new registration', async () => {
   const h = createHarness({
-    nameTaken: name => String(name || '').trim().toLowerCase() === 'admin' ||
-      Object.prototype.hasOwnProperty.call(h?.dependencies?.db?.users || {}, name)
+    nameTaken: name => String(name || '').trim().toLowerCase() === 'admin'
   });
   const result = await h.invoke('/api/register', { name: 'admin', password: 'abc' });
   assert.equal(result.statusCode, 409);
