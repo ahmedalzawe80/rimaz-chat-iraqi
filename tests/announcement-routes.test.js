@@ -54,6 +54,10 @@ function setup(overrides = {}) {
   return { routes, db, state, events, logs, removedMedia, call, deps };
 }
 
+test('announcement routes reject a non-function authorization dependency during registration', () => {
+  assert.throws(() => setup({ hasPermission: {} }), /hasPermission must be a function/);
+});
+
 test('registers the three existing administrative announcement and message endpoints', () => {
   const h = setup();
   assert.deepEqual([...h.routes.keys()], [

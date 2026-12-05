@@ -122,3 +122,12 @@ test('failed site settings persistence restores both settings and audit history'
   assert.equal(h.state.events.length, 0);
   assert.equal(h.state.logs.length, 1);
 });
+
+
+test('site settings route rejects incomplete authorization dependencies at registration', () => {
+  const app = { get() {}, put() {} };
+  assert.throws(() => registerSiteSettingsRoutes(app, {
+    requireAdmin() {}, isOwner() {}, db: {}, DEFAULT_SITE_MODULES,
+    withChatPersistenceTransaction() {}, crypto: { randomUUID }, saveAsync() {}, io: { emit() {} }
+  }), /authorization, persistence, and event dependencies/);
+});
