@@ -5,7 +5,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { commitFullBackupRestore } = require('../lib/full-backup-restore');
+const { commitFullBackupRestore, rollbackFullBackupRestore } = require('../lib/full-backup-restore');
 
 function fixture() {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'rimaz-full-restore-'));
@@ -66,5 +66,38 @@ test('rejects staged paths outside the persistent data directory', () => {
       databasePath: f.liveDatabase, uploadsPath: f.liveUploads
     }), /inside the persistent data directory/);
     assert.equal(fs.readFileSync(f.liveDatabase, 'utf8'), '{"database":"old"}');
+  } finally { f.cleanup(); }
+});
+
+test('rolls back the database and uploads when a later filesystem swap fails', () => {
+  const f = fixture();
+  let renameCount = 0;
+  try {
+    assert.throws(() => commitFullBackupRestore({
+      databaseFile: f.stagedDatabase, uploadsDirectory: f.stagedUploads,
+      databasePath: f.liveDatabase, uploadsPath: f.liveUploads,
+      renameSync(from, to) {
+        renameCount++;
+        if (renameCount === 4) throw new Error('simulated database install failure');
+        fs.renameSync(from, to);
+      }
+    }), /simulated database install failure/);
+    assert.equal(fs.readFileSync(f.liveDatabase, 'utf8'), '{"database":"old"}');
+    assert.equal(fs.readFileSync(path.join(f.liveUploads, 'old.png'), 'utf8'), 'old-media');
+    assert.equal(fs.existsSync(path.join(f.liveUploads, 'new.png')), false);
+  } finally { f.cleanup(); }
+});
+
+test('can explicitly roll back a committed full restore from retained recovery copies', () => {
+  const f = fixture();
+  try {
+    const result = commitFullBackupRestore({
+      databaseFile: f.stagedDatabase, uploadsDirectory: f.stagedUploads,
+      databasePath: f.liveDatabase, uploadsPath: f.liveUploads
+    });
+    assert.equal(rollbackFullBackupRestore(result), true);
+    assert.equal(fs.readFileSync(f.liveDatabase, 'utf8'), '{"database":"old"}');
+    assert.equal(fs.readFileSync(path.join(f.liveUploads, 'old.png'), 'utf8'), 'old-media');
+    assert.equal(fs.existsSync(path.join(f.liveUploads, 'new.png')), false);
   } finally { f.cleanup(); }
 });
