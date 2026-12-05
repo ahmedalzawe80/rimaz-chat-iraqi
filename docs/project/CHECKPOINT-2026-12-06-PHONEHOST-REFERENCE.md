@@ -132,3 +132,12 @@ At approximately 81 seconds, the recording shows a separate operational control 
 - Added permission-gated manual speech through the durable public-message queue, with the chat filter, a 500-character cap, a 10-second per-account cooldown, and an explicit «حساب افتراضي» display label. This is message delivery only; presence is projected separately and does not register a human member or session.
 - Added focused policy/route/presence tests and navigation/permission regression checks. Added an in-panel virtual-account image upload, preview, and replacement flow using the existing image validation and durable storage pipeline, including rollback cleanup and safe old-image retirement. Added a separate public presence projection for enabled, non-offline accounts in both the authenticated «المتواجدين» list and public entry-page online list. Virtual entries carry an explicit label, rank color, avatar, status, and room; they are not inserted into user/guest/session stores and do not change human counts or room occupancy. Scheduled/autonomous speech remains intentionally disabled.
 - This remains an unmerged development PR. CI passed on the preceding implementation head `1a556cd6fcbc918c3f7a036f495de03ad179555b`; the new presence changes require a fresh exact-head CI run. No production deployment, restart, or live database change occurred.
+
+
+### Chat-filter audit and completion — 2026-12-06
+
+- Audited the existing filter implementation and found that the UI referenced a missing `saveChatFilter()` handler; restored the permission-checked save flow.
+- Expanded the filter data model with allowed, blocked, and monitored lists while preserving legacy `words` as a blocked-list alias.
+- Allowed phrases exempt only blocked-term occurrences they fully contain; monitored terms permit delivery and create a bounded admin-only metadata log. The log stores no message body and does not store the recipient of private messages.
+- Connected monitoring to public HTTP, Socket.IO, private, and virtual-account message paths. The monitor log is capped at 200 records; each list is capped at 200 entries and each phrase at 60 characters.
+- Added tests for allowlist and monitoring behavior. Latest exact-head CI is pending after these additional changes; do not treat the preceding successful run as validation of this filter phase.
