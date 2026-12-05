@@ -873,3 +873,11 @@
 - Preserved the legacy `words` property as a blocked-list alias; allowed phrases exempt only occurrences they contain, while monitored phrases permit delivery.
 - Added bounded admin-only monitoring metadata (sender, channel, public room, timestamp, matched terms) without storing message content or private recipients. Wired monitoring across public, private, and virtual-account message delivery.
 - Added regression tests for allowed exceptions and monitored-term matching.
+
+
+## 2026-12-06 — Administrative control review
+
+- Rechecked control-center module enforcement and wall administration. Added regression coverage for wall owner-post protection, persistence rollback, post-commit media cleanup, and stop/restart state broadcasts.
+- Corrected the central authorization mapping so managed backup snapshot endpoints use the dedicated `backup_manage` permission, while legacy full backup/restore endpoints remain protected by `site_admin`.
+- Clarified wall-clear UI copy: non-owner administrators can clear member posts but owner posts remain protected; only the owner can clear all posts.
+- Deferred unspecified destructive controls (bulk inactive-account deletion and global private-media purge) and process restart pending a confirmed retention/operational policy.
