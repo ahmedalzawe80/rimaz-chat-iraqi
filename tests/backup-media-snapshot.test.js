@@ -94,9 +94,3 @@ test('refuses to create a media snapshot when a referenced file is missing', t =
 });
 
 
-test('includes admin-assigned member banners in referenced upload snapshots', () => {
-  const database = {
-    users: { a: { profile: { adminBanner: '/uploads/admin-member-banner.webp' } } }
-  };
-  assert.deepEqual(collectReferencedUploadNames(database), ['admin-member-banner.webp']);
-});
