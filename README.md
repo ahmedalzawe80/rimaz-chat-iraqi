@@ -58,6 +58,16 @@ The JSON database backup and the full archive do not contain private messages or
 
 The admin health panel reports process RSS/heap plus cgroup memory current/peak/limit, OOM counters, and CPU throttling when the host exposes cgroup v2 metrics. These live counters do not replace provider restart history.
 
+### First-time owner setup
+
+Configure these values in the hosting provider's private environment-variable settings; never commit secrets to Git or paste them into issue reports:
+
+- `OWNER_NAME`: optional canonical owner account name. Keep it consistent when restoring the database on another deployment.
+- `OWNER_BOOTSTRAP_PASSWORD`: a high-entropy, one-time owner-registration token of at least 24 characters. Use it only for the first owner registration, then remove it from the hosting environment after the owner account is created.
+- `RIMAZ_ALLOW_EMPTY_DATABASE_INIT`: set to `true` only for the intentional first start with a new, empty persistent volume. Remove it after the initial database is created. Do not enable it when migrating or recovering an existing site; the server deliberately refuses to silently initialize an empty database on an existing persistent mount.
+
+For a hosted deployment, set `DATA_DIR=/data/rimaz` only after confirming the provider has mounted a persistent writable volume at `/data`. Configure trusted-proxy variables only from the provider's documented proxy CIDRs and sanitized client-IP header; otherwise leave them unset.
+
 ## Repository layout
 
 - `server.js`: Express, Socket.IO, API routes, persistence, and runtime cleanup.
