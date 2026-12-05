@@ -5,7 +5,7 @@ const assert = require('node:assert/strict');
 const { createLoginAuditRecorder } = require('../lib/auth/login-audit-recorder');
 
 function fixture({ history, failSave = false, ip = '203.0.113.47', agent = 'test-agent' } = {}) {
-  const database = {};
+  const database = { users: { member: { created: 1000 } } };
   if (history !== undefined) database.loginHistory = history;
   const calls = { saves: 0, errors: [] };
   const service = createLoginAuditRecorder({
@@ -39,6 +39,23 @@ test('records a successful login with privacy-reduced IPv4 and bounded fields', 
   });
   assert.equal(state.database.loginHistory[1], old[0]);
   assert.equal(state.calls.saves, 1);
+});
+
+test('persists last-login time on registered account logins but not registration events', async () => {
+  const state = fixture();
+  await state.service.recordLoginEvent(state.req, 'member', 'member', 'normal');
+  assert.equal(state.database.users.member.lastLoginAt, 123456);
+
+  const registration = fixture();
+  await registration.service.recordLoginEvent(registration.req, 'member', 'member', 'register');
+  assert.equal(Object.hasOwn(registration.database.users.member, 'lastLoginAt'), false);
+});
+
+test('rolls back last-login time when login audit persistence fails', async () => {
+  const state = fixture({ failSave: true });
+  state.database.users.member.lastLoginAt = 9876;
+  await assert.rejects(state.service.recordLoginEvent(state.req, 'member', 'member', 'normal'), /disk unavailable/);
+  assert.equal(state.database.users.member.lastLoginAt, 9876);
 });
 
 test('reduces IPv6 addresses before persisting the audit event', async () => {
