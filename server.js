@@ -53,6 +53,7 @@ const { registerWelcomeMessageRoutes } = require('./lib/admin/welcome-message-ro
 const { createDailyMessageScheduler } = require('./lib/chat/daily-message-scheduler');
 const { registerRankPermissionRoutes } = require('./lib/admin/rank-permission-routes');
 const { registerSiteSettingsRoutes } = require('./lib/admin/site-settings-routes');
+const { getLikeThresholds } = require('./lib/like-thresholds');
 const { registerWallRoutes } = require('./lib/chat/wall-routes');
 const { registerSubscriptionRoutes } = require('./lib/admin/subscription-routes');
 const { registerAdCampaignRoutes } = require('./lib/admin/ad-campaign-routes');
@@ -1105,13 +1106,14 @@ function getUser(name){ const k=findUserKey(name); return k ? db.users[k] : null
 function getGuest(name){ const k=findGuestKey(name); return k ? db.guests[k] : null; }
 function accountKey(name){ return findUserKey(name) || findGuestKey(name) || cleanName(name); }
 function userLikes(u){ if(!u)return 0;if(isOwner(u))return 999999;return Number(getUser(u.name)?.likes??getGuest(u.name)?.likes??u.likes??0); }
+const getLikeThreshold = key => getLikeThresholds(db.siteSettings)[key];
 const NOTICE_LIKES_REQUIRED=400;
 const ROOM_MIC_LIKES_REQUIRED=30;
 const PRIVATE_MEDIA_LIKES_REQUIRED=500;
 function level(l){ l=Number(l)||0; return l>=500?3:l>=400?2:1; }
-function canNotice(u){ return !!u&&(isFullPermissionAdmin(u)||userLikes(u)>=NOTICE_LIKES_REQUIRED); }
-function canMedia(u){ return !!u&&(isFullPermissionAdmin(u)||userLikes(u)>=PRIVATE_MEDIA_LIKES_REQUIRED); }
-function canRaiseRoomMic(u){ return !!u&&(isFullPermissionAdmin(u)||userLikes(u)>=ROOM_MIC_LIKES_REQUIRED); }
+function canNotice(u){ return !!u&&(isFullPermissionAdmin(u)||userLikes(u)>=getLikeThreshold('notice')); }
+function canMedia(u){ return !!u&&(isFullPermissionAdmin(u)||userLikes(u)>=getLikeThreshold('privateMedia')); }
+function canRaiseRoomMic(u){ return !!u&&(isFullPermissionAdmin(u)||userLikes(u)>=getLikeThreshold('roomMic')); }
 let vipSubscriptionIndexSource=null;
 let vipSubscriptionIndex=new Map();
 function rebuildVipSubscriptionIndex(now=Date.now()){
@@ -1932,6 +1934,7 @@ registerWallRoutes(app, {
 registerNotificationRoutes(app, {
   requireAuth,
   NOTICE_LIKES_REQUIRED,
+  getNoticeLikesRequired: () => getLikeThreshold('notice'),
   canNotice,
   cleanName,
   accountKey,
@@ -2462,7 +2465,7 @@ registerAdminMemberProfileRoutes(app, {
 
 registerSelfProfileRoutes(app, {
   requireAuth, cleanName, keyName, db, withChatPersistenceTransaction, saveAsync,
-  profile, defaultStatus, isOwner, getUser, getGuest, uploadImage, validateUploadedContent,
+  profile, defaultStatus, isOwner, getUser, getGuest, getAvatarLikesRequired: () => getLikeThreshold('avatar'), uploadImage, validateUploadedContent,
   removeUploadedFile, removePublicUploadIfUnreferenced, io, emitState, logger: console
 });
 registerPersonalBannerRoutes(app, {
@@ -2473,7 +2476,7 @@ registerPersonalBannerRoutes(app, {
 
 registerMediaUploadRoute(app, {
   requireAuth, upload, validateUploadedContent, cleanName, siteModuleEnabled,
-  globalBanned, requestClientIp, canMedia, privateMediaLikesRequired: PRIVATE_MEDIA_LIKES_REQUIRED,
+  globalBanned, requestClientIp, canMedia, privateMediaLikesRequired: () => getLikeThreshold('privateMedia'),
   db, getUser, getGuest, profile, canMessageClosedPrivate, displayName, keyName,
   hasConnectedSessionForUser, fs, path, privateMediaDirectory: PRIVATE_MEDIA_DIR,
   uploadDirectory: UP_DIR, syncFileAndDirectory, syncDirectory,
@@ -2573,7 +2576,7 @@ io.on('connection',socket=>{
     siteModuleEnabled,
     canRaiseRoomMic,
     getRoom: room => db.rooms.find(item => item.id === room),
-    roomMicLikesRequired: ROOM_MIC_LIKES_REQUIRED,
+    roomMicLikesRequired: () => getLikeThreshold('roomMic'),
     socketUsers,
     voiceSpeakers,
     roomSockets,
@@ -2673,7 +2676,7 @@ io.on('connection',socket=>{
     roleOf,
     vipActive,
     userLikes,
-    privateMediaLikesRequired: PRIVATE_MEDIA_LIKES_REQUIRED
+    privateMediaLikesRequired: () => getLikeThreshold('privateMedia')
   });
   registerSessionDisconnectHandler(socket, {
     socketUsers, activeVoicePairs, callSignalWindows, voiceSignalWindows, roomSockets,
