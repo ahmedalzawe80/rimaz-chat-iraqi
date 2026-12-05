@@ -1694,6 +1694,7 @@ function createRestoreUploadGate(maxConcurrent){
 const restoreUploadGate=createRestoreUploadGate(1);
 const restoreUpload=multer({storage:multer.diskStorage({destination:RESTORE_TMP_DIR,filename:(req,file,cb)=>cb(null,`restore-${process.pid}-${crypto.randomBytes(16).toString('hex')}.json`)}),limits:{fileSize:20*1024*1024,files:1,fields:0}});
 const fullRestoreUpload=multer({storage:multer.diskStorage({destination:RESTORE_TMP_DIR,filename:(req,file,cb)=>cb(null,`restore-full-${process.pid}-${crypto.randomBytes(16).toString('hex')}.tar.gz`)}),limits:{fileSize:512*1024*1024,files:1,fields:0},fileFilter:(req,file,cb)=>{if(/\.(?:tar\.gz|tgz)$/i.test(String(file.originalname||'')))return cb(null,true);return cb(new Error('اختر أرشيف TAR.GZ صالحاً'));}});
+let invalidatePendingFullRestorePreviews=()=>{};
 const pendingDatabaseRestores=new Map();
 const MAX_PENDING_DATABASE_RESTORES=2;
 function validateDatabaseRestoreData(parsed){
@@ -2398,6 +2399,7 @@ app.post('/api/admin/restore/database/confirm',requireAdmin,async(req,res)=>{
   if(await saveAsyncRaw()===false)throw new Error('Restored database snapshot was superseded before commit');
   databasePersisted=true;
   discardDatabaseRestorePreview(token,pending);
+  invalidatePendingFullRestorePreviews();
   // A restored database has a different announcement schedule; discard every old timer and rebuild from committed data.
   scheduleAllAnnouncements();
   // Invalidate every pre-restore in-memory identity before disconnect callbacks run.
@@ -2436,7 +2438,7 @@ app.post('/api/admin/restore/database/confirm',requireAdmin,async(req,res)=>{
  }
  });
 });
-registerFullBackupRestoreRoutes(app,{
+const fullBackupRestoreRoutes=registerFullBackupRestoreRoutes(app,{
  requireAdmin,isOwner,hasPermission,upload:fullRestoreUpload,uploadGate:restoreUploadGate,
  stagingDirectory:RESTORE_TMP_DIR,dataDirectory:DATA_DIR,databasePath:DB_FILE,uploadsPath:UP_DIR,
  defaults,readJsonFile,writeJsonSync,validateDatabaseRestoreData,restoreContainsOwner,
@@ -2444,6 +2446,7 @@ registerFullBackupRestoreRoutes(app,{
  getDatabase:()=>db,setDatabase:value=>{db=value;},
  withChatPersistenceTransaction,
  afterRestore:async()=>{
+  for(const [token,item] of pendingDatabaseRestores)discardDatabaseRestorePreview(token,item);
   scheduleAllAnnouncements();
   for(const timer of sessionDisconnectTimers.values())clearTimeout(timer);
   sessionDisconnectTimers.clear();
@@ -2457,6 +2460,7 @@ registerFullBackupRestoreRoutes(app,{
   try{io.disconnectSockets(true);}catch(error){console.warn('Could not disconnect restored sessions:',error.message);}
  }
 });
+invalidatePendingFullRestorePreviews=fullBackupRestoreRoutes.discardAll;
 app.get('/api/admin/data',requireAdmin,(req,res)=>{
  const allowed=Object.keys(PERMISSION_CATALOG).some(p=>hasPermission(req.user,p));
  if(!allowed)return res.status(403).json({error:'ما عندك صلاحية لهذا القسم'});
