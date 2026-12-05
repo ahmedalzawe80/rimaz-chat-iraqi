@@ -14,7 +14,7 @@ function harness(overrides = {}) {
   const routes = new Map();
   const state = { allowed: true, saves: 0, transactions: 0, events: [], logs: [], removedFiles: [], removedUploads: [] };
   const db = {
-    siteSettings: { siteName: 'ريماز', modules: { wall: true, privateChat: true }, logoUrl: '/uploads/logo.png', loginBannerUrl: '/uploads/banner.png', defaultAvatarUrl: '/uploads/avatar.png' },
+    siteSettings: { siteName: 'ريماز', modules: { wall: true, privateChat: true }, logoUrl: '/uploads/logo.png', loginBannerUrl: '/uploads/banner.png', defaultAvatarUrl: '/uploads/avatar.png', metaTitle: 'عنوان قديم', metaDescription: 'وصف قديم', metaKeywords: 'كلمات قديمة' },
     adminAuditLogs: [{ id: 'old-audit' }]
   };
   const app = {
@@ -74,6 +74,9 @@ test('public settings expose only the configured site identity asset URLs and ba
   assert.equal(result.body.loginBannerUrl, '/uploads/banner.png');
   assert.equal(result.body.defaultAvatarUrl, '/uploads/avatar.png');
   assert.equal(result.body.loginBannerEnabled, true);
+  assert.equal(result.body.metaTitle, 'عنوان قديم');
+  assert.equal(result.body.metaDescription, 'وصف قديم');
+  assert.equal(result.body.metaKeywords, 'كلمات قديمة');
 });
 
 test('site settings reads and writes require owner or exact site_admin permission', async () => {
@@ -96,6 +99,9 @@ test('site settings normalize bounded text and only known module switches', asyn
     body: {
       siteName: '  موقع جديد  '.padEnd(70, 'x'),
       tagline: '  وصف  ',
+      metaTitle: ' عنوان الصفحة '.padEnd(120, 'x'),
+      metaDescription: ' وصف ميتا ',
+      metaKeywords: ' كلمة، ثانية ',
       notice: ' تنبيه ',
       allowRegistration: false,
       allowGuests: true,
@@ -105,6 +111,9 @@ test('site settings normalize bounded text and only known module switches', asyn
   assert.equal(result.statusCode, 200);
   assert.equal(result.body.settings.siteName.length, 60);
   assert.equal(result.body.settings.tagline, 'وصف');
+  assert.equal(result.body.settings.metaTitle.length, 100);
+  assert.equal(result.body.settings.metaDescription, 'وصف ميتا');
+  assert.equal(result.body.settings.metaKeywords, 'كلمة، ثانية');
   assert.equal(result.body.settings.notice, 'تنبيه');
   assert.equal(result.body.settings.allowRegistration, false);
   assert.equal(result.body.settings.modules.wall, false);
