@@ -1532,7 +1532,6 @@ async function moveClassicMember(n){const to=document.getElementById('classicRoo
 async function openAdmin(){try{const d=await api('/api/admin/data');window.adminCachedData=d;window.adminCacheAt=Date.now();window.adminCacheValid=true;syncRankDefinitions(d);window.adminCachedUsers=[...(d.users||[]),...(d.guests||[])];layer(`<div class="overlay admin">${head(me.owner?'لوحة صاحب الموقع':'لوحة الإدارة')}<div class="tabs">
 <button class="active" onclick="adminTab('audit')">الحالات</button>
 <button onclick="adminTab('users')">الأعضاء</button>
-<button onclick="adminTab('bots')">الوهمي الناطق</button>
 <button onclick="adminTab('moderation')">الحظر</button>
 <button onclick="adminTab('rankpermissions')">الصلاحيات</button>
 <button onclick="adminTab('filter')">فلتر</button>
@@ -1546,6 +1545,7 @@ ${(me?.owner||hasClientPermission('site_admin')||hasClientPermission('site_ident
 <button onclick="adminTab('likes')">اللايكات</button>
 <button onclick="adminTab('move')">نقل زائر أو عضو</button>
 <button onclick="adminTab('announcements')">الإعلانات</button>
+<button onclick="adminTab('bots')">إدارة البوتات</button>
 <button onclick="adminTab('ads')">الحملات الإعلانية</button>
 <button onclick="adminTab('controlcenter')">مركز التحكم</button>
 <button onclick="adminTab('welcome')">رسائل الترحيب</button>
