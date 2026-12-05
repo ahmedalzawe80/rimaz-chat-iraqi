@@ -881,3 +881,5 @@
 - Corrected the central authorization mapping so managed backup snapshot endpoints use the dedicated `backup_manage` permission, while legacy full backup/restore endpoints remain protected by `site_admin`.
 - Clarified wall-clear UI copy: non-owner administrators can clear member posts but owner posts remain protected; only the owner can clear all posts.
 - Deferred unspecified destructive controls (bulk inactive-account deletion and global private-media purge) and process restart pending a confirmed retention/operational policy.
+
+- Fixed the central admin route map for full TAR.GZ restore preview/confirm so both endpoints use the intended `site_admin` permission rather than falling through to generic panel access; added a regression test.
