@@ -107,7 +107,7 @@ The following controls were visible in the newly supplied recording. They are tr
 | Room welcome message | Room create/edit accepts an optional message; on genuine entry it is sent only to the joining member and supports `{name}` substitution. | Implemented on PR #29 branch; not merged. |
 | Room entry-like threshold | Not represented in the audited room creation model. | Missing / needs exact meaning and enforcement. |
 | Room password, capacity, microphone count/type | Current route supports room kind, password locking, capacity, and voice microphone count through existing controls/routes. | Present across the room workflow; do not duplicate. |
-| Pin room | A dedicated room pin/unpin capability and ordering behavior were not confirmed. | Still partial / requires scope and display-order definition. |
+| Pin room | Room create supports a pinned option, existing rooms can be pinned/unpinned, and pinned rooms sort before unpinned rooms. The action has its own `room_pin` rank permission and server enforcement. | Implemented on PR #29 branch; tests authored but not executed. |
 | Enable microphone and room image | Voice-room microphone slots and room image upload/delete are already available. | Present. |
 | Room color | Admin room create/edit now supports the existing red/black themes, with server validation and startup migration preserving saved colors. | Implemented on PR #29 branch; tests authored but not executed. |
 
@@ -131,6 +131,14 @@ The recording does not clearly identify the exact purpose of the second default-
 - Added route tests for asset allowlisting, permission denial, MIME rejection, save rollback, deletion cleanup, and public asset settings. Tests are authored but not executed in this environment; no CI workflow run is available for this branch.
 - These changes are only on the open PR branch. No merge or deployment has occurred.
 
+
+### Follow-up implementation: pinned rooms
+
+- Added a dedicated `room_pin` rank permission inside the existing room/administration permission group, without reordering the permission groups.
+- Admins with `room_create` can create ordinary rooms; the pin-at-creation option appears only when `room_pin` is also granted. The server independently rejects pinned creation without that permission.
+- Added permission-protected pin/unpin endpoints with transactional persistence and rollback.
+- Public room projections place pinned rooms before unpinned rooms while preserving the original relative order within each group; password hashes remain excluded from the projection.
+- Added tests for create-time permission denial, pin/unpin persistence and rollback, and stable pinned-room ordering. Tests are authored but not executed in this environment.
 
 ### Follow-up implementation: room color
 
