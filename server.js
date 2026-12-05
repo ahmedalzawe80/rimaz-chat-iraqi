@@ -19,6 +19,7 @@ const { inspectSmileyCatalog } = require('./lib/smiley-integrity');
 const { reconcileSmileyCatalog } = require('./lib/smiley-catalogue-seed');
 const { versionBuiltinSmileyUrl } = require('./lib/smiley-asset-urls');
 const { cleanupStaleBackupTemps } = require('./lib/backup-temp-cleanup');
+const { recoverFullBackupRestoreJournal } = require('./lib/full-backup-restore-journal');
 const { syncFileAndDirectory, syncDirectory } = require('./lib/durable-file');
 const bcrypt = require('bcryptjs');
 const { createLoginAttemptLimiter } = require('./lib/login-attempt-limiter');
@@ -167,6 +168,9 @@ catch (err) {
 let PRIVATE_MEDIA_DIR = path.join(DATA_DIR, 'private-media');
 try { fs.mkdirSync(PRIVATE_MEDIA_DIR, { recursive: true }); }
 catch (error) { console.error(`Cannot initialize private media directory ${PRIVATE_MEDIA_DIR}: ${error.message}`); throw error; }
+const fullRestoreRecovery=recoverFullBackupRestoreJournal({dataDirectory:DATA_DIR,databasePath:DB_FILE,uploadsPath:UP_DIR});
+if(fullRestoreRecovery.recovered)console.warn('Recovered an interrupted full backup restore before loading the database.');
+else if(fullRestoreRecovery.reason==='committed-cleanup')console.log('Cleaned up a committed full restore journal; recovery copies were preserved.');
 const staleBackupTemps=cleanupStaleBackupTemps(DATA_DIR,DB_FILE);
 if(staleBackupTemps.removedDirectories||staleBackupTemps.removedFiles)console.log(`Removed stale backup temp data: ${staleBackupTemps.removedDirectories} media snapshot directories, ${staleBackupTemps.removedFiles} database temp files.`);
 for(const item of staleBackupTemps.errors)console.warn(`Could not remove stale backup temp ${item.path}: ${item.message}`);
