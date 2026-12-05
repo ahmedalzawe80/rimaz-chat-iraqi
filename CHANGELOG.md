@@ -12,6 +12,7 @@
 - Documented that private one-to-one conversations and their media are transient, excluded from durable backups, and purged on restart or after the disconnect grace period.
 - Clarified that the full `.tar.gz` archive is not accepted by the JSON restore endpoint and that full recovery must restore the database snapshot and public uploads together.
 - Documented first-run owner secrets, empty-volume initialization safeguards, persistent storage, and trusted-proxy configuration requirements.
+- Closed upload-authorization time-of-check/time-of-use gaps by rechecking permissions after multipart parsing and again inside the serialized persistence transaction for rank artwork, chat banners, gift catalog images, custom smileys, room images, and ad campaigns; rejected files are removed.
 
 ## Administrative announcement route extraction — 2026-12-04 (no application version change)
 
