@@ -1464,6 +1464,7 @@ function permissionForAdminPath(req){
  if(p.startsWith('/api/admin/site-assets/'))return 'site_identity_manage';
  if(p==='/api/admin/site-settings'||p==='/api/admin/login-history')return 'site_admin';
  if(p==='/api/admin/health'||p==='/api/admin/media-integrity')return ['health_view','site_admin'];
+ if(p.startsWith('/api/admin/backup/snapshots'))return 'backup_manage';
  if(p.startsWith('/api/admin/backup/'))return 'site_admin';
  if(p.startsWith('/api/admin/restore/database/'))return 'site_admin';
  if(p==='/api/admin/grant-like')return 'grant_likes';
