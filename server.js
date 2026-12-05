@@ -1251,7 +1251,7 @@ const PERMISSION_CATALOG = {
   gifts:'إرسال الهدايا', vip:'منح VIP', profile_edit:'تعديل ألوان الملف الشخصي',
   avatar_delete:'حذف الصور', grant_likes:'منح اللايكات',
   rank_assign:'منح الشارات ومدتها', personal_banner:'إدارة البنر الشخصي — رفع وحذف بنر الحساب نفسه', chat_banners_manage:'إدارة بنرات الدردشة للرتب السبع', rank_art_manage:'إدارة مكتبة أشكال الرتب وربطها بالرتب', member_decoration_manage:'تخصيص وإزالة زخرفة عضو محدد', permission_manage:'تعديل صلاحيات الرتب', member_ip:'عرض IP', private_chat_manage:'إدارة فتح وإغلاق الخاص لعضو محدد', member_notifications_manage:'إدارة فتح وإغلاق التنبيهات لعضو محدد', site_identity_manage:'رفع واستبدال شعار الموقع وبنر الدخول والصورة الافتراضية',
-  reset_likes:'تصفير اللايكات', shortcuts_manage:'إدارة الاختصارات', smileys_manage:'إدارة السميلات', room_move:'نقل عضو بين الغرف', room_create:'إنشاء غرفة', room_edit:'تعديل بيانات الغرفة', room_delete:'حذف غرفة', room_lock:'تعيين أو إزالة كلمة مرور الغرفة', room_image_manage:'إدارة صور الغرف', gift_catalog_manage:'إضافة وحذف هدايا الكتالوج', wall_stop:'إيقاف الحائط', wall_restart:'تشغيل الحائط', wall_clear:'حذف جميع منشورات الحائط', wall_delete_user:'حذف منشورات عضو محدد من الحائط', welcome_manage:'إدارة رسائل الترحيب',
+  reset_likes:'تصفير اللايكات', shortcuts_manage:'إدارة الاختصارات', smileys_manage:'إدارة السميلات', room_move:'نقل عضو بين الغرف', room_create:'إنشاء غرفة', room_edit:'تعديل بيانات الغرفة', room_delete:'حذف غرفة', room_lock:'تعيين أو إزالة كلمة مرور الغرفة', room_image_manage:'إدارة صور الغرف', room_pin:'تثبيت الغرف وإلغاء تثبيتها', gift_catalog_manage:'إضافة وحذف هدايا الكتالوج', wall_stop:'إيقاف الحائط', wall_restart:'تشغيل الحائط', wall_clear:'حذف جميع منشورات الحائط', wall_delete_user:'حذف منشورات عضو محدد من الحائط', welcome_manage:'إدارة رسائل الترحيب',
   audit_view:'عرض سجل العمليات وتصديره', stats_view:'عرض إحصائيات الموقع', chat_filter_manage:'إدارة فلتر الكلمات', member_status_manage:'إدارة حالات الأعضاء', private_chat_override:'تجاوز إغلاق المحادثات الخاصة', presence_hidden_view:'مشاهدة الأعضاء المخفيين', hidden_login:'الدخول المخفي', ghost_login:'دخول الشبح', bots_manage:'إدارة وتشغيل بوتات الدردشة', site_admin:'إدارة الموقع الكاملة (الإعدادات والسجلات والنسخ والاستعادة)', subscriptions_manage:'إدارة خطط واشتراكات الأعضاء وتجديدها وإلغاؤها', ads_manage:'إدارة الحملات الإعلانية والصور والروابط والمدد', control_center_manage:'التحكم بتشغيل وإيقاف وحدات الدردشة', audit_details_view:'عرض تفاصيل الأهداف والإجراءات في سجل العمليات', health_view:'مراقبة صحة الخادم واستهلاك الذاكرة'
 };
 // Every permission is an independent capability; no rank name grants implicit access.
@@ -1260,7 +1260,7 @@ const ALL_PERMISSION_KEYS=Object.keys(PERMISSION_CATALOG);
 function normalizePermissionList(list){
  const set=new Set(Array.isArray(list)?list:[]);
  if(set.has('banner_upload')){set.add('personal_banner');set.delete('banner_upload');}
- if(set.has('rooms_manage')){for(const key of ['room_create','room_edit','room_delete','room_lock','room_image_manage'])set.add(key);set.delete('rooms_manage');}
+ if(set.has('rooms_manage')){for(const key of ['room_create','room_edit','room_delete','room_lock','room_image_manage','room_pin'])set.add(key);set.delete('rooms_manage');}
  if(set.has('chat_tools_manage')){set.add('shortcuts_manage');set.add('smileys_manage');set.delete('chat_tools_manage');}
  if(set.has('gifts'))set.add('gift_catalog_manage');
  return [...set].filter(key=>Object.hasOwn(PERMISSION_CATALOG,key));
@@ -1410,7 +1410,7 @@ function permissionForAdminPath(req){
  if(p.startsWith('/api/admin/message/'))return 'messages_delete';
  if(p==='/api/admin/move-member')return 'room_move';
  if(p.startsWith('/api/admin/wall/control')){const a=String(req.body?.action||'');return a==='stop'?'wall_stop':a==='restart'?'wall_restart':a==='clear'?'wall_clear':a==='delete-user'?'wall_delete_user':'wall_stop';}
- if(p.startsWith('/api/admin/room')){if(p==='/api/admin/room'&&req.method==='POST')return 'room_create';if(/\/lock$/.test(p))return 'room_lock';if(/\/image(?:\/delete)?$/.test(p))return 'room_image_manage';if(req.method==='DELETE'&&/^\/api\/admin\/room\/[^/]+$/.test(p))return 'room_delete';if(req.method==='PATCH')return 'room_edit';return 'room_edit';}
+ if(p.startsWith('/api/admin/room')){if(p==='/api/admin/room'&&req.method==='POST')return 'room_create';if(/\/pin$/.test(p))return 'room_pin';if(/\/lock$/.test(p))return 'room_lock';if(/\/image(?:\/delete)?$/.test(p))return 'room_image_manage';if(req.method==='DELETE'&&/^\/api\/admin\/room\/[^/]+$/.test(p))return 'room_delete';if(req.method==='PATCH')return 'room_edit';return 'room_edit';}
  if(p.startsWith('/api/admin/profile/'))return 'profile_edit';
  if(p.startsWith('/api/admin/avatar/'))return 'avatar_delete';
  if(p==='/api/admin/welcome-messages')return 'welcome_manage';
@@ -2421,7 +2421,7 @@ app.get('/api/admin/data',requireAdmin,(req,res)=>{
    if(!needsTargets){payload.users=[];payload.guests=[];}
    else {const safe=u=>({name:u.name,type:u.type,role:u.role,online:u.online,room:u.room,profile:{status:u.profile?.status,displayName:u.profile?.displayName,rank:u.profile?.rank}});payload.users=payload.users.map(safe);payload.guests=payload.guests.map(safe);}
  }
- if(!['room_create','room_edit','room_delete','room_lock','room_image_manage','kick_room','ban_room','mute_room','global_kick','global_ban','room_move'].some(can))payload.rooms=[];
+ if(!['room_create','room_edit','room_delete','room_lock','room_image_manage','room_pin','kick_room','ban_room','mute_room','global_kick','global_ban','room_move'].some(can))payload.rooms=[];
  if(!can('announcement_post')&&!can('announcement_delete'))payload.announcements=[];
  if(!can('messages_delete'))payload.messages=[];
  if(!can('ban_room')&&!can('kick_room'))payload.bans=[];
