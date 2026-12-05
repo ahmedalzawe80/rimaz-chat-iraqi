@@ -883,3 +883,5 @@
 - Deferred unspecified destructive controls (bulk inactive-account deletion and global private-media purge) and process restart pending a confirmed retention/operational policy.
 
 - Fixed the central admin route map for full TAR.GZ restore preview/confirm so both endpoints use the intended `site_admin` permission rather than falling through to generic panel access; added a regression test.
+
+- The site-level gifts switch now also hides both gift catalogs from the authenticated chat-tool response while preserving shortcuts and smileys; gift sending remains blocked server-side when the module is disabled. Added a focused regression test.
