@@ -200,3 +200,12 @@ test('caps private message text at 2,000 characters and never sends a failed wri
   assert.equal(result.ok, true);
   assert.equal(h.db.privateMessages[0].text.length, 2000);
 });
+
+test('private message sending is denied when the configured private-chat likes threshold is not met', async () => {
+  const h = makeHarness({ canUsePrivateChat: () => false });
+  const result = await h.send({ to: 'bob', text: 'hello' });
+  assert.equal(result.ok, false);
+  assert.match(result.error, /المحادثات الخاصة تتطلب/);
+  assert.equal(h.db.privateMessages.length, 0);
+  assert.equal(h.state.userEvents.length, 0);
+});
