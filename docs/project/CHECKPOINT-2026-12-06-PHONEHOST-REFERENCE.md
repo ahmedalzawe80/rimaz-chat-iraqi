@@ -154,3 +154,12 @@ At approximately 81 seconds, the recording shows a separate operational control 
 - Corrected the central route map for full TAR.GZ restore as well: preview and confirm now require `site_admin` at the outer `requireAdmin` gate, consistent with the restore module's own authorization. Added a regression assertion alongside the managed-snapshot permission test.
 
 - Tightened the gift-module read boundary: when the site-level gifts module is off, authenticated chat-tool responses now return empty regular/VIP gift catalogs while preserving shortcuts and smileys. The admin catalog-management view remains a separate capability; sending gifts is still server-blocked while the module is disabled.
+
+
+### Final exact-head CI result — 2026-12-06
+
+- Exact application-code head: `8f128881dcdc6f77e4ae58d2e1f243ed0403abe8`.
+- GitHub Actions PR workflows #322 (Node.js verification) and #2620 (full validation) both completed successfully.
+- Regression suite: **513 passed, 0 failed**. Dependency tree, production audit (**0 vulnerabilities in configured production scope**), JavaScript syntax, Docker build, and production-container HTTP/Socket.IO smoke all passed.
+- Constrained container smoke used a 128 MiB memory limit; observed cgroup peak was 78,139,392 bytes, with OOM/OOM-kill counters at zero.
+- Root and public browser entry files remain byte-identical. A real-device visual check and explicit merge/deployment approval remain outstanding.
