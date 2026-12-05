@@ -103,3 +103,11 @@ At approximately 81 seconds, the recording shows a separate operational control 
 
 - The responsive sidebar sizing and bot-label/order correction are source changes on the PR branch. The existing bot-settings tab is separate from the missing virtual-account manager and appears after announcements.
 - CI success reported earlier applies to the pre-continuation PR head only. No successful CI result is currently confirmed for the latest PR head; retain this as a release blocker until GitHub reports checks for the exact current head.
+
+
+### Regression-test correction — 2026-12-06
+
+- CI on PR head `ff56dbe6acafda7b76c4c9e3439e96d18430448a` exposed one failing assertion in `tests/admin-navigation.test.js`: the expected core sidebar order incorrectly inserted the existing command-bot tab between members and moderation.
+- The recording's «الوهمي الناطق» is a separate virtual-account manager, while Rimaz's built-in command-bot controls must remain directly after announcements as previously requested. The source navigation was already arranged that way; the test incorrectly conflated the two features.
+- Corrected the regression assertion to check only the reference core sections and leave built-in command-bot ordering to its dedicated test. Fix commit: `0ba409192979f7bee92c796d4ad57b001cccdd4d`.
+- The failing CI run reported 489/490 tests passing; the only failure was this ordering assertion. A fresh CI run for the fix commit has not yet appeared. Do not mark CI green until the exact head is checked.
