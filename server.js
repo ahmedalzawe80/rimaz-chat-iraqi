@@ -2369,6 +2369,9 @@ app.post('/api/admin/restore/database/confirm',requireAdmin,async(req,res)=>{
  let recoveryReady=false;
  let hadDatabaseFile=false;
  try{
+  // A full archive restore may invalidate this preview while it waits for the
+  // persistence queue. Recheck the token inside the serialized transaction.
+  if(pendingDatabaseRestores.get(token)!==pending||pending.expiresAt<=Date.now())throw new Error('انتهت صلاحية المعاينة؛ ارفع الملف مرة ثانية');
   if(await saveAsyncRaw()===false)throw new Error('Current database snapshot was superseded before restore');
   hadDatabaseFile=fs.existsSync(DB_FILE);
   if(hadDatabaseFile){
