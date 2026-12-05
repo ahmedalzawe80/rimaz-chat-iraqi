@@ -121,6 +121,24 @@ test('smiley upload removes the file if smileys_manage is revoked during multipa
   assert.equal(h.db.customSmileys.length, 1);
 });
 
+test('smiley upload rechecks permission when its persistence transaction is dequeued', async () => {
+  let checks = 0;
+  const h = harness({
+    hasPermission: (_user, permission) => permission === 'smileys_manage' && ++checks <= 2
+  });
+  const route = h.routes.find(item => item.path === '/api/admin/chat-tools/smiley-upload');
+  const res = response();
+  await runHandlers(route.handlers, 1, {
+    user: {}, body: { name: 'new smiley', shortcut: 'ف٢' },
+    file: { filename: 'queued-revoked-smiley.png', mimetype: 'image/png' }
+  }, res);
+
+  assert.equal(checks, 3);
+  assert.equal(res.statusCode, 403);
+  assert.deepEqual(h.state.removed, ['queued-revoked-smiley.png']);
+  assert.equal(h.db.customSmileys.length, 1);
+});
+
 test('smiley image upload checks smileys_manage before multipart processing', async () => {
   const { routes } = harness({ hasPermission: () => false });
   const route = routes.find(item => item.path === '/api/admin/chat-tools/smiley-upload');
