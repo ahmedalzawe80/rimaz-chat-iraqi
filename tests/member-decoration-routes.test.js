@@ -174,6 +174,42 @@ test('chat-banner upload removes the file if its permission is revoked during mu
   assert.equal(h.definition.bannerUrl, undefined);
 });
 
+test('rank-art upload rechecks permission when its persistence transaction is dequeued', async () => {
+  let checks = 0;
+  const h = createHarness({
+    hasPermission: (_user, permission) => permission === 'rank_art_manage' && ++checks <= 2
+  });
+  const route = h.routes.find(item => item.path === '/api/admin/rank-art/upload');
+  const res = response();
+  await runHandlers(route.handlers, 1, {
+    user: { name: 'admin' }, body: {},
+    file: { filename: 'queued-revoked-art.png', mimetype: 'image/png' }
+  }, res);
+
+  assert.equal(checks, 3);
+  assert.equal(res.statusCode, 403);
+  assert.deepEqual(h.state.removed, ['queued-revoked-art.png']);
+  assert.equal(h.db.rankArtCatalog.length, 1);
+});
+
+test('chat-banner upload rechecks permission when its persistence transaction is dequeued', async () => {
+  let checks = 0;
+  const h = createHarness({
+    hasPermission: (_user, permission) => permission === 'chat_banners_manage' && ++checks <= 2
+  });
+  const route = h.routes.find(item => item.method === 'post' && item.path === '/api/admin/chat-banners/:rank');
+  const res = response();
+  await runHandlers(route.handlers, 1, {
+    user: { name: 'admin' }, params: { rank: 'member' }, body: {},
+    file: { filename: 'queued-revoked-banner.png', mimetype: 'image/png' }
+  }, res);
+
+  assert.equal(checks, 3);
+  assert.equal(res.statusCode, 403);
+  assert.deepEqual(h.state.removed, ['queued-revoked-banner.png']);
+  assert.equal(h.definition.bannerUrl, undefined);
+});
+
 test('chat banner deletion requires chat_banners_manage', async () => {
   const { routes, definition } = createHarness({ hasPermission: () => false });
   definition.bannerUrl = '/uploads/banner.png';
