@@ -16,9 +16,15 @@ function harness(options = {}) {
     profiles: {
       alice: { displayName: 'Alice old', nameColor: '#111111', avatar: '/uploads/alice.webp' },
       owner: { avatar: '/uploads/owner.webp' }
-    }
+    },
+    sessions: { 'alice-session': { name: 'alice', type: 'member' } }
   };
   const permissions = new Set(options.permissions || ['grant_likes', 'panel_access', 'profile_edit', 'avatar_delete', 'member_status_manage']);
+  const sessions = new Map(options.sessions || [['alice-session', { name: 'alice', type: 'member' }]]);
+  const socketUsers = new Map(options.socketUsers || [['alice-session', { name: 'alice', room: 'public' }]]);
+  const sockets = new Map();
+  const socketEvents = [];
+  for (const sid of socketUsers.keys()) sockets.set(sid, { emit: (...args) => socketEvents.push([sid, ...args]), disconnect: force => socketEvents.push([sid, 'disconnect', force]) });
   const pass = (_req, _res, next) => next();
   const app = {
     patch(path, ...handlers) { routes.set('PATCH ' + path, handlers); },
@@ -46,6 +52,7 @@ function harness(options = {}) {
     removePublicUploadIfUnreferenced: path => removed.push(path),
     defaultStatus: () => 'متاح',
     roleOf: user => user?.role || 'member',
+    sessions, socketUsers, socketBySession: sid => sockets.get(sid) || null,
     env: {},
     db,
     logger: { error: (...args) => logs.push(args) }
@@ -63,7 +70,7 @@ function harness(options = {}) {
     await handlers[handlers.length - 1](req, res);
     return result;
   }
-  return { invoke, db, events, removed, logs, state };
+  return { invoke, db, events, removed, logs, state, sessions, socketUsers, socketEvents };
 }
 
 test('admin profile edits validate colors and broadcast only after durable commit', async () => {
@@ -216,4 +223,59 @@ test('admin member privacy preferences protect owner and roll back failed saves'
   });
   assert.equal(failed.status, 500);
   assert.equal(h.db.profiles.alice.notificationsOpen, undefined);
+});
+
+test('member account lock requires its own permission and protects the owner', async () => {
+  const denied = harness({ permissions: ['profile_edit'] });
+  assert.equal((await denied.invoke('PATCH', '/api/admin/member-account/:name', {
+    params: { name: 'alice' }, body: { locked: true }
+  })).status, 403);
+
+  const protectedOwner = harness({ permissions: ['member_account_lock'] });
+  assert.equal((await protectedOwner.invoke('PATCH', '/api/admin/member-account/:name', {
+    params: { name: 'owner' }, body: { locked: true }
+  })).status, 403);
+  assert.equal(protectedOwner.db.users.owner.adminLocked, undefined);
+});
+
+test('locking a member commits lock state, revokes every session, and disconnects active sockets', async () => {
+  const h = harness({ permissions: ['member_account_lock'] });
+  const result = await h.invoke('PATCH', '/api/admin/member-account/:name', {
+    params: { name: 'alice' }, body: { locked: true }
+  });
+  assert.equal(result.status, 200);
+  assert.equal(result.body.locked, true);
+  assert.equal(result.body.revokedSessions, 1);
+  assert.equal(h.db.users.alice.adminLocked, true);
+  assert.equal(h.sessions.has('alice-session'), false);
+  assert.equal(h.db.sessions['alice-session'], undefined);
+  assert.deepEqual(h.socketEvents, [
+    ['alice-session', 'kicked', { global: true, banned: false, reason: 'account-locked' }],
+    ['alice-session', 'disconnect', true]
+  ]);
+});
+
+test('failed member account lock save restores the account and all session records without disconnecting', async () => {
+  const h = harness({ permissions: ['member_account_lock'] });
+  h.state.failSave = true;
+  const result = await h.invoke('PATCH', '/api/admin/member-account/:name', {
+    params: { name: 'alice' }, body: { locked: true }
+  });
+  assert.equal(result.status, 500);
+  assert.equal(h.db.users.alice.adminLocked, undefined);
+  assert.equal(h.sessions.has('alice-session'), true);
+  assert.equal(h.db.sessions['alice-session'].name, 'alice');
+  assert.deepEqual(h.socketEvents, []);
+});
+
+test('unlocking a member restores future login eligibility without creating a session', async () => {
+  const h = harness({ permissions: ['member_account_lock'] });
+  h.db.users.alice.adminLocked = true;
+  const result = await h.invoke('PATCH', '/api/admin/member-account/:name', {
+    params: { name: 'alice' }, body: { locked: false }
+  });
+  assert.equal(result.status, 200);
+  assert.equal(result.body.locked, false);
+  assert.equal(h.db.users.alice.adminLocked, false);
+  assert.equal(h.socketEvents.length, 0);
 });
