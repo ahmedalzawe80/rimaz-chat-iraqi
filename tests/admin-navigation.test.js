@@ -120,3 +120,27 @@ test('add-on navigation groups rank artwork, gift icons, and smileys under one s
   assert.ok(html.includes('أيقونات الهدايا والهدايا الممنوحة'));
   assert.ok(html.includes("const activeTab=(t==='roles'||t==='gifts')?'smileys':t"));
 });
+
+
+test('virtual-account manager is separate from command bots and uses its own capability', () => {
+  const tabs = [...html.matchAll(/<button[^>]*onclick="adminTab\\('([^']+)'\\)"[^>]*>/g)].map(match => match[1]);
+  const users = tabs.indexOf('users');
+  const virtualAccounts = tabs.indexOf('virtualaccounts');
+  const moderation = tabs.indexOf('moderation');
+  const announcements = tabs.indexOf('announcements');
+  const bots = tabs.indexOf('bots');
+  assert.ok(users >= 0 && virtualAccounts === users + 1 && moderation === virtualAccounts + 1);
+  assert.ok(announcements >= 0 && bots === announcements + 1);
+  assert.match(html, /virtualaccounts:can\\('virtual_accounts_manage'\\)/);
+  assert.match(html, /virtualaccounts:hasClientPermission\\('virtual_accounts_manage'\\)/);
+  assert.match(html, /t==='virtualaccounts'\\)\\{if\\(!me\\?\\.owner&&!hasClientPermission\\('virtual_accounts_manage'\\)\\)/);
+  assert.match(html, /\\['الوهمي الناطق',\\['virtual_accounts_manage'\\]\\]/);
+  const server = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
+  const routes = fs.readFileSync(path.join(__dirname, '..', 'lib', 'admin', 'virtual-account-routes.js'), 'utf8');
+  assert.match(server, /virtual_accounts_manage:'إدارة الحسابات الوهمية الناطقة'/);
+  assert.match(server, /p\\.startsWith\\('\\/api\\/admin\\/virtual-accounts'\\)\\)return 'virtual_accounts_manage'/);
+  assert.match(routes, /hasPermission\\(user, 'virtual_accounts_manage'\\)/);
+  assert.match(routes, /app\\.post\\('\\/api\\/admin\\/virtual-accounts'/);
+  assert.match(routes, /app\\.patch\\('\\/api\\/admin\\/virtual-accounts\\/:id'/);
+  assert.match(routes, /app\\.delete\\('\\/api\\/admin\\/virtual-accounts\\/:id'/);
+});
