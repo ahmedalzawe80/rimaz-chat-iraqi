@@ -12,7 +12,7 @@ function octal(value, length) {
   return Buffer.from(Math.max(0, value).toString(8).padStart(length - 1, '0') + '\0', 'ascii');
 }
 
-function tarHeader(name, size, type = '0') {
+function tarHeader(name, size, type = '0', prefix = '') {
   const header = Buffer.alloc(512);
   header.write(name, 0, 100, 'utf8');
   octal(0o600, 8).copy(header, 100);
@@ -24,16 +24,17 @@ function tarHeader(name, size, type = '0') {
   header[156] = type.charCodeAt(0);
   header.write('ustar\0', 257, 6, 'ascii');
   header.write('00', 263, 2, 'ascii');
+  if (prefix) header.write(prefix, 345, 155, 'utf8');
   let checksum = 0;
   for (const byte of header) checksum += byte;
   header.write(checksum.toString(8).padStart(6, '0') + '\0 ', 148, 8, 'ascii');
   return header;
 }
 
-function tarEntry(name, data, type = '0') {
+function tarEntry(name, data, type = '0', prefix = '') {
   const buffer = Buffer.isBuffer(data) ? data : Buffer.from(data);
   const padding = Buffer.alloc((512 - (buffer.length % 512)) % 512);
-  return Buffer.concat([tarHeader(name, buffer.length, type), buffer, padding]);
+  return Buffer.concat([tarHeader(name, buffer.length, type, prefix), buffer, padding]);
 }
 
 function archiveFile(entries) {
@@ -63,6 +64,18 @@ test('extracts the supported full-backup database and public uploads with privat
     assert.equal(result.entryCount, 2);
     assert.equal(fs.statSync(f.destination).mode & 0o777, 0o700);
     assert.equal(fs.statSync(result.databaseFile).mode & 0o777, 0o600);
+  } finally { f.cleanup(); }
+});
+
+test('accepts POSIX NUL regular-file flags and USTAR prefix paths', async () => {
+  const database = Buffer.from('{"format":"rimaz-full-backup","version":1}');
+  const f = setup(archiveFile([
+    tarEntry('rimaz-database.json', database, '\\0', 'database')
+  ]));
+  try {
+    const result = await extractFullBackupArchive(f.archive, f.destination);
+    assert.equal(fs.readFileSync(result.databaseFile, 'utf8'), database.toString('utf8'));
+    assert.equal(result.entryCount, 1);
   } finally { f.cleanup(); }
 });
 
