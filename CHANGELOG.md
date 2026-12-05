@@ -865,3 +865,11 @@
 - Added bounded, validated, transactional create/update/delete routes and an admin sidebar manager for «الوهمي الناطق», distinct from built-in command bots.
 - Kept virtual accounts outside human user/guest/session records; no IP, login, private messaging, autonomous speech, or real-member presence is created. Added permission-gated manual speech through the durable chat-message pipeline with filtering, a 500-character cap, a 10-second per-account cooldown, and an explicit virtual-account label. Added a separate public presence projection for enabled, non-offline accounts in the authenticated member list and public entry-page online list, with clear virtual labels, rank color, avatar, status, and room. These entries remain outside human sessions and counts. Added in-panel image upload, preview, and replacement using the existing validated durable upload pipeline.
 - Added focused route/policy/presence and navigation regression tests. Exact-head CI is required before merge; no production deployment or restart was performed.
+
+
+## 2026-12-06 — Chat-filter policy completion
+
+- Restored the missing `saveChatFilter()` UI action and expanded the editor into allowed, blocked, and monitored phrase lists.
+- Preserved the legacy `words` property as a blocked-list alias; allowed phrases exempt only occurrences they contain, while monitored phrases permit delivery.
+- Added bounded admin-only monitoring metadata (sender, channel, public room, timestamp, matched terms) without storing message content or private recipients. Wired monitoring across public, private, and virtual-account message delivery.
+- Added regression tests for allowed exceptions and monitored-term matching.
