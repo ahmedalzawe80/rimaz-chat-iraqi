@@ -11,6 +11,7 @@ const { inspectDatabaseRestoreFile } = require('./lib/restore-inspector');
 const { createBackupMediaSnapshot } = require('./lib/backup-media-snapshot');
 const { createBackupSnapshotStore } = require('./lib/admin/backup-snapshot-store');
 const { registerBackupSnapshotRoutes } = require('./lib/admin/backup-snapshot-routes');
+const { registerFullBackupRestoreRoutes } = require('./lib/admin/full-backup-restore-routes');
 const { normalizeIp, normalizeTrustedProxyHeader, createTrustedProxyTrust, resolveClientIp } = require('./lib/client-ip');
 const { readCgroupMetrics } = require('./lib/cgroup-metrics');
 const { createMemorySampler } = require('./lib/memory-sampler');
@@ -1669,7 +1670,12 @@ try{
   // is therefore orphaned and safe to remove at startup.
   for(const name of fs.readdirSync(RESTORE_TMP_DIR)){
     const orphan=path.join(RESTORE_TMP_DIR,name);
-    try{if(fs.statSync(orphan).isFile())fs.unlinkSync(orphan);}catch(_){}
+    try{
+      const stat=fs.lstatSync(orphan);
+      if(stat.isSymbolicLink())continue;
+      if(stat.isFile()&&(/^restore-\\d+-[a-f0-9]{32}\\.json$/.test(name)||/^restore-full-\\d+-[a-f0-9]{32}\\.tar\\.gz$/.test(name)))fs.unlinkSync(orphan);
+      else if(stat.isDirectory()&&/^full-preview-\\d+-[a-f0-9]{64}$/.test(name))fs.rmSync(orphan,{recursive:true,force:true});
+    }catch(_){}
   }
 }catch(error){console.error('Could not initialize private restore staging directory:',error.message);throw error;}
 function createRestoreUploadGate(maxConcurrent){
@@ -1687,6 +1693,7 @@ function createRestoreUploadGate(maxConcurrent){
 }
 const restoreUploadGate=createRestoreUploadGate(1);
 const restoreUpload=multer({storage:multer.diskStorage({destination:RESTORE_TMP_DIR,filename:(req,file,cb)=>cb(null,`restore-${process.pid}-${crypto.randomBytes(16).toString('hex')}.json`)}),limits:{fileSize:20*1024*1024,files:1,fields:0}});
+const fullRestoreUpload=multer({storage:multer.diskStorage({destination:RESTORE_TMP_DIR,filename:(req,file,cb)=>cb(null,`restore-full-${process.pid}-${crypto.randomBytes(16).toString('hex')}.tar.gz`)}),limits:{fileSize:512*1024*1024,files:1,fields:0},fileFilter:(req,file,cb)=>{if(/\\.(?:tar\\.gz|tgz)$/i.test(String(file.originalname||'')))return cb(null,true);return cb(new Error('اختر أرشيف TAR.GZ صالحاً'));}});
 const pendingDatabaseRestores=new Map();
 const MAX_PENDING_DATABASE_RESTORES=2;
 function validateDatabaseRestoreData(parsed){
@@ -2428,6 +2435,27 @@ app.post('/api/admin/restore/database/confirm',requireAdmin,async(req,res)=>{
   res.status(500).json({error:'فشلت الاستعادة وتمت محاولة الرجوع للبيانات السابقة. احتفظ بنسخة الاسترداد قبل أي محاولة أخرى.'});
  }
  });
+});
+registerFullBackupRestoreRoutes(app,{
+ requireAdmin,isOwner,hasPermission,upload:fullRestoreUpload,uploadGate:restoreUploadGate,
+ stagingDirectory:RESTORE_TMP_DIR,dataDirectory:DATA_DIR,databasePath:DB_FILE,uploadsPath:UP_DIR,
+ defaults,readJsonFile,writeJsonSync,validateDatabaseRestoreData,restoreContainsOwner,
+ normalizeName:keyName,configuredOwnerName:process.env.OWNER_NAME||'',
+ getDatabase:()=>db,setDatabase:value=>{db=value;},
+ withChatPersistenceTransaction,
+ afterRestore:async()=>{
+  scheduleAllAnnouncements();
+  for(const timer of sessionDisconnectTimers.values())clearTimeout(timer);
+  sessionDisconnectTimers.clear();
+  for(const timer of privateDisconnectTimers.values())clearTimeout(timer);
+  privateDisconnectTimers.clear();
+  sessions.clear();socketUsers.clear();roomSockets.clear();
+  for(const pair of activeCallPairs.keys())clearActiveCallPair(pair);
+  activeVoicePairs.clear();
+  chatMessagePolicy.clearWindows();callSignalWindows.clear();voiceSignalWindows.clear();welcomeSentSessions.clear();
+  voiceSpeakers.clear();privateMediaPlaybackTickets.clear();
+  try{io.disconnectSockets(true);}catch(error){console.warn('Could not disconnect restored sessions:',error.message);}
+ }
 });
 app.get('/api/admin/data',requireAdmin,(req,res)=>{
  const allowed=Object.keys(PERMISSION_CATALOG).some(p=>hasPermission(req.user,p));
