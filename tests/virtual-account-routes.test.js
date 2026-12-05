@@ -1,0 +1,114 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { registerVirtualAccountRoutes } = require('../lib/admin/virtual-account-routes');
+const { normalizeVirtualAccounts, validateVirtualAccountInput, MAX_VIRTUAL_ACCOUNTS } = require('../lib/admin/virtual-account-policy');
+
+function harness(overrides = {}) {
+  const routes = new Map();
+  const state = { allowed: true, saves: 0, events: [], logs: [] };
+  const db = { rooms: [{ id: 'public' }, { id: 'voice' }], virtualAccounts: [] };
+  const app = {
+    get(path, ...handlers) { routes.set('GET ' + path, handlers); },
+    post(path, ...handlers) { routes.set('POST ' + path, handlers); },
+    patch(path, ...handlers) { routes.set('PATCH ' + path, handlers); },
+    delete(path, ...handlers) { routes.set('DELETE ' + path, handlers); }
+  };
+  registerVirtualAccountRoutes(app, {
+    requireAdmin: (_req, _res, next) => next(),
+    isOwner: user => user?.owner === true,
+    hasPermission: (_user, permission) => permission === 'virtual_accounts_manage' && state.allowed,
+    db, crypto: { randomUUID: () => 'virtual-id-' + (state.saves + 1) },
+    withChatPersistenceTransaction: callback => callback(),
+    saveAsync: async () => { state.saves++; if (state.failSave) throw new Error('disk unavailable'); },
+    io: { emit: (...args) => state.events.push(args) },
+    logger: { error: (...args) => state.logs.push(args) },
+    ...overrides
+  });
+  async function invoke(method, path, { user = {}, body = {}, params = {} } = {}) {
+    const handlers = routes.get(method + ' ' + path);
+    assert.ok(handlers, 'route should be registered');
+    const req = { user, body, params };
+    const result = { statusCode: 200, headers: {}, body: null };
+    const res = {
+      set(name, value) { result.headers[name] = value; return this; },
+      status(code) { result.statusCode = code; return this; },
+      json(value) { result.body = value; return this; }
+    };
+    await handlers[handlers.length - 1](req, res);
+    return result;
+  }
+  return { invoke, state, db };
+}
+
+const valid = { name: 'مساعد الغرفة', roomId: 'public', rankId: 'none', status: 'available', country: 'العراق', rankColor: '#336699', enabled: true };
+
+test('virtual-account routes require the dedicated capability', async () => {
+  const h = harness();
+  h.state.allowed = false;
+  assert.equal((await h.invoke('GET', '/api/admin/virtual-accounts')).statusCode, 403);
+  assert.equal((await h.invoke('POST', '/api/admin/virtual-accounts', { body: valid })).statusCode, 403);
+  assert.equal((await h.invoke('GET', '/api/admin/virtual-accounts', { user: { owner: true } })).statusCode, 200);
+});
+
+test('virtual accounts are created with stable identity and manual-only speech', async () => {
+  const h = harness();
+  const result = await h.invoke('POST', '/api/admin/virtual-accounts', { body: valid });
+  assert.equal(result.statusCode, 201);
+  assert.equal(result.body.account.id, 'virtual-id-1');
+  assert.equal(result.body.account.speechMode, 'manual');
+  assert.equal(result.body.account.enabled, true);
+  assert.equal(h.state.saves, 1);
+  assert.equal(h.state.events[0][0], 'virtual-accounts-updated');
+});
+
+test('virtual-account validation rejects duplicate names, unknown rooms and unsafe images', () => {
+  const rooms = [{ id: 'public' }];
+  const first = { id: 'one', ...valid };
+  assert.match(validateVirtualAccountInput(valid, { rooms, existing: [first] }).error, /مستخدم/);
+  assert.match(validateVirtualAccountInput({ ...valid, roomId: 'missing' }, { rooms }).error, /الغرفة/);
+  assert.match(validateVirtualAccountInput({ ...valid, image: 'https://example.com/a.png' }, { rooms }).error, /الصورة/);
+  assert.match(validateVirtualAccountInput({ ...valid, rankColor: 'red' }, { rooms }).error, /اللون/);
+});
+
+test('normalization bounds records, drops invalid rows, and does not accept human account data', () => {
+  const rows = Array.from({ length: MAX_VIRTUAL_ACCOUNTS + 5 }, (_, i) => ({ id: 'id-' + i, ...valid, name: 'مساعد ' + i, roomId: 'public', enabled: true, speechMode: 'autonomous', password: 'secret', ip: '127.0.0.1' }));
+  const normalized = normalizeVirtualAccounts(rows, [{ id: 'public' }]);
+  assert.equal(normalized.length, MAX_VIRTUAL_ACCOUNTS);
+  assert.equal(normalized[0].speechMode, 'manual');
+  assert.equal(Object.hasOwn(normalized[0], 'password'), false);
+  assert.equal(Object.hasOwn(normalized[0], 'ip'), false);
+});
+
+test('virtual-account updates and deletes persist and emit events', async () => {
+  const h = harness();
+  await h.invoke('POST', '/api/admin/virtual-accounts', { body: valid });
+  const id = h.db.virtualAccounts[0].id;
+  const updated = await h.invoke('PATCH', '/api/admin/virtual-accounts/:id', { params: { id }, body: { enabled: false, status: 'away' } });
+  assert.equal(updated.statusCode, 200);
+  assert.equal(updated.body.account.enabled, false);
+  assert.equal(updated.body.account.status, 'away');
+  const deleted = await h.invoke('DELETE', '/api/admin/virtual-accounts/:id', { params: { id } });
+  assert.equal(deleted.statusCode, 200);
+  assert.equal(h.db.virtualAccounts.length, 0);
+  assert.equal(h.state.events.length, 3);
+});
+
+test('failed persistence rolls back virtual-account state and emits no update', async () => {
+  const h = harness();
+  h.state.failSave = true;
+  const result = await h.invoke('POST', '/api/admin/virtual-accounts', { body: valid });
+  assert.equal(result.statusCode, 500);
+  assert.equal(h.db.virtualAccounts.length, 0);
+  assert.equal(h.state.events.length, 0);
+  assert.equal(h.state.logs.length, 1);
+});
+
+test('virtual-account limit is enforced without writing', async () => {
+  const h = harness();
+  h.db.virtualAccounts = Array.from({ length: MAX_VIRTUAL_ACCOUNTS }, (_, i) => ({ id: 'id-' + i, ...valid, name: 'حساب ' + i }));
+  const result = await h.invoke('POST', '/api/admin/virtual-accounts', { body: { ...valid, name: 'حساب جديد' } });
+  assert.equal(result.statusCode, 409);
+  assert.equal(h.state.saves, 0);
+});
