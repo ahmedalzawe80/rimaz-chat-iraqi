@@ -3,7 +3,7 @@
 - Added a version-1 `deplexo.yaml` selecting the root Dockerfile and explicitly routing the web application to port 3000.
 - Bound the HTTP server to `0.0.0.0` so the container accepts Deplexo's routed traffic through its configured `PORT`.
 - Added deployment documentation for the read-only container filesystem, `/data` persistent volume, one-instance/one-volume limits, independent backups, and the required real-volume ownership check.
-- Added regression guards for the explicit all-interface bind and the Deplexo Docker/port configuration; the Deplexo volume's actual runtime ownership remains a staging verification gate.
+- Added regression guards for the explicit all-interface bind and Deplexo Docker/port configuration. CI now runs the production image with a read-only root filesystem, temporary `/tmp`, and persistent `/data`; actual Deplexo volume ownership remains a staging verification gate.
 
 ## Security and operations hardening — 2026-12-05 (no application version change)
 
