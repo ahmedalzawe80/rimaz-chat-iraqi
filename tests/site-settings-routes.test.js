@@ -200,6 +200,28 @@ test('site identity assets reject unknown fields, unsafe mime types, and missing
   assert.deepEqual(h.state.removedFiles, ['x.svg', 'x.png']);
 });
 
+test('site banner activation requires a boolean and persists the switch', async () => {
+  const h = harness();
+  const invalid = await h.invoke('PUT', '/api/admin/site-assets/banner-state', { body: { enabled: 'false' } });
+  assert.equal(invalid.statusCode, 400);
+  assert.equal(h.state.saves, 0);
+  const result = await h.invoke('PUT', '/api/admin/site-assets/banner-state', { body: { enabled: false } });
+  assert.equal(result.statusCode, 200);
+  assert.equal(result.body.enabled, false);
+  assert.equal(h.db.siteSettings.loginBannerEnabled, false);
+  assert.equal(h.state.events.at(-1)[1].loginBannerEnabled, false);
+});
+
+test('site banner activation rolls back when persistence fails', async () => {
+  const h = harness();
+  const previous = h.db.siteSettings;
+  h.state.failSave = true;
+  const result = await h.invoke('PUT', '/api/admin/site-assets/banner-state', { body: { enabled: false } });
+  assert.equal(result.statusCode, 500);
+  assert.equal(h.db.siteSettings, previous);
+  assert.equal(h.state.events.length, 0);
+});
+
 test('site identity asset deletion is transactional and removes only the replaced public reference', async () => {
   const h = harness();
   h.db.siteSettings.logoUrl = '/uploads/old-logo.png';
