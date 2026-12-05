@@ -101,7 +101,7 @@ The following controls were visible in the newly supplied recording. They are tr
 
 | Video control | Current Rimaz finding | Status / implementation notes |
 |---|---|---|
-| Automatic removal of inactive accounts after N days | No equivalent scheduled account-retention policy was confirmed in the audited member routes. | Missing; destructive cleanup must distinguish registered accounts from guests, support preview/dry-run, and preserve owner/protected accounts. |
+| Automatic removal of inactive accounts after N days | Successful registered-member logins now persist `lastLoginAt` transactionally alongside the bounded login audit; registration itself does not count as a later login. Existing accounts without this field still have only their `created` timestamp as a safe baseline. No scheduled retention policy or deletion workflow exists yet. | Partial groundwork only; still missing preview/dry-run, configurable retention, explicit confirmation, audit trail, and owner/protected-account safeguards. |
 | Search members by device/name and inspect member table | Member listing and search exist; the exact device/IP columns and privacy rules need comparison against the current endpoint. | Present / partial; do not expose raw IP or device fingerprints without an explicit permission and minimization. |
 | Room title and description | Current room create route supports name and description. | Present. |
 | Room welcome message | Room create/edit accepts an optional message; on genuine entry it is sent only to the joining member and supports `{name}` substitution. | Implemented on PR #29 branch; not merged. |
