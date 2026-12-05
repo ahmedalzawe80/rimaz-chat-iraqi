@@ -41,3 +41,16 @@ test('bot API independently enforces the rank permission for reads and writes', 
   assert.match(routes, /app\.get\('\/api\/admin\/bots', requireAdmin/);
   assert.match(routes, /app\.put\('\/api\/admin\/bots', requireAdmin/);
 });
+
+
+test('admin-assigned member banner has a dedicated rank permission and active profile controls', () => {
+  assert.match(html, /member_banner_manage:'رفع وإزالة بنر خارجي لعضو محدد'/);
+  assert.match(html, /\['بنرات الأعضاء',\['member_banner_manage'\]\]/);
+  assert.match(html, /can\('member_banner_manage'\).*adminUploadMemberBanner/);
+  assert.match(html, /adminDeleteMemberBanner/);
+  assert.match(html, /function personalBannerIdentity\(profile,name,badge='',keepName=false,extraClass=''\)\{const p=profile\|\|\{\},label=String\(name\|\|''\),banner=p\.adminBanner\|\|p\.banner\|\|p\.rankBanner/);
+  const routes = fs.readFileSync(path.join(__dirname, '..', 'lib', 'admin', 'member-decoration-routes.js'), 'utf8');
+  assert.match(routes, /app\.post\('\/api\/admin\/member-banner\/:name'/);
+  assert.match(routes, /app\.delete\('\/api\/admin\/member-banner\/:name'/);
+  assert.match(routes, /hasPermission\(user, 'member_banner_manage'\)/);
+});
