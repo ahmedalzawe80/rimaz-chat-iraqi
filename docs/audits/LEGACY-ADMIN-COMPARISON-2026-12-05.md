@@ -40,7 +40,7 @@ Scope: compare the two supplied legacy Phone Host recordings against the current
 | Custom member decoration | Separate member-decoration picker and route exist; this is not a banner. | Present |
 | Personal banner | `/api/profile/banner` lets the signed-in account upload/delete its own `profile.banner`, gated by `personal_banner`. | Present, self-service only |
 | Rank/chat banner | Rank-level chat banners are managed separately and are not an admin-assigned member banner. | Present, different feature |
-| Site logo upload | PR #29 adds site-level logo upload with a dedicated `site_identity_manage` permission, validated image upload, persistent save/rollback, and old-file cleanup. The logo is currently applied to the login brand mark; exact in-chat placement remains to be confirmed. | Implemented on PR #29 branch; not merged. In-chat placement remains open. |
+| Site logo upload | PR #29 adds site-level logo upload with a dedicated `site_identity_manage` permission, validated image upload, persistent save/rollback, and old-file cleanup. The logo is applied to both the login brand mark and the live chat header; the running UI still needs visual verification. | Implemented on PR #29 branch; not merged. In-chat placement remains open. |
 | Disable/enable private chat for one member | Added by PR #29 as a dedicated route and independent permission. | Present in PR #29; not merged |
 | Disable/enable notifications for one member | Added by PR #29 as a dedicated route and independent permission. Current audit found notification suppression is not yet comprehensive across every notification type. | Partial in PR #29; broaden enforcement before calling global |
 | Change member password | No corresponding action in the active member profile UI or audited admin routes was found. | Missing in audited paths; design secure owner/admin reset flow before adding |
@@ -72,7 +72,7 @@ The following controls were visible in the newly supplied recording. They are tr
 
 | Video control | Current Rimaz finding | Status / implementation notes |
 |---|---|---|
-| Upload site logo | PR #29 now provides a site-level asset endpoint and upload control with dedicated `site_identity_manage` rank permission. Login brand mark uses the uploaded image. | Implemented on PR #29 branch; not merged. Exact in-chat placement remains open. |
+| Upload site logo | PR #29 now provides a site-level asset endpoint and upload control with dedicated `site_identity_manage` rank permission. Login brand mark and live chat header use the uploaded image. | Implemented on PR #29 branch; not merged. Exact in-chat placement remains open. |
 | Upload wide site/login banner | PR #29 adds a separate site-level login-banner upload and applies it to the login hero image. | Implemented on PR #29 branch; not merged. Separate from member/rank/chat banners. |
 | Upload default user image(s) | PR #29 adds one site-level default-avatar asset and uses it when a profile has no custom avatar. The video’s second default-image control remains ambiguous. | One default avatar implemented on PR #29 branch; second image role unresolved. |
 | Page title, description, keywords | Admin-editable bounded fields are persisted and used by server-rendered SEO metadata with escaping and safe fallbacks. | Implemented on PR #29 branch; not merged. |
