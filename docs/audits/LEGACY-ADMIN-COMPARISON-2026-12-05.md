@@ -75,9 +75,9 @@ The following controls were visible in the newly supplied recording. They are tr
 | Upload site logo | PR #29 now provides a site-level asset endpoint and upload control with dedicated `site_identity_manage` rank permission. Login brand mark uses the uploaded image. | Implemented on PR #29 branch; not merged. Exact in-chat placement remains open. |
 | Upload wide site/login banner | PR #29 adds a separate site-level login-banner upload and applies it to the login hero image. | Implemented on PR #29 branch; not merged. Separate from member/rank/chat banners. |
 | Upload default user image(s) | PR #29 adds one site-level default-avatar asset and uses it when a profile has no custom avatar. The video’s second default-image control remains ambiguous. | One default avatar implemented on PR #29 branch; second image role unresolved. |
-| Page title, description, keywords | The application already has server-rendered SEO metadata and static metadata in the HTML. The admin site-settings API does not yet persist editable title/description/keywords. | Partial; add controlled metadata fields while retaining server-side escaping and safe canonical/OG handling. |
+| Page title, description, keywords | Admin-editable bounded fields are persisted and used by server-rendered SEO metadata with escaping and safe fallbacks. | Implemented on PR #29 branch; not merged. |
 | Global template/content/button colors | PR #29 adds validated global theme/content/button color fields and applies them to the shared chat theme surfaces. | Implemented on PR #29 branch; not merged. |
-| Daily message interval and room message-like threshold | No corresponding persisted settings or enforcement were identified in the audited site-settings route. | Missing / requires product semantics and server-side enforcement before adding UI. |
+| Daily message interval | The welcome-message editor stores a bounded interval (1–1440 minutes); the server scheduler rotates enabled daily entries into the public room and persists before broadcasting. | Implemented on PR #29 branch; tests authored but not executed. Room entry-like threshold remains separate and unresolved. |
 | Per-action like thresholds | The video lists separate thresholds for name/status, profile image, microphone, private conversation, notifications, and private audio/video. Existing general like counters do not establish these individual gates. | Missing / needs a dedicated settings model and enforcement at each corresponding action. |
 | Arbitrary JavaScript field | Not present in Rimaz. | Intentionally excluded: running administrator-supplied JavaScript would introduce stored-XSS and account-takeover risk. |
 
@@ -104,17 +104,17 @@ The following controls were visible in the newly supplied recording. They are tr
 | Automatic removal of inactive accounts after N days | No equivalent scheduled account-retention policy was confirmed in the audited member routes. | Missing; destructive cleanup must distinguish registered accounts from guests, support preview/dry-run, and preserve owner/protected accounts. |
 | Search members by device/name and inspect member table | Member listing and search exist; the exact device/IP columns and privacy rules need comparison against the current endpoint. | Present / partial; do not expose raw IP or device fingerprints without an explicit permission and minimization. |
 | Room title and description | Current room create route supports name and description. | Present. |
-| Room welcome message | Not represented in the audited room creation model. | Missing. |
+| Room welcome message | Room create/edit accepts an optional message; on genuine entry it is sent only to the joining member and supports `{name}` substitution. | Implemented on PR #29 branch; not merged. |
 | Room entry-like threshold | Not represented in the audited room creation model. | Missing / needs exact meaning and enforcement. |
 | Room password, capacity, microphone count/type | Current route supports room kind, password locking, capacity, and voice microphone count through existing controls/routes. | Present across the room workflow; do not duplicate. |
 | Pin room, enable microphone, room image, room color | Image and voice-room support exist; pinned-room and per-room color fields were not confirmed in the audited create/edit flow. | Partial / needs verification before implementation. |
 
 ### Implementation order and safety gates
 
-1. Complete the site identity asset workflow (logo, wide login banner, and confirmed default-avatar roles) as a site-level feature with upload validation, replacement cleanup, persistence rollback, public settings exposure, and live UI refresh.
-2. Extend site settings with safe metadata and visual settings; keep arbitrary JavaScript excluded. Add action-specific like thresholds only alongside enforcement at every relevant server action.
-3. Complete maintenance/backup history only after defining retention and recovery guarantees. Never implement a destructive bulk action without a preview, explicit confirmation, audit entry, and protected-account safeguards.
-4. Complete room-creation parity using the existing room model and permission system; do not duplicate fields already supported by current room workflows.
+1. Verify the site identity workflow in the running UI, including the exact in-chat logo placement and the unresolved purpose of the second default-user image.
+2. Define and enforce the room entry-like threshold only after its exact semantics are confirmed; do not infer it from ordinary like counters.
+3. Add action-specific like thresholds only alongside server-side enforcement at every corresponding action.
+4. Complete maintenance/backup history only after defining retention and recovery guarantees. Any destructive bulk action must have preview, explicit confirmation, audit entry, and protected-account safeguards.
 5. Verify each feature against tests and the running UI before classifying it as complete.
 
 The recording does not clearly identify the exact purpose of the second default-user image, the repeat-count target, or the precise scope of some extension actions. Those remain explicitly unresolved rather than being guessed.
