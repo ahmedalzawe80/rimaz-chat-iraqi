@@ -78,5 +78,5 @@ test('backup permission is included in the versioned rank permission catalogue',
   const routes = fs.readFileSync(path.join(__dirname, '..', 'lib', 'admin', 'rank-permission-routes.js'), 'utf8');
   assert.match(server, /permissionSchemaVersion:11/);
   assert.match(routes, /permissionSchemaVersion:11/);
-  assert.match(routes, /backup_manage:'إنشاء وعرض وتنزيل وحذف نسخ قاعدة البيانات المحفوظة'/);
+  assert.match(server, /backup_manage:'إنشاء وعرض وتنزيل وحذف نسخ قاعدة البيانات المحفوظة'/);
 });
