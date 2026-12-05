@@ -299,3 +299,12 @@ The exact-head validation is GitHub Actions run [#46981567116](https://github.co
 - Private media remains ephemeral and protected. If a sender's message reopens a previously hidden conversation, that state is durably committed before delivery, matching private text-message behavior.
 - A failed unhide save or transaction queue operation removes the newly moved private media file and does not publish a message.
 - `tests/media-upload-routes.test.js` covers route registration, durable conversation reopening, failure cleanup, ephemeral delivery, and wall-media persistence.
+
+
+## Virtual-account administration
+
+- `lib/admin/virtual-account-policy.js` — bounded, allowlisted virtual-account normalization and validation.
+- `lib/admin/virtual-account-routes.js` — dedicated permission-gated transactional CRUD API; safe room choices are returned without exposing unrelated admin data.
+- `tests/virtual-account-routes.test.js` — authorization, validation, limits, CRUD, and rollback coverage.
+- The admin sidebar exposes «الوهمي الناطق» directly after members and before moderation; built-in command-bot controls remain separately after announcements. The feature is not yet wired into public presence or chat-message rendering, and no autonomous/scheduled speech is enabled.
+
