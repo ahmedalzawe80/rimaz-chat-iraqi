@@ -317,3 +317,12 @@ The exact-head validation is GitHub Actions run [#46981567116](https://github.co
 - Monitored matches are recorded with sender, channel, room (public channels only), timestamp, and matched terms; message text and private recipient are not stored. The log is bounded to 200 records and visible only through the `chat_filter_manage` admin dataset.
 - The admin filter editor has three separate lists and a monitor log view. Saving is permission-gated and uses the existing transactional persistence path.
 - `tests/message-policy.test.js` covers allowlist exceptions and monitored matching; `tests/runtime-info-routes.test.js` covers the updated online response contract.
+
+
+## Administrative control review — 2026-12-06
+
+- Audited the operational wall controls and confirmed each action is separately permission-gated: stop, restart, clear, and delete one member's posts. Failed persistence restores the previous post list/state; media cleanup occurs only after a successful save and only for removed posts.
+- Non-owner administrators cannot delete the site owner's protected wall posts. Updated the confirmation and button wording to disclose this behavior rather than promising a full clear; the owner still sees the full-clear wording.
+- Audited the central admin route permission map against the managed backup snapshot module. Found and corrected a shadowed capability boundary: snapshot endpoints now pass the outer `requireAdmin` gate with `backup_manage`, while legacy full backup/restore endpoints remain under `site_admin`.
+- Added regression tests for snapshot route mapping and wall clear protection, rollback, media cleanup ordering, and stop/restart broadcasts.
+- Inactive-account deletion, global private-media purge, and process restart remain intentionally unimplemented: the current evidence does not establish a safe retention policy or exact intended scope. Existing private-media cleanup remains reference-aware.
