@@ -8,9 +8,10 @@ const path = require('node:path');
 const html = fs.readFileSync(path.join(__dirname, '..', 'public', 'index.html'), 'utf8');
 
 test('bot management is a first-class admin tab directly after announcements', () => {
-  const announcements = html.indexOf("adminTab('announcements')");
-  const bots = html.indexOf("adminTab('bots')");
-  const ads = html.indexOf("adminTab('ads')");
+  const tabs = [...html.matchAll(/<button[^>]*onclick="adminTab\\('([^']+)'\\)"[^>]*>/g)].map(match => match[1]);
+  const announcements = tabs.indexOf('announcements');
+  const bots = tabs.indexOf('bots');
+  const ads = tabs.indexOf('ads');
   assert.ok(announcements >= 0 && bots > announcements && ads > bots);
 });
 
@@ -67,9 +68,10 @@ test('managed backup snapshots use a dedicated rank permission and visible tab',
   assert.match(html, /backups:hasClientPermission\('backup_manage'\)/);
   assert.match(html, /\['النسخ الاحتياطية',\['backup_manage'\]\]/);
   const server = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
+  const routes = fs.readFileSync(path.join(__dirname, '..', 'lib', 'admin', 'backup-snapshot-routes.js'), 'utf8');
   assert.match(server, /backup_manage:'إنشاء وعرض وتنزيل وحذف نسخ قاعدة البيانات المحفوظة'/);
   for (const method of ['get','post','delete']) {
-    assert.match(server, new RegExp("app\\."+method+"\\('\\/api\\/admin\\/backup\\/snapshots"));
+    assert.match(routes, new RegExp("app\\\\."+method+"\\\\('\\\\/api\\\\/admin\\\\/backup\\\\/snapshots"));
   }
 });
 
