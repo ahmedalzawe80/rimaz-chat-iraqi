@@ -72,3 +72,11 @@ test('managed backup snapshots use a dedicated rank permission and visible tab',
     assert.match(server, new RegExp("app\\."+method+"\\('\\/api\\/admin\\/backup\\/snapshots"));
   }
 });
+
+test('backup permission is included in the versioned rank permission catalogue', () => {
+  const server = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
+  const routes = fs.readFileSync(path.join(__dirname, '..', 'lib', 'admin', 'rank-permission-routes.js'), 'utf8');
+  assert.match(server, /permissionSchemaVersion:11/);
+  assert.match(routes, /permissionSchemaVersion:11/);
+  assert.match(routes, /backup_manage:'إنشاء وعرض وتنزيل وحذف نسخ قاعدة البيانات المحفوظة'/);
+});
