@@ -44,7 +44,8 @@ test('bot API independently enforces the rank permission for reads and writes', 
 
 
 test('admin-assigned member banner has a dedicated rank permission and active profile controls', () => {
-  assert.match(html, /member_banner_manage:'رفع وإزالة بنر خارجي لعضو محدد'/);
+  const server = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
+  assert.match(server, /member_banner_manage:'رفع وإزالة بنر خارجي لعضو محدد'/);
   assert.match(html, /\['بنرات الأعضاء',\['member_banner_manage'\]\]/);
   assert.match(html, /can\('member_banner_manage'\).*adminUploadMemberBanner/);
   assert.match(html, /adminDeleteMemberBanner/);
