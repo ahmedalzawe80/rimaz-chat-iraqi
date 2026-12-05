@@ -43,7 +43,7 @@ test('startup recovery rolls back after new uploads were installed but before da
   try {
     fs.renameSync(f.liveUploads, f.recoveryUploads);
     fs.renameSync(f.stagedUploads, f.liveUploads);
-    writeRestoreJournal(f.journalPath, { ...f.journal, phase: 'new-uploads-installed' });
+    writeRestoreJournal(f.journalPath, { ...f.journal, phase: 'uploads-installed' });
     const result = f.recover();
     assert.equal(result.recovered, true);
     assert.equal(fs.readFileSync(f.liveDatabase, 'utf8'), '{"version":"old"}');
