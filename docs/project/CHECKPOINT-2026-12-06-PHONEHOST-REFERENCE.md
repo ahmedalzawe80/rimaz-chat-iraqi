@@ -111,3 +111,13 @@ At approximately 81 seconds, the recording shows a separate operational control 
 - The recording's «الوهمي الناطق» is a separate virtual-account manager, while Rimaz's built-in command-bot controls must remain directly after announcements as previously requested. The source navigation was already arranged that way; the test incorrectly conflated the two features.
 - Corrected the regression assertion to check only the reference core sections and leave built-in command-bot ordering to its dedicated test. Fix commit: `0ba409192979f7bee92c796d4ad57b001cccdd4d`.
 - The failing CI run reported 489/490 tests passing; the only failure was this ordering assertion. A fresh CI run for the fix commit has not yet appeared. Do not mark CI green until the exact head is checked.
+
+
+### Latest verification and next-stage design — 2026-12-06
+
+- Latest PR head at this update: `329dd4ca2f17fb5b67a3aa96aecc65ad308c081c`.
+- GitHub Actions on that exact head completed successfully: Node.js verification and Validate Rimaz Project. The project workflow completed dependency-lock validation, production dependency vulnerability audit, JavaScript syntax checks, regression tests, production container build, and HTTP/Socket.IO smoke test. Release archive job was skipped by workflow conditions.
+- PR #30 remains open and unmerged. No production deployment or restart has occurred.
+- Added `docs/project/VIRTUAL-ACCOUNTS-DESIGN-2026-12-06.md` to define the separate «الوهمي الناطق» feature before coding. This avoids conflating it with `db.botSettings`, command bots, or daily messages.
+- The design uses a separate bounded `db.virtualAccounts` model, dedicated `virtual_accounts_manage` permission, transactional CRUD, visible automated labels, no fake IP, no user/session records, and manual speech as the initial safe mode. Scheduled speech is deferred until rate limiting, duplicate suppression, and emergency disable are implemented and tested.
+- This design document is not an implementation claim. Virtual-account CRUD, presence rendering, and speech runtime remain unimplemented.
