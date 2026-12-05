@@ -326,3 +326,5 @@ The exact-head validation is GitHub Actions run [#46981567116](https://github.co
 - Audited the central admin route permission map against the managed backup snapshot module. Found and corrected a shadowed capability boundary: snapshot endpoints now pass the outer `requireAdmin` gate with `backup_manage`, while legacy full backup/restore endpoints remain under `site_admin`.
 - Added regression tests for snapshot route mapping and wall clear protection, rollback, media cleanup ordering, and stop/restart broadcasts.
 - Inactive-account deletion, global private-media purge, and process restart remain intentionally unimplemented: the current evidence does not establish a safe retention policy or exact intended scope. Existing private-media cleanup remains reference-aware.
+
+- The same route-map review also corrected the full TAR.GZ restore path: `/api/admin/restore/full/preview` and `/confirm` now pass the central `site_admin` gate, matching the module's owner/site-admin authorization instead of falling through to generic `panel_access`.
