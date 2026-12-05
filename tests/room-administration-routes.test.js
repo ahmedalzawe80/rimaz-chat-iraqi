@@ -15,6 +15,7 @@ function harness(options = {}) {
     uploadParses: 0,
     logs: [],
     allowed: options.allowed !== false,
+    revokePermissionOnUpload: false,
     deniedPermission: ''
   };
   const db = {
@@ -36,6 +37,7 @@ function harness(options = {}) {
     single() {
       return (_req, _res, next) => {
         state.uploadParses++;
+        if (state.revokePermissionOnUpload) state.allowed = false;
         next();
       };
     }
@@ -223,6 +225,21 @@ test('room image authorization runs before multipart parsing and rechecks after 
   assert.equal(failed.status, 500);
   assert.ok(h.state.removed.includes('new.png'));
   assert.equal(h.db.rooms[2].image, '/uploads/old.png');
+});
+
+test('admin room image upload removes the file if room_image_manage is revoked during multipart parsing', async () => {
+  const h = harness();
+  h.state.revokePermissionOnUpload = true;
+  const result = await h.invoke('POST', '/api/admin/room/:id/image', {
+    params: { id: 'custom' },
+    file: { filename: 'revoked-room.png', mimetype: 'image/png' }
+  });
+
+  assert.equal(result.status, 403);
+  assert.equal(h.state.uploadParses, 1);
+  assert.deepEqual(h.state.removed, ['revoked-room.png']);
+  assert.equal(h.db.rooms[2].image, '/uploads/old.png');
+  assert.equal(h.state.saves, 0);
 });
 
 test('admin image replacement and clearing remove old media only after commit', async () => {
