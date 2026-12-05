@@ -130,3 +130,10 @@ test('constructor rejects missing notification persistence and required adapters
     withChatPersistenceTransaction() {}, saveAsync() {}, db: {}
   }), /db.notifications/);
 });
+
+test('notice denial reports the latest configured likes threshold', async () => {
+  const h = harness({ dependencies: { canNotice: () => false, getNoticeLikesRequired: () => 275 } });
+  const result = await h.call('POST', '/api/notify', { body: { to: 'target', text: 'hello' } });
+  assert.equal(result.statusCode, 403);
+  assert.match(result.body.error, /275 إعجاب/);
+});
