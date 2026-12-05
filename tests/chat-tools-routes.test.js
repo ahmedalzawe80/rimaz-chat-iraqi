@@ -9,6 +9,8 @@ function harness(overrides = {}) {
   const app = {};
   for (const method of ['get', 'post', 'put']) app[method] = (path, ...handlers) => routes.push({ method, path, handlers });
   const noop = () => {};
+  const state = { removed: [], uploadParses: 0 };
+  const uploadMiddleware = () => (_req, _res, next) => { state.uploadParses++; next(); };
   const db = {
     chatShortcuts: [{ id: 's1', title: 'س١', text: 'سلام' }],
     customSmileys: [{ id: 'm1', icon: '🙂', name: 'ابتسامة', shortcut: 'ض١' }],
@@ -16,13 +18,13 @@ function harness(overrides = {}) {
   };
   const deps = {
     requireAuth: noop, requireAdmin: noop, db, hasPermission: () => true,
-    uploadSmallImage: { single: () => noop }, validateUploadedContent: () => noop,
-    removeUploadedFile: noop, crypto: { randomUUID: () => 'new-id' },
+    uploadSmallImage: { single: uploadMiddleware }, validateUploadedContent: () => (_req, _res, next) => next(),
+    removeUploadedFile: file => { if (file) state.removed.push(file.filename); }, crypto: { randomUUID: () => 'new-id' },
     withChatPersistenceTransaction: async fn => fn(), saveAsync: async () => {},
     removePublicUploadIfUnreferenced: noop, logger: { error: noop }, ...overrides
   };
   registerChatToolsRoutes(app, deps);
-  return { routes, db, deps };
+  return { routes, db, deps, state };
 }
 
 function response() {
@@ -31,6 +33,22 @@ function response() {
     status(code) { this.statusCode = code; return this; },
     json(body) { this.body = body; return this; }
   };
+}
+
+async function runHandlers(handlers, start, req, res) {
+  async function run(index) {
+    if (index >= handlers.length) return;
+    let called = false, nextPromise;
+    const next = error => {
+      if (error) throw error;
+      called = true;
+      nextPromise = run(index + 1);
+      return nextPromise;
+    };
+    await handlers[index](req, res, next);
+    if (called) await nextPromise;
+  }
+  await run(start);
 }
 
 test('chat-tools read, smiley upload and catalog update routes are registered together', () => {
@@ -83,6 +101,25 @@ test('chat-tools refuses an accidental empty smiley catalog unless explicitly co
   assert.equal(db.customSmileys.length, 1);
 });
 
+
+test('smiley upload removes the file if smileys_manage is revoked during multipart parsing', async () => {
+  let checks = 0;
+  const h = harness({
+    hasPermission: (_user, permission) => permission === 'smileys_manage' && ++checks === 1
+  });
+  const route = h.routes.find(item => item.path === '/api/admin/chat-tools/smiley-upload');
+  const res = response();
+  await runHandlers(route.handlers, 1, {
+    user: {}, body: { name: 'new smiley', shortcut: 'ف١' },
+    file: { filename: 'revoked-smiley.png', mimetype: 'image/png' }
+  }, res);
+
+  assert.equal(checks, 2);
+  assert.equal(h.state.uploadParses, 1);
+  assert.equal(res.statusCode, 403);
+  assert.deepEqual(h.state.removed, ['revoked-smiley.png']);
+  assert.equal(h.db.customSmileys.length, 1);
+});
 
 test('smiley image upload checks smileys_manage before multipart processing', async () => {
   const { routes } = harness({ hasPermission: () => false });
