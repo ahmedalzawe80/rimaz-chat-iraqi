@@ -95,3 +95,12 @@ test('recovers a snapshot left in staged-delete state after a process restart', 
     assert.ok(restarted.resolve(record.id));
   } finally { f.cleanup(); }
 });
+
+test('rejects snapshots that exceed the configured per-file storage bound', () => {
+  const f = fixture({ maxSnapshotBytes: 1024 });
+  try {
+    assert.throws(() => f.store.create({ users: { member: { profileText: 'x'.repeat(4096) } } }), error => error.code === 'SNAPSHOT_SIZE_LIMIT');
+    assert.equal(f.store.list().length, 0);
+    assert.equal(fs.readdirSync(f.store.directory).some(name => name.endsWith('.tmp')), false);
+  } finally { f.cleanup(); }
+});
