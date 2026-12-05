@@ -1915,6 +1915,7 @@ registerLogoutRoute(app, {
 registerRuntimeInfoRoutes(app, {
   requireAuth,
   getOnlineUsers,
+  db,
   defaultStatus,
   env: process.env
 });
