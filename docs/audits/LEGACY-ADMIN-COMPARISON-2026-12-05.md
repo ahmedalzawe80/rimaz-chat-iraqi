@@ -107,7 +107,9 @@ The following controls were visible in the newly supplied recording. They are tr
 | Room welcome message | Room create/edit accepts an optional message; on genuine entry it is sent only to the joining member and supports `{name}` substitution. | Implemented on PR #29 branch; not merged. |
 | Room entry-like threshold | Not represented in the audited room creation model. | Missing / needs exact meaning and enforcement. |
 | Room password, capacity, microphone count/type | Current route supports room kind, password locking, capacity, and voice microphone count through existing controls/routes. | Present across the room workflow; do not duplicate. |
-| Pin room, enable microphone, room image, room color | Image and voice-room support exist; pinned-room and per-room color fields were not confirmed in the audited create/edit flow. | Partial / needs verification before implementation. |
+| Pin room | A dedicated room pin/unpin capability and ordering behavior were not confirmed. | Still partial / requires scope and display-order definition. |
+| Enable microphone and room image | Voice-room microphone slots and room image upload/delete are already available. | Present. |
+| Room color | Admin room create/edit now supports the existing red/black themes, with server validation and startup migration preserving saved colors. | Implemented on PR #29 branch; tests authored but not executed. |
 
 ### Implementation order and safety gates
 
@@ -129,6 +131,14 @@ The recording does not clearly identify the exact purpose of the second default-
 - Added route tests for asset allowlisting, permission denial, MIME rejection, save rollback, deletion cleanup, and public asset settings. Tests are authored but not executed in this environment; no CI workflow run is available for this branch.
 - These changes are only on the open PR branch. No merge or deployment has occurred.
 
+
+### Follow-up implementation: room color
+
+- Added a red/black theme selector to the admin room creation form and a color choice to room editing, reusing the existing `room_create` and `room_edit` permissions.
+- Server-side room updates validate the theme against the supported allowlist before mutating any room fields; invalid values leave the room unchanged.
+- Room creation stores a safe default when no supported color is selected.
+- Startup migration now preserves valid saved room colors instead of overwriting them on every server start, while assigning safe defaults to older records without a valid theme.
+- Added tests for create defaults, supported theme updates, invalid-theme rejection without partial mutation, and persistence rollback. Tests are authored but not executed in this environment.
 
 ### Follow-up implementation: daily and room welcome messages
 
