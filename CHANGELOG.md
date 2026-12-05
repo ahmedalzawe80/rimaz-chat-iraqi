@@ -1,3 +1,10 @@
+## Deplexo deployment compatibility — 2026-12-05 (no application version change)
+
+- Added a version-1 `deplexo.yaml` selecting the root Dockerfile and explicitly routing the web application to port 3000.
+- Bound the HTTP server to `0.0.0.0` so the container accepts Deplexo's routed traffic through its configured `PORT`.
+- Added deployment documentation for the read-only container filesystem, `/data` persistent volume, one-instance/one-volume limits, independent backups, and the required real-volume ownership check.
+- Added a regression guard for the explicit all-interface bind; the Deplexo volume's actual runtime ownership remains a staging verification gate.
+
 ## Security and operations hardening — 2026-12-05 (no application version change)
 
 - Added a bounded, client-IP-scoped failure budget for the one-time owner bootstrap token, reusing the existing login-attempt limiter without sharing the normal login key space. Repeated invalid bootstrap attempts now receive HTTP 429 and a `Retry-After` header.
