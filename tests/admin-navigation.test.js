@@ -8,12 +8,12 @@ const path = require('node:path');
 const html = fs.readFileSync(path.join(__dirname, '..', 'public', 'index.html'), 'utf8');
 
 test('built-in bot settings remain a distinct entry directly after announcements', () => {
-  const tabs = [...html.matchAll(/<button[^>]*onclick="adminTab\\('([^']+)'\\)"[^>]*>/g)].map(match => match[1]);
+  const tabs = [...html.matchAll(/<button[^>]*onclick="adminTab\('([^']+)'\)"[^>]*>/g)].map(match => match[1]);
   const announcements = tabs.indexOf('announcements');
   const bots = tabs.indexOf('bots');
   assert.ok(announcements >= 0 && bots === announcements + 1);
-  assert.match(html, /adminTab\\('bots'\\)">إدارة البوتات<\\/button>/);
-  assert.doesNotMatch(html, /adminTab\\('bots'\\)">الوهمي الناطق/);
+  assert.match(html, /adminTab\('bots'\)">إدارة البوتات<\/button>/);
+  assert.doesNotMatch(html, /adminTab\('bots'\)">الوهمي الناطق/);
 });
 test('bot tab is permission-filtered in both navigation and route authorization', () => {
   assert.match(html, /bots:can\('bots_manage'\)/);
