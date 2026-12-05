@@ -25,7 +25,7 @@ function harness(overrides = {}) {
     addMessage: async message => { if (state.failMessage) throw new Error('queue unavailable'); state.messages.push(message); },
     blockedChatTerm: value => state.blocked === value,
     now: () => state.now,
-    io: { emit: (...args) => state.events.push(args) },
+    io: { emit: (...args) => state.events.push(args), to: room => ({ emit: (...args) => state.events.push(['room:' + room, ...args]) }) },
     logger: { error: (...args) => state.logs.push(args) },
     ...overrides
   });
