@@ -26,7 +26,7 @@ function harness(overrides = {}) {
   registerSiteSettingsRoutes(app, {
     requireAdmin: (_req, _res, next) => next(),
     isOwner: user => user?.owner === true,
-    hasPermission: (_user, permission) => permission === 'site_admin' && state.allowed,
+    hasPermission: (_user, permission) => ['site_admin', 'site_identity_manage'].includes(permission) && state.allowed,
     db,
     DEFAULT_SITE_MODULES,
     withChatPersistenceTransaction: async callback => { state.transactions++; return callback(); },
