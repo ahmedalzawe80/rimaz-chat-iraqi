@@ -158,3 +158,10 @@ test('full archive restore endpoints pass the central admin gate with site_admin
   const databaseRestoreRule = server.indexOf("if(p.startsWith('/api/admin/restore/database/'))return 'site_admin';");
   assert.ok(fullRestoreRule >= 0 && databaseRestoreRule > fullRestoreRule);
 });
+
+test('chat-tools catalog projection receives the site-level gifts module policy', () => {
+  const server = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
+  const routes = fs.readFileSync(path.join(__dirname, '..', 'lib', 'admin', 'chat-tools-routes.js'), 'utf8');
+  assert.match(server, /registerChatToolsRoutes\(app,\s*\{[\s\S]*?hasPermission, siteModuleEnabled, uploadSmallImage/);
+  assert.match(routes, /siteModuleEnabled\('gifts'\)&&hasPermission\(req\.user,'gifts'\)/);
+});
