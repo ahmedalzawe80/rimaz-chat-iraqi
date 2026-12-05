@@ -9,6 +9,7 @@ const { writeJsonSync, writeJsonAsync } = require('./lib/json-writer');
 const { readJsonFile, validateJsonFile, validateJsonFileAsync } = require('./lib/json-reader');
 const { inspectDatabaseRestoreFile } = require('./lib/restore-inspector');
 const { createBackupMediaSnapshot } = require('./lib/backup-media-snapshot');
+const { createBackupSnapshotStore } = require('./lib/admin/backup-snapshot-store');
 const { normalizeIp, normalizeTrustedProxyHeader, createTrustedProxyTrust, resolveClientIp } = require('./lib/client-ip');
 const { readCgroupMetrics } = require('./lib/cgroup-metrics');
 const { createMemorySampler } = require('./lib/memory-sampler');
@@ -1257,7 +1258,7 @@ const PERMISSION_CATALOG = {
   avatar_delete:'حذف الصور', grant_likes:'منح اللايكات',
   rank_assign:'منح الشارات ومدتها', personal_banner:'إدارة البنر الشخصي — رفع وحذف بنر الحساب نفسه', chat_banners_manage:'إدارة بنرات الدردشة للرتب السبع', rank_art_manage:'إدارة مكتبة أشكال الرتب وربطها بالرتب', member_decoration_manage:'تخصيص وإزالة زخرفة عضو محدد', permission_manage:'تعديل صلاحيات الرتب', member_ip:'عرض IP', private_chat_manage:'إدارة فتح وإغلاق الخاص لعضو محدد', member_notifications_manage:'إدارة فتح وإغلاق التنبيهات لعضو محدد', site_identity_manage:'رفع واستبدال شعار الموقع وبنر الدخول والصورة الافتراضية',
   reset_likes:'تصفير اللايكات', shortcuts_manage:'إدارة الاختصارات', smileys_manage:'إدارة السميلات', room_move:'نقل عضو بين الغرف', room_create:'إنشاء غرفة', room_edit:'تعديل بيانات الغرفة', room_delete:'حذف غرفة', room_lock:'تعيين أو إزالة كلمة مرور الغرفة', room_image_manage:'إدارة صور الغرف', room_pin:'تثبيت الغرف وإلغاء تثبيتها', gift_catalog_manage:'إضافة وحذف هدايا الكتالوج', wall_stop:'إيقاف الحائط', wall_restart:'تشغيل الحائط', wall_clear:'حذف جميع منشورات الحائط', wall_delete_user:'حذف منشورات عضو محدد من الحائط', welcome_manage:'إدارة رسائل الترحيب',
-  audit_view:'عرض سجل العمليات وتصديره', stats_view:'عرض إحصائيات الموقع', chat_filter_manage:'إدارة فلتر الكلمات', member_status_manage:'إدارة حالات الأعضاء', private_chat_override:'تجاوز إغلاق المحادثات الخاصة', presence_hidden_view:'مشاهدة الأعضاء المخفيين', hidden_login:'الدخول المخفي', ghost_login:'دخول الشبح', bots_manage:'إدارة وتشغيل بوتات الدردشة', site_admin:'إدارة الموقع الكاملة (الإعدادات والسجلات والنسخ والاستعادة)', subscriptions_manage:'إدارة خطط واشتراكات الأعضاء وتجديدها وإلغاؤها', ads_manage:'إدارة الحملات الإعلانية والصور والروابط والمدد', control_center_manage:'التحكم بتشغيل وإيقاف وحدات الدردشة', audit_details_view:'عرض تفاصيل الأهداف والإجراءات في سجل العمليات', health_view:'مراقبة صحة الخادم واستهلاك الذاكرة'
+  audit_view:'عرض سجل العمليات وتصديره', stats_view:'عرض إحصائيات الموقع', chat_filter_manage:'إدارة فلتر الكلمات', member_status_manage:'إدارة حالات الأعضاء', private_chat_override:'تجاوز إغلاق المحادثات الخاصة', presence_hidden_view:'مشاهدة الأعضاء المخفيين', hidden_login:'الدخول المخفي', ghost_login:'دخول الشبح', bots_manage:'إدارة وتشغيل بوتات الدردشة', site_admin:'إدارة الموقع الكاملة (الإعدادات والسجلات والنسخ والاستعادة)', backup_manage:'إنشاء وعرض وتنزيل وحذف نسخ قاعدة البيانات المحفوظة', subscriptions_manage:'إدارة خطط واشتراكات الأعضاء وتجديدها وإلغاؤها', ads_manage:'إدارة الحملات الإعلانية والصور والروابط والمدد', control_center_manage:'التحكم بتشغيل وإيقاف وحدات الدردشة', audit_details_view:'عرض تفاصيل الأهداف والإجراءات في سجل العمليات', health_view:'مراقبة صحة الخادم واستهلاك الذاكرة'
 };
 // Every permission is an independent capability; no rank name grants implicit access.
 const ALL_PERMISSION_KEYS=Object.keys(PERMISSION_CATALOG);
@@ -2248,6 +2249,80 @@ app.get('/api/admin/smiley-integrity',requireAdmin,(req,res)=>{
  }catch(error){
   console.error('Smiley catalogue diagnostic failed:',error);
   return res.status(500).json({error:'تعذر فحص قائمة السميلات'});
+ }
+});
+const backupSnapshotStore=createBackupSnapshotStore({
+ dataDirectory:DATA_DIR,
+ crypto,
+ writeJson:writeJsonSync,
+ validateJsonFile
+});
+app.get('/api/admin/backup/snapshots',requireAdmin,(req,res)=>{
+ if(!hasPermission(req.user,'backup_manage'))return res.status(403).json({error:'ما عندك صلاحية إدارة سجل النسخ'});
+ try{
+  res.set('Cache-Control','no-store');
+  return res.json({items:backupSnapshotStore.list(),maxSnapshots:backupSnapshotStore.maxSnapshots});
+ }catch(error){
+  console.error('Backup snapshot listing failed:',error);
+  return res.status(500).json({error:'تعذر قراءة سجل النسخ'});
+ }
+});
+app.post('/api/admin/backup/snapshots',requireAdmin,async(req,res)=>{
+ if(!hasPermission(req.user,'backup_manage'))return res.status(403).json({error:'ما عندك صلاحية إنشاء نسخة محفوظة'});
+ try{
+  const record=await withChatPersistenceTransaction(async()=>{
+   const created=backupSnapshotStore.create(db,require('./package.json').version||'unknown');
+   const previousAudit=db.adminAuditLogs;
+   db.adminAuditLogs=[{id:crypto.randomUUID(),at:Date.now(),actor:String(req.user.name||'المالك').slice(0,32),method:'POST',path:'/api/admin/backup/snapshots',status:200,action:'إنشاء نسخة قاعدة بيانات',target:created.id},...(Array.isArray(previousAudit)?previousAudit:[])].slice(0,500);
+   try{await saveAsync();return created;}
+   catch(error){
+    if(previousAudit===undefined)delete db.adminAuditLogs;else db.adminAuditLogs=previousAudit;
+    const staged=backupSnapshotStore.stageRemove(created.id);
+    if(staged)backupSnapshotStore.finalizeRemove(staged);
+    throw error;
+   }
+  });
+  return res.status(201).json({ok:true,snapshot:record});
+ }catch(error){
+  if(error.code==='SNAPSHOT_LIMIT')return res.status(409).json({error:error.message});
+  console.error('Managed database snapshot creation failed:',error);
+  return res.status(500).json({error:'تعذر إنشاء النسخة المحفوظة؛ لم يتم حذف أي نسخة قديمة'});
+ }
+});
+app.get('/api/admin/backup/snapshots/:id/download',requireAdmin,(req,res)=>{
+ if(!hasPermission(req.user,'backup_manage'))return res.status(403).json({error:'ما عندك صلاحية تنزيل النسخ المحفوظة'});
+ const file=backupSnapshotStore.resolve(req.params.id);
+ if(!file)return res.status(404).json({error:'النسخة غير موجودة'});
+ res.set('Cache-Control','no-store, no-cache, must-revalidate');
+ res.set('Content-Type','application/json; charset=utf-8');
+ res.set('Content-Disposition','attachment; filename="rimaz-snapshot-'+req.params.id+'.json"');
+ const stream=fs.createReadStream(file);
+ stream.once('error',error=>{console.error('Managed snapshot download failed:',error);if(!res.headersSent)res.status(500).json({error:'تعذر تنزيل النسخة'});else res.destroy(error);});
+ res.once('close',()=>{if(!stream.destroyed)stream.destroy();});
+ return stream.pipe(res);
+});
+app.delete('/api/admin/backup/snapshots/:id',requireAdmin,async(req,res)=>{
+ if(!hasPermission(req.user,'backup_manage'))return res.status(403).json({error:'ما عندك صلاحية حذف النسخ المحفوظة'});
+ try{
+  const result=await withChatPersistenceTransaction(async()=>{
+   const staged=backupSnapshotStore.stageRemove(req.params.id);
+   if(!staged)return {missing:true};
+   const previousAudit=db.adminAuditLogs;
+   db.adminAuditLogs=[{id:crypto.randomUUID(),at:Date.now(),actor:String(req.user.name||'المالك').slice(0,32),method:'DELETE',path:'/api/admin/backup/snapshots/'+staged.id,status:200,action:'حذف نسخة قاعدة بيانات',target:staged.id},...(Array.isArray(previousAudit)?previousAudit:[])].slice(0,500);
+   try{await saveAsync();}
+   catch(error){
+    if(previousAudit===undefined)delete db.adminAuditLogs;else db.adminAuditLogs=previousAudit;
+    backupSnapshotStore.rollbackRemove(staged);
+    throw error;
+   }
+   backupSnapshotStore.finalizeRemove(staged);
+   return {deleted:true};
+  });
+  if(result.missing)return res.status(404).json({error:'النسخة غير موجودة'});
+  return res.json({ok:true});
+ }catch(error){
+  console.error('Managed database snapshot deletion failed:',error);
+  return res.status(500).json({error:'تعذر حذف النسخة أو حفظ سجل العملية؛ تمت محاولة إرجاعها'});
  }
 });
 app.get('/api/admin/backup/database',requireAdmin,(req,res)=>{
