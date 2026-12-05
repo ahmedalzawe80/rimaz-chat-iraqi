@@ -863,5 +863,5 @@
 
 - Added the separate `db.virtualAccounts` collection and dedicated `virtual_accounts_manage` capability, with the rank permission schema advanced to version 15.
 - Added bounded, validated, transactional create/update/delete routes and an admin sidebar manager for «الوهمي الناطق», distinct from built-in command bots.
-- Kept virtual accounts outside human user/guest/session records; no IP, login, private messaging, autonomous speech, or real-member presence is created. Manual speech and transparent chat/presence rendering remain follow-up work.
+- Kept virtual accounts outside human user/guest/session records; no IP, login, private messaging, autonomous speech, or real-member presence is created. Added permission-gated manual speech through the durable chat-message pipeline with filtering, a 500-character cap, a 10-second per-account cooldown, and an explicit virtual-account label. Online-list presence and image upload remain follow-up work.
 - Added focused route/policy and navigation regression tests. Exact-head CI is required before merge; no production deployment or restart was performed.
