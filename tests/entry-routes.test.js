@@ -130,6 +130,21 @@ test('concurrent registrations for the same normalized account are serialized', 
   assert.equal(h.state.sessionCalls.length, 1);
 });
 
+test('owner bootstrap throttles repeated invalid tokens without blocking ordinary registration', async () => {
+  const h = createHarness({ env: { OWNER_NAME: 'owner', OWNER_BOOTSTRAP_PASSWORD: 'a-secure-bootstrap-token-123456' } });
+  const invalid = { name: 'owner', password: 'long-enough-password', bootstrapToken: 'wrong-token-1234567890123456' };
+
+  assert.equal((await h.invoke('/api/register', invalid)).statusCode, 403);
+  assert.equal((await h.invoke('/api/register', invalid)).statusCode, 403);
+  const blocked = await h.invoke('/api/register', invalid);
+  assert.equal(blocked.statusCode, 429);
+  assert.equal(blocked.headers['Retry-After'], '60');
+  assert.equal(Object.hasOwn(h.dependencies.db.users, 'owner'), false);
+
+  const ordinary = await h.invoke('/api/register', { name: 'ordinary-member', password: 'abc' });
+  assert.equal(ordinary.statusCode, 200);
+});
+
 test('owner bootstrap reservations are shared across configured owner aliases', async () => {
   let releaseHash;
   const hashGate = new Promise(resolve => { releaseHash = resolve; });
