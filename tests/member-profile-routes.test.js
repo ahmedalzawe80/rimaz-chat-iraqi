@@ -53,6 +53,7 @@ function harness(options = {}) {
     defaultStatus: () => 'متاح',
     roleOf: user => user?.role || 'member',
     sessions, socketUsers, socketBySession: sid => sockets.get(sid) || null,
+    bcrypt: { hash: async (password, rounds) => 'bcrypt:' + rounds + ':' + password },
     env: {},
     db,
     logger: { error: (...args) => logs.push(args) }
@@ -278,4 +279,55 @@ test('unlocking a member restores future login eligibility without creating a se
   assert.equal(result.body.locked, false);
   assert.equal(h.db.users.alice.adminLocked, false);
   assert.equal(h.socketEvents.length, 0);
+});
+
+test('member password reset requires its own permission, protects owner, and validates length', async () => {
+  const denied = harness({ permissions: ['member_account_lock'] });
+  assert.equal((await denied.invoke('PATCH', '/api/admin/member-password/:name', {
+    params: { name: 'alice' }, body: { newPassword: 'new-password-123' }
+  })).status, 403);
+
+  const protectedOwner = harness({ permissions: ['member_password_reset'] });
+  assert.equal((await protectedOwner.invoke('PATCH', '/api/admin/member-password/:name', {
+    params: { name: 'owner' }, body: { newPassword: 'new-password-123' }
+  })).status, 403);
+
+  const invalid = harness({ permissions: ['member_password_reset'] });
+  assert.equal((await invalid.invoke('PATCH', '/api/admin/member-password/:name', {
+    params: { name: 'alice' }, body: { newPassword: 'short' }
+  })).status, 400);
+  assert.equal(invalid.state.saves, 0);
+});
+
+test('member password reset hashes new password, revokes sessions, and disconnects active sockets', async () => {
+  const h = harness({ permissions: ['member_password_reset'] });
+  h.db.users.alice.hash = 'old-hash';
+  const result = await h.invoke('PATCH', '/api/admin/member-password/:name', {
+    params: { name: 'alice' }, body: { newPassword: 'new-password-123' }
+  });
+  assert.equal(result.status, 200);
+  assert.equal(h.db.users.alice.hash, 'bcrypt:12:new-password-123');
+  assert.ok(h.db.users.alice.passwordChangedAt > 0);
+  assert.equal(h.sessions.has('alice-session'), false);
+  assert.equal(h.db.sessions['alice-session'], undefined);
+  assert.deepEqual(h.socketEvents, [
+    ['alice-session', 'kicked', { global: true, banned: false, reason: 'password-reset' }],
+    ['alice-session', 'disconnect', true]
+  ]);
+});
+
+test('failed member password reset restores hash, credential version, and sessions without disconnecting', async () => {
+  const h = harness({ permissions: ['member_password_reset'] });
+  h.db.users.alice.hash = 'old-hash';
+  h.db.users.alice.passwordChangedAt = 123;
+  h.state.failSave = true;
+  const result = await h.invoke('PATCH', '/api/admin/member-password/:name', {
+    params: { name: 'alice' }, body: { newPassword: 'new-password-123' }
+  });
+  assert.equal(result.status, 500);
+  assert.equal(h.db.users.alice.hash, 'old-hash');
+  assert.equal(h.db.users.alice.passwordChangedAt, 123);
+  assert.equal(h.sessions.has('alice-session'), true);
+  assert.equal(h.db.sessions['alice-session'].name, 'alice');
+  assert.deepEqual(h.socketEvents, []);
 });
