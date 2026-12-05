@@ -75,11 +75,11 @@ test('managed backup snapshots use a dedicated rank permission and visible tab',
   }
 });
 
-test('backup permission is included in the versioned rank permission catalogue', () => {
+test('rank permission catalogue version advances with new virtual-account capability', () => {
   const server = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
   const routes = fs.readFileSync(path.join(__dirname, '..', 'lib', 'admin', 'rank-permission-routes.js'), 'utf8');
-  assert.match(server, /permissionSchemaVersion:14/);
-  assert.match(routes, /permissionSchemaVersion:14/);
+  assert.match(server, /permissionSchemaVersion:15/);
+  assert.match(routes, /permissionSchemaVersion:15/);
   assert.match(server, /backup_manage:'إنشاء وعرض وتنزيل وحذف نسخ قاعدة البيانات المحفوظة'/);
 });
 
