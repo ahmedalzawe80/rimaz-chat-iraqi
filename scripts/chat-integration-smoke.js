@@ -129,11 +129,11 @@ class SocketIoProbe {
   }
 }
 
-async function createAccount(path, name, password) {
+async function createAccount(path, name, password, extra = {}) {
   return requestJson(path, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ name, password })
+    body: JSON.stringify({ name, password, ...extra })
   });
 }
 
@@ -210,7 +210,9 @@ async function main() {
       body: JSON.stringify({ payload: 'x'.repeat(600 * 1024) })
     });
     assert.equal(oversizedJsonResponse.status, 413, 'oversized JSON requests must be rejected before route handling');
-    const alpha = await createAccount('/api/register', 'admin', 'Rimaz-CI-Admin-Password-2026!');
+    const alpha = await createAccount('/api/register', 'ci-owner', 'Rimaz-CI-Owner-Password-2026!', {
+      bootstrapToken: 'Rimaz-CI-Owner-Bootstrap-Token-2026-12-05'
+    });
     const beta = await createAccount('/api/guest', 'integration-peer', undefined);
     const intruder = await createAccount('/api/guest', 'integration-outsider', undefined);
     const first = new SocketIoProbe(), second = new SocketIoProbe(), outsider = new SocketIoProbe();
@@ -220,7 +222,7 @@ async function main() {
 
     const publicMarker = 'rimaz-ci-public-' + Date.now();
     const publicRequestId = 'smoke-public-' + Date.now();
-    const publicMessage = second.waitFor('message', value => value?.text === publicMarker && value?.from === 'admin');
+    const publicMessage = second.waitFor('message', value => value?.text === publicMarker && value?.from === 'ci-owner');
     const publicAck = await first.emitWithAck('send-message', { room: 'public', text: publicMarker, requestId: publicRequestId });
     assert.equal(publicAck?.ok, true, 'public message must be acknowledged after durable acceptance');
     assert.ok(publicAck.messageId, 'public acknowledgement must include the stored message ID');
@@ -239,12 +241,12 @@ async function main() {
 
     const privateMarker = 'rimaz-ci-private-' + Date.now();
     const privateRequestId = 'smoke-private-' + Date.now();
-    const privateMessage = second.waitFor('private-message', value => value?.text === privateMarker && value?.from === 'admin');
+    const privateMessage = second.waitFor('private-message', value => value?.text === privateMarker && value?.from === 'ci-owner');
     const privateAck = await first.emitWithAck('private-message', { to: 'integration-peer', text: privateMarker, requestId: privateRequestId });
     assert.equal(privateAck?.ok, true, 'private message must be acknowledged after in-memory acceptance');
     assert.ok(privateAck.messageId, 'private acknowledgement must include accepted message ID');
     await privateMessage;
-    const privateRead=await requestJson('/api/private/read',{method:'POST',headers:{'Content-Type':'application/json','x-session':beta.sid},body:JSON.stringify({from:'admin'})});
+    const privateRead=await requestJson('/api/private/read',{method:'POST',headers:{'Content-Type':'application/json','x-session':beta.sid},body:JSON.stringify({from:'ci-owner'})});
     assert.equal(privateRead.ok,true,'private read cursor must commit through the asynchronous persistence queue');
     const duplicatePrivateAck = await first.emitWithAck('private-message', { to: 'integration-peer', text: privateMarker, requestId: privateRequestId });
     assert.equal(duplicatePrivateAck.messageId, privateAck.messageId, 'private retry must reuse original result');
@@ -261,7 +263,7 @@ async function main() {
     form.append('file', new Blob([png], { type: 'image/png' }), 'private-test.png');
     form.append('scope', 'private');
     form.append('to', 'integration-peer');
-    const privateMediaEvent = second.waitFor('private-media', value => value?.from === 'admin');
+    const privateMediaEvent = second.waitFor('private-media', value => value?.from === 'ci-owner');
     const uploaded = await requestJson('/api/media', { method: 'POST', headers: { 'x-session': alpha.sid }, body: form });
     assert.match(uploaded.media.url, /^\/api\/private\/media\/[a-zA-Z0-9._-]+$/);
     const deliveredMedia = await privateMediaEvent;
@@ -329,15 +331,15 @@ async function main() {
       first.emit('voice-peer-offer', { room: 'voice', to: intruder.sid, offer });
     });
 
-    const incomingCall = second.waitFor('call-offer', value => value?.from === 'admin');
+    const incomingCall = second.waitFor('call-offer', value => value?.from === 'ci-owner');
     first.emit('call-offer', { to: 'integration-peer', offer, video: true });
     await incomingCall;
     const accepted = second.waitFor('call-answer-accepted');
     const callerAnswer = first.waitFor('call-answer', value => value?.from === 'integration-peer');
-    second.emit('call-answer', { to: 'admin', answer });
+    second.emit('call-answer', { to: 'ci-owner', answer });
     await Promise.all([accepted, callerAnswer]);
     await assertNoEvent(first, 'call-answer', () => {
-      outsider.emit('call-answer', { to: 'admin', answer });
+      outsider.emit('call-answer', { to: 'ci-owner', answer });
     });
 
     const lowered = first.waitFor('voice-mic-lowered');

@@ -1,3 +1,110 @@
+## Deplexo deployment compatibility — 2026-12-05 (no application version change)
+
+- Added a version-1 `deplexo.yaml` selecting the root Dockerfile and explicitly routing the web application to port 3000.
+- Bound the HTTP server to `0.0.0.0` so the container accepts Deplexo's routed traffic through its configured `PORT`.
+- Added deployment documentation for the read-only container filesystem, `/data` persistent volume, one-instance/one-volume limits, independent backups, and the required real-volume ownership check.
+- Added regression guards for the explicit all-interface bind and Deplexo Docker/port configuration. CI now runs the production image with a read-only root filesystem, temporary `/tmp`, and persistent `/data`; actual Deplexo volume ownership remains a staging verification gate.
+
+## Security and operations hardening — 2026-12-05 (no application version change)
+
+- Added a bounded, client-IP-scoped failure budget for the one-time owner bootstrap token, reusing the existing login-attempt limiter without sharing the normal login key space. Repeated invalid bootstrap attempts now receive HTTP 429 and a `Retry-After` header.
+- Added focused regression coverage for bootstrap throttling and confirmed ordinary member registration remains independent.
+- Documented that private one-to-one conversations and their media are transient, excluded from durable backups, and purged on restart or after the disconnect grace period.
+- Clarified that the full `.tar.gz` archive is not accepted by the JSON restore endpoint and that full recovery must restore the database snapshot and public uploads together.
+- Documented first-run owner secrets, empty-volume initialization safeguards, persistent storage, and trusted-proxy configuration requirements.
+- Closed upload-authorization time-of-check/time-of-use gaps by rechecking permissions after multipart parsing and again inside the serialized persistence transaction for rank artwork, chat banners, gift catalog images, custom smileys, room images, and ad campaigns; rejected files are removed.
+
+## Administrative announcement route extraction — 2026-12-04 (no application version change)
+
+- Moved administrative broadcast publication, announcement deletion, and message deletion into `lib/admin/announcement-routes.js` with explicit dependencies.
+- Preserved temporary/permanent publication scheduling, durable announcement delegation, message-delete rollback, and post-commit media cleanup and Socket.IO notification.
+- Added focused lifecycle and failure tests; updated legacy regression guards and repository/architecture maps.
+
+## Authenticated logout route extraction — 2026-12-04 (no application version change)
+
+- Moved `POST /api/logout` from `server.js` into `lib/auth/logout-route.js` with explicit dependencies.
+- Preserved durable session deletion, guest/profile/wall-read/presence rollback on save failure, reconnect-grace timer ordering, transient cleanup, socket disconnection, and delayed private-conversation cleanup.
+- Added focused success/failure tests and redirected legacy logout regression guards to the extracted auth module; updated repository and architecture maps.
+
+## Authenticated member read route extraction — 2026-12-04 (no application version change)
+
+- Moved `GET /api/state` and `GET /api/members` from `server.js` into `lib/profile/member-read-routes.js`.
+- Preserved guest-entry status persistence and rollback, user capability projections, visible-room resolution, online presence projection, hidden-session filtering, registered-member/online-guest rules, ignored-member flags, and rank/likes ordering.
+- Added focused route tests and redirected the legacy guest-entry regression guard to the extracted module; updated repository and architecture maps.
+
+## Authenticated chat read route extraction — 2026-12-04 (no application version change)
+
+- Moved `GET /api/history` and `GET /api/rooms` from `server.js` into `lib/http/chat-read-routes.js`.
+- Preserved authentication, public-room defaulting, account creation-time filtering, visibility delegation, response payloads, and no-store headers.
+- Added focused route tests and updated the legacy regression guard and architecture documentation.
+
+## Public runtime-information route extraction — 2026-12-04 (no application version change)
+
+- Moved authenticated RTC/STUN/TURN configuration and the public online-member projection from `server.js` into `lib/http/runtime-info-routes.js`.
+- Preserved default STUN servers, optional TURN credential gating, legacy `TURN_URL` support, public presence field allowlisting, response shapes, and no-store cache headers.
+- Added focused tests and updated the legacy regression guard, repository map, and architecture notes.
+
+## Administrative member profile route extraction — 2026-12-04 (no application version change)
+
+- Moved administrative member profile styling, status updates, likes/points adjustments, and avatar removal from `server.js` into `lib/admin/member-profile-routes.js`.
+- Preserved owner and hierarchy protections, exact permission checks, validation limits, durable-save rollback, post-commit Socket.IO events, and reference-aware avatar cleanup.
+- Added focused route tests for authorization, validation, rollback, and side-effect ordering; `server.js` remains the composition root.
+
+## Notification HTTP route extraction — 2026-12-04 (no application version change)
+
+- Moved notice sending, the private notification feed, and read-all state handling into `lib/profile/notification-routes.js`.
+- Preserved notice eligibility, recipient existence and privacy checks, 500-character message limit, event payload, no-store feed policy, account-creation filtering, and 50-item cap.
+- Preserved serialized durable read-state persistence and rollback on failure; added focused route tests and updated source-boundary regression checks.
+
+## Private-media HTTP route boundary — 2026-12-03 (no application version change)
+
+- Moved private playback-ticket issuance, authenticated media retrieval, and ticketed streaming endpoints from `server.js` into `lib/chat/private-media-routes.js`.
+- Centralized filename/path validation and conversation-membership rechecks while preserving private-chat module gating, ticket limits, response headers, and existing Arabic errors.
+- Added focused route tests for access control, invalid paths, missing files, ticket expiry/capacity, private cache headers, and send-file failure handling.
+
+## Authentication session creator extraction — 2026-12-03 (no application version change)
+
+- Moved authenticated session ID creation, member-number capture, visibility flags, durable persistence, rollback, and private-conversation cleanup scheduling into `lib/auth/session-creator.js`.
+- Kept `server.js` as the composition root and injected all session, database, ID, clock, persistence, and cleanup dependencies.
+- Added focused tests for successful creation, persisted session shape, failed-save rollback, cleanup restoration, and dependency validation. The full CI run is pending for this exact candidate; no production release is claimed.
+
+## Authentication rate-limit semantics — 2026-12-03
+
+- Reset failed-password counters immediately after credentials are verified, before session/audit persistence. A transient login-history storage failure no longer leaves a correctly authenticated member locked out.
+- Added tests that verify the limiter reset occurs even when the login-event record fails, for both normal and privileged login.
+- Exact candidate head `1bf6e390b16fc555872e7ebf5b72b27b172ad29c` passed [GitHub Actions run #1873](https://github.com/ahmedalzawe80/rimaz-chat-iraqi/actions/runs/47151693327), including production dependency audit, regression tests, Docker build, and HTTP/Socket.IO smoke tests.
+
+## Authentication session cleanup on login-event failure — 2026-12-03
+
+- Added a tracked-session creation boundary for registration, guest, normal, and privileged login.
+- If the login-event audit record cannot be persisted after session creation, the new session is revoked before returning an error. Registration and guest account rollback still run, preventing orphaned sessions and partially-created accounts.
+- Added four failure-path tests covering member registration, guest entry, normal login, and privileged login. Exact candidate head `e9d249cccbbdc924cb4441e99b86142d4b122408` passed [GitHub Actions run #1867](https://github.com/ahmedalzawe80/rimaz-chat-iraqi/actions/runs/47150362092), including production dependency audit, regression tests, Docker build, and HTTP/Socket.IO smoke tests.
+
+## Personal banner upload permission recheck — 2026-12-03
+
+- Rechecked `personal_banner` after multipart parsing and before persistence, closing the permission-revocation window during an in-flight upload.
+- Rejected newly uploaded media is removed without touching the previously saved banner. Added a regression test for permission revocation during upload.
+- Exact candidate head `dfae3bbdb175ff1f57f8721bcfc7c9da26f3ba61` passed [GitHub Actions run #1861](https://github.com/ahmedalzawe80/rimaz-chat-iraqi/actions/runs/47149026085), including production dependency audit, regression tests, Docker build, and HTTP/Socket.IO smoke tests.
+
+## Self-profile and avatar route boundary — 2026-12-03 (no application version change)
+
+- Extracted the member's profile update, ignore-list, and avatar upload/delete endpoints into `lib/profile/self-profile-routes.js`.
+- Kept profile persistence, likes eligibility, owner protection, multipart validation, and reference-aware upload cleanup behind injected adapters.
+- Added focused tests for ignore-list rollback, profile field validation and rollback, avatar likes threshold, owner bypass/protection, and post-commit media cleanup. Exact candidate head `f33b73c9a1aac276d3f5ad2e775c45152ab8e631` passed [GitHub Actions run #1857](https://github.com/ahmedalzawe80/rimaz-chat-iraqi/actions/runs/47147821698), including production dependency audit, regression tests, Docker build, and HTTP/Socket.IO smoke tests.
+
+## Room moderation route boundary — 2026-12-03 (no application version change)
+
+- Extracted room mute, ban, unmute, unban, and kick endpoints into `lib/admin/room-moderation-routes.js`.
+- Kept owner protection, higher-rank checks, durable rollback, active socket lookup, and room-runtime cleanup behind explicit dependencies. Moderation effects on connected members occur only after the database commit succeeds.
+- Added focused tests for successful mute/ban/kick behavior, rollback after persistence failures, and owner/hierarchy rejection. The exact source candidate passed [GitHub Actions run #1826](https://github.com/ahmedalzawe80/rimaz-chat-iraqi/actions/runs/47143149111), including production dependency audit, regression tests, Docker build, and HTTP/Socket.IO smoke tests.
+
+## Room administration architecture boundary — 2026-12-03 (no application version change)
+
+- Extracted public room creation and administrative room create/edit/delete, password lock, and image routes from the server composition root into `lib/admin/room-administration-routes.js`.
+- Kept authorization, persistence, upload validation, reference-aware media cleanup, and room-runtime cleanup behind explicit injected dependencies.
+- Preserved rollback after failed durable saves, built-in room protection, separate room-image permissions, owner checks before multipart parsing, and post-commit file/runtime cleanup.
+- Added focused route tests for validation, limits, persistence rollback, image authorization, and cleanup ordering. Exact candidate code head `d052c13d15018e1f647ef4579ed1e1895162b0dd` passed [GitHub Actions run #1814](https://github.com/ahmedalzawe80/rimaz-chat-iraqi/actions/runs/47141344559), including the full regression suite, Docker build, and HTTP/Socket.IO container smoke test.
+
 ## Chat shortcut availability fix — 2026-12-02 (v46.93.74)
 
 - Removed the administrative `shortcuts_manage` permission from the message-expansion decision. Authenticated users can use saved text and smiley shortcuts; management remains protected by the existing admin API permission checks.
@@ -694,3 +801,59 @@
 - This does not prove the historical 128 MB Deplexo memory issue is fixed; staging restore and representative-load memory evidence remain mandatory.
 
 - Added a CI runtime smoke step that starts the production Docker image and verifies both the homepage HTTP response and Socket.IO polling handshake. This checks isolated startup, not staging or production memory behavior.
+
+## 2026-12-03 — Private conversation route boundary
+
+- Extracted private history, read/read-all, hide, and contacts endpoints into `lib/chat/private-conversation-routes.js`; `server.js` now registers the cohesive route module through explicit dependencies.
+- Added focused route tests for two-party history isolation, module gating, durable read cursors, 500-entry bounds, hide rollback, reciprocal read-state cleanup, post-commit media cleanup, unread counts, and online contacts.
+- Updated regression guards to validate the new module boundary instead of assuming private conversation handlers remain inline in `server.js`.
+
+## 2026-12-03 — Private message socket handler boundary
+
+- Extracted the authenticated Socket.IO `private-message` event into `lib/chat/private-message-handler.js`, keeping recipient eligibility, privacy/ignore/online checks, anti-spam, hidden-conversation reopening, transient history retention, typing cleanup, idempotent acknowledgements, and recipient/sender delivery in one cohesive unit.
+- Added focused tests for authorization and policy rejection, private-inbox override, durable unhide rollback, rate-limit ordering, typing cleanup, 5,000-message retention, and reference-aware cleanup of evicted media.
+- Updated regression guards to inspect the extracted handler rather than expecting the Socket.IO callback to remain inline in `server.js`.
+
+
+## 2026-12-03 — Public and private message transport boundaries
+
+- Extracted the public room-message HTTP fallback and Socket.IO send handler into `lib/chat/public-message-handlers.js`, with a shared message payload factory and explicit session, room-membership, moderation, filtering, anti-spam, bot-command, persistence, and room-emitter dependencies.
+- Preserved HTTP membership checks against the active authenticated socket, public/private idempotency scopes, bot-command response parity, 2,000-character limits, and acknowledgement/broadcast only after durable message persistence. The bot-command dependency is passed lazily to preserve the server's existing initialization order.
+- Added focused tests for HTTP and Socket.IO authorization, room membership, global and room moderation, blocked terms, anti-spam, bot commands, persistence queue saturation/failure, payload limits, idempotency, and durable delivery order.
+- Documented the public message module and the concurrently extracted notification route module in the architecture and repository structure.
+
+
+## 2026-12-03 — Member likes route boundary
+
+- Extracted member like, administrator grant-like, and permission-gated reset-like HTTP endpoints into `lib/profile/like-routes.js` with explicit account, owner/rank, persistence, notification, and Socket.IO dependencies.
+- Preserved the ten-second member rate limit, owner bypass, 100,000 grant cap, owner-account protection, threshold unlock notifications, notification privacy preferences, and exact rollback of likes plus last-like timestamps after failed saves.
+- Added focused tests for endpoint registration, rate limiting, owner bypass/protection, member and guest targets, threshold notifications, closed notification preferences, admin grants/resets, and persistence rollback.
+- Updated regression checks to inspect the profile route module rather than requiring like endpoints to remain inline in `server.js`.
+
+
+## 2026-12-04 — Gift and VIP administration boundary
+
+- Extracted administrative gift sending/deletion, standard and VIP animated GIF catalogue upload/deletion, and manual VIP grant/revoke into `lib/admin/gift-routes.js`.
+- Kept the existing HTTP paths, middleware ordering, permission gates, owner/rank protection, transaction rollback, profile events, and reference-aware upload cleanup.
+- Added focused route-registration and GIF frame-structure tests. The full legacy verification suite is being updated to assert the extracted module rather than assuming these handlers remain inline in `server.js`.
+
+
+## 2026-12-04 — Member-card administration boundary
+
+- Extracted the consolidated `/api/admin/member-action` route into `lib/admin/member-action-routes.js`, keeping global and room moderation, likes, VIP, and gifts together as one cohesive compatibility endpoint.
+- Injected the existing admin guard, owner/rank protection, session/room adapters, notifications, persistence queue, and Socket.IO dependencies; retained commit-before-side-effect ordering and rollback behavior.
+- Added a focused route-registration test and moved source-boundary regression guards to the extracted module.
+
+
+## 2026-12-04 — Rank decoration administration boundary
+
+- Extracted rank artwork catalog, rank chat banners, and per-member decoration endpoints into `lib/admin/member-decoration-routes.js`.
+- Preserved the seven-rank allowlist, separate rank-art/chat-banner/member-decoration permissions, owner and hierarchy protections, transaction rollback, real-time events, and reference-aware upload cleanup.
+- Added focused route and behavior tests; updated legacy verification to follow the new module boundary.
+
+
+## 2026-12-04 — Chat tools administration boundary
+
+- Extracted the authenticated chat-tools feed, smiley upload, and shortcut/smiley catalogue update routes into `lib/admin/chat-tools-routes.js`.
+- Preserved gifts visibility, separate shortcut/smiley permissions, image validation, catalogue limits, empty-catalogue confirmation, save rollback, and safe upload cleanup.
+- Added focused route tests and updated legacy regression checks to follow the module boundary.

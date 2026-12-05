@@ -1,0 +1,170 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { registerRoomModerationRoutes } = require('../lib/admin/room-moderation-routes');
+
+function harness() {
+  const routes = new Map();
+  const state = {
+    saves: 0,
+    events: 0,
+    removed: [],
+    ownerAttempts: [],
+    logs: [],
+    hierarchyDenied: false,
+    deniedPermission: ''
+  };
+  const db = {
+    roomMutes: { public: ['Bob'] },
+    roomBans: { public: [{ name: 'Bob', until: 1000 }] }
+  };
+  const socketUsers = new Map([['sid-bob', { name: 'Bob', room: 'public' }]]);
+  const socket = {
+    data: { user: { name: 'Bob', room: 'public' } },
+    rooms: new Set(['public']),
+    events: [],
+    leave(room) { this.rooms.delete(room); },
+    emit(event, payload) { this.events.push({ event, payload }); }
+  };
+  const pass = (_req, _res, next) => next();
+  const app = { post: (path, ...handlers) => routes.set('POST ' + path, handlers) };
+
+  registerRoomModerationRoutes(app, {
+    requireAdmin: pass,
+    hasPermission: (_user, permission) => permission !== state.deniedPermission,
+    db,
+    keyName: value => String(value || '').trim().toLowerCase(),
+    denyHigherRankTarget: (_actor, _name, res) => {
+      if (!state.hierarchyDenied) return false;
+      res.status(403).json({ error: 'higher rank' });
+      return true;
+    },
+    withChatPersistenceTransaction: async callback => callback(),
+    saveAsync: async () => {
+      state.saves++;
+      if (state.failSave) throw new Error('disk unavailable');
+      return true;
+    },
+    isOwnerName: name => name === 'owner',
+    isOwner: user => user?.owner === true,
+    getUser: () => null,
+    getGuest: () => null,
+    notifyOwnerProtectedAttempt: (...args) => state.ownerAttempts.push(args),
+    socketUsers,
+    socketBySession: sid => sid === 'sid-bob' ? socket : null,
+    removeSessionFromRoomRuntime: (...args) => state.removed.push(args),
+    emitState: () => { state.events++; },
+    logger: { error: (...args) => state.logs.push(args) }
+  });
+
+  async function invoke(path, options = {}) {
+    const handlers = routes.get('POST ' + path);
+    assert.ok(handlers, 'route registered: ' + path);
+    const req = {
+      user: options.user || { name: 'Admin' },
+      body: options.body || {}
+    };
+    const result = { status: 200, body: null };
+    const res = {
+      status(code) { result.status = code; return this; },
+      json(value) { result.body = value; return this; }
+    };
+
+    async function run(index) {
+      if (index >= handlers.length) return;
+      let called = false;
+      let nextPromise;
+      const next = error => {
+        if (error) throw error;
+        called = true;
+        nextPromise = run(index + 1);
+        return nextPromise;
+      };
+      await handlers[index](req, res, next);
+      if (called) await nextPromise;
+    }
+
+    await run(0);
+    return result;
+  }
+
+  return { invoke, db, state, socket, socketUsers };
+}
+
+test('mute and ban persist before notifying or removing the affected room session', async () => {
+  const h = harness();
+  const mute = await h.invoke('/api/admin/mute', { body: { name: 'Bob', room: 'public' } });
+  assert.equal(mute.status, 200);
+  assert.ok(h.socket.events.some(item => item.event === 'error-msg'));
+
+  const ban = await h.invoke('/api/admin/ban', { body: { name: 'Bob', room: 'public' } });
+  assert.equal(ban.status, 200);
+  assert.equal(h.socket.rooms.has('public'), false);
+  assert.equal(h.socketUsers.get('sid-bob').room, '');
+  assert.deepEqual(h.state.removed, [['sid-bob', 'public']]);
+  assert.ok(h.socket.events.some(item => item.event === 'kicked' && item.payload.banned === true));
+});
+
+test('mute and ban restore original lists when durable persistence fails', async () => {
+  const h = harness();
+  const mutes = h.db.roomMutes.public.slice();
+  const bans = h.db.roomBans.public.slice();
+  h.state.failSave = true;
+
+  assert.equal((await h.invoke('/api/admin/mute', { body: { name: 'Carol' } })).status, 500);
+  assert.deepEqual(h.db.roomMutes.public, mutes);
+  assert.equal((await h.invoke('/api/admin/ban', { body: { name: 'Carol' } })).status, 500);
+  assert.deepEqual(h.db.roomBans.public, bans);
+  assert.equal(h.state.events, 0);
+});
+
+test('unmute and unban preserve prior state when persistence fails', async () => {
+  const h = harness();
+  const mutes = h.db.roomMutes.public;
+  const bans = h.db.roomBans.public;
+  h.state.failSave = true;
+
+  assert.equal((await h.invoke('/api/admin/unmute', { body: { name: 'Bob' } })).status, 500);
+  assert.equal(h.db.roomMutes.public, mutes);
+  assert.equal((await h.invoke('/api/admin/unban', { body: { name: 'Bob' } })).status, 500);
+  assert.equal(h.db.roomBans.public, bans);
+});
+
+test('kick removes the active session without changing durable moderation lists', async () => {
+  const h = harness();
+  const result = await h.invoke('/api/admin/kick', { body: { name: 'Bob', room: 'public' } });
+  assert.equal(result.status, 200);
+  assert.equal(h.socket.rooms.has('public'), false);
+  assert.equal(h.socketUsers.get('sid-bob').room, '');
+  assert.deepEqual(h.state.removed, [['sid-bob', 'public']]);
+  assert.equal(h.state.saves, 0);
+});
+
+test('owner protection and hierarchy checks run before moderation mutations', async () => {
+  const h = harness();
+  const owner = await h.invoke('/api/admin/ban', { body: { name: 'owner' } });
+  assert.equal(owner.status, 403);
+  assert.equal(h.state.ownerAttempts.length, 1);
+
+  h.state.hierarchyDenied = true;
+  const denied = await h.invoke('/api/admin/kick', { body: { name: 'Bob' } });
+  assert.equal(denied.status, 403);
+  assert.equal(h.state.saves, 0);
+  assert.equal(h.socket.rooms.has('public'), true);
+});
+
+test('room moderation endpoints enforce their matching granular permission', async () => {
+  const h = harness();
+  h.state.deniedPermission = 'kick_room';
+  assert.equal((await h.invoke('/api/admin/kick', { body: { name: 'Bob' } })).status, 403);
+  h.state.deniedPermission = 'mute_room';
+  assert.equal((await h.invoke('/api/admin/mute', { body: { name: 'Bob' } })).status, 403);
+  assert.equal((await h.invoke('/api/admin/unmute', { body: { name: 'Bob' } })).status, 403);
+  h.state.deniedPermission = 'ban_room';
+  assert.equal((await h.invoke('/api/admin/ban', { body: { name: 'Bob' } })).status, 403);
+  assert.equal((await h.invoke('/api/admin/unban', { body: { name: 'Bob' } })).status, 403);
+  assert.equal(h.state.saves, 0);
+  assert.equal(h.state.events, 0);
+  assert.equal(h.socket.rooms.has('public'), true);
+});
