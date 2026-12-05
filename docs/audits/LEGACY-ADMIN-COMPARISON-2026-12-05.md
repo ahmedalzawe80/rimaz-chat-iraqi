@@ -40,7 +40,7 @@ Scope: compare the two supplied legacy Phone Host recordings against the current
 | Custom member decoration | Separate member-decoration picker and route exist; this is not a banner. | Present |
 | Personal banner | `/api/profile/banner` lets the signed-in account upload/delete its own `profile.banner`, gated by `personal_banner`. | Present, self-service only |
 | Rank/chat banner | Rank-level chat banners are managed separately and are not an admin-assigned member banner. | Present, different feature |
-| Site logo upload | The legacy video shows an admin control for uploading the site logo displayed in the chat interface. Current audited site settings have no logo upload field or matching admin upload route. | Missing; this is the feature requested for implementation. |
+| Site logo upload | PR #29 adds site-level logo upload with a dedicated `site_identity_manage` permission, validated image upload, persistent save/rollback, and old-file cleanup. The logo is currently applied to the login brand mark; exact in-chat placement remains to be confirmed. | Implemented on PR #29 branch; not merged. In-chat placement remains open. |
 | Disable/enable private chat for one member | Added by PR #29 as a dedicated route and independent permission. | Present in PR #29; not merged |
 | Disable/enable notifications for one member | Added by PR #29 as a dedicated route and independent permission. Current audit found notification suppression is not yet comprehensive across every notification type. | Partial in PR #29; broaden enforcement before calling global |
 | Change member password | No corresponding action in the active member profile UI or audited admin routes was found. | Missing in audited paths; design secure owner/admin reset flow before adding |
@@ -72,9 +72,9 @@ The following controls were visible in the newly supplied recording. They are tr
 
 | Video control | Current Rimaz finding | Status / implementation notes |
 |---|---|---|
-| Upload site logo | No site-logo upload endpoint or persisted setting was found. Login currently renders its brand mark from static markup/CSS. | Missing; implement as a site-wide asset, not a member decoration or rank image. |
-| Upload wide site/login banner | Login currently references a static `rimaz-hero.jpg`; no admin-managed banner asset was found in site settings. | Missing; keep distinct from the logo and all member/rank/chat banners. |
-| Upload default user image(s) | Existing avatar fallback behavior is present, but the video shows site-level default-image controls whose exact second image role is not legible. | Partial / needs precise mapping; do not guess whether the second image is guest, member, or another state. |
+| Upload site logo | PR #29 now provides a site-level asset endpoint and upload control with dedicated `site_identity_manage` rank permission. Login brand mark uses the uploaded image. | Implemented on PR #29 branch; not merged. Exact in-chat placement remains open. |
+| Upload wide site/login banner | PR #29 adds a separate site-level login-banner upload and applies it to the login hero image. | Implemented on PR #29 branch; not merged. Separate from member/rank/chat banners. |
+| Upload default user image(s) | PR #29 adds one site-level default-avatar asset and uses it when a profile has no custom avatar. The video’s second default-image control remains ambiguous. | One default avatar implemented on PR #29 branch; second image role unresolved. |
 | Page title, description, keywords | The application already has server-rendered SEO metadata and static metadata in the HTML. The admin site-settings API does not yet persist editable title/description/keywords. | Partial; add controlled metadata fields while retaining server-side escaping and safe canonical/OG handling. |
 | Global template/content/button colors | Current settings API has no global theme palette editor; profile-specific colors are unrelated. | Missing in audited site settings. |
 | Daily message interval and room message-like threshold | No corresponding persisted settings or enforcement were identified in the audited site-settings route. | Missing / requires product semantics and server-side enforcement before adding UI. |
@@ -119,3 +119,10 @@ The following controls were visible in the newly supplied recording. They are tr
 
 The recording does not clearly identify the exact purpose of the second default-user image, the repeat-count target, or the precise scope of some extension actions. Those remain explicitly unresolved rather than being guessed.
 
+### Current PR #29 implementation progress
+
+- Added `site_identity_manage` as a separate rank permission and placed it in the existing site-management permission group without reordering groups.
+- Added `/api/admin/site-assets/:asset` upload/delete routes for `logo`, `loginBanner`, and `defaultAvatar`. Uploads use the existing image validation pipeline, transactional persistence with rollback, and unreferenced-file cleanup.
+- Extended public settings with the three site asset URLs and banner-enabled state. The login brand mark and wide login hero now consume the configured assets; the default avatar fallback is used by the existing avatar renderer. Connected clients refresh public settings after `site-settings-changed`.
+- Added route tests for asset allowlisting, permission denial, MIME rejection, save rollback, deletion cleanup, and public asset settings. Tests are authored but not executed in this environment; no CI workflow run is available for this branch.
+- These changes are only on the open PR branch. No merge or deployment has occurred.
