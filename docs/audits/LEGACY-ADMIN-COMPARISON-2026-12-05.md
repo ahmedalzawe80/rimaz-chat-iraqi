@@ -63,3 +63,59 @@ Scope: compare the two supplied legacy Phone Host recordings against the current
 - Every new admin action must have a dedicated rank permission, be hidden when disabled, and be independently enforced by the server.
 - Preserve owner and higher-rank protections, transactional persistence/rollback, and uploaded-file cleanup.
 - Do not deploy or merge this audit batch without explicit approval.
+
+## Extended video audit — 120-second recording
+
+The following controls were visible in the newly supplied recording. They are tracked separately from the earlier screen audit; an item is not considered implemented merely because a similarly named tab exists.
+
+### Site identity and appearance
+
+| Video control | Current Rimaz finding | Status / implementation notes |
+|---|---|---|
+| Upload site logo | No site-logo upload endpoint or persisted setting was found. Login currently renders its brand mark from static markup/CSS. | Missing; implement as a site-wide asset, not a member decoration or rank image. |
+| Upload wide site/login banner | Login currently references a static `rimaz-hero.jpg`; no admin-managed banner asset was found in site settings. | Missing; keep distinct from the logo and all member/rank/chat banners. |
+| Upload default user image(s) | Existing avatar fallback behavior is present, but the video shows site-level default-image controls whose exact second image role is not legible. | Partial / needs precise mapping; do not guess whether the second image is guest, member, or another state. |
+| Page title, description, keywords | The application already has server-rendered SEO metadata and static metadata in the HTML. The admin site-settings API does not yet persist editable title/description/keywords. | Partial; add controlled metadata fields while retaining server-side escaping and safe canonical/OG handling. |
+| Global template/content/button colors | Current settings API has no global theme palette editor; profile-specific colors are unrelated. | Missing in audited site settings. |
+| Daily message interval and room message-like threshold | No corresponding persisted settings or enforcement were identified in the audited site-settings route. | Missing / requires product semantics and server-side enforcement before adding UI. |
+| Per-action like thresholds | The video lists separate thresholds for name/status, profile image, microphone, private conversation, notifications, and private audio/video. Existing general like counters do not establish these individual gates. | Missing / needs a dedicated settings model and enforcement at each corresponding action. |
+| Arbitrary JavaScript field | Not present in Rimaz. | Intentionally excluded: running administrator-supplied JavaScript would introduce stored-XSS and account-takeover risk. |
+
+### Extensions and maintenance controls
+
+| Video control | Current Rimaz finding | Status / implementation notes |
+|---|---|---|
+| Delete private files | Existing private-media lifecycle and cleanup exist, but no equivalent explicit admin cleanup control was confirmed. | Partial; define safe scope, retention, audit record, and file-reference integrity before exposing a destructive action. |
+| Delete wall | Wall moderation/deletion capability already exists in the current app. | Present; verify whether the video’s control is a global clear or per-member deletion before mapping it. |
+| Restart chat | No dedicated owner-confirmed restart control was found in the audited active UI. | Missing; avoid exposing a process restart endpoint to ordinary rank permissions. |
+| Pin wall / pin members | Existing pin-related functionality needs endpoint-level verification; do not assume the video controls map to existing member or wall pin behavior. | Partial / needs verification. |
+| Force reconnect | Socket reconnect lifecycle exists, but no explicit admin-selected target-member reconnect control was found. | Missing in audited active admin actions. |
+| Activate/deactivate site banner | No admin-controlled global banner activation setting was found. | Missing; keep it separate from the asset upload and from member/rank banners. |
+| Create backup | Database JSON and full TAR.GZ backup generation already exist. | Present, but verify which button in the video invokes which backup format. |
+| Restore backup | Current restore UI accepts JSON with preview/confirmation safeguards; full TAR.GZ archive restore is not exposed. | Partial; full archive restore remains a separate recovery workflow. |
+| Repeat count | No corresponding extension setting was identified in the audited paths. | Missing / requires definition of what is repeated and where. |
+| Radio station URL | No corresponding persisted radio URL or player control was identified. | Missing; validate URL protocol and playback/embed policy before implementation. |
+| Database snapshot list | Internal backup/recovery copies exist, but a user-facing snapshot history list with dates and per-snapshot actions was not found. | Partial; build a managed history only after defining retention, storage bounds, restore validation, and deletion safeguards. |
+
+### Member lifecycle and room creation
+
+| Video control | Current Rimaz finding | Status / implementation notes |
+|---|---|---|
+| Automatic removal of inactive accounts after N days | No equivalent scheduled account-retention policy was confirmed in the audited member routes. | Missing; destructive cleanup must distinguish registered accounts from guests, support preview/dry-run, and preserve owner/protected accounts. |
+| Search members by device/name and inspect member table | Member listing and search exist; the exact device/IP columns and privacy rules need comparison against the current endpoint. | Present / partial; do not expose raw IP or device fingerprints without an explicit permission and minimization. |
+| Room title and description | Current room create route supports name and description. | Present. |
+| Room welcome message | Not represented in the audited room creation model. | Missing. |
+| Room entry-like threshold | Not represented in the audited room creation model. | Missing / needs exact meaning and enforcement. |
+| Room password, capacity, microphone count/type | Current route supports room kind, password locking, capacity, and voice microphone count through existing controls/routes. | Present across the room workflow; do not duplicate. |
+| Pin room, enable microphone, room image, room color | Image and voice-room support exist; pinned-room and per-room color fields were not confirmed in the audited create/edit flow. | Partial / needs verification before implementation. |
+
+### Implementation order and safety gates
+
+1. Complete the site identity asset workflow (logo, wide login banner, and confirmed default-avatar roles) as a site-level feature with upload validation, replacement cleanup, persistence rollback, public settings exposure, and live UI refresh.
+2. Extend site settings with safe metadata and visual settings; keep arbitrary JavaScript excluded. Add action-specific like thresholds only alongside enforcement at every relevant server action.
+3. Complete maintenance/backup history only after defining retention and recovery guarantees. Never implement a destructive bulk action without a preview, explicit confirmation, audit entry, and protected-account safeguards.
+4. Complete room-creation parity using the existing room model and permission system; do not duplicate fields already supported by current room workflows.
+5. Verify each feature against tests and the running UI before classifying it as complete.
+
+The recording does not clearly identify the exact purpose of the second default-user image, the repeat-count target, or the precise scope of some extension actions. Those remain explicitly unresolved rather than being guessed.
+
