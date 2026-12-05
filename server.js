@@ -1466,6 +1466,7 @@ function permissionForAdminPath(req){
  if(p==='/api/admin/health'||p==='/api/admin/media-integrity')return ['health_view','site_admin'];
  if(p==='/api/admin/backup/snapshots'||p.startsWith('/api/admin/backup/snapshots/'))return 'backup_manage';
  if(p.startsWith('/api/admin/backup/'))return 'site_admin';
+ if(p.startsWith('/api/admin/restore/full/'))return 'site_admin';
  if(p.startsWith('/api/admin/restore/database/'))return 'site_admin';
  if(p==='/api/admin/grant-like')return 'grant_likes';
  return 'panel_access';
