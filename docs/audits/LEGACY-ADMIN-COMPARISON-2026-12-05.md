@@ -24,7 +24,7 @@ Scope: compare the two supplied legacy Phone Host recordings against the current
 | Site title / description / keywords | PR #29 adds bounded editable metadata title/description/keywords fields and renders them into server-side SEO title, description, Open Graph, Twitter, and keywords metadata with HTML escaping. | Implemented on PR #29 branch; not merged |
 | Theme/content/button colors | PR #29 adds validated global theme, content, and button color settings, applied through CSS custom properties while preserving profile-specific colors as a separate feature. | Implemented on PR #29 branch; not merged |
 | Arbitrary JavaScript field | Not implemented. | Intentionally excluded: executing arbitrary admin-supplied JS is an avoidable stored-XSS/security risk |
-| Backup / restore history | Database JSON and full TAR.GZ backup generation exist. JSON restore has preview/confirmation safeguards. PR #29 adds a managed database snapshot history in persistent `/data` storage: create, list, download, and delete, capped at 20 snapshots with no automatic eviction. | Partial; full TAR.GZ archive restore remains a gap. Snapshot history is implemented on the PR branch with a dedicated `backup_manage` rank permission and rollback-safe audit persistence; tests are authored but not executed |
+| Backup / restore history | Database JSON and full TAR.GZ backup generation exist. JSON restore has preview/confirmation safeguards. PR #29 adds a managed database snapshot history in persistent `/data` storage: create, list, download, and delete, capped at 20 snapshots with no automatic eviction. | Partial; full TAR.GZ archive restore remains a gap. Snapshot history is implemented on the PR branch with a dedicated `backup_manage` rank permission and rollback-safe audit persistence; the repository test suite, including this feature's committed tests, passed in GitHub Actions at PR head `dfe889ab94927c7cd0afa3d93674fd323de141fa`; this is automated test evidence, not a live UI verification |
 
 ## Member-profile tools
 
@@ -126,7 +126,7 @@ The recording does not clearly identify the exact purpose of the second default-
 - Added validated global theme, content, and button colors and applied them to the shared login/chat surfaces through CSS custom properties.
 - Added `/api/admin/site-assets/:asset` upload/delete routes for `logo`, `loginBanner`, and `defaultAvatar`, plus a separately permissioned banner activation switch. Uploads use the existing image validation pipeline, transactional persistence with rollback, and unreferenced-file cleanup.
 - Extended public settings with the three site asset URLs and banner-enabled state. The login brand mark and wide login hero now consume the configured assets; the default avatar fallback is used by the existing avatar renderer. Connected clients refresh public settings after `site-settings-changed`.
-- Added route tests for asset allowlisting, permission denial, MIME rejection, save rollback, deletion cleanup, and public asset settings. Tests are authored but not executed in this environment; no CI workflow run is available for this branch.
+- Added route tests for asset allowlisting, permission denial, MIME rejection, save rollback, deletion cleanup, and public asset settings. The repository test suite passed in GitHub Actions at PR head `dfe889ab94927c7cd0afa3d93674fd323de141fa`; live UI verification remains outstanding.
 - These changes are only on the open PR branch. No merge or deployment has occurred.
 
 
@@ -138,7 +138,7 @@ The recording does not clearly identify the exact purpose of the second default-
 - Settings save transactionally with the existing site settings and are exposed through the public settings response so client-side hints can match the server.
 - Server enforcement covers profile name/status updates, private conversation history/contacts/read operations, private text messages and typing indicators, private media upload, avatar upload, microphone requests, notification sends, and private call offer/answer checks. Existing full-permission bypasses are retained where already present.
 - Private chat and profile-edit defaults remain zero, so the new feature does not silently lock out members or change current behavior until the owner sets a threshold.
-- Added tests for defaults, bounds, persistence, rollback, and enforcement in each route/socket handler. Tests are authored but not executed in this environment.
+- Added tests for defaults, bounds, persistence, rollback, and enforcement in each route/socket handler. The repository test suite passed in GitHub Actions at PR head `dfe889ab94927c7cd0afa3d93674fd323de141fa`; this does not replace live UI verification.
 
 ### Follow-up implementation: room entry likes threshold
 
@@ -146,7 +146,7 @@ The recording does not clearly identify the exact purpose of the second default-
 - The room membership handler checks the member's current likes before changing rooms or joining the target room. Members below the threshold receive a join error and remain in their existing room.
 - Full permission administrators bypass the threshold; ordinary members and guests must meet it.
 - Existing room records are migrated to a safe zero threshold when the field is absent or invalid. The separate microphone likes threshold remains independent.
-- Added tests for range validation, non-mutating invalid edits, and join allow/deny behavior. Tests are authored but not executed in this environment.
+- Added tests for range validation, non-mutating invalid edits, and join allow/deny behavior. The repository test suite passed in GitHub Actions at PR head `dfe889ab94927c7cd0afa3d93674fd323de141fa`; this does not replace live UI verification.
 
 ### Follow-up implementation: pinned rooms
 
@@ -154,7 +154,7 @@ The recording does not clearly identify the exact purpose of the second default-
 - Admins with `room_create` can create ordinary rooms; the pin-at-creation option appears only when `room_pin` is also granted. The server independently rejects pinned creation without that permission.
 - Added permission-protected pin/unpin endpoints with transactional persistence and rollback.
 - Public room projections place pinned rooms before unpinned rooms while preserving the original relative order within each group; password hashes remain excluded from the projection.
-- Added tests for create-time permission denial, pin/unpin persistence and rollback, and stable pinned-room ordering. Tests are authored but not executed in this environment.
+- Added tests for create-time permission denial, pin/unpin persistence and rollback, and stable pinned-room ordering. The repository test suite passed in GitHub Actions at PR head `dfe889ab94927c7cd0afa3d93674fd323de141fa`; this does not replace live UI verification.
 
 ### Follow-up implementation: room color
 
@@ -162,7 +162,7 @@ The recording does not clearly identify the exact purpose of the second default-
 - Server-side room updates validate the theme against the supported allowlist before mutating any room fields; invalid values leave the room unchanged.
 - Room creation stores a safe default when no supported color is selected.
 - Startup migration now preserves valid saved room colors instead of overwriting them on every server start, while assigning safe defaults to older records without a valid theme.
-- Added tests for create defaults, supported theme updates, invalid-theme rejection without partial mutation, and persistence rollback. Tests are authored but not executed in this environment.
+- Added tests for create defaults, supported theme updates, invalid-theme rejection without partial mutation, and persistence rollback. The repository test suite passed in GitHub Actions at PR head `dfe889ab94927c7cd0afa3d93674fd323de141fa`; this does not replace live UI verification.
 
 ### Follow-up implementation: daily and room welcome messages
 
@@ -181,5 +181,5 @@ The recording does not clearly identify the exact purpose of the second default-
 - Snapshots contain the database state but intentionally clear active sessions and transient private messages. They are database-only JSON snapshots; they do not claim to include the uploads directory. They may contain password hashes and member data, so access and downloaded copies must be protected.
 - Added list, create, download, and delete endpoints. A dedicated `backup_manage` rank permission is enforced by every endpoint and is exposed in the existing rank-permission editor without reordering existing groups or tabs.
 - Snapshot creation rolls back the new file and audit mutation if persistence fails. Deletion is staged first and restored if the audit save fails; only after the audit commit is the staged file permanently removed.
-- Added store tests for safe file permissions, sensitive transient-state exclusion, count bounds, invalid IDs, symlink rejection, and staged-delete rollback; route tests cover authorization and create/delete persistence rollback. Tests are authored but have not been executed in this environment.
+- Added store tests for safe file permissions, sensitive transient-state exclusion, count bounds, invalid IDs, symlink rejection, and staged-delete rollback; route tests cover authorization and create/delete persistence rollback. The repository test suite passed in GitHub Actions at PR head `dfe889ab94927c7cd0afa3d93674fd323de141fa`; this does not replace live UI verification.
 - A standalone TAR.GZ extractor validates USTAR headers/checksums, rejects traversal, links, duplicate/unsupported entries, and enforces compressed, expanded, per-entry, and file-count limits. Failed extraction removes its private staging tree. It is not yet connected to the restore preview/confirmation workflow, and transactional replacement/rollback of both database and uploads is not implemented; full TAR.GZ restore therefore remains a gap. The existing JSON preview/confirmation flow remains the supported restore path.
