@@ -128,3 +128,12 @@ The recording does not clearly identify the exact purpose of the second default-
 - Extended public settings with the three site asset URLs and banner-enabled state. The login brand mark and wide login hero now consume the configured assets; the default avatar fallback is used by the existing avatar renderer. Connected clients refresh public settings after `site-settings-changed`.
 - Added route tests for asset allowlisting, permission denial, MIME rejection, save rollback, deletion cleanup, and public asset settings. Tests are authored but not executed in this environment; no CI workflow run is available for this branch.
 - These changes are only on the open PR branch. No merge or deployment has occurred.
+
+
+### Follow-up implementation: daily and room welcome messages
+
+- Added optional per-room welcome text to the room create/edit flow. The room membership handler sends it privately to the joining member on a genuine room entry, supports the `{name}` placeholder, and does not broadcast it to the room.
+- Added a daily-message editor under the existing `welcome_manage` permission, with up to 20 entries, individual enable/disable switches, and a configurable interval from 1 to 1440 minutes.
+- Added a server-side scheduler that rotates enabled daily messages into the public room, persists each message before broadcasting, retries after a failed publish, and does not send when no daily entries are enabled.
+- The daily interval is preserved when the separate site-settings form is saved; the daily-message and welcome-message data are committed together with rollback on persistence failure.
+- Added route and scheduler tests for validation, interval timing, rotation, disabled entries, publish failure, and persistence rollback. These tests are authored but have not been executed in this environment.
