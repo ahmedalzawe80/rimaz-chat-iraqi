@@ -12,14 +12,16 @@ const DEFAULT_SITE_MODULES = {
 
 function harness(overrides = {}) {
   const routes = new Map();
-  const state = { allowed: true, saves: 0, transactions: 0, events: [], logs: [] };
+  const state = { allowed: true, saves: 0, transactions: 0, events: [], logs: [], removedFiles: [], removedUploads: [] };
   const db = {
     siteSettings: { siteName: 'ريماز', modules: { wall: true, privateChat: true } },
     adminAuditLogs: [{ id: 'old-audit' }]
   };
   const app = {
     get(path, ...handlers) { routes.set('GET ' + path, handlers); },
-    put(path, ...handlers) { routes.set('PUT ' + path, handlers); }
+    put(path, ...handlers) { routes.set('PUT ' + path, handlers); },
+    post(path, ...handlers) { routes.set('POST ' + path, handlers); },
+    delete(path, ...handlers) { routes.set('DELETE ' + path, handlers); }
   };
   registerSiteSettingsRoutes(app, {
     requireAdmin: (_req, _res, next) => next(),
@@ -31,14 +33,18 @@ function harness(overrides = {}) {
     crypto: { randomUUID },
     saveAsync: async () => { state.saves++; if (state.failSave) throw new Error('disk unavailable'); },
     io: { emit: (...args) => state.events.push(args) },
+    uploadImage: { single: () => (_req, _res, next) => next() },
+    validateUploadedContent: () => (_req, _res, next) => next(),
+    removeUploadedFile: file => { if (file) state.removedFiles.push(file.filename); },
+    removePublicUploadIfUnreferenced: url => state.removedUploads.push(url),
     logger: { error: (...args) => state.logs.push(args) },
     ...overrides
   });
 
-  async function invoke(method, path, { user = {}, body = {} } = {}) {
+  async function invoke(method, path, { user = {}, body = {}, params = {}, file = null } = {}) {
     const handlers = routes.get(method + ' ' + path);
     assert.ok(handlers, 'route should be registered');
-    const req = { user, body };
+    const req = { user, body, params, file };
     const result = { statusCode: 200, headers: {}, body: null };
     const res = {
       set(name, value) { result.headers[name] = value; return this; },
@@ -123,6 +129,61 @@ test('failed site settings persistence restores both settings and audit history'
   assert.equal(h.state.logs.length, 1);
 });
 
+
+
+test('site identity asset upload persists only allowlisted site-level assets and emits the new URLs', async () => {
+  const h = harness();
+  const result = await h.invoke('POST', '/api/admin/site-assets/:asset', {
+    user: { name: 'manager' }, params: { asset: 'logo' },
+    file: { filename: 'logo-1.png', mimetype: 'image/png' }
+  });
+  assert.equal(result.statusCode, 200);
+  assert.equal(result.body.url, '/uploads/logo-1.png');
+  assert.equal(h.db.siteSettings.logoUrl, '/uploads/logo-1.png');
+  assert.equal(h.state.events.at(-1)[0], 'site-settings-changed');
+  assert.equal(h.state.events.at(-1)[1].logoUrl, '/uploads/logo-1.png');
+});
+
+test('site identity asset upload removes the staged file and rolls back on persistence failure', async () => {
+  const h = harness();
+  const previous = h.db.siteSettings;
+  h.state.failSave = true;
+  const result = await h.invoke('POST', '/api/admin/site-assets/:asset', {
+    params: { asset: 'loginBanner' },
+    file: { filename: 'banner-1.png', mimetype: 'image/png' }
+  });
+  assert.equal(result.statusCode, 500);
+  assert.equal(h.db.siteSettings, previous);
+  assert.deepEqual(h.state.removedFiles, ['banner-1.png']);
+  assert.equal(h.state.events.length, 0);
+});
+
+test('site identity assets reject unknown fields, unsafe mime types, and missing permissions', async () => {
+  const h = harness();
+  assert.equal((await h.invoke('POST', '/api/admin/site-assets/:asset', {
+    params: { asset: 'memberBanner' }, file: { filename: 'x.png', mimetype: 'image/png' }
+  })).statusCode, 404);
+  assert.equal((await h.invoke('POST', '/api/admin/site-assets/:asset', {
+    params: { asset: 'logo' }, file: { filename: 'x.svg', mimetype: 'image/svg+xml' }
+  })).statusCode, 400);
+  h.state.allowed = false;
+  assert.equal((await h.invoke('POST', '/api/admin/site-assets/:asset', {
+    params: { asset: 'logo' }, file: { filename: 'x.png', mimetype: 'image/png' }
+  })).statusCode, 403);
+  assert.deepEqual(h.state.removedFiles, ['x.svg', 'x.png']);
+});
+
+test('site identity asset deletion is transactional and removes only the replaced public reference', async () => {
+  const h = harness();
+  h.db.siteSettings.logoUrl = '/uploads/old-logo.png';
+  const result = await h.invoke('DELETE', '/api/admin/site-assets/:asset', {
+    params: { asset: 'logo' }
+  });
+  assert.equal(result.statusCode, 200);
+  assert.equal(h.db.siteSettings.logoUrl, '');
+  assert.deepEqual(h.state.removedUploads, ['/uploads/old-logo.png']);
+  assert.equal(h.state.events.at(-1)[1].logoUrl, '');
+});
 
 test('site settings route rejects incomplete authorization dependencies at registration', () => {
   const app = { get() {}, put() {} };
