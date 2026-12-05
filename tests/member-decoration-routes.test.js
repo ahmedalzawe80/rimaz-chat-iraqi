@@ -12,6 +12,8 @@ function createHarness(overrides = {}) {
     app[method] = (path, ...handlers) => routes.push({ method, path, handlers });
   }
   const noop = () => {};
+  const state = { removed: [], uploadParses: 0 };
+  const uploadMiddleware = () => (_req, _res, next) => { state.uploadParses++; next(); };
   const definition = { id: 'member', name: 'عضو', level: 1 };
   const db = {
     rankArtCatalog: [{ id: 'art-1', name: 'شارة', image: '/uploads/art.png', mime: 'image/png' }],
@@ -22,11 +24,11 @@ function createHarness(overrides = {}) {
     requireAdmin: noop, isOwner: () => false, hasPermission: () => true,
     canManageRankArt: () => true, RANK_PERMISSION_PROFILES: ['member'],
     rankDefinition: () => definition, db, cleanName: String,
-    removeUploadedFile: noop, uploadSmallImage: { single: () => noop },
-    validateUploadedContent: () => noop, crypto: { randomUUID: () => 'new-id' },
+    removeUploadedFile: file => { if (file) state.removed.push(file.filename); }, uploadSmallImage: { single: uploadMiddleware },
+    validateUploadedContent: () => (_req, _res, next) => next(), crypto: { randomUUID: () => 'new-id' },
     withChatPersistenceTransaction: async fn => fn(), saveAsync: async () => true,
     logger: { error: noop }, io: { emit: noop }, removePublicUploadIfUnreferenced: noop,
-    emitState: noop, uploadImage: { single: () => noop }, accountKey: String,
+    emitState: noop, uploadImage: { single: uploadMiddleware }, accountKey: String,
     getUser: () => ({ name: 'target', role: 'member' }), getGuest: () => null,
     isOwnerName: () => false, notifyOwnerProtectedAttempt: noop,
     denyHigherRankTarget: () => false, profile: () => db.profiles.target,
@@ -34,7 +36,23 @@ function createHarness(overrides = {}) {
     saveAsync: createCommittedSave(overrides.saveAsync || (async () => true))
   };
   registerMemberDecorationRoutes(app, deps);
-  return { routes, deps, db, definition };
+  return { routes, deps, db, definition, state };
+}
+
+async function runHandlers(handlers, start, req, res) {
+  async function run(index) {
+    if (index >= handlers.length) return;
+    let called = false, nextPromise;
+    const next = error => {
+      if (error) throw error;
+      called = true;
+      nextPromise = run(index + 1);
+      return nextPromise;
+    };
+    await handlers[index](req, res, next);
+    if (called) await nextPromise;
+  }
+  await run(start);
 }
 
 function response() {
@@ -117,6 +135,44 @@ test('rank-art assignment rolls back when async persistence reports a superseded
   assert.deepEqual(events, []);
 });
 
+
+test('rank-art upload removes the file if its permission is revoked during multipart parsing', async () => {
+  let checks = 0;
+  const h = createHarness({
+    hasPermission: (_user, permission) => permission === 'rank_art_manage' && ++checks === 1
+  });
+  const route = h.routes.find(item => item.path === '/api/admin/rank-art/upload');
+  const res = response();
+  await runHandlers(route.handlers, 1, {
+    user: { name: 'admin' }, body: { name: 'new art' },
+    file: { filename: 'revoked-art.png', mimetype: 'image/png' }
+  }, res);
+
+  assert.equal(checks, 2);
+  assert.equal(h.state.uploadParses, 1);
+  assert.equal(res.statusCode, 403);
+  assert.deepEqual(h.state.removed, ['revoked-art.png']);
+  assert.equal(h.db.rankArtCatalog.length, 1);
+});
+
+test('chat-banner upload removes the file if its permission is revoked during multipart parsing', async () => {
+  let checks = 0;
+  const h = createHarness({
+    hasPermission: (_user, permission) => permission === 'chat_banners_manage' && ++checks === 1
+  });
+  const route = h.routes.find(item => item.method === 'post' && item.path === '/api/admin/chat-banners/:rank');
+  const res = response();
+  await runHandlers(route.handlers, 1, {
+    user: { name: 'admin' }, params: { rank: 'member' }, body: {},
+    file: { filename: 'revoked-banner.png', mimetype: 'image/png' }
+  }, res);
+
+  assert.equal(checks, 2);
+  assert.equal(h.state.uploadParses, 1);
+  assert.equal(res.statusCode, 403);
+  assert.deepEqual(h.state.removed, ['revoked-banner.png']);
+  assert.equal(h.definition.bannerUrl, undefined);
+});
 
 test('chat banner deletion requires chat_banners_manage', async () => {
   const { routes, definition } = createHarness({ hasPermission: () => false });
