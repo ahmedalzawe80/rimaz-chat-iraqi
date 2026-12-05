@@ -857,3 +857,11 @@
 - Extracted the authenticated chat-tools feed, smiley upload, and shortcut/smiley catalogue update routes into `lib/admin/chat-tools-routes.js`.
 - Preserved gifts visibility, separate shortcut/smiley permissions, image validation, catalogue limits, empty-catalogue confirmation, save rollback, and safe upload cleanup.
 - Added focused route tests and updated legacy regression checks to follow the module boundary.
+
+
+## 2026-12-06 — Virtual-account foundation
+
+- Added the separate `db.virtualAccounts` collection and dedicated `virtual_accounts_manage` capability, with the rank permission schema advanced to version 15.
+- Added bounded, validated, transactional create/update/delete routes and an admin sidebar manager for «الوهمي الناطق», distinct from built-in command bots.
+- Kept virtual accounts outside human user/guest/session records; no IP, login, private messaging, autonomous speech, or real-member presence is created. Manual speech and transparent chat/presence rendering remain follow-up work.
+- Added focused route/policy and navigation regression tests. Exact-head CI is required before merge; no production deployment or restart was performed.
