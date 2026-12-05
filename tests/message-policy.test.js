@@ -26,6 +26,23 @@ test('Arabic chat filtering normalizes diacritics, alef variants, yaa and whites
   assert.equal(policy.blockedChatTerm('أي نص'), '');
 });
 
+test('allowed phrases exempt their covered blocked term and monitored terms are reported without blocking', () => {
+  const filter = {
+    enabled: true,
+    words: ['كلمة'],
+    allowedWords: ['كلمة طيبة'],
+    monitoredWords: ['راقب', 'عبارة متابعة']
+  };
+  const policy = createChatMessagePolicy({
+    getChatFilter: () => filter,
+    getAntiSpamConfig: () => ({ enabled: false })
+  });
+  assert.equal(policy.blockedChatTerm('هذه كلمة طيبة'), '');
+  assert.equal(policy.blockedChatTerm('هذه كلمة سيئة'), 'كلمة');
+  assert.deepEqual(policy.monitoredChatTerms('هذه عبارة متابعة هنا'), ['عبارة متابعة']);
+  assert.deepEqual(policy.monitoredChatTerms('نص عادي'), []);
+});
+
 test('public anti-spam preserves seven-message and three-repeat limits', () => {
   let enabled = true;
   let now = 1000;
