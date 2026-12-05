@@ -309,3 +309,11 @@ The exact-head validation is GitHub Actions run [#46981567116](https://github.co
 - `tests/virtual-account-presence.test.js` — safe public projection, offline/disabled filtering, authenticated member-list isolation, and human-count separation.
 - The admin sidebar exposes «الوهمي الناطق» directly after members and before moderation; built-in command-bot controls remain separately after announcements. Manual speech is available only for enabled accounts and is labeled «حساب افتراضي» in the message display name; it does not create online presence. The admin panel now uploads, previews, and replaces account images through the existing image validation/durability pipeline, with rollback cleanup and old-image deletion only after the new reference is saved. Online-list presence is exposed as a separate, safe projection in the authenticated member list and public entry-page feed. Only enabled, non-offline virtual accounts are shown; they are visibly labeled and never enter human sessions, member/guest stores, room occupancy, or human online counts. No autonomous/scheduled speech is enabled.
 
+
+## Chat-filter policy
+
+- The existing Arabic-normalized filter now supports separate allowed, blocked, and monitored phrase lists while retaining the legacy `words` field as a backward-compatible alias for blocked terms.
+- Allowed phrases exempt only blocked-term occurrences contained inside the allowed phrase; unrelated blocked occurrences remain blocked. Monitored phrases do not block delivery.
+- Monitored matches are recorded with sender, channel, room (public channels only), timestamp, and matched terms; message text and private recipient are not stored. The log is bounded to 200 records and visible only through the `chat_filter_manage` admin dataset.
+- The admin filter editor has three separate lists and a monitor log view. Saving is permission-gated and uses the existing transactional persistence path.
+- `tests/message-policy.test.js` covers allowlist exceptions and monitored matching; `tests/runtime-info-routes.test.js` covers the updated online response contract.
