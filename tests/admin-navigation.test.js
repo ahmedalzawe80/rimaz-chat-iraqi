@@ -60,3 +60,15 @@ test('site asset routes enforce their dedicated rank permission', () => {
   assert.match(routes, /app\.delete\('\/api\/admin\/site-assets\/:asset'/);
 });
 
+
+test('managed backup snapshots use a dedicated rank permission and visible tab', () => {
+  assert.match(html, /adminTab\('backups'\)/);
+  assert.match(html, /backups:can\('backup_manage'\)/);
+  assert.match(html, /backups:hasClientPermission\('backup_manage'\)/);
+  assert.match(html, /\['النسخ الاحتياطية',\['backup_manage'\]\]/);
+  const server = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
+  assert.match(server, /backup_manage:'إنشاء وعرض وتنزيل وحذف نسخ قاعدة البيانات المحفوظة'/);
+  for (const method of ['get','post','delete']) {
+    assert.match(server, new RegExp("app\\."+method+"\\('\\/api\\/admin\\/backup\\/snapshots"));
+  }
+});
