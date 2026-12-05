@@ -53,3 +53,53 @@ test('public online route keeps human users separate from virtual accounts', asy
   assert.equal(result.body.users.some(user => user.virtualAccount), false);
   assert.equal(result.headers['Cache-Control'], 'no-store');
 });
+
+const { registerMemberReadRoutes } = require('../lib/profile/member-read-routes');
+
+test('authenticated member list appends virtual entries without member identity or human session records', () => {
+  const routes = new Map();
+  const app = { get(path, ...handlers) { routes.set(path, handlers); } };
+  const db = {
+    users: { 'عضو حقيقي': { likes: 12, points: 4 } },
+    guests: {},
+    profiles: {},
+    ignored: {},
+    rooms,
+    virtualAccounts: [account(), account({ id: 'offline', name: 'حساب نائم', status: 'offline' })]
+  };
+  registerMemberReadRoutes(app, {
+    requireAuth: (_req, _res, next) => next(),
+    db,
+    withChatPersistenceTransaction: callback => callback(),
+    saveAsync: async () => {},
+    profile: name => db.profiles[name] || {},
+    userLikes: user => Number(user.likes) || 0,
+    visibleRooms: () => rooms,
+    level: () => 1,
+    isAdmin: () => false,
+    isOwner: () => false,
+    isStaff: () => false,
+    roleOf: () => 'member',
+    vipActive: () => false,
+    canNotice: () => false,
+    canMedia: () => false,
+    getOnlineUsers: () => [],
+    buildPresenceContext: () => ({}),
+    hasInvisibleActiveSession: () => false,
+    keyName: value => String(value || '').toLowerCase(),
+    getMemberNumber: () => 17,
+    isOwnerName: () => false
+  });
+  const handlers = routes.get('/api/members');
+  assert.ok(handlers);
+  const result = { body: null };
+  handlers.at(-1)({ user: { name: 'عضو حقيقي' } }, { json(value) { result.body = value; } });
+  const virtual = result.body.filter(row => row.virtualAccount);
+  assert.equal(result.body.filter(row => row.type === 'member').length, 1);
+  assert.equal(virtual.length, 1);
+  assert.equal(virtual[0].name, 'مساعد الغرفة');
+  assert.equal(virtual[0].room, 'public');
+  assert.equal(Object.hasOwn(virtual[0], 'memberNumber'), false);
+  assert.equal(virtual[0].type, 'virtual');
+  assert.equal(result.body.some(row => row.name === 'حساب نائم'), false);
+});
