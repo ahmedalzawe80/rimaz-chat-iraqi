@@ -19,6 +19,8 @@ const { readCgroupMetrics } = require('./lib/cgroup-metrics');
 const { cleanupStaleBackupTemps } = require('./lib/backup-temp-cleanup');
 const { syncFileAndDirectory, syncDirectory } = require('./lib/durable-file');
 const { isWithinPersistentRoot, resolveDataDirectory, canInitializeEmptyDatabase } = require('./lib/data-directory');
+const { createDailyMessageScheduler } = require('./lib/chat/daily-message-scheduler');
+const { getLikeThresholds } = require('./lib/like-thresholds');
 
 const root = __dirname;
 const giftRoutesSource = fs.readFileSync(path.join(root, 'lib/admin/gift-routes.js'), 'utf8');
@@ -1908,6 +1910,7 @@ try {
     let failures=2,saved=[];
     const delays=[];
     const context={
+      createDailyMessageScheduler,
       withChatPersistenceTransaction:work=>Promise.resolve().then(work),
       setTimeout:(fn,delay)=>{delays.push(delay);return {fn,unref(){}};},
       clearTimeout:()=>{},
@@ -2150,7 +2153,7 @@ try {
   }
   if (!permissionHtml.includes('عدم توافق نسخة الواجهة والسيرفر')) throw new Error('client compatibility preflight missing');
   const permissionRoutes = fs.readFileSync(path.join(root, 'lib/admin/rank-permission-routes.js'), 'utf8');
-  if (!(permissionServer + permissionRoutes).includes('permissionSchemaVersion:10') || !(permissionServer + permissionRoutes).includes('permissionKeys:ALL_PERMISSION_KEYS')) throw new Error('server permission schema metadata missing');
+  if (!(permissionServer + permissionRoutes).includes('permissionSchemaVersion:11') || !(permissionServer + permissionRoutes).includes('permissionKeys:ALL_PERMISSION_KEYS')) throw new Error('server permission schema metadata missing');
   if (!permissionHtml.includes("['الأدوات والإضافات الجديدة',['audit_view','stats_view','health_view','chat_filter_manage','member_status_manage','private_chat_override','presence_hidden_view','hidden_login','ghost_login']]")) throw new Error('custom rank editor missing new permission group');
   pass('v46.27 Arabic permission labels and client/server schema compatibility');
 } catch (error) { fail('v46.27 permission compatibility checks', error.message); }
@@ -2394,7 +2397,7 @@ try {
   const htmlText = fs.readFileSync(mainPath, 'utf8');
   const checks = [
     ['room create, edit, delete, lock, and image permissions are separate catalog entries', ['room_create','room_edit','room_delete','room_lock','room_image_manage'].every(k=>serverText.includes(k+':'))],
-    ['legacy room umbrella migrates to all individual room permissions', serverText.includes("if(set.has('rooms_manage')){for(const key of ['room_create','room_edit','room_delete','room_lock','room_image_manage'])set.add(key);set.delete('rooms_manage');}")],
+    ['legacy room umbrella migrates to all individual room permissions', serverText.includes("if(set.has('rooms_manage')){for(const key of ['room_create','room_edit','room_delete','room_lock','room_image_manage','room_pin'])set.add(key);set.delete('rooms_manage');}")],
     ['room route permission resolver distinguishes each operation', serverText.includes("if(p==='/api/admin/room'&&req.method==='POST')return 'room_create'") && serverText.includes("if(/\\/lock$/.test(p))return 'room_lock'") && serverText.includes("if(req.method==='PATCH')return 'room_edit'") && serverText.includes("return 'room_delete'")],
     ['gift catalogue upload and deletion require gift_catalog_manage separately from gift sending', giftRoutesSource.includes("hasPermission(req.user,'gift_catalog_manage')") && giftRoutesSource.includes("if(!hasPermission(req.user,'gifts'))return res.status(403)")],
     ['legacy gift permission migrates to preserve catalogue management access', serverText.includes("if(set.has('gifts'))set.add('gift_catalog_manage')")],
@@ -2841,39 +2844,40 @@ const offerStart=callSource.indexOf("socket.on('call-offer'"), answerStart=callS
   const checks = [
     ['public, private, and wall composer inputs align left while preserving RTL direction', client.includes('font-size:14px!important;direction:ltr;text-align:left;unicode-bidi:plaintext}') && client.includes('font:inherit;line-height:1.25;text-align:left;direction:rtl;unicode-bidi:plaintext}') && ['msgInput','privateText','wallText'].every(id => client.includes(`id="${id}"`))],
     ['public composer left alignment is scoped and does not override private or wall composers', client.includes('font-size:14px!important;direction:ltr;text-align:left;unicode-bidi:plaintext}') && !client.includes('.composerRichInput{text-align:left!important;direction:ltr!important')],
-    ['private media UI uses 500 sender likes or full-admin exemption', client.includes('function sharePrivate(){if(me.likes<500&&!me.fullAdmin)') && !client.includes('function sharePrivate(){if(me.likes<500&&!me.admin)')],
-    ['private call UI uses 500 sender likes or full-admin exemption', client.includes('function startCall(camera){if(Number(me.likes||0)<500&&!me.fullAdmin)') && !client.includes('function startCall(camera){if(me.likes<500&&!me.admin)')],
+    ['private media UI uses the configured sender threshold and full-admin exemption', client.includes('function sharePrivate(){const required=Number(window.siteLikeThresholds?.privateMedia??500);if(me.likes<required&&!me.fullAdmin)')],
+    ['private calls use the configured media threshold and full-admin exemption', client.includes('async function startCall(camera){const requiredLikes=Number(window.siteLikeThresholds?.privateMedia??500);if(Number(me.likes||0)<requiredLikes&&!me.fullAdmin)')],
     ['session payload exposes a distinct full-permission admin flag', source.includes('fullAdmin:isFullPermissionAdmin(s)')],
-    ['private media endpoint uses the same sender-side 500-like gate', mediaUploadRoutesSource.includes('if (scope === \'private\' && !canMedia(user))') && source.includes('privateMediaLikesRequired: PRIVATE_MEDIA_LIKES_REQUIRED') && !source.includes('canSendPrivateMedia')],
-    ['notices use the sender-side 400-like gate only', source.includes('const NOTICE_LIKES_REQUIRED=400;') && source.includes('function canNotice(u){ return !!u&&(isFullPermissionAdmin(u)||userLikes(u)>=NOTICE_LIKES_REQUIRED); }')],
-    ['voice-room mic uses the fixed 30-like gate on the server', source.includes('const ROOM_MIC_LIKES_REQUIRED=30;') && micControlSource.includes('if (!canRaiseRoomMic(user))') && micControlSource.includes('roomMicLikesRequired') && !micLine.includes('micLikesRequired') && !source.includes('voice_mic_override')],
-    ['voice-room client blocks zero-like users before requesting microphone access', client.includes("if(Number(me.likes||0)<30&&!me.fullAdmin)return toast('رفع المايك في الغرف الصوتية يفتح عند 30 إعجاب')") && client.indexOf("if(Number(me.likes||0)<30&&!me.fullAdmin)") < client.indexOf('navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true},video:false})')],
+    ['private media endpoint uses the configured sender-side threshold', mediaUploadRoutesSource.includes('if (scope === \'private\' && !canMedia(user))') && source.includes("privateMediaLikesRequired: () => getLikeThreshold('privateMedia')") && !source.includes('canSendPrivateMedia')],
+    ['notices use the configured sender-side threshold only', source.includes("getNoticeLikesRequired: () => getLikeThreshold('notice')") && source.includes("function canNotice(u){ return !!u&&(isFullPermissionAdmin(u)||userLikes(u)>=getLikeThreshold('notice')); }")],
+    ['voice-room mic uses the configured threshold on the server', source.includes("roomMicLikesRequired: () => getLikeThreshold('roomMic')") && micControlSource.includes('if (!canRaiseRoomMic(user))') && micControlSource.includes('roomMicLikesRequired') && !micLine.includes('micLikesRequired') && source.includes("function canRaiseRoomMic(u){ return !!u&&(isFullPermissionAdmin(u)||userLikes(u)>=getLikeThreshold('roomMic')); }") && !source.includes('voice_mic_override')],
+    ['voice-room client blocks zero-like users before requesting microphone access', client.includes("const requiredLikes=Number(window.siteLikeThresholds?.roomMic??30);if(Number(me.likes||0)<requiredLikes&&!me.fullAdmin)return toast('رفع المايك في الغرف الصوتية يفتح عند '+requiredLikes+' إعجاب')") && client.indexOf("if(Number(me.likes||0)<30&&!me.fullAdmin)") < client.indexOf('navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true},video:false})')],
     ['old per-room mic threshold controls and payloads are removed from the client', !client.includes('publicRoomLikes') && !client.includes('rmlikes') && !client.includes('micLikesRequired')],
     ['new room creation no longer stores a custom mic-like threshold', roomCreateRoutes.length===2 && roomCreateRoutes.every(line=>!line.includes('micLikesRequired'))],
     ['old persisted room mic threshold is removed at startup', source.includes('delete r.micLikesRequired')],
     ['call offer gates the caller only and does not inspect recipient likes', offerLine.includes('if (!canMedia(u))') && !offerLine.includes('canMedia(target[1])') && !offerLine.includes('500 إعجاب للطرفين')],
     ['call answer exempts the recipient and revalidates only the original caller', answerLine.includes('if (!canMedia(target[1]))') && !answerLine.includes('!canMedia(u)') && answerLine.includes('state.callee !== sid')],
     ['retired staff/media/mic bypass permissions are absent from catalog and UI', !source.includes("staff_notice:'") && !source.includes("staff_media:'") && !source.includes("voice_mic_override:'") && !client.includes("'staff_notice'") && !client.includes("'staff_media'") && !client.includes("'voice_mic_override'")],
-    ['permission schema version reflects the retired bypass capabilities', source.includes('permissionSchemaVersion:10') && client.includes('permissionSchemaVersion:compatibility.permissionSchemaVersion||10')],
+    ['permission schema version reflects the retired bypass capabilities', source.includes('permissionSchemaVersion:11') && client.includes('permissionSchemaVersion:compatibility.permissionSchemaVersion||11')],
     ['private text messages remain independent of likes restrictions', fs.readFileSync(path.join(root,'lib/chat/private-message-handler.js'),'utf8').includes("socket.on('private-message'") && !fs.readFileSync(path.join(root,'lib/chat/private-message-handler.js'),'utf8').includes('canMedia(')]
   ];
   for (const [label, ok] of checks) ok ? pass(label) : fail(label);
 
   const helperNames = ['isFullPermissionAdmin','userLikes','canNotice','canMedia','canRaiseRoomMic'];
   const extracted = [
-    'const NOTICE_LIKES_REQUIRED=400;',
-    'const ROOM_MIC_LIKES_REQUIRED=30;',
-    'const PRIVATE_MEDIA_LIKES_REQUIRED=500;'
-  ].join('\n') + '\n' + helperNames.map(name => {
-    const match = source.match(new RegExp(`function ${name}\\([^)]*\\)\\s*\\{[^\\n]*\\}`));
-    if (!match) throw new Error(`missing ${name}`);
-    return match[0];
-  }).join('\n');
+    'const getLikeThreshold = key => getLikeThresholds(db.siteSettings)[key];',
+    ...helperNames.map(name => {
+      const match = source.match(new RegExp(`function ${name}\\([^)]*\\)\\s*\\{[^\\n]*\\}`));
+      if (!match) throw new Error(`missing ${name}`);
+      return match[0];
+    })
+  ].join('\n');
   const permissionKeys = ['panel_access','users_view','grant_likes','site_admin','personal_banner','chat_banners_manage','permission_manage','health_view'];
   const accountPermissions = new Map();
   const owners = new Set(['Owner']);
   const context = {
     ALL_PERMISSION_KEYS: permissionKeys,
+    db: { siteSettings: { likeThresholds: { profile:0, privateChat:0, avatar:10, roomMic:30, notice:400, privateMedia:500 } } },
+    getLikeThresholds,
     isOwner: user => owners.has(user.name),
     effectivePermissionsForUser: user => new Set(accountPermissions.get(user.name) || []),
     getUser: name => context.accounts[name] || null,
@@ -2900,6 +2904,9 @@ const offerStart=callSource.indexOf("socket.on('call-offer'"), answerStart=callS
     runtime.canNotice(member500) && runtime.canMedia(member500) && runtime.canRaiseRoomMic(member500);
   if (runtimeOk) pass('likes runtime matrix: owner/full admin exempt; 0 blocked; 30 room mic; 400 notices; 500 all sender actions');
   else fail('likes runtime matrix');
+  context.db.siteSettings.likeThresholds = { notice:25, privateMedia:35, roomMic:5 };
+  if (runtime.canNotice({name:'Configured25',likes:25}) && !runtime.canMedia({name:'Configured25',likes:25}) && runtime.canRaiseRoomMic({name:'Configured25',likes:25}) && runtime.canMedia({name:'Configured35',likes:35})) pass('likes runtime matrix follows live site-configured thresholds');
+  else fail('likes runtime matrix follows live site-configured thresholds');
 } catch (error) { fail('v46.93.21 unified likes-policy regression checks', error.message); }
 
 
