@@ -123,7 +123,7 @@ test('add-on navigation groups rank artwork, gift icons, and smileys under one s
 
 
 test('virtual-account manager is separate from command bots and uses its own capability', () => {
-  const tabs = [...html.matchAll(/<button[^>]*onclick="adminTab\\('([^']+)'\\)"[^>]*>/g)].map(match => match[1]);
+  const tabs = [...html.matchAll(/<button[^>]*onclick="adminTab\('([^']+)'\)"[^>]*>/g)].map(match => match[1]);
   const users = tabs.indexOf('users');
   const virtualAccounts = tabs.indexOf('virtualaccounts');
   const moderation = tabs.indexOf('moderation');
