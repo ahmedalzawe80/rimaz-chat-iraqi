@@ -83,6 +83,14 @@ For a hosted deployment, set `DATA_DIR=/data/rimaz` only after confirming the pr
 - `package-lock.json`: exact npm dependency tree used by local, CI, and Docker clean installs.
 - Release archive: generated on demand by GitHub Actions after source validation, tested from its extracted contents, and uploaded as a 30-day workflow artifact. It is not stored in the repository or committed to Git.
 
+## Deplexo deployment
+
+The repository includes `deplexo.yaml` to select the root Dockerfile and pin this web app to port `3000`. The server binds to `0.0.0.0` and reads the runtime `PORT` value. Deplexo mounts the app's persistent data volume at `/data` by default; keep `DATA_DIR=/data/rimaz` so the database and uploads stay on that volume. Deplexo's container filesystem is read-only outside supported writable mounts, so do not move runtime writes beside the application source.
+
+Deplexo gives each app one data volume and one running instance. The volume is tied to its worker and is deleted when the app is deleted. Keep an independent backup outside Deplexo and test recovery before any app deletion or migration. Confirm the mounted volume is writable by the production image user before enabling the live app; this must be checked on the actual Deplexo deployment, not inferred from a local Docker build.
+
+Official references: [Docker builds](https://docs.deplexo.com/guides/docker/), [storage and filesystem](https://docs.deplexo.com/operations/storage/), [environment variables](https://docs.deplexo.com/guides/environment/), and [configuration reference](https://docs.deplexo.com/reference/configuration/).
+
 ## Docker
 
 The Dockerfile installs production dependencies with `npm ci --omit=dev` from the committed lockfile and copies the application. `.dockerignore` excludes runtime data, local dependencies, archives, and repository-only workflow files from the image build context. The persistent data volume must be mounted separately; it is not part of the image.
