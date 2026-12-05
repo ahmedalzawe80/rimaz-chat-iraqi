@@ -4,10 +4,10 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { registerRoomMembershipHandlers } = require('../lib/chat/room-membership');
 
-function fixture({ welcomeMessage = 'أهلاً {name}', alreadyJoined = false } = {}) {
+function fixture({ welcomeMessage = 'أهلاً {name}', alreadyJoined = false, likesRequired = 0, likes = 10 } = {}) {
   const handlers = new Map(), events = [], roomEvents = [], presence = [];
   const user = { name: 'Ali', role: 'member', hidden: false, created: 1 };
-  const room = { id: 'custom', name: 'غرفة الاختبار', kind: 'public', capacity: 50, welcomeMessage };
+  const room = { id: 'custom', name: 'غرفة الاختبار', kind: 'public', capacity: 50, welcomeMessage, likesRequired };
   const socketUsers = new Map(alreadyJoined ? [['sid-1', { ...user, room: 'custom' }]] : []);
   const roomSockets = new Map(alreadyJoined ? [['custom', new Set(['sid-1'])]] : []);
   const socket = {
@@ -46,6 +46,7 @@ function fixture({ welcomeMessage = 'أهلاً {name}', alreadyJoined = false }
     roomSockets,
     welcomeSentSessions: new Set(),
     getWelcomeMessages: () => [],
+    getUserLikes: () => likes,
     getBotWelcomeSettings: () => ({ enabled: false }),
     emitState: () => {},
     roomHistoryWithAnnouncements: () => [],
@@ -77,4 +78,19 @@ test('empty room welcome produces no extra message', async () => {
   await state.handlers.get('join')({ sid: 'sid-1', room: 'custom' });
   const roomWelcomes = state.events.filter(item => item.event === 'message' && item.payload.id.startsWith('room-welcome-'));
   assert.equal(roomWelcomes.length, 0);
+});
+
+test('room entry likes requirement blocks users below the configured threshold before joining', async () => {
+  const state = fixture({ likesRequired: 25, likes: 10 });
+  await state.handlers.get('join')({ sid: 'sid-1', room: 'custom' });
+  assert.equal(state.events.some(item => item.event === 'join-error' && item.payload.error.includes('25')), true);
+  assert.equal(state.events.some(item => item.event === 'room-joined'), false);
+  assert.equal(state.socket.rooms.has('custom'), false);
+});
+
+test('room entry likes requirement allows users at or above the configured threshold', async () => {
+  const state = fixture({ likesRequired: 25, likes: 25 });
+  await state.handlers.get('join')({ sid: 'sid-1', room: 'custom' });
+  assert.equal(state.events.some(item => item.event === 'room-joined'), true);
+  assert.equal(state.socket.rooms.has('custom'), true);
 });
