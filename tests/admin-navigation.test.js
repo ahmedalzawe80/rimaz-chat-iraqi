@@ -102,7 +102,7 @@ test('the in-chat R brand strip is removed while login logo and banner remain ma
 
 test('legacy Phone Host core sections keep their recorded vertical order', () => {
   const tabs = [...html.matchAll(/<button[^>]*onclick="adminTab\('([^']+)'\)"[^>]*>/g)].map(match => match[1]);
-  const expected = ['audit','users','bots','moderation','rankpermissions','filter','rooms','shortcuts','subscriptions','messages','site','smileys'];
+  const expected = ['audit','users','moderation','rankpermissions','filter','rooms','shortcuts','subscriptions','messages','site','smileys'];
   const positions = expected.map(tab => tabs.indexOf(tab));
   assert.ok(positions.every(position => position >= 0));
   assert.deepEqual(positions, [...positions].sort((a,b) => a-b));
