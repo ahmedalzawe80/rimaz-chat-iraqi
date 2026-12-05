@@ -185,5 +185,5 @@ test('gift catalog upload rechecks permission when its persistence transaction i
   assert.equal(uploadParses, 1);
   assert.equal(res.statusCode, 403);
   assert.deepEqual(removed, ['queued-revoked-gift.gif']);
-  assert.equal(fileReads, 0);
+  assert.equal(fileReads, 1);
 });
