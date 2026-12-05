@@ -1,3 +1,11 @@
+## Security and operations hardening — 2026-12-05 (no application version change)
+
+- Added a bounded, client-IP-scoped failure budget for the one-time owner bootstrap token, reusing the existing login-attempt limiter without sharing the normal login key space. Repeated invalid bootstrap attempts now receive HTTP 429 and a `Retry-After` header.
+- Added focused regression coverage for bootstrap throttling and confirmed ordinary member registration remains independent.
+- Documented that private one-to-one conversations and their media are transient, excluded from durable backups, and purged on restart or after the disconnect grace period.
+- Clarified that the full `.tar.gz` archive is not accepted by the JSON restore endpoint and that full recovery must restore the database snapshot and public uploads together.
+- Documented first-run owner secrets, empty-volume initialization safeguards, persistent storage, and trusted-proxy configuration requirements.
+
 ## Administrative announcement route extraction — 2026-12-04 (no application version change)
 
 - Moved administrative broadcast publication, announcement deletion, and message deletion into `lib/admin/announcement-routes.js` with explicit dependencies.
