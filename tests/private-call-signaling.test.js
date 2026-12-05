@@ -4,7 +4,8 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { registerPrivateCallSignaling } = require('../lib/chat/private-call-signaling');
 
-function fixture({ sid = 'caller', name = 'Caller' } = {}) {
+function fixture({ sid = 'caller', name = 'Caller', privateMediaLikesRequired = 500 } = {}) {
+  let requiredLikes = privateMediaLikesRequired;
   let clock = 1000, authorized = true, enabled = true, mediaAllowed = true, current = true;
   const handlers = new Map(), events = [], timers = [], clearedTimers = [];
   const socket = {
@@ -53,7 +54,7 @@ function fixture({ sid = 'caller', name = 'Caller' } = {}) {
     roleOf: () => 'member',
     vipActive: () => false,
     userLikes: () => 900,
-    privateMediaLikesRequired: 500,
+    privateMediaLikesRequired: () => requiredLikes,
     now: () => clock,
     scheduleTimeout: timeout,
     cancelTimeout: timer => clearedTimers.push(timer)
@@ -65,6 +66,7 @@ function fixture({ sid = 'caller', name = 'Caller' } = {}) {
     setEnabled: value => { enabled = value; },
     setMediaAllowed: value => { mediaAllowed = value; },
     setCurrent: value => { current = value; },
+    setRequiredLikes: value => { requiredLikes = value; },
     setSocket: (id, user) => { socket.data.sid = id; socket.data.user = user; },
     pairKey
   };
@@ -216,4 +218,12 @@ test('constructor rejects missing dependencies and invalid limits', () => {
     voiceSpeakers: new Map(), displayName() {}, profile() {}, roleOf() {}, vipActive() {}, userLikes() {}
   };
   assert.throws(() => registerPrivateCallSignaling({ on() {} }, { ...minimal, privateMediaLikesRequired: -1 }), /privateMediaLikesRequired/);
+});
+
+test('private call errors use the latest configured media threshold', () => {
+  const state = fixture({ privateMediaLikesRequired: 500 });
+  state.setMediaAllowed(false);
+  state.setRequiredLikes(725);
+  state.handlers.get('call-offer')({ to: 'Callee', offer: { type: 'offer', sdp: 'offer-sdp' } });
+  assert.match(state.events[0].payload.error, /725 إعجاب/);
 });
