@@ -77,8 +77,8 @@ The following controls were visible in the newly supplied recording. They are tr
 | Upload default user image(s) | PR #29 adds one site-level default-avatar asset and uses it when a profile has no custom avatar. The video’s second default-image control remains ambiguous. | One default avatar implemented on PR #29 branch; second image role unresolved. |
 | Page title, description, keywords | Admin-editable bounded fields are persisted and used by server-rendered SEO metadata with escaping and safe fallbacks. | Implemented on PR #29 branch; not merged. |
 | Global template/content/button colors | PR #29 adds validated global theme/content/button color fields and applies them to the shared chat theme surfaces. | Implemented on PR #29 branch; not merged. |
-| Daily message interval | The welcome-message editor stores a bounded interval (1–1440 minutes); the server scheduler rotates enabled daily entries into the public room and persists before broadcasting. | Implemented on PR #29 branch; tests authored but not executed. Room entry-like threshold is now implemented as a per-room minimum-likes gate on join; per-action profile/mic/private-call thresholds remain separate and unresolved. |
-| Per-action like thresholds | The video lists separate thresholds for name/status, profile image, microphone, private conversation, notifications, and private audio/video. Existing general like counters do not establish these individual gates. | Missing / needs a dedicated settings model and enforcement at each corresponding action. |
+| Daily message interval | The welcome-message editor stores a bounded interval (1–1440 minutes); the server scheduler rotates enabled daily entries into the public room and persists before broadcasting. | Implemented on PR #29 branch; tests authored but not executed. Room entry-like threshold is implemented separately per room. The profile, private-chat, avatar, microphone, notification, and private-media/call thresholds are now configurable in site settings and enforced by the server. |
+| Per-action like thresholds | Added six bounded settings: name/status (`profile`), private text chat (`privateChat`), avatar, room microphone, notifications, and private media/calls. Defaults preserve current behavior: 0 for profile/private chat, then 10/30/400/500 for the existing gates. The server enforces each threshold in profile routes, conversation APIs, private-message/typing sockets, media uploads, mic controls, notification sends, and call signaling. | Implemented on PR #29 branch; tests authored but not executed. |
 | Arbitrary JavaScript field | Not present in Rimaz. | Intentionally excluded: running administrator-supplied JavaScript would introduce stored-XSS and account-takeover risk. |
 
 ### Extensions and maintenance controls
@@ -105,7 +105,7 @@ The following controls were visible in the newly supplied recording. They are tr
 | Search members by device/name and inspect member table | Member listing and search exist; the exact device/IP columns and privacy rules need comparison against the current endpoint. | Present / partial; do not expose raw IP or device fingerprints without an explicit permission and minimization. |
 | Room title and description | Current room create route supports name and description. | Present. |
 | Room welcome message | Room create/edit accepts an optional message; on genuine entry it is sent only to the joining member and supports `{name}` substitution. | Implemented on PR #29 branch; not merged. |
-| Room entry-like threshold | Not represented in the audited room creation model. | Missing / needs exact meaning and enforcement. |
+| Room entry-like threshold | Admin can set a minimum likes count per room; the membership handler checks it before switching rooms. | Implemented on PR #29 branch; tests authored but not executed. |
 | Room password, capacity, microphone count/type | Current route supports room kind, password locking, capacity, and voice microphone count through existing controls/routes. | Present across the room workflow; do not duplicate. |
 | Pin room | Room create supports a pinned option, existing rooms can be pinned/unpinned, and pinned rooms sort before unpinned rooms. The action has its own `room_pin` rank permission and server enforcement. | Implemented on PR #29 branch; tests authored but not executed. |
 | Enable microphone and room image | Voice-room microphone slots and room image upload/delete are already available. | Present. |
@@ -114,9 +114,8 @@ The following controls were visible in the newly supplied recording. They are tr
 ### Implementation order and safety gates
 
 1. Verify the site identity workflow in the running UI, including the exact in-chat logo placement and the unresolved purpose of the second default-user image.
-2. Add action-specific like thresholds only alongside server-side enforcement at every corresponding action.
-3. Complete maintenance/backup history only after defining retention and recovery guarantees. Any destructive bulk action must have preview, explicit confirmation, audit entry, and protected-account safeguards.
-4. Verify each feature against tests and the running UI before classifying it as complete.
+2. Complete maintenance/backup history only after defining retention and recovery guarantees. Any destructive bulk action must have preview, explicit confirmation, audit entry, and protected-account safeguards.
+3. Verify each feature against tests and the running UI before classifying it as complete.
 
 The recording does not clearly identify the exact purpose of the second default-user image, the repeat-count target, or the precise scope of some extension actions. Those remain explicitly unresolved rather than being guessed.
 
@@ -130,6 +129,16 @@ The recording does not clearly identify the exact purpose of the second default-
 - Added route tests for asset allowlisting, permission denial, MIME rejection, save rollback, deletion cleanup, and public asset settings. Tests are authored but not executed in this environment; no CI workflow run is available for this branch.
 - These changes are only on the open PR branch. No merge or deployment has occurred.
 
+
+
+### Follow-up implementation: configurable likes thresholds
+
+- Added one shared threshold normalizer with safe defaults and a strict range of 0–1,000,000 likes. Invalid persisted values fall back to the documented defaults; invalid admin input is rejected before persistence.
+- Added six site-admin settings: profile name/status (default 0), private text chat (default 0), avatar upload (10), room microphone (30), notifications (400), and private media/audio/video calls (500). Zero means no likes requirement.
+- Settings save transactionally with the existing site settings and are exposed through the public settings response so client-side hints can match the server.
+- Server enforcement covers profile name/status updates, private conversation history/contacts/read operations, private text messages and typing indicators, private media upload, avatar upload, microphone requests, notification sends, and private call offer/answer checks. Existing full-permission bypasses are retained where already present.
+- Private chat and profile-edit defaults remain zero, so the new feature does not silently lock out members or change current behavior until the owner sets a threshold.
+- Added tests for defaults, bounds, persistence, rollback, and enforcement in each route/socket handler. Tests are authored but not executed in this environment.
 
 ### Follow-up implementation: room entry likes threshold
 
