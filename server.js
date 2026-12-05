@@ -2535,6 +2535,7 @@ registerAdminMemberProfileRoutes(app, {
   denyHigherRankTarget, notifyOwnerProtectedAttempt, cleanName, profile,
   withChatPersistenceTransaction, saveAsync, io, hasPermission, level, emitState,
   removePublicUploadIfUnreferenced, defaultStatus, roleOf, env: process.env, db,
+  sessions, socketUsers, socketBySession,
   logger: console
 });
 
