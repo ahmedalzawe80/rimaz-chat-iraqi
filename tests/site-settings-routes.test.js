@@ -77,6 +77,9 @@ test('public settings expose only the configured site identity asset URLs and ba
   assert.equal(result.body.metaTitle, 'عنوان قديم');
   assert.equal(result.body.metaDescription, 'وصف قديم');
   assert.equal(result.body.metaKeywords, 'كلمات قديمة');
+  assert.equal(result.body.themeColor, '#101010');
+  assert.equal(result.body.contentColor, '#faf8fa');
+  assert.equal(result.body.buttonColor, '#58bf61');
 });
 
 test('site settings reads and writes require owner or exact site_admin permission', async () => {
@@ -102,6 +105,9 @@ test('site settings normalize bounded text and only known module switches', asyn
       metaTitle: ' عنوان الصفحة '.padEnd(120, 'x'),
       metaDescription: ' وصف ميتا ',
       metaKeywords: ' كلمة، ثانية ',
+      themeColor: '#123ABC',
+      contentColor: 'red; background:url(javascript:alert(1))',
+      buttonColor: '#ABCDEF',
       notice: ' تنبيه ',
       allowRegistration: false,
       allowGuests: true,
@@ -114,6 +120,9 @@ test('site settings normalize bounded text and only known module switches', asyn
   assert.equal(result.body.settings.metaTitle.length, 100);
   assert.equal(result.body.settings.metaDescription, 'وصف ميتا');
   assert.equal(result.body.settings.metaKeywords, 'كلمة، ثانية');
+  assert.equal(result.body.settings.themeColor, '#123abc');
+  assert.equal(result.body.settings.contentColor, '#faf8fa');
+  assert.equal(result.body.settings.buttonColor, '#abcdef');
   assert.equal(result.body.settings.notice, 'تنبيه');
   assert.equal(result.body.settings.allowRegistration, false);
   assert.equal(result.body.settings.modules.wall, false);
