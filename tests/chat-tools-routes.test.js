@@ -17,7 +17,7 @@ function harness(overrides = {}) {
     giftCatalog: [{ id: 'g1' }], vipGiftCatalog: [{ id: 'v1' }]
   };
   const deps = {
-    requireAuth: noop, requireAdmin: noop, db, hasPermission: () => true,
+    requireAuth: noop, requireAdmin: noop, db, hasPermission: () => true, siteModuleEnabled: () => true,
     uploadSmallImage: { single: uploadMiddleware }, validateUploadedContent: () => (_req, _res, next) => next(),
     removeUploadedFile: file => { if (file) state.removed.push(file.filename); }, crypto: { randomUUID: () => 'new-id' },
     withChatPersistenceTransaction: async fn => fn(), saveAsync: async () => {},
@@ -72,6 +72,17 @@ test('chat-tools read exposes gifts only when the account has the gifts permissi
   hidden.routes.find(item => item.path === '/api/chat-tools').handlers[1]({ user: {} }, hiddenRes);
   assert.deepEqual(hiddenRes.body.gifts, []);
   assert.deepEqual(hiddenRes.body.vipGifts, []);
+});
+
+test('chat-tools read hides both gift catalogs when the site gift module is disabled', () => {
+  const { routes } = harness({ siteModuleEnabled: () => false });
+  const route = routes.find(item => item.path === '/api/chat-tools');
+  const res = response();
+  route.handlers[1]({ user: {} }, res);
+  assert.deepEqual(res.body.gifts, []);
+  assert.deepEqual(res.body.vipGifts, []);
+  assert.equal(res.body.shortcuts.length, 1);
+  assert.equal(res.body.smileys.length, 1);
 });
 
 test('chat-tools catalog update restores both catalogs when durable save fails', async () => {
