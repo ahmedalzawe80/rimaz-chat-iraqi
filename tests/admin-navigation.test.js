@@ -7,14 +7,14 @@ const path = require('node:path');
 
 const html = fs.readFileSync(path.join(__dirname, '..', 'public', 'index.html'), 'utf8');
 
-test('bot management follows members and precedes moderation in the Phone Host sidebar order', () => {
-  const tabs = [...html.matchAll(/<button[^>]*onclick="adminTab\('([^']+)'\)"[^>]*>/g)].map(match => match[1]);
-  const users = tabs.indexOf('users');
+test('built-in bot settings remain a distinct entry directly after announcements', () => {
+  const tabs = [...html.matchAll(/<button[^>]*onclick="adminTab\\('([^']+)'\\)"[^>]*>/g)].map(match => match[1]);
+  const announcements = tabs.indexOf('announcements');
   const bots = tabs.indexOf('bots');
-  const moderation = tabs.indexOf('moderation');
-  assert.ok(users >= 0 && bots > users && moderation > bots);
+  assert.ok(announcements >= 0 && bots === announcements + 1);
+  assert.match(html, /adminTab\\('bots'\\)">إدارة البوتات<\\/button>/);
+  assert.doesNotMatch(html, /adminTab\\('bots'\\)">الوهمي الناطق/);
 });
-
 test('bot tab is permission-filtered in both navigation and route authorization', () => {
   assert.match(html, /bots:can\('bots_manage'\)/);
   assert.match(html, /bots:hasClientPermission\('bots_manage'\)/);
