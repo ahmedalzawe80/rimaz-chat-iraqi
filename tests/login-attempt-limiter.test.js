@@ -45,14 +45,17 @@ test('keeps counters isolated by client key', () => {
   assert.equal(limiter.getRemainingMs('203.0.113.2'), 0);
 });
 
-test('bounds memory usage when many client keys are recorded', () => {
+test('bounds memory and uses an overflow bucket instead of evicting live client lockouts', () => {
   const limiter = createLoginAttemptLimiter({ maxAttempts: 2, windowMs: 5000, maxKeys: 2, now: () => 1000 });
   limiter.recordFailure('203.0.113.1');
+  limiter.recordFailure('203.0.113.1');
+  assert.equal(limiter.getRemainingMs('203.0.113.1'), 5000);
+
   limiter.recordFailure('203.0.113.2');
-  limiter.recordFailure('203.0.113.3');
-  assert.equal(limiter.getRemainingMs('203.0.113.1'), 0);
   assert.equal(limiter.recordFailure('203.0.113.3'), 2);
-  assert.equal(limiter.getRemainingMs('203.0.113.3'), 5000);
+  assert.equal(limiter.getRemainingMs('203.0.113.99'), 5000);
+  assert.equal(limiter.getRemainingMs('203.0.113.1'), 5000);
+  assert.equal(limiter.recordFailure('203.0.113.1'), 3);
 });
 
 test('ignores empty client keys instead of creating shared buckets', () => {
