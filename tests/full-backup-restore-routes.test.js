@@ -180,9 +180,12 @@ test('end-to-end full archive restore validates real TAR.GZ, database/media pari
   const data = path.join(root, 'data');
   const staging = path.join(data, '.restore-tmp');
   const uploads = path.join(data, 'uploads');
+  const privateMedia = path.join(data, 'private-media');
   const databasePath = path.join(data, 'data.json');
   fs.mkdirSync(staging, { recursive: true, mode: 0o700 });
   fs.mkdirSync(uploads, { recursive: true, mode: 0o700 });
+  fs.mkdirSync(privateMedia, { recursive: true, mode: 0o700 });
+  fs.writeFileSync(path.join(privateMedia, 'private-call.bin'), 'preserve-private-media');
   fs.writeFileSync(databasePath, JSON.stringify({ backupMarker: 'old-database-state', users: { owner: { role: 'owner' } }, guests: {}, rooms: [], messages: [], profiles: {} }));
   fs.writeFileSync(path.join(uploads, 'old.png'), 'old-media');
   const archivePath = path.join(staging, 'restore-full-1-' + 'b'.repeat(32) + '.tar.gz');
@@ -240,6 +243,7 @@ test('end-to-end full archive restore validates real TAR.GZ, database/media pari
     assert.equal(fs.readFileSync(databasePath, 'utf8').includes('/uploads/avatar.png'), true);
     assert.equal(fs.readFileSync(path.join(uploads, 'avatar.png'), 'utf8'), 'new-avatar-bytes');
     assert.equal(fs.existsSync(path.join(uploads, 'old.png')), false);
+    assert.equal(fs.readFileSync(path.join(privateMedia, 'private-call.bin'), 'utf8'), 'preserve-private-media');
     assert.equal(currentDatabase.users.owner.role, 'owner');
     assert.equal(afterRestoreCalls, 1);
     const recovery = fs.readdirSync(data).filter(name => name.includes('.pre-full-restore-'));
