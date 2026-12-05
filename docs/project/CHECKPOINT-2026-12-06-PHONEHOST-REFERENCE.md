@@ -152,3 +152,5 @@ At approximately 81 seconds, the recording shows a separate operational control 
 - Destructive controls not sufficiently specified by the reference evidence remain deferred: inactive-account bulk deletion, global private-media purge, and process restart. No data retention policy was invented and no production process is restarted.
 
 - Corrected the central route map for full TAR.GZ restore as well: preview and confirm now require `site_admin` at the outer `requireAdmin` gate, consistent with the restore module's own authorization. Added a regression assertion alongside the managed-snapshot permission test.
+
+- Tightened the gift-module read boundary: when the site-level gifts module is off, authenticated chat-tool responses now return empty regular/VIP gift catalogs while preserving shortcuts and smileys. The admin catalog-management view remains a separate capability; sending gifts is still server-blocked while the module is disabled.
