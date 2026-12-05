@@ -85,8 +85,18 @@ test('registration enforces the configured password and duplicate-name rules', a
   assert.equal((await h.invoke('/api/register', { name: 'member', password: 'abc' })).statusCode, 409);
 });
 
-test('a username named admin does not receive privileged likes or administrative permissions', async () => {
-  const h = createHarness();
+test('the reserved admin display name cannot be claimed by a new registration', async () => {
+  const h = createHarness({
+    nameTaken: name => String(name || '').trim().toLowerCase() === 'admin' ||
+      Object.prototype.hasOwnProperty.call(h?.dependencies?.db?.users || {}, name)
+  });
+  const result = await h.invoke('/api/register', { name: 'admin', password: 'abc' });
+  assert.equal(result.statusCode, 409);
+  assert.equal(Object.hasOwn(h.dependencies.db.users, 'admin'), false);
+});
+
+test('registration never grants privileged likes based on a username', async () => {
+  const h = createHarness({ nameTaken: () => false });
   const result = await h.invoke('/api/register', { name: 'admin', password: 'abc' });
   assert.equal(result.statusCode, 200);
   assert.equal(h.dependencies.db.users.admin.likes, 0);
