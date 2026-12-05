@@ -115,6 +115,36 @@ test('rejects truncated archives and missing database files', async () => {
   } finally { missing.cleanup(); }
 });
 
+test('rejects corrupt USTAR checksums before writing untrusted entry data', async () => {
+  const header = tarHeader('database/rimaz-database.json', 2);
+  header[0] ^= 1;
+  const f = setup(zlib.gzipSync(Buffer.concat([header, Buffer.from('{}'), Buffer.alloc(510), Buffer.alloc(1024)])));
+  try {
+    await assert.rejects(extractFullBackupArchive(f.archive, f.destination), /checksum mismatch/);
+    assert.equal(fs.existsSync(f.destination), false);
+  } finally { f.cleanup(); }
+});
+
+test('enforces expanded archive and entry-count limits', async () => {
+  const expanded = setup(archiveFile([
+    tarEntry('database/rimaz-database.json', '{}'),
+    tarEntry('uploads/a.png', '123456789')
+  ]));
+  try {
+    await assert.rejects(extractFullBackupArchive(expanded.archive, expanded.destination, { maxUncompressedBytes: 1024 }), /Expanded backup archive/);
+    assert.equal(fs.existsSync(expanded.destination), false);
+  } finally { expanded.cleanup(); }
+
+  const count = setup(archiveFile([
+    tarEntry('database/rimaz-database.json', '{}'),
+    tarEntry('uploads/a.png', 'a')
+  ]));
+  try {
+    await assert.rejects(extractFullBackupArchive(count.archive, count.destination, { maxEntries: 1 }), /too many files/);
+    assert.equal(fs.existsSync(count.destination), false);
+  } finally { count.cleanup(); }
+});
+
 test('enforces compressed, expanded, entry, and file-count limits', async () => {
   const f = setup(archiveFile([
     tarEntry('database/rimaz-database.json', '{}'),
