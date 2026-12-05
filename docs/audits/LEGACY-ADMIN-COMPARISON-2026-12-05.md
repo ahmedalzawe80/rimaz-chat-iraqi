@@ -95,7 +95,7 @@ The following controls were visible in the newly supplied recording. They are tr
 | Restore backup | Current restore UI accepts JSON with preview/confirmation safeguards; full TAR.GZ archive restore is not exposed. | Partial; full archive restore remains a separate recovery workflow. |
 | Repeat count | No corresponding extension setting was identified in the audited paths. | Missing / requires definition of what is repeated and where. |
 | Radio station URL | No corresponding persisted radio URL or player control was identified. | Missing; validate URL protocol and playback/embed policy before implementation. |
-| Database snapshot list | PR #29 adds a user-facing history with creation date, size, unique ID, download, and explicit delete controls. Snapshots are stored in a separate directory under `/data`, use restrictive file permissions, exclude active sessions and transient private messages, and cap the history at 20 without silently deleting old backups. | Implemented on PR #29 branch; a dedicated rank permission controls every operation, create/delete audit writes are transactional, and delete is staged so it can be rolled back if audit persistence fails. Tests authored but not executed. |
+| Database snapshot list | PR #29 adds a user-facing history with creation date, size, unique ID, download, and explicit delete controls. Snapshots are stored in a separate directory under `/data`, use restrictive file permissions, exclude active sessions and transient private messages, and cap the history at 20 entries, 100 MB per snapshot, and 512 MB total without silently deleting old backups. | Implemented on PR #29 branch; a dedicated rank permission controls every operation, create/delete audit writes are transactional, and delete is staged so it can be rolled back if audit persistence fails. Tests authored but not executed. |
 
 ### Member lifecycle and room creation
 
@@ -177,7 +177,7 @@ The recording does not clearly identify the exact purpose of the second default-
 
 - Added a dedicated snapshot store under `/data/database-snapshots`; it does not mix snapshots with uploads or the live database file.
 - Added a bounded history (20 entries by default). Reaching the limit rejects new snapshots and asks the administrator to delete one explicitly; no automatic retention purge can silently remove a recovery point.
-- Each snapshot is written to a private temporary file, fsynced, JSON-validated, then atomically renamed into place. Files use mode `0600` and the directory uses mode `0700`.
+- Each snapshot is written to a private temporary file, fsynced, JSON-validated, then atomically renamed into place. Files use mode `0600` and the directory uses mode `0700`. The store rejects snapshots larger than 100 MB or histories that would exceed 512 MB total.
 - Snapshots contain the database state but intentionally clear active sessions and transient private messages. They are database-only JSON snapshots; they do not claim to include the uploads directory.
 - Added list, create, download, and delete endpoints. A dedicated `backup_manage` rank permission is enforced by every endpoint and is exposed in the existing rank-permission editor without reordering existing groups or tabs.
 - Snapshot creation rolls back the new file and audit mutation if persistence fails. Deletion is staged first and restored if the audit save fails; only after the audit commit is the staged file permanently removed.
