@@ -349,5 +349,8 @@ test('room likes requirement validates its range before persistence', async () =
   const h = harness();
   assert.equal((await h.invoke('POST', '/api/admin/room', { body: { name: 'سالبة', likesRequired: -1 } })).status, 400);
   assert.equal((await h.invoke('POST', '/api/admin/room', { body: { name: 'عالية', likesRequired: 1000001 } })).status, 400);
+  const invalidEdit = await h.invoke('PATCH', '/api/admin/room/:id', { params: { id: 'custom' }, body: { likesRequired: -5, desc: 'لا يتغير' } });
+  assert.equal(invalidEdit.status, 400);
+  assert.equal(h.db.rooms[2].desc, undefined);
   assert.equal(h.state.saves, 0);
 });
