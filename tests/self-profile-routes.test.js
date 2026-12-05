@@ -60,6 +60,7 @@ function harness(options = {}) {
     isOwner: () => state.owner,
     getUser: () => ({ likes: state.likes }),
     getGuest: () => null,
+    getAvatarLikesRequired: () => options.avatarLikesRequired ?? 10,
     uploadImage,
     validateUploadedContent: () => pass,
     removeUploadedFile: file => { if (file) state.removedUploads.push(file.filename); },
@@ -218,4 +219,12 @@ test('successful avatar deletion clears the profile and removes the old upload a
   assert.equal(result.body.avatar, '');
   assert.equal(h.db.profiles.Alice.avatar, '');
   assert.deepEqual(h.state.removedPublic, ['/uploads/old-avatar.webp']);
+});
+
+test('avatar upload uses the current configured threshold before multipart parsing', async () => {
+  const h = harness({ likes: 14, avatarLikesRequired: 15 });
+  const result = await h.invoke('POST', '/api/profile/avatar', { file: { filename: 'denied.webp', mimetype: 'image/webp' } });
+  assert.equal(result.status, 403);
+  assert.equal(h.state.uploadParses, 0);
+  assert.match(result.body.error, /15 إعجاب/);
 });
