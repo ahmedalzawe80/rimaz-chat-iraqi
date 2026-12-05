@@ -50,6 +50,7 @@ const { createLoginAuditRecorder } = require('./lib/auth/login-audit-recorder');
 const { createSessionCreator } = require('./lib/auth/session-creator');
 const { registerBotRoutes } = require('./lib/admin/bot-routes');
 const { registerWelcomeMessageRoutes } = require('./lib/admin/welcome-message-routes');
+const { createDailyMessageScheduler } = require('./lib/chat/daily-message-scheduler');
 const { registerRankPermissionRoutes } = require('./lib/admin/rank-permission-routes');
 const { registerSiteSettingsRoutes } = require('./lib/admin/site-settings-routes');
 const { registerWallRoutes } = require('./lib/chat/wall-routes');
@@ -1576,6 +1577,20 @@ function addMessage(m){
     scheduleMessageSave();
   });
 }
+
+const dailyMessageScheduler = createDailyMessageScheduler({
+  getMessages: () => db.dailyMessages || [],
+  getIntervalMinutes: () => Number(db.siteSettings?.dailyMessageIntervalMinutes) || 60,
+  publish: async item => {
+    await addMessage(item);
+    io.to('public').emit('message', item);
+  },
+  createId: () => crypto.randomUUID(),
+  now: Date.now,
+  logger: console
+});
+dailyMessageScheduler.start();
+
 function notify(name,item){
   return withChatPersistenceTransaction(async()=>{
     name=accountKey(name);
