@@ -1114,6 +1114,7 @@ const ROOM_MIC_LIKES_REQUIRED=30;
 const PRIVATE_MEDIA_LIKES_REQUIRED=500;
 function level(l){ l=Number(l)||0; return l>=500?3:l>=400?2:1; }
 function canEditProfile(u){ return !!u&&(isFullPermissionAdmin(u)||userLikes(u)>=getLikeThreshold('profile')); }
+function canChangeAvatar(u){ return !!u&&(isFullPermissionAdmin(u)||userLikes(u)>=getLikeThreshold('avatar')); }
 function canUsePrivateChat(u){ return !!u&&(isFullPermissionAdmin(u)||userLikes(u)>=getLikeThreshold('privateChat')); }
 function canNotice(u){ return !!u&&(isFullPermissionAdmin(u)||userLikes(u)>=getLikeThreshold('notice')); }
 function canMedia(u){ return !!u&&(isFullPermissionAdmin(u)||userLikes(u)>=getLikeThreshold('privateMedia')); }
@@ -2482,7 +2483,7 @@ registerAdminMemberProfileRoutes(app, {
 
 registerSelfProfileRoutes(app, {
   requireAuth, cleanName, keyName, db, withChatPersistenceTransaction, saveAsync,
-  profile, defaultStatus, isOwner, getUser, getGuest, getAvatarLikesRequired: () => getLikeThreshold('avatar'), canEditProfile, uploadImage, validateUploadedContent,
+  profile, defaultStatus, isOwner, getUser, getGuest, getAvatarLikesRequired: () => getLikeThreshold('avatar'), canChangeAvatar, canEditProfile, uploadImage, validateUploadedContent,
   removeUploadedFile, removePublicUploadIfUnreferenced, io, emitState, logger: console
 });
 registerPersonalBannerRoutes(app, {
