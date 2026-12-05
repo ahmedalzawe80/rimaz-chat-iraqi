@@ -24,7 +24,7 @@ Scope: compare the two supplied legacy Phone Host recordings against the current
 | Site title / description / keywords | PR #29 adds bounded editable metadata title/description/keywords fields and renders them into server-side SEO title, description, Open Graph, Twitter, and keywords metadata with HTML escaping. | Implemented on PR #29 branch; not merged |
 | Theme/content/button colors | PR #29 adds validated global theme, content, and button color settings, applied through CSS custom properties while preserving profile-specific colors as a separate feature. | Implemented on PR #29 branch; not merged |
 | Arbitrary JavaScript field | Not implemented. | Intentionally excluded: executing arbitrary admin-supplied JS is an avoidable stored-XSS/security risk |
-| Backup / restore history | Database JSON and full TAR.GZ backup generation exist. JSON restore has preview/confirmation safeguards. The current restore UI accepts JSON; full TAR.GZ archive restore and a user-facing snapshot history manager were not found. | Partial; full archive restore/history remain gaps |
+| Backup / restore history | Database JSON and full TAR.GZ backup generation exist. JSON restore has preview/confirmation safeguards. PR #29 adds a managed database snapshot history in persistent `/data` storage: create, list, download, and delete, capped at 20 snapshots with no automatic eviction. | Partial; full TAR.GZ archive restore remains a gap. Snapshot history is implemented on the PR branch with a dedicated `backup_manage` rank permission and rollback-safe audit persistence; tests are authored but not executed |
 
 ## Member-profile tools
 
@@ -95,7 +95,7 @@ The following controls were visible in the newly supplied recording. They are tr
 | Restore backup | Current restore UI accepts JSON with preview/confirmation safeguards; full TAR.GZ archive restore is not exposed. | Partial; full archive restore remains a separate recovery workflow. |
 | Repeat count | No corresponding extension setting was identified in the audited paths. | Missing / requires definition of what is repeated and where. |
 | Radio station URL | No corresponding persisted radio URL or player control was identified. | Missing; validate URL protocol and playback/embed policy before implementation. |
-| Database snapshot list | Internal backup/recovery copies exist, but a user-facing snapshot history list with dates and per-snapshot actions was not found. | Partial; build a managed history only after defining retention, storage bounds, restore validation, and deletion safeguards. |
+| Database snapshot list | PR #29 adds a user-facing history with creation date, size, unique ID, download, and explicit delete controls. Snapshots are stored in a separate directory under `/data`, use restrictive file permissions, exclude active sessions and transient private messages, and cap the history at 20 without silently deleting old backups. | Implemented on PR #29 branch; a dedicated rank permission controls every operation, create/delete audit writes are transactional, and delete is staged so it can be rolled back if audit persistence fails. Tests authored but not executed. |
 
 ### Member lifecycle and room creation
 
@@ -171,3 +171,15 @@ The recording does not clearly identify the exact purpose of the second default-
 - Added a server-side scheduler that rotates enabled daily messages into the public room, persists each message before broadcasting, retries after a failed publish, and does not send when no daily entries are enabled.
 - The daily interval is preserved when the separate site-settings form is saved; the daily-message and welcome-message data are committed together with rollback on persistence failure.
 - Added route and scheduler tests for validation, interval timing, rotation, disabled entries, publish failure, and persistence rollback. These tests are authored but have not been executed in this environment.
+
+
+### Follow-up implementation: managed database snapshot history
+
+- Added a dedicated snapshot store under `/data/database-snapshots`; it does not mix snapshots with uploads or the live database file.
+- Added a bounded history (20 entries by default). Reaching the limit rejects new snapshots and asks the administrator to delete one explicitly; no automatic retention purge can silently remove a recovery point.
+- Each snapshot is written to a private temporary file, fsynced, JSON-validated, then atomically renamed into place. Files use mode `0600` and the directory uses mode `0700`.
+- Snapshots contain the database state but intentionally clear active sessions and transient private messages. They are database-only JSON snapshots; they do not claim to include the uploads directory.
+- Added list, create, download, and delete endpoints. A dedicated `backup_manage` rank permission is enforced by every endpoint and is exposed in the existing rank-permission editor without reordering existing groups or tabs.
+- Snapshot creation rolls back the new file and audit mutation if persistence fails. Deletion is staged first and restored if the audit save fails; only after the audit commit is the staged file permanently removed.
+- Added store tests for safe file permissions, sensitive transient-state exclusion, count bounds, invalid IDs, symlink rejection, and staged-delete rollback; route tests cover authorization and create/delete persistence rollback. Tests are authored but have not been executed in this environment.
+- Full TAR.GZ archive restoration remains intentionally separate and unimplemented; the existing JSON preview/confirmation flow remains the supported restore path.
