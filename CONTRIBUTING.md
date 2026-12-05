@@ -12,8 +12,9 @@ This guide keeps repository changes reviewable and protects live user data.
 
 1. Start from the designated integration branch and create a focused feature or maintenance branch.
 2. Keep each change scoped and explain its purpose in the commit or pull request.
-3. Open a pull request to the currently designated integration branch. The active maintenance work targets `safety/validate-and-backup-before-sync`; `main` is the production branch.
-4. Do not bypass review or promote to `main` until checks pass, staging validation is complete, and the release has explicit approval.
+3. The current modernization candidate lives on `refactor/professional-two-phase` in draft PR #27 targeting `main`. The production branch remains unchanged until the candidate passes review and release gates.
+4. Keep future changes on focused branches and target the integration branch explicitly agreed for that work; do not assume a safety or production branch is interchangeable.
+5. Do not bypass review or promote to `main` until exact-head checks pass, staging validation is complete, the persistent-volume backup is independently restore-verified, and the release has explicit approval.
 
 ## Required local checks
 

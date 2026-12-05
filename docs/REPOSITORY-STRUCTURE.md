@@ -16,14 +16,81 @@ This guide explains why each top-level area exists and which files must remain i
 │   ├── operations/
 │   └── project/
 ├── lib/
+│   ├── admin/
+│   │   ├── ad-campaign-routes.js
+│   │   ├── announcement-routes.js
+│   │   ├── audit-log-policy.js
+│   │   ├── bot-routes.js
+│   │   ├── chat-tools-routes.js
+│   │   ├── control-center-routes.js
+│   │   ├── gift-routes.js
+│   │   ├── member-action-routes.js
+│   │   ├── member-decoration-routes.js
+│   │   ├── member-profile-routes.js
+│   │   ├── rank-permission-routes.js
+│   │   ├── room-administration-routes.js
+│   │   ├── room-moderation-routes.js
+│   │   ├── site-settings-routes.js
+│   │   ├── subscription-routes.js
+│   │   └── welcome-message-routes.js
+│   ├── auth/
+│   │   ├── entry-routes.js
+│   │   ├── login-audit-recorder.js
+│   │   ├── logout-route.js
+│   │   ├── session-creator.js
+│   │   └── session-revoker.js
+│   ├── chat/
+│   │   ├── bot-commands.js
+│   │   ├── disconnect-cleanup-scheduler.js
+│   │   ├── message-policy.js
+│   │   ├── private-call-signaling.js
+│   │   ├── private-call-state.js
+│   │   ├── private-conversation-routes.js
+│   │   ├── private-media-routes.js
+│   │   ├── private-media-tickets.js
+│   │   ├── private-message-handler.js
+│   │   ├── private-typing.js
+│   │   ├── public-message-handlers.js
+│   │   ├── public-retention.js
+│   │   ├── room-membership.js
+│   │   ├── room-microphone-controls.js
+│   │   ├── room-runtime.js
+│   │   ├── session-disconnect.js
+│   │   ├── session-transient-state.js
+│   │   ├── socket-message-request-cache.js
+│   │   ├── voice-peer-signaling.js
+│   │   ├── voice-signal-security.js
+│   │   └── wall-routes.js
+│   ├── http/
+│   │   ├── chat-read-routes.js
+│   │   ├── runtime-info-routes.js
+│   │   ├── seo-routes.js
+│   │   └── static-asset-routes.js
+│   ├── persistence/
+│   │   ├── database-async-saver.js
+│   │   ├── database-snapshot.js
+│   │   ├── save-diagnostics.js
+│   │   └── transaction-queue.js
+│   ├── profile/
+│   │   ├── like-routes.js
+│   │   ├── member-read-routes.js
+│   │   ├── notification-routes.js
+│   │   ├── personal-banner-routes.js
+│   │   └── self-profile-routes.js
 │   ├── backup-media-snapshot.js
 │   ├── backup-temp-cleanup.js
 │   ├── cgroup-metrics.js
 │   ├── client-ip.js
 │   ├── data-directory.js
+│   ├── durable-file.js
 │   ├── json-reader.js
 │   ├── json-writer.js
-│   └── restore-inspector.js
+│   ├── login-attempt-limiter.js
+│   ├── memory-sampler.js
+│   ├── restore-inspector.js
+│   ├── smiley-asset-urls.js
+│   ├── smiley-catalogue-seed.js
+│   └── smiley-integrity.js
 ├── public/
 │   ├── gifts/
 │   ├── smileys/
@@ -65,9 +132,9 @@ The repository root currently has 16 tracked files. Each has an identified runti
 | `server.js` | Application start command and Docker image expect this path |
 | `package.json` | npm and Docker build resolve dependencies from the project root |
 | `package-lock.json` | `npm ci` and the production Docker build use this exact dependency graph |
-| `index.html` | Main browser entry file and server SEO integration |
+| `index.html` | Main browser entry file; SEO metadata is applied by `lib/http/seo-routes.js` |
 | `Dockerfile` | Hosting and CI build from the repository root |
-| `verify.js` | Current npm test script runs this file |
+| `verify.js` | Legacy broad regression suite; `npm test` runs it before the focused `node --test` suite |
 | `data.json` | Tracked warning placeholder retained for repository/workflow compatibility; it is not production data |
 | `google1a84d9d1dec7b85d.html` | Domain verification endpoint; keep it byte-identical to the copy under `public/` |
 
@@ -87,6 +154,31 @@ The repository root currently has 16 tracked files. Each has an identified runti
 - `lib/backup-media-snapshot.js` snapshots only structured references to public uploads using hard links, and fails closed if a referenced file is missing or unsafe.
 - `lib/backup-temp-cleanup.js` removes only recognized backup temp artifacts older than seven days after an interrupted export; fresh and unrelated files are preserved.
 - `lib/client-ip.js` accepts forwarding headers only when the immediate peer matches explicitly configured trusted proxy CIDRs.
+- `lib/login-attempt-limiter.js` provides a bounded, testable failed-login window; the current policy is ten failures per client IP per fifteen minutes in one process.
+- `lib/chat/message-policy.js` owns Arabic text normalization, blocked-term matching, public/private message rate limits, and reconnect-aware cleanup of per-session anti-spam windows.
+- `lib/chat/private-call-signaling.js` registers private audio/video call offer, answer, rejection, end, and ICE handlers through injected session, permission, media-policy, peer lookup, and timer adapters; it enforces the existing offer/answer contract and the 120-second negotiation lifetime.
+- `lib/chat/private-call-state.js` owns pair cancellation, timeout-handle release, and peer notification when a session is replaced or disconnected.
+- `lib/chat/private-typing.js` owns authenticated private-typing indicator relays, recipient privacy/ignore/online checks, recipient switching, and bounded three-second timer cleanup through injected dependencies.
+- `lib/chat/private-media-tickets.js` owns short-lived private-media ticket creation, same-file reuse, account binding, expiry, and global/per-account capacity limits; HTTP routes consume the store through a narrow interface.
+- `lib/chat/private-media-routes.js` owns the three private-media HTTP endpoints, validates safe filenames and storage paths, rechecks message participation for both ticket issuance and playback, and applies private no-store response headers; ticket lifecycle remains in the separate store.
+- `lib/persistence/transaction-queue.js` serializes ordered chat mutations and keeps a rejected transaction from poisoning later queued work; domain modules retain ownership of the actual database writes.
+- `lib/chat/socket-message-request-cache.js` owns bounded Socket.IO idempotency keys, payload fingerprints, pending-request deduplication, expiry, settled-entry eviction, and session cleanup; socket handlers supply tasks and message scope.
+- `lib/chat/public-retention.js` applies public message and wall retention transactionally, restores the previous database roots after a failed save, and only emits deletions/removes media after a durable commit.
+- `lib/chat/session-disconnect.js` owns the authenticated Socket.IO disconnect lifecycle, transient call/voice cleanup, duplicate-tab presence suppression, and reconnect-safe session/private-conversation cleanup scheduling.
+- `lib/chat/room-runtime.js` owns in-memory room membership and voice-speaker lifecycle. The server supplies socket lookup and event adapters; the service removes stale room buckets, sends peer-left/kicked events, and clears room-scoped negotiations.
+- `lib/admin/ad-campaign-routes.js` owns permission-gated campaign listing, upload, scheduling, updates, public-feed filtering, audit rollback, and reference-aware media cleanup after durable deletion.
+- `lib/admin/control-center-routes.js` owns the owner/delegated-permission control-center read and module-switch update, including allowlisting, audit rollback, and post-save Socket.IO notification.
+- `lib/admin/bot-routes.js` owns permission-checked built-in bot settings reads and writes, including durable-save rollback and update events.
+- `lib/admin/welcome-message-routes.js` owns permission-checked welcome-message reads and writes, including bounded validation and durable-save rollback.
+- `lib/admin/subscription-routes.js` owns subscription plans, member grants/renewals, cancellation, duplicate-active diagnostics, and durable-save rollback; the shared audit writer remains in the composition root for other admin domains.
+- `lib/admin/site-settings-routes.js` owns public settings output and owner/delegated `site_admin` settings reads/writes, retaining module allowlisting, audit logging, rollback, and socket notification.
+- `lib/auth/entry-routes.js` owns registration, guest entry, and normal/privileged login HTTP handlers and receives application services through dependency injection.
+- `lib/auth/logout-route.js` owns authenticated logout, transactional guest cleanup/rollback, and post-commit reconnect/transient/socket cleanup.
+- `lib/http/seo-routes.js` owns public-origin validation, server-rendered homepage metadata, and crawler routes; it receives its filesystem, settings, and logging dependencies from the application composition root.
+- `lib/http/static-asset-routes.js` owns public upload, smiley, gift, and VIP-gift static mounts plus compatibility redirects for historical smiley URLs.
+- `lib/http/runtime-info-routes.js` owns the authenticated RTC/STUN/TURN configuration and the deliberately limited public online-member projection; both endpoints retain no-store responses.
+- `lib/http/chat-read-routes.js` owns authenticated room-history and visible-room-list reads, preserving per-user visibility, account-age filtering, and no-store cache headers.
+- `tests/*.test.js` contains focused Node.js unit and route-behavior tests, including private-call signaling/state, private-typing timer/authorization, chat-policy, private-media ticket lifecycle, and private-media HTTP authorization/streaming coverage; `verify.js` remains the legacy broad regression suite while it is being decomposed.
 - `lib/cgroup-metrics.js` reads optional cgroup v2 memory/OOM/CPU counters for the owner health panel.
 - `scripts/chat-integration-smoke.js` runs authenticated server-side integration checks from CI against the constrained production container.
 - Keep persistence helpers separate from `server.js` so file-format and failure behavior can be regression-tested independently.
@@ -117,7 +209,7 @@ Git history and rollback branches cover tracked repository files only. They do n
 
 At this earlier review point, a recursive tree inspection returned 416 entries: 404 tracked file blobs and 12 directory entries. The root then contained 17 files and five directories. These are historical counts from before the release ZIP and standalone archive-audit workflow were removed; see the current-tree section below.
 
-The current tree has 17 Markdown documentation files, organized by audit, operations, and project continuity. Public assets remain in the three catalog directories and other required `public/` paths; the current public asset/file count is 360. No nested second application directory, extra root ZIP, or backup/temp dump was found.
+At that earlier review point, the tree had 17 Markdown documentation files. Public assets remain in the three catalog directories and other required `public/` paths. The latest exact tree counts are recorded in the 2026-12-03 final review below.
 
 The latest source/test commit `f60b85fe6f84fd997a500546880c10949a170d46` passed both jobs in Actions run [#45943098064](https://github.com/ahmedalzawe80/rimaz-chat-iraqi/actions/runs/45943098064). The branch tip `4c8309f86c589b4afac04253efb6cb1fc2126971` is the subsequent archive-only commit. See the repository cleanup inventory for the detailed file and duplicate-media classifications.
 
@@ -151,3 +243,59 @@ The `build-release-archive` job runs only after an explicit `workflow_dispatch` 
 ### Documentation follow-up verification — 2026-11-27
 
 The historical archive and inventory notes were refreshed on exact head `e752b8755b2d3411d7b635ab2db6ede62ac7b243`. Actions run [#45950194769](https://github.com/ahmedalzawe80/rimaz-chat-iraqi/actions/runs/45950194769) passed. A fresh local-link scan across all 17 Markdown files returned zero broken links; no escaped newline formatting remains. Tree counts are unchanged at 413 entries, 401 tracked files, 12 directories, 16 root files, and 360 public assets.
+
+
+
+## Exact branch tree review — 2026-12-03
+
+The recursive Git tree for the reviewed candidate head `5fc9be581beb232e6a13cc3e38a0f838f1fb4739` was complete (not truncated): **455 entries = 437 files + 18 directories**. The root contains **16 tracked files**, the documentation tree contains **22 Markdown files**, and `public/` contains **360 files**. No tracked symlinks or files larger than 5 MiB were found.
+
+The only identical-content groups are the intentional synchronized copies `index.html` / `public/index.html` and `google1a84d9d1dec7b85d.html` / `public/google1a84d9d1dec7b85d.html`, plus three media pairs with distinct logical filenames: `public/gifts/hadia-080.png` / `public/gifts/hadia-100.png`, `public/smileys/smiley-018.gif` / `public/smileys/smiley-019.gif`, and `public/smileys/smiley-027.gif` / `public/smileys/smiley-151.gif`. Keep these pairs unless catalog and persisted-reference migration proves deletion safe. The tracked root `data.json` remains the 138-byte warning placeholder, not production data.
+
+No nested duplicate project directory, committed ZIP release archive, symlink, or oversized dump was found. This is a source-tree inspection only; it does not inspect the live hosting volume or prove that runtime data is backed up. See [the exact final review](audits/REPOSITORY-FINAL-REVIEW-2026-12-03.md) for the PR and release-gate status.
+
+
+## Latest exact candidate tree after chat-service extraction — 2026-12-03
+
+At exact candidate head `1f0e6ed56aa4c5e0316aaa538589eadb6d658276`, the recursive tree is complete (not truncated): **467 entries = 448 files + 19 directories**. The root remains at **16 tracked files**, `public/` remains at **360 files**, and the documentation tree contains **23 Markdown files**. No tracked symlinks or files larger than 5 MiB were found.
+
+Five cohesive services were separated into `lib/` with matching focused tests: Arabic message policy, private-media ticket storage, Socket.IO message-request idempotency, public retention transactions, and FIFO persistence queueing. These are purpose-specific implementation/test pairs, not duplicate project copies or unused files. The root and public asset counts did not increase, and no existing runtime assets were removed.
+
+The exact-head validation is GitHub Actions run [#46981567116](https://github.com/ahmedalzawe80/rimaz-chat-iraqi/actions/runs/46981567116), which passed syntax checks, the complete regression suite, the production Docker build, and the constrained HTTP/Socket.IO smoke test. This still does not replace live-volume backup/restore and staging gates described in the final review.
+
+
+## Session transient-state extraction — 2026-12-03
+
+`lib/chat/session-transient-state.js` owns cleanup of session-scoped ephemeral state: completed Socket.IO request-cache entries, chat-policy windows, WebRTC signal windows, welcome-delivery flags, and orphan pruning. It receives the live session/socket indexes and collaborators explicitly. It does not delete durable session records, schedule disconnect timers, or perform persistence. Focused behavior tests live in `tests/session-transient-state.test.js`.
+
+
+## Notification route ownership
+
+`lib/profile/notification-routes.js` owns the three notification HTTP endpoints (`/api/notify`, `/api/notifications`, and `/api/notifications/read`). Its focused regression coverage lives in `tests/notification-routes.test.js`. The module receives authentication, recipient/profile policy, persistence, and delivery adapters from `server.js`; it does not own database or Socket.IO globals.
+
+
+### Audit log visibility policy
+
+- `lib/admin/audit-log-policy.js` — projects audit entries into a fixed safe shape and exposes target/action/details only when the viewer has the separate `audit_details_view` capability.
+- `tests/audit-log-policy.test.js` — verifies redaction, authorized detail visibility, unknown-field exclusion, and non-mutation.
+
+
+### Rank decoration administration
+
+- `lib/admin/member-decoration-routes.js` — rank artwork catalog, rank chat banners, and per-member decoration HTTP routes.
+- `tests/member-decoration-routes.test.js` — route registration, permission separation, and persistence rollback coverage.
+
+
+### Chat tools administration
+
+- `lib/admin/chat-tools-routes.js` — authenticated chat-tools feed, smiley uploads, and shortcut/smiley catalogue updates.
+- `tests/chat-tools-routes.test.js` — permission filtering, route registration, catalogue safety, and persistence rollback.
+
+
+## Chat media upload boundary
+
+- `lib/chat/media-upload-routes.js` owns the authenticated `POST /api/media` route for private media and wall media.
+- The route receives upload validation, storage, permission, recipient, persistence, and event-delivery adapters from the composition root; it does not own the global upload pipeline or database.
+- Private media remains ephemeral and protected. If a sender's message reopens a previously hidden conversation, that state is durably committed before delivery, matching private text-message behavior.
+- A failed unhide save or transaction queue operation removes the newly moved private media file and does not publish a message.
+- `tests/media-upload-routes.test.js` covers route registration, durable conversation reopening, failure cleanup, ephemeral delivery, and wall-media persistence.
