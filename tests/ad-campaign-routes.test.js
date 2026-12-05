@@ -6,7 +6,7 @@ const { registerAdCampaignRoutes } = require('../lib/admin/ad-campaign-routes');
 
 function setup(overrides = {}) {
   const routes = new Map(), effects = [];
-  const state = { allowedOverride: null, revokeDuringUpload: false, uploadParses: 0 };
+  const state = { allowedOverride: null, revokeDuringUpload: false, revokeDuringTransaction: false, uploadParses: 0 };
   const db = { adCampaigns: [], adminAuditLogs: [], ...overrides.db };
   const app = {
     get(path, ...handlers) { routes.set(`GET ${path}`, handlers); },
@@ -25,7 +25,7 @@ function setup(overrides = {}) {
     removeUploadedFile: file => effects.push(`remove-upload:${file?.filename || ''}`),
     removePublicUploadIfUnreferenced: url => effects.push(`remove-public:${url}`),
     crypto: { randomUUID: () => 'generated-ad' },
-    withChatPersistenceTransaction: work => work(),
+    withChatPersistenceTransaction: work => { if (state.revokeDuringTransaction) state.allowedOverride = false; return work(); },
     saveAsync: async () => true,
     subscriptionAudit(actor, action, target, details, route) {
       db.adminAuditLogs = [{ action, target, details, route }, ...(db.adminAuditLogs || [])].slice(0, 500);
@@ -96,6 +96,22 @@ test('campaign creation rechecks management permission after multipart parsing',
   assert.equal(h.state.uploadParses, 1);
   assert.deepEqual(h.db.adCampaigns, []);
   assert.ok(h.effects.includes('remove-upload:revoked.png'));
+});
+
+test('campaign creation rechecks management permission when its persistence transaction is dequeued', async () => {
+  const h = setup();
+  h.state.revokeDuringTransaction = true;
+  const result = await h.call('POST', '/api/admin/ads', {
+    user: { name: 'admin', permissions: ['ads_manage'] },
+    body: { title: 'Campaign' },
+    file: { filename: 'queued-revoked.png' }
+  });
+
+  assert.equal(result.statusCode, 403);
+  assert.equal(h.state.uploadParses, 1);
+  assert.deepEqual(h.db.adCampaigns, []);
+  assert.deepEqual(h.db.adminAuditLogs, []);
+  assert.ok(h.effects.includes('remove-upload:queued-revoked.png'));
 });
 
 test('campaign creation validates fields, records audit, and rolls back failed persistence', async () => {
