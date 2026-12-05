@@ -6,13 +6,13 @@ const { registerRoomMembershipHandlers } = require('../lib/chat/room-membership'
 function fixture(options = {}) {
   const handlers = new Map(), events = [], messages = [], presence = [], emitted = [];
   const rooms = new Map([
-    ['public', { id: 'public', kind: 'public', capacity: options.capacity ?? 10 }],
+    ['public', { id: 'public', kind: 'public', capacity: options.capacity ?? 10, likesRequired: options.likesRequired ?? 0 }],
     ['voice', { id: 'voice', kind: 'voice', capacity: 10, mics: 2 }],
     ['locked', { id: 'locked', kind: 'public', capacity: 10, passwordHash: 'hash' }]
   ]);
   const socketUsers = new Map(options.socketUsers || []), roomSockets = new Map(options.roomSockets || []);
   const sockets = new Map(), voiceSpeakers = new Map(options.voiceSpeakers || []);
-  const user = options.user || { name: 'Alice', role: 'member', created: 1 };
+  const user = options.user || { name: 'Alice', role: 'member', created: 1, likes: 0 };
   const socket = {
     id: options.socketId || 'socket-1', data: {}, rooms: new Set(), connected: true,
     on: (event, handler) => handlers.set(event, handler),
@@ -37,6 +37,7 @@ function fixture(options = {}) {
       const speakers = voiceSpeakers.get(room); if (speakers) { speakers.delete(sid); if (!speakers.size) voiceSpeakers.delete(room); }
     },
     displayName: name => name, profile: () => ({ avatar: '/avatar.png' }),
+    getUserLikes: options.getUserLikes || (member => Number(member?.likes || 0)),
     createId: (() => { let i = 0; return () => 'id-' + (++i); })(), now: () => 1000,
     addMessage: async message => messages.push(message),
     emitPresenceToRoom: (room, message) => presence.push({ room, message }),
@@ -85,6 +86,23 @@ test('join rejects missing session, bad room, disabled voice, password, bans and
     assert.match(s.events[0].payload.error, expected);
     assert.equal(s.socketUsers.has('sid-1'), false);
   }
+});
+
+test('room entry likes threshold blocks under-threshold users and exempts full administrators', async () => {
+  const denied = fixture({ likesRequired: 25, user: { name: 'Alice', role: 'member', likes: 24 } });
+  await denied.handlers.get('join')({ sid: 'sid-1', room: 'public' });
+  assert.match(denied.events[0].payload.error, /تحتاج إلى 25 إعجاب/);
+  assert.equal(denied.socketUsers.has('sid-1'), false);
+  assert.equal(denied.socket.rooms.has('public'), false);
+  assert.equal(denied.messages.length, 0);
+
+  const allowed = fixture({ likesRequired: 25, user: { name: 'Alice', role: 'member', likes: 25 } });
+  await allowed.handlers.get('join')({ sid: 'sid-1', room: 'public' });
+  assert.equal(allowed.socketUsers.get('sid-1').room, 'public');
+
+  const fullAdmin = fixture({ likesRequired: 25, user: { name: 'Admin', role: 'admin', fullAdmin: true, likes: 0 } });
+  await fullAdmin.handlers.get('join')({ sid: 'sid-1', room: 'public' });
+  assert.equal(fullAdmin.socketUsers.get('sid-1').room, 'public');
 });
 
 test('capacity is counted by distinct account and allows another tab for an existing account', async () => {
