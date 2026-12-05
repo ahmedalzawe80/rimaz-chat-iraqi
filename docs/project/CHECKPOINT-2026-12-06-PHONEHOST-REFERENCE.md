@@ -43,8 +43,8 @@ Changes:
 
 - Confirmed root `index.html` and `public/index.html` have identical blob hashes after the changes.
 - Static source checks confirmed the vertical grid/sidebar structure, active tab handling, single site entry, absence of in-chat brand/R references, and preservation of login logo/banner references.
-- The pull request is draft and not merged. No production deployment or restart has occurred.
-- GitHub Actions results for this PR were not available at the time of this checkpoint. Do not claim the full test suite passed until CI runs and succeeds.
+- At the initial checkpoint the pull request was open and unmerged. Current PR state must be read from GitHub metadata. No production deployment or restart has occurred.
+- At the initial checkpoint GitHub Actions results were not yet available. A later pre-continuation PR head passed CI, but that result does not validate subsequent commits; see the continuation notes below.
 - Browser/device visual verification is still required.
 
 ## Next steps
@@ -82,7 +82,7 @@ At approximately 81 seconds, the recording shows a separate operational control 
 
 - Root index.html and public/index.html were fetched again and confirmed to have identical blob hashes after the responsive-sidebar and bot-label/order changes.
 - Earlier PR-head CI had passed on commit fbedaacb8d654b80f22e40430fe3475066c4e00c before the continuation changes.
-- The latest continuation commit is 9014387abb73798325da308de3344a7ff39df1b6; no workflow run was returned for that exact head at the time of this checkpoint. Do not claim the latest head has passed CI until verified.
+- The branch has received further source and documentation commits after the earlier successful CI run. No workflow run was returned for the current PR head at the time of this checkpoint. Do not claim the latest head has passed CI until verified.
 - PR #30 remains open and unmerged. No production deployment, restart, or persistent-data operation has occurred.
 
 ### Next implementation priorities
