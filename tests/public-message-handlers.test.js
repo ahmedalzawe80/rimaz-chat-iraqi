@@ -30,7 +30,7 @@ function makeHarness(overrides = {}) {
     on(event, handler) { socketHandlers.set(event, handler); }
   };
   const dependencies = {
-    requireAuth(req, res, next) { req.user = req.testUser || { name: 'alice', type: 'member' }; next(); },
+    requireAuth(req, res, next) { req.user = req.testUser || { name: 'alice', type: 'member' }; return next(); },
     globalBanResponse: (res) => { if (!state.banned) return false; res.status(403).json({ error: 'banned' }); return true; },
     requestClientIp: () => '127.0.0.1',
     io,
