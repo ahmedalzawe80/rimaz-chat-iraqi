@@ -89,3 +89,38 @@ test('failed welcome message persistence restores the previous value', async () 
   assert.equal(h.db.welcomeMessages, previous);
   assert.equal(h.state.logs.length, 1);
 });
+
+test('daily messages and their interval are saved atomically with welcome messages', async () => {
+  const h = harness();
+  const result = await h.invoke('PUT', { body: {
+    messages: [{ text: 'ترحيب' }],
+    dailyMessages: [{ id: 'daily-one', text: 'رسالة يومية', enabled: true }],
+    dailyMessageIntervalMinutes: 30
+  } });
+  assert.equal(result.statusCode, 200);
+  assert.deepEqual(h.db.dailyMessages, [{ id: 'daily-one', text: 'رسالة يومية', enabled: true }]);
+  assert.equal(h.db.siteSettings.dailyMessageIntervalMinutes, 30);
+  assert.equal(result.body.dailyMessageIntervalMinutes, 30);
+  assert.equal(h.state.saves, 1);
+});
+
+test('invalid daily-message lists and intervals are rejected without persistence', async () => {
+  const h = harness();
+  assert.equal((await h.invoke('PUT', { body: { messages: [], dailyMessages: 'invalid' } })).statusCode, 400);
+  assert.equal((await h.invoke('PUT', { body: { messages: [], dailyMessages: [{ text: 'x' }], dailyMessageIntervalMinutes: 0 } })).statusCode, 400);
+  assert.equal((await h.invoke('PUT', { body: { messages: [], dailyMessages: Array.from({ length: 21 }, () => ({ text: 'x' })) } })).statusCode, 400);
+  assert.equal(h.state.saves, 0);
+});
+
+test('failed daily-message persistence restores welcome messages, daily messages and site settings', async () => {
+  const h = harness();
+  const previousWelcome = h.db.welcomeMessages;
+  const previousDaily = h.db.dailyMessages;
+  const previousSettings = h.db.siteSettings;
+  h.state.failSave = true;
+  const result = await h.invoke('PUT', { body: { messages: [{ text: 'new welcome' }], dailyMessages: [{ text: 'new daily' }], dailyMessageIntervalMinutes: 5 } });
+  assert.equal(result.statusCode, 500);
+  assert.equal(h.db.welcomeMessages, previousWelcome);
+  assert.equal(h.db.dailyMessages, previousDaily);
+  assert.equal(h.db.siteSettings, previousSettings);
+});
