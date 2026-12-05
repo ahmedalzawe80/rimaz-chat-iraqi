@@ -2,6 +2,34 @@
 
 Scope: compare the two supplied legacy Phone Host recordings against the current Rimaz admin UI and server routes on `admin-panel-structural-refactor`. This is a feature audit, not a mandate to copy the legacy layout or unsafe implementation details.
 
+
+## Authoritative release checkpoint — after PR #29 merge
+
+**This section supersedes older point-in-time labels below such as “not merged”, “CI pending”, or earlier test totals.** Those entries are retained as audit history and must not be read as the current repository state.
+
+- PR #29 was merged into the repository default branch `main` on 2026-12-05. Merge commit: `3ca9912ca446379486fac5a14e416b48ded23012`.
+- Post-merge GitHub Actions run `47566174275` completed successfully on that exact `main` commit. It ran `npm ci`, dependency-tree verification, production dependency audit, JavaScript syntax checks, the full regression suite, Docker image build, and the production-container HTTP/Socket.IO smoke test.
+- Regression result: **486 passed, 0 failed**. The container smoke test also passed its HTTP, Socket.IO, media route, concurrent request, and 128 MiB memory-limit checks.
+- The PR branch and code are merged; this does not mean the Deplexo production app has been redeployed or visually verified.
+
+### Remaining release / product verification
+
+| Item | Current state |
+|---|---|
+| Deplexo production deployment | Not confirmed. The repository contains no Deplexo deploy workflow, and no provider-side full-volume snapshot/export plus isolated restore drill has been verified. Do not claim the live site is updated based on GitHub merge alone. |
+| Radio playback | URL validation, persistence, public settings, and user-initiated player are implemented and tested. Real stream playback still needs a valid provider URL and browser/device verification. |
+| Inactive-account removal | `lastLoginAt` groundwork exists, but no retention policy, owner-only preview, or deletion transaction exists. Missing/invalid activity timestamps must never be treated as inactivity. |
+| Private-file administration | Existing per-reference cleanup and startup cleanup exist. No global admin purge was added; active conversations and referenced media must be preserved. |
+| Repeat count | Still undefined in the audited UI/routes; do not guess which action or value is repeated. |
+| Restart chat | No owner-confirmed restart control was added. |
+| Pin wall / pin members | Existing related functionality needs exact endpoint/UI mapping against the intended legacy action before adding controls. |
+| Notification blocking | Member-level preference controls exist, but comprehensive suppression across every notification event type has not been proven. |
+| Site identity visual details | Site logo, login banner, and one default avatar are implemented. Exact in-chat logo placement and the purpose of the second default-image control still need visual confirmation. |
+
+### Production safety boundary
+
+The merge changes source code on GitHub only. It does not authorize or perform a production restart, replacement of `/data`, or destructive cleanup. Deplexo's persistent volume must be independently snapshotted and its restore verified before production promotion. The application-level database/public-upload archive is supplementary and is not a full-volume backup; it excludes private-media files and transient private conversations.
+
 ## Classification
 
 - **Present**: the capability already exists in Rimaz; do not duplicate it.
