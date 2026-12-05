@@ -1579,7 +1579,7 @@ async function previewFullBackupRestore(){
  const file=document.getElementById('fullBackupRestoreFile')?.files?.[0],box=document.getElementById('fullBackupRestorePreview');
  if(!file)return toast('اختر أرشيف TAR.GZ أولاً');
  if(file.size>512*1024*1024)return toast('حجم الأرشيف أكبر من 512MB');
- if(!/\\.(?:tar\\.gz|tgz)$/i.test(file.name))return toast('اختر ملفاً بامتداد TAR.GZ أو TGZ');
+ if(!/\.(?:tar\.gz|tgz)$/i.test(file.name))return toast('اختر ملفاً بامتداد TAR.GZ أو TGZ');
  const form=new FormData();form.append('backup',file);
  try{
   if(box)box.textContent='جارٍ استخراج وفحص قاعدة البيانات والصور في مساحة مؤقتة آمنة...';
