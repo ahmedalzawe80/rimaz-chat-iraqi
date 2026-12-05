@@ -141,3 +141,12 @@ At approximately 81 seconds, the recording shows a separate operational control 
 - Allowed phrases exempt only blocked-term occurrences they fully contain; monitored terms permit delivery and create a bounded admin-only metadata log. The log stores no message body and does not store the recipient of private messages.
 - Connected monitoring to public HTTP, Socket.IO, private, and virtual-account message paths. The monitor log is capped at 200 records; each list is capped at 200 entries and each phrase at 60 characters.
 - Added tests for allowlist and monitoring behavior. Exact-head CI passed on implementation commit `a519562b9567b9f1e4746c06b3e7d49f72682091`: Node.js verification and the full validation workflow passed, including regression tests, dependency audit, JavaScript syntax, production container build, and HTTP/Socket.IO smoke test. This checkpoint-only documentation update creates a newer head and must receive its own CI result before merge.
+
+
+### Operational admin review — 2026-12-06
+
+- Reviewed the control-center module toggles against server enforcement for the wall, private chat, voice rooms, video calls, and gifts; the reviewed feature paths enforce the corresponding module state server-side.
+- Wall controls were rechecked end-to-end. Each operation has its own permission, protected owner posts are preserved for non-owner administrators, state changes and deletions roll back on failed persistence, and removed media is retired only after commit. Updated UI confirmation copy to accurately describe owner-post protection.
+- Corrected the outer `requireAdmin` permission map for managed backup snapshots: `/api/admin/backup/snapshots...` now maps to `backup_manage` before the legacy `/api/admin/backup/` `site_admin` rule. This restores the dedicated permission promised by the UI and route module without broadening legacy full backup/restore access.
+- Added focused tests for route permission ordering and wall state/cleanup behavior. Latest code CI is running; the Node.js verification job has passed, while the full container validation is still in progress at this checkpoint.
+- Destructive controls not sufficiently specified by the reference evidence remain deferred: inactive-account bulk deletion, global private-media purge, and process restart. No data retention policy was invented and no production process is restarted.
