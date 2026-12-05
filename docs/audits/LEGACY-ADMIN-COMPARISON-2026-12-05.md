@@ -40,7 +40,7 @@ Scope: compare the two supplied legacy Phone Host recordings against the current
 | Custom member decoration | Separate member-decoration picker and route exist; this is not a banner. | Present |
 | Personal banner | `/api/profile/banner` lets the signed-in account upload/delete its own `profile.banner`, gated by `personal_banner`. | Present, self-service only |
 | Rank/chat banner | Rank-level chat banners are managed separately and are not an admin-assigned member banner. | Present, different feature |
-| Admin-assigned external/member banner | Added in this PR as a separate `profile.adminBanner` field, with upload/removal routes, owner/higher-rank protection, its own `member_banner_manage` permission, and controls in the active member profile. It takes precedence over the member's own banner and rank banner without overwriting either. | Implemented in PR #29; not merged. No expiry control was added because the recording evidence reviewed so far did not establish an expiry workflow. |
+| Site logo upload | The legacy video shows an admin control for uploading the site logo displayed in the chat interface. Current audited site settings have no logo upload field or matching admin upload route. | Missing; this is the feature requested for implementation. |
 | Disable/enable private chat for one member | Added by PR #29 as a dedicated route and independent permission. | Present in PR #29; not merged |
 | Disable/enable notifications for one member | Added by PR #29 as a dedicated route and independent permission. Current audit found notification suppression is not yet comprehensive across every notification type. | Partial in PR #29; broaden enforcement before calling global |
 | Change member password | No corresponding action in the active member profile UI or audited admin routes was found. | Missing in audited paths; design secure owner/admin reset flow before adding |
@@ -54,7 +54,7 @@ Scope: compare the two supplied legacy Phone Host recordings against the current
 - Rimaz uses horizontal admin tabs rather than the legacy vertical sidebar. This is a layout difference, not a missing capability.
 - The current active member profile action grid already groups moderation, gifts, avatar deletion, IP lookup, wall deletion, VIP, profile color, private-chat preferences, and notification preferences. Do not add duplicate legacy buttons when a working route already exists.
 - Rank assignment, room move, and custom decoration are forms below the action rows, not missing buttons. Keep their existing permission gates and relative tab order.
-- PR #29 adds the bot tab after announcements, separate private-chat / notification permissions, and a dedicated admin-assigned member banner without reordering the existing tabs.
+- PR #29 adds the bot tab after announcements and separate private-chat / notification permissions without reordering the existing tabs.
 
 ## Non-regression constraints
 
