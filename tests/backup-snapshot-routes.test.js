@@ -101,3 +101,15 @@ test('snapshot deletion commits the audit record and removes only the selected s
     assert.equal(f.db.adminAuditLogs[0].action,'حذف نسخة قاعدة بيانات');
   } finally { f.cleanup(); }
 });
+
+test('snapshot create and delete endpoints both require backup_manage', async () => {
+  const f=setup();
+  try {
+    const deniedCreate=await f.invoke('post','/api/admin/backup/snapshots',{user:{name:'staff',permissions:[]}});
+    assert.equal(deniedCreate.statusCode,403);
+    const record=f.store.create(f.db,'test');
+    const deniedDelete=await f.invoke('delete','/api/admin/backup/snapshots/:id',{user:{name:'staff',permissions:[]},params:{id:record.id}});
+    assert.equal(deniedDelete.statusCode,403);
+    assert.equal(f.store.list().length,1);
+  } finally { f.cleanup(); }
+});
