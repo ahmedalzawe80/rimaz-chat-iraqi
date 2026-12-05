@@ -330,3 +330,11 @@ The exact-head validation is GitHub Actions run [#46981567116](https://github.co
 - The same route-map review also corrected the full TAR.GZ restore path: `/api/admin/restore/full/preview` and `/confirm` now pass the central `site_admin` gate, matching the module's owner/site-admin authorization instead of falling through to generic `panel_access`.
 
 - The `gifts` site-module switch also suppresses both regular and VIP gift catalogs from the authenticated `/api/chat-tools` projection when disabled; shortcuts and smileys remain available. A focused regression test covers this separation.
+
+
+## Exact-head CI confirmation — 2026-12-06
+
+- Application-code head `8f128881dcdc6f77e4ae58d2e1f243ed0403abe8` passed Node.js verification workflow #322 and full validation workflow #2620.
+- The full suite completed with **513 tests passed, 0 failed**; verification checks, locked dependency-tree validation, production dependency audit (**0 vulnerabilities in the configured production scope**), JavaScript syntax, Docker build, and HTTP/Socket.IO production-container smoke tests all passed.
+- Container smoke ran under the configured 128 MiB memory limit; cgroup peak was 78,139,392 bytes and OOM/OOM-kill counters remained zero.
+- The repository browser entry files `index.html` and `public/index.html` are byte-identical. This is CI evidence only, not a real-phone visual test or a production deployment.
