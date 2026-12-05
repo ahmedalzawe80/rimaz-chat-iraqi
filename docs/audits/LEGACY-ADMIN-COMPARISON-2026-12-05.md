@@ -43,7 +43,7 @@ Scope: compare the two supplied legacy Phone Host recordings against the current
 | Site logo upload | PR #29 adds site-level logo upload with a dedicated `site_identity_manage` permission, validated image upload, persistent save/rollback, and old-file cleanup. The logo is applied to both the login brand mark and the live chat header; the running UI still needs visual verification. | Implemented on PR #29 branch; not merged. In-chat placement remains open. |
 | Disable/enable private chat for one member | Added by PR #29 as a dedicated route and independent permission. | Present in PR #29; not merged |
 | Disable/enable notifications for one member | Added by PR #29 as a dedicated route and independent permission. Current audit found notification suppression is not yet comprehensive across every notification type. | Partial in PR #29; broaden enforcement before calling global |
-| Change member password | No corresponding action in the active member profile UI or audited admin routes was found. | Missing in audited paths; design secure owner/admin reset flow before adding |
+| Change member password | Added a dedicated `member_password_reset` permission and a password field in the active member profile. The server validates byte length, hashes with bcrypt cost 12, saves transactionally, revokes/disconnects current sessions, and binds new sessions to the credential version verified at login so an in-flight old-password login cannot survive a reset. | Implemented on PR branch; route/login/session tests added. CI at current branch head is pending. Owner remains protected. |
 | Lock/unlock a member account | Added a dedicated `member_account_lock` rank permission and member-profile lock/unlock controls. The server persists `adminLocked`, protects the owner and higher ranks, removes all active member sessions transactionally, disconnects their sockets after commit, blocks normal and privileged login, and rejects stale HTTP sessions. | Implemented on PR branch; automated route/login tests added. CI at the current branch head is pending. |
 | Force reconnect / disconnect a member session | Ordinary disconnect/reconnect lifecycle exists, but no explicit target-member reconnect control was found in the audited admin profile actions. | Missing in audited paths |
 | Member announcement/notice | A direct notice flow exists separately from the profile action grid. | Present, different location |
@@ -192,6 +192,16 @@ The recording does not clearly identify the exact purpose of the second default-
 - Added restart-recovery tests for interruption after upload installation, interruption after both database and uploads installation, committed-journal cleanup, malformed journals, and symlinked journal files.
 - The archive upload, database inspection, media-reference parity checks, preview token/manifest verification, explicit confirmation route, and isolated end-to-end TAR.GZ fixture are now implemented. The archive excludes private-media storage and private messages by design. Recovery copies are retained after commit. Current PR-head CI and release review must still pass before the feature is considered production-ready.
 
+
+### Follow-up implementation: member password reset
+
+- Added a separate `member_password_reset` rank permission in the existing members/administration group, without reordering permission groups or tabs.
+- The member profile shows a password input only for registered non-owner accounts when the permission is enabled.
+- The server accepts 8–72 UTF-8 bytes, hashes with bcrypt cost 12, and persists the new hash plus a monotonic `passwordChangedAt` version in one transaction.
+- All current sessions are removed transactionally and their active sockets are disconnected only after the durable save. A failed save restores the old hash, credential version, and session records.
+- Normal and privileged login compare against a captured hash/version and reject if either changes during bcrypt verification. New sessions carry the verified credential version; the shared session resolver rejects stale sessions even if a login/password-reset race occurs.
+- Passwords are never returned or included in the admin audit projection. The owner account cannot be reset through this member action.
+- Added tests for permission/owner protection, input bounds, hashing, session revocation, rollback, and credential-version binding. CI at the current branch head is pending.
 
 ### Follow-up implementation: member account lock/unlock
 
