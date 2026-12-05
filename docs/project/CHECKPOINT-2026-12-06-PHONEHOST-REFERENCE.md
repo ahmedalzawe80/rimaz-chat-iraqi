@@ -25,7 +25,7 @@
 
 Branch: `feature/phonehost-reference-structural-fixes`
 
-Draft PR: #30 — https://github.com/ahmedalzawe80/rimaz-chat-iraqi/pull/30
+Open PR: #30 — https://github.com/ahmedalzawe80/rimaz-chat-iraqi/pull/30
 
 Changed files:
 - `index.html`
@@ -55,3 +55,39 @@ Changes:
 4. Continue comparing the remaining controls in the recording with existing Rimaz routes. Add only genuinely missing, well-defined functionality; do not duplicate working functions.
 5. Review bots, backup/restore, maintenance, wall, member, and room tools against the exact video interactions.
 6. Keep production release behind explicit approval and a verified persistent-volume backup/restore drill.
+
+## Detailed recording review — 2026-12-06 continuation
+
+The recording was reopened and sampled at the actual admin interactions (approximately 42–120 seconds). This review supersedes any assumption that every legacy section already maps to the existing Rimaz bot settings.
+
+### Confirmed navigation and workflows
+
+- The visible core sidebar order in the recording is: الحالات، الأعضاء، الوهمي الناطق، الحظر، الصلاحيات، فلتر، الغرف، الاختصارات، الاشتراكات، الرسائل، إدارة الموقع، إضافات، خروج.
+- The «الوهمي الناطق» screen is a virtual-account/profile manager: the captured form shows bot name, status, image, room, rank/color and country fields, with a table containing image/name/rank/country/room/IP columns. This is not the same feature as Rimaz built-in command bots (welcome, anti-spam, games, statistics, admin commands).
+- The initial PR accidentally labelled the built-in command-bot settings as «الوهمي الناطق». This has been corrected: the existing command-bot settings entry is now labelled «إدارة البوتات» and placed directly after «الإعلانات», preserving the user's earlier placement requirement. Do not claim the virtual-account manager is implemented; it remains a distinct missing feature requiring a safe data model, CRUD API, permissions, and runtime behavior review.
+- The site-management view in the recording contains site logo, login banner, default avatar(s), and room image controls; the existing Rimaz site settings area already has matching asset operations, and the PR consolidates the logo/login banner entry while preserving their existing server-side permission checks.
+- The «إضافات» area in the recording contains rank/member artwork, smileys, and gift icons. The current PR groups those existing tools under the add-ons navigation entry while preserving their underlying permissions.
+- The mobile sidebar width was increased from 27% to a 36% responsive track capped at 220px (minimum 120px), because the prior 27% track was visibly narrower than the reference. Root and public HTML remain byte-identical.
+
+### Control-center gaps exposed by the recording
+
+At approximately 81 seconds, the recording shows a separate operational control panel with controls for clearing the audit log, filter log, name-detection log, private files, wall content, restarting chat, pinning the wall/members, reconnecting, adding a banner, creating/restoring backups, a repeat-count field, and radio-link management.
+
+- Existing Rimaz functionality must be mapped one by one before adding anything. Backup creation/history and radio URL settings already exist in other areas; do not duplicate them.
+- A global private-file purge must not be added until reference ownership and active-conversation retention are proven. Per-reference cleanup already exists.
+- Restart-chat semantics, the repeat-count target, and the exact pin-wall/pin-members operations are not sufficiently defined by the video frame alone. Do not implement destructive or ambiguous actions by guessing.
+- The current control_center_manage route is for site-module switches; it is not by itself equivalent to the operational controls shown in the recording. The operational panel requires a dedicated route/UI audit.
+
+### Current verification boundary after continuation commits
+
+- Root index.html and public/index.html were fetched again and confirmed to have identical blob hashes after the responsive-sidebar and bot-label/order changes.
+- Earlier PR-head CI had passed on commit fbedaacb8d654b80f22e40430fe3475066c4e00c before the continuation changes.
+- The latest continuation commit is 9014387abb73798325da308de3344a7ff39df1b6; no workflow run was returned for that exact head at the time of this checkpoint. Do not claim the latest head has passed CI until verified.
+- PR #30 remains open and unmerged. No production deployment, restart, or persistent-data operation has occurred.
+
+### Next implementation priorities
+
+1. Audit and design the separate «الوهمي الناطق» virtual-account feature from its captured fields and list, without reusing the command-bot settings API.
+2. Compare the operational control panel controls against existing routes and permission gates; implement only clearly defined missing actions.
+3. Verify the new sidebar width/scrolling and all permission-filtered tabs at phone and desktop sizes.
+4. Run CI against the exact latest head and resolve any failures before considering merge.
