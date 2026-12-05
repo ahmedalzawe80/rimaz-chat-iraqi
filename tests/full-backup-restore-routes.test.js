@@ -146,18 +146,18 @@ test('full restore preview rejects an archive whose referenced media audit fails
 function tarHeader(name, size) {
   const header = Buffer.alloc(512);
   header.write(name, 0, 100, 'utf8');
-  header.write('0000600\\0', 100, 8, 'ascii');
-  header.write('0000000\\0', 108, 8, 'ascii');
-  header.write('0000000\\0', 116, 8, 'ascii');
-  header.write(size.toString(8).padStart(11, '0') + '\\0', 124, 12, 'ascii');
-  header.write('00000000000\\0', 136, 12, 'ascii');
+  header.write('0000600\0', 100, 8, 'ascii');
+  header.write('0000000\0', 108, 8, 'ascii');
+  header.write('0000000\0', 116, 8, 'ascii');
+  header.write(size.toString(8).padStart(11, '0') + '\0', 124, 12, 'ascii');
+  header.write('00000000000\0', 136, 12, 'ascii');
   header.fill(32, 148, 156);
   header[156] = 48;
-  header.write('ustar\\0', 257, 6, 'ascii');
+  header.write('ustar\0', 257, 6, 'ascii');
   header.write('00', 263, 2, 'ascii');
   let checksum = 0;
   for (const byte of header) checksum += byte;
-  header.write(checksum.toString(8).padStart(6, '0') + '\\0 ', 148, 8, 'ascii');
+  header.write(checksum.toString(8).padStart(6, '0') + '\0 ', 148, 8, 'ascii');
   return header;
 }
 
