@@ -4,7 +4,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { registerPrivateTyping } = require('../lib/chat/private-typing');
 
-function fixture() {
+function fixture({ canUsePrivateChat = () => true } = {}) {
   let enabled = true, current = true, banned = false, connected = true, canClosed = false;
   const handlers = new Map(), events = [], timers = [], cleared = [];
   const socket = {
@@ -25,6 +25,7 @@ function fixture() {
   registerPrivateTyping(socket, {
     isCurrentSessionSocket: () => current,
     siteModuleEnabled: name => name === 'privateChat' && enabled,
+    canUsePrivateChat,
     accountKey: name => String(name || '').trim().toLowerCase(),
     keyName: name => String(name || '').trim().toLowerCase(),
     globalBanned: () => banned,
@@ -123,4 +124,11 @@ test('self-chat typing remains valid and stop can address a requested recipient 
 test('constructor rejects missing dependencies', () => {
   assert.throws(() => registerPrivateTyping(), /socket.on/);
   assert.throws(() => registerPrivateTyping({ on() {} }), /isCurrentSessionSocket/);
+});
+
+test('typing indicators are suppressed below the configured private-chat likes threshold', () => {
+  const state = fixture({ canUsePrivateChat: () => false });
+  state.handlers.get('private-typing')({ to: 'Recipient', typing: true });
+  assert.equal(state.events.length, 0);
+  assert.equal(state.socket.data.privateTypingTo, undefined);
 });
