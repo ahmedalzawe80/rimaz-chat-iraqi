@@ -1673,8 +1673,8 @@ try{
     try{
       const stat=fs.lstatSync(orphan);
       if(stat.isSymbolicLink())continue;
-      if(stat.isFile()&&(/^restore-\\d+-[a-f0-9]{32}\\.json$/.test(name)||/^restore-full-\\d+-[a-f0-9]{32}\\.tar\\.gz$/.test(name)))fs.unlinkSync(orphan);
-      else if(stat.isDirectory()&&/^full-preview-\\d+-[a-f0-9]{64}$/.test(name))fs.rmSync(orphan,{recursive:true,force:true});
+      if(stat.isFile()&&(/^restore-\d+-[a-f0-9]{32}\.json$/.test(name)||/^restore-full-\d+-[a-f0-9]{32}\.tar\.gz$/.test(name)))fs.unlinkSync(orphan);
+      else if(stat.isDirectory()&&/^full-preview-\d+-[a-f0-9]{64}$/.test(name))fs.rmSync(orphan,{recursive:true,force:true});
     }catch(_){}
   }
 }catch(error){console.error('Could not initialize private restore staging directory:',error.message);throw error;}
@@ -1693,7 +1693,7 @@ function createRestoreUploadGate(maxConcurrent){
 }
 const restoreUploadGate=createRestoreUploadGate(1);
 const restoreUpload=multer({storage:multer.diskStorage({destination:RESTORE_TMP_DIR,filename:(req,file,cb)=>cb(null,`restore-${process.pid}-${crypto.randomBytes(16).toString('hex')}.json`)}),limits:{fileSize:20*1024*1024,files:1,fields:0}});
-const fullRestoreUpload=multer({storage:multer.diskStorage({destination:RESTORE_TMP_DIR,filename:(req,file,cb)=>cb(null,`restore-full-${process.pid}-${crypto.randomBytes(16).toString('hex')}.tar.gz`)}),limits:{fileSize:512*1024*1024,files:1,fields:0},fileFilter:(req,file,cb)=>{if(/\\.(?:tar\\.gz|tgz)$/i.test(String(file.originalname||'')))return cb(null,true);return cb(new Error('اختر أرشيف TAR.GZ صالحاً'));}});
+const fullRestoreUpload=multer({storage:multer.diskStorage({destination:RESTORE_TMP_DIR,filename:(req,file,cb)=>cb(null,`restore-full-${process.pid}-${crypto.randomBytes(16).toString('hex')}.tar.gz`)}),limits:{fileSize:512*1024*1024,files:1,fields:0},fileFilter:(req,file,cb)=>{if(/\.(?:tar\.gz|tgz)$/i.test(String(file.originalname||'')))return cb(null,true);return cb(new Error('اختر أرشيف TAR.GZ صالحاً'));}});
 const pendingDatabaseRestores=new Map();
 const MAX_PENDING_DATABASE_RESTORES=2;
 function validateDatabaseRestoreData(parsed){
