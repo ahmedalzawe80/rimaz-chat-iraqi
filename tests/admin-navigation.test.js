@@ -44,11 +44,11 @@ test('bot API independently enforces the rank permission for reads and writes', 
 });
 
 
-test('site identity is a separately permission-filtered admin tab and rank permission', () => {
-  assert.match(html, /adminTab\('siteidentity'\)/);
-  assert.match(html, /siteidentity:can\('site_identity_manage'\)/);
+test('site identity controls are reached through one Manage Site navigation item', () => {
+  assert.match(html, /hasClientPermission\('site_admin'\)\|\|hasClientPermission\('site_identity_manage'\).*adminTab\('site'\)/);
+  assert.doesNotMatch(html, /adminTab\('siteidentity'\)/);
   assert.match(html, /siteidentity:hasClientPermission\('site_identity_manage'\)/);
-  assert.match(html, /\['إدارة الموقع',\['site_admin','site_identity_manage'\]\]/);
+  assert.match(html, /if\(t==='site'&&!me\?\.owner&&!hasClientPermission\('site_admin'\)\)t='siteidentity'/);
   const server = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
   assert.match(server, /site_identity_manage:'رفع واستبدال شعار الموقع وبنر الدخول والصورة الافتراضية'/);
   assert.match(server, /p\.startsWith\('\/api\/admin\/site-assets\/'\)\)return 'site_identity_manage'/);
@@ -81,4 +81,20 @@ test('backup permission is included in the versioned rank permission catalogue',
   assert.match(server, /permissionSchemaVersion:14/);
   assert.match(routes, /permissionSchemaVersion:14/);
   assert.match(server, /backup_manage:'إنشاء وعرض وتنزيل وحذف نسخ قاعدة البيانات المحفوظة'/);
+});
+
+test('admin navigation is a left vertical sidebar with the selected section on the right', () => {
+  assert.match(html, /\.overlay\.admin\{display:grid!important;grid-template-columns:minmax\(92px,27%\) minmax\(0,1fr\)/);
+  assert.match(html, /\.admin>\.tabs\{grid-column:1!important;grid-row:2!important;display:flex!important;flex-direction:column!important/);
+  assert.match(html, /\.admin>\.adminPanel\{grid-column:2!important;grid-row:2!important/);
+  assert.match(html, /btn\.classList\.toggle\('active',match\?\.\[1\]===t\)/);
+});
+
+test('the in-chat R brand strip is removed while login logo and banner remain managed', () => {
+  assert.doesNotMatch(html, /<div class="chatSiteBrand"/);
+  assert.doesNotMatch(html, /chatSiteLogoFallback/);
+  assert.match(html, /document\.getElementById\('rlSiteLogo'\)/);
+  assert.match(html, /document\.getElementById\('rimazSiteBanner'\)/);
+  assert.match(html, /uploadSiteAsset\('loginBanner'\)/);
+  assert.match(html, /deleteSiteAsset\('loginBanner'\)/);
 });
