@@ -282,6 +282,10 @@ Object.assign(db.siteSettings,{siteName:String(db.siteSettings.siteName||'درد
 function siteModuleEnabled(name){return db.siteSettings?.modules?.[name]!==false;}
 if(!db.chatFilter || typeof db.chatFilter!=='object') db.chatFilter={enabled:false,words:[]};
 if(!Array.isArray(db.chatFilter.words)) db.chatFilter.words=[];
+if(!Array.isArray(db.chatFilter.blockedWords)) db.chatFilter.blockedWords=db.chatFilter.words.slice(0,200);
+if(!Array.isArray(db.chatFilter.allowedWords)) db.chatFilter.allowedWords=[];
+if(!Array.isArray(db.chatFilter.monitoredWords)) db.chatFilter.monitoredWords=[];
+if(!Array.isArray(db.chatFilter.monitorLog)) db.chatFilter.monitorLog=[];
 if(!Array.isArray(db.chatShortcuts)) db.chatShortcuts=[]; if(!Array.isArray(db.customSmileys)) db.customSmileys=[];
 // Gallery migration v9: install the supplied artwork pack and requested mobile emojis once.
 // Migration v10 repairs an empty/partial built-in catalogue without replacing member-added entries.
@@ -2152,10 +2156,20 @@ registerChatToolsRoutes(app, {
 
 app.put('/api/admin/chat-filter',requireAdmin,async(req,res)=>{
   if(!hasPermission(req.user,'chat_filter_manage'))return res.status(403).json({error:'ما عندك صلاحية إدارة فلتر الكلمات'});
-  const enabled=req.body?.enabled===true,raw=Array.isArray(req.body?.words)?req.body.words:[];
-  if(raw.length>200)return res.status(400).json({error:'الحد الأعلى 200 كلمة'});
-  const words=[...new Set(raw.map(x=>String(x||'').trim().replace(/\s+/g,' ').slice(0,60)).filter(Boolean))];
-  const result=await withChatPersistenceTransaction(async()=>{const old=db.chatFilter;db.chatFilter={enabled,words};try{await saveAsync();return {filter:db.chatFilter};}catch(error){db.chatFilter=old;console.error('chat filter save failed:',error);return {error};}});
+  const enabled=req.body?.enabled===true;
+  const normalizeList=value=>[...new Set((Array.isArray(value)?value:[]).map(x=>String(x||'').trim().replace(/\s+/g,' ').slice(0,60)).filter(Boolean))];
+  const blockedRaw=Array.isArray(req.body?.blockedWords)?req.body.blockedWords:(Array.isArray(req.body?.words)?req.body.words:[]);
+  const allowedRaw=Array.isArray(req.body?.allowedWords)?req.body.allowedWords:[];
+  const monitoredRaw=Array.isArray(req.body?.monitoredWords)?req.body.monitoredWords:[];
+  if(blockedRaw.length>200||allowedRaw.length>200||monitoredRaw.length>200)return res.status(400).json({error:'الحد الأعلى 200 عبارة لكل قائمة'});
+  const blockedWords=normalizeList(blockedRaw),allowedWords=normalizeList(allowedRaw),monitoredWords=normalizeList(monitoredRaw);
+  const result=await withChatPersistenceTransaction(async()=>{
+    const old=db.chatFilter;
+    const previous=old&&typeof old==='object'?old:{};
+    db.chatFilter={...previous,enabled,words:blockedWords,blockedWords,allowedWords,monitoredWords,monitorLog:Array.isArray(previous.monitorLog)?previous.monitorLog.slice(-200):[]};
+    try{await saveAsync();return {filter:db.chatFilter};}
+    catch(error){db.chatFilter=old;console.error('chat filter save failed:',error);return {error};}
+  });
   if(result.error)return res.status(500).json({error:'تعذر حفظ إعدادات الفلتر'});
   return res.json({ok:true,chatFilter:result.filter});
 });
@@ -2575,6 +2589,18 @@ const chatMessagePolicy=createChatMessagePolicy({getChatFilter:()=>db.chatFilter
 
 function normalizeChatFilterText(value){return chatMessagePolicy.normalizeChatFilterText(value);}
 function blockedChatTerm(text){return chatMessagePolicy.blockedChatTerm(text);}
+async function recordMonitoredChatTerms(user, room, text, channel='public'){
+ const terms=chatMessagePolicy.monitoredChatTerms(text);
+ if(!terms.length)return;
+ const previous=db.chatFilter;
+ const current=previous&&typeof previous==='object'?previous:{enabled:false,words:[],blockedWords:[],allowedWords:[],monitoredWords:[],monitorLog:[]};
+ const event={id:crypto.randomUUID(),at:Date.now(),actor:String(user?.name||'حساب افتراضي').slice(0,32),channel:String(channel||'public').slice(0,16),room:channel==='public'||channel==='virtual'?String(room||'').slice(0,80):'',terms};
+ await withChatPersistenceTransaction(async()=>{
+  db.chatFilter={...current,monitorLog:[...(Array.isArray(current.monitorLog)?current.monitorLog:[]),event].slice(-200)};
+  try{await saveAsync();return {ok:true};}
+  catch(error){db.chatFilter=previous;console.warn('Chat filter monitoring log save failed:',error.message);return {ok:false};}
+ });
+}
 function roomMessageRateLimitError(sid,text,now=Date.now()){return chatMessagePolicy.roomMessageRateLimitError(sid,text,now);}
 function allowPrivateMessage(sid,text,now=Date.now()){return chatMessagePolicy.allowPrivateMessage(sid,text,now);}
 
