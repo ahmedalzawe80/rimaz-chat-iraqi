@@ -76,7 +76,7 @@ At approximately 81 seconds, the recording shows a separate operational control 
 - Existing Rimaz functionality must be mapped one by one before adding anything. Backup creation/history and radio URL settings already exist in other areas; do not duplicate them.
 - A global private-file purge must not be added until reference ownership and active-conversation retention are proven. Per-reference cleanup already exists.
 - Restart-chat semantics, the repeat-count target, and the exact pin-wall/pin-members operations are not sufficiently defined by the video frame alone. Do not implement destructive or ambiguous actions by guessing.
-- The current control_center_manage route is for site-module switches; it is not by itself equivalent to the operational controls shown in the recording. The operational panel requires a dedicated route/UI audit.
+- The current control_center_manage route is for site-module switches; it is not by itself equivalent to the operational controls shown in the recording. In the captured view these maintenance controls appear within the long «إضافات» section, below the artwork/smiley/gift tools. The operational panel requires a dedicated route/UI audit.
 
 ### Current verification boundary after continuation commits
 
@@ -91,3 +91,15 @@ At approximately 81 seconds, the recording shows a separate operational control 
 2. Compare the operational control panel controls against existing routes and permission gates; implement only clearly defined missing actions.
 3. Verify the new sidebar width/scrolling and all permission-filtered tabs at phone and desktop sizes.
 4. Run CI against the exact latest head and resolve any failures before considering merge.
+
+### Additional confirmed feature gaps from the recording
+
+- Members: the reference member section visibly includes automatic membership deletion controls as well as search. Current Rimaz adminUsers() exposes like management and account search only. The audit confirms lastLoginAt groundwork exists but there is no safe inactivity-retention policy, owner-only preview, or deletion transaction. Do not implement automatic deletion without a retention policy and preview/confirmation workflow.
+- Filter: the reference exposes three separate lists/actions: permitted words, prohibited words, and monitored words. Current Rimaz chatFilter stores only enabled + words and blocks matching terms in public/private messages. Allowlist precedence, monitoring behavior, log retention, and visibility need to be specified and tested before extending message-policy.
+- Add-ons: the recording's long «إضافات» section combines artwork/smiley/gift asset catalogs with maintenance controls. Rimaz currently groups artwork, smileys, and gift tools under the add-ons entry, but operational controls are distributed across audit, wall, backup, site settings, and other tabs; some reference actions are absent. Consolidate access only after mapping each existing endpoint and permission, not by duplicating routes.
+- Operations mapping: audit-log viewing/export exists but a clear-all operation was not found; current filter has no separate monitored-word log; no name-detection log clear action was found; wall clear exists; member reconnect exists; chat-banner management exists; backup create/restore exists; radio playback accepts a single station URL. Global private-file purge, restart-chat, wall/member pin operations, and repeat-count semantics remain missing or ambiguous and must not be guessed.
+
+### Implementation status note
+
+- The responsive sidebar sizing and bot-label/order correction are source changes on the PR branch. The existing bot-settings tab is separate from the missing virtual-account manager and appears after announcements.
+- CI success reported earlier applies to the pre-continuation PR head only. No successful CI result is currently confirmed for the latest PR head; retain this as a release blocker until GitHub reports checks for the exact current head.
