@@ -116,10 +116,11 @@ test('public and admin room creation validate limits and emit only after save', 
   assert.equal(publicRoom.body.room.mics, 20);
 
   const adminRoom = await h.invoke('POST', '/api/admin/room', {
-    body: { name: 'خاص', kind: 'private' }
+    body: { name: 'خاص', kind: 'private', welcomeMessage: 'أهلاً {name}' }
   });
   assert.equal(adminRoom.status, 200);
   assert.equal(adminRoom.body.room.kind, 'private');
+  assert.equal(adminRoom.body.room.welcomeMessage, 'أهلاً {name}');
   assert.equal(h.state.events, 2);
 });
 
