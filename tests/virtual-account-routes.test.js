@@ -25,14 +25,18 @@ function harness(overrides = {}) {
     addMessage: async message => { if (state.failMessage) throw new Error('queue unavailable'); state.messages.push(message); },
     blockedChatTerm: value => state.blocked === value,
     now: () => state.now,
+    uploadImage: { single: () => (req, _res, next) => next() },
+    validateUploadedContent: () => (_req, _res, next) => next(),
+    removeUploadedFile: file => { state.removedUploads = (state.removedUploads || []).concat(file?.filename); },
+    removePublicUploadIfUnreferenced: url => { state.removedPublic = (state.removedPublic || []).concat(url); },
     io: { emit: (...args) => state.events.push(args), to: room => ({ emit: (...args) => state.events.push(['room:' + room, ...args]) }) },
     logger: { error: (...args) => state.logs.push(args) },
     ...overrides
   });
-  async function invoke(method, path, { user = {}, body = {}, params = {} } = {}) {
+  async function invoke(method, path, { user = {}, body = {}, params = {}, file = null } = {}) {
     const handlers = routes.get(method + ' ' + path);
     assert.ok(handlers, 'route should be registered');
-    const req = { user, body, params };
+    const req = { user, body, params, file };
     const result = { statusCode: 200, headers: {}, body: null };
     const res = {
       set(name, value) { result.headers[name] = value; return this; },
@@ -109,6 +113,33 @@ test('disabled virtual accounts cannot speak', async () => {
   const id = h.db.virtualAccounts[0].id;
   assert.equal((await h.invoke('POST', '/api/admin/virtual-accounts/:id/speak', { params: { id }, body: { text: 'مرحباً' } })).statusCode, 409);
   assert.equal(h.state.messages.length, 0);
+});
+
+test('virtual-account image upload persists a safe public path and retires the replaced image', async () => {
+  const h = harness();
+  await h.invoke('POST', '/api/admin/virtual-accounts', { body: valid });
+  const id = h.db.virtualAccounts[0].id;
+  h.db.virtualAccounts[0].image = '/uploads/old.png';
+  const result = await h.invoke('POST', '/api/admin/virtual-accounts/:id/image', {
+    params: { id }, file: { filename: 'new-image.png', path: '/uploads/new-image.png' }
+  });
+  assert.equal(result.statusCode, 200);
+  assert.equal(result.body.image, '/uploads/new-image.png');
+  assert.equal(h.db.virtualAccounts[0].image, '/uploads/new-image.png');
+  assert.deepEqual(h.state.removedPublic, ['/uploads/old.png']);
+});
+
+test('failed virtual-account image persistence removes the unreferenced new upload', async () => {
+  const h = harness();
+  await h.invoke('POST', '/api/admin/virtual-accounts', { body: valid });
+  h.state.failSave = true;
+  const id = h.db.virtualAccounts[0].id;
+  const result = await h.invoke('POST', '/api/admin/virtual-accounts/:id/image', {
+    params: { id }, file: { filename: 'failed.png', path: '/uploads/failed.png' }
+  });
+  assert.equal(result.statusCode, 500);
+  assert.deepEqual(h.state.removedUploads, ['failed.png']);
+  assert.equal(h.db.virtualAccounts[0].image, '');
 });
 
 test('virtual-account updates and deletes persist and emit events', async () => {
