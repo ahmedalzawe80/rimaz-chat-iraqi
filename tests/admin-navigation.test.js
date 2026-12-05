@@ -43,3 +43,20 @@ test('bot API independently enforces the rank permission for reads and writes', 
 });
 
 
+test('site identity is a separately permission-filtered admin tab and rank permission', () => {
+  assert.match(html, /adminTab\('siteidentity'\)/);
+  assert.match(html, /siteidentity:can\('site_identity_manage'\)/);
+  assert.match(html, /siteidentity:hasClientPermission\('site_identity_manage'\)/);
+  assert.match(html, /\['إدارة الموقع',\['site_admin','site_identity_manage'\]\]/);
+  const server = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
+  assert.match(server, /site_identity_manage:'رفع واستبدال شعار الموقع وبنر الدخول والصورة الافتراضية'/);
+  assert.match(server, /p\.startsWith\('\/api\/admin\/site-assets\/'\)\)return 'site_identity_manage'/);
+});
+
+test('site asset routes enforce their dedicated rank permission', () => {
+  const routes = fs.readFileSync(path.join(__dirname, '..', 'lib', 'admin', 'site-settings-routes.js'), 'utf8');
+  assert.match(routes, /hasPermission\(req\.user, 'site_identity_manage'\)/);
+  assert.match(routes, /app\.post\('\/api\/admin\/site-assets\/:asset'/);
+  assert.match(routes, /app\.delete\('\/api\/admin\/site-assets\/:asset'/);
+});
+
