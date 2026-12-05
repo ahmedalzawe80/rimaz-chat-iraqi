@@ -44,7 +44,7 @@ Scope: compare the two supplied legacy Phone Host recordings against the current
 | Disable/enable private chat for one member | Added by PR #29 as a dedicated route and independent permission. | Present in PR #29; not merged |
 | Disable/enable notifications for one member | Added by PR #29 as a dedicated route and independent permission. Current audit found notification suppression is not yet comprehensive across every notification type. | Partial in PR #29; broaden enforcement before calling global |
 | Change member password | No corresponding action in the active member profile UI or audited admin routes was found. | Missing in audited paths; design secure owner/admin reset flow before adding |
-| Lock/unlock a member account | No dedicated member lock/unlock action was found in the active member profile UI or audited member routes. Room lock is a separate capability. | Missing in audited paths |
+| Lock/unlock a member account | Added a dedicated `member_account_lock` rank permission and member-profile lock/unlock controls. The server persists `adminLocked`, protects the owner and higher ranks, removes all active member sessions transactionally, disconnects their sockets after commit, blocks normal and privileged login, and rejects stale HTTP sessions. | Implemented on PR branch; automated route/login tests added. CI at the current branch head is pending. |
 | Force reconnect / disconnect a member session | Ordinary disconnect/reconnect lifecycle exists, but no explicit target-member reconnect control was found in the audited admin profile actions. | Missing in audited paths |
 | Member announcement/notice | A direct notice flow exists separately from the profile action grid. | Present, different location |
 | Font size / profile media styling | Name and color styling and avatar deletion exist; a complete per-member font-size control was not found in the audited active profile flow. | Partial; verify before implementing |
@@ -192,6 +192,15 @@ The recording does not clearly identify the exact purpose of the second default-
 - Added restart-recovery tests for interruption after upload installation, interruption after both database and uploads installation, committed-journal cleanup, malformed journals, and symlinked journal files.
 - The archive upload, database inspection, media-reference parity checks, preview token/manifest verification, explicit confirmation route, and isolated end-to-end TAR.GZ fixture are now implemented. The archive excludes private-media storage and private messages by design. Recovery copies are retained after commit. Current PR-head CI and release review must still pass before the feature is considered production-ready.
 
+
+### Follow-up implementation: member account lock/unlock
+
+- Added the independent `member_account_lock` rank permission in the existing members/administration permission group without moving or reordering existing groups or tabs.
+- The active member profile shows one appropriate action (lock or unlock) for registered members only; guests and the protected owner do not get the control. The member list also labels locked accounts.
+- Locking is committed transactionally with removal of all current registered-member session records. Only after the durable save succeeds are active sockets notified and disconnected. A failed save restores the previous account flag and all session records and sends no disconnect.
+- Both normal and privileged login reject locked accounts after credential verification. The shared HTTP session resolver also rejects any stale session for a locked account.
+- Unlocking only restores eligibility for a future login; it does not silently recreate a session.
+- Added tests for permission denial, owner protection, durable rollback, socket revocation, and normal/privileged login blocking. CI is being rerun against the latest branch head before this is marked verified.
 
 ### Final restore-flow verification notes
 
