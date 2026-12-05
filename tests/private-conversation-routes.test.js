@@ -190,3 +190,11 @@ test('contacts hide deleted conversations, count unread inbound messages, and ex
     unread: 1
   }]);
 });
+
+test('private conversation routes deny history, contacts and receipts below the configured likes threshold', async () => {
+  const h = makeHarness({ canUsePrivateChat: () => false });
+  assert.equal((await h.invoke('GET', HISTORY, { query: { to: 'bob' } })).statusCode, 403);
+  assert.equal((await h.invoke('GET', CONTACTS)).statusCode, 403);
+  assert.equal((await h.invoke('POST', READ, { body: { from: 'bob' } })).statusCode, 403);
+  assert.equal(h.state.saves, 0);
+});
