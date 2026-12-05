@@ -1111,6 +1111,8 @@ const NOTICE_LIKES_REQUIRED=400;
 const ROOM_MIC_LIKES_REQUIRED=30;
 const PRIVATE_MEDIA_LIKES_REQUIRED=500;
 function level(l){ l=Number(l)||0; return l>=500?3:l>=400?2:1; }
+function canEditProfile(u){ return !!u&&(isFullPermissionAdmin(u)||userLikes(u)>=getLikeThreshold('profile')); }
+function canUsePrivateChat(u){ return !!u&&(isFullPermissionAdmin(u)||userLikes(u)>=getLikeThreshold('privateChat')); }
 function canNotice(u){ return !!u&&(isFullPermissionAdmin(u)||userLikes(u)>=getLikeThreshold('notice')); }
 function canMedia(u){ return !!u&&(isFullPermissionAdmin(u)||userLikes(u)>=getLikeThreshold('privateMedia')); }
 function canRaiseRoomMic(u){ return !!u&&(isFullPermissionAdmin(u)||userLikes(u)>=getLikeThreshold('roomMic')); }
@@ -1231,6 +1233,7 @@ registerPrivateConversationRoutes(app, {
   roleOf,
   vipActive,
   userLikes,
+  canUsePrivateChat,
   getOnlineUsers,
   withChatPersistenceTransaction,
   saveAsync,
@@ -2465,7 +2468,7 @@ registerAdminMemberProfileRoutes(app, {
 
 registerSelfProfileRoutes(app, {
   requireAuth, cleanName, keyName, db, withChatPersistenceTransaction, saveAsync,
-  profile, defaultStatus, isOwner, getUser, getGuest, getAvatarLikesRequired: () => getLikeThreshold('avatar'), uploadImage, validateUploadedContent,
+  profile, defaultStatus, isOwner, getUser, getGuest, getAvatarLikesRequired: () => getLikeThreshold('avatar'), canEditProfile, uploadImage, validateUploadedContent,
   removeUploadedFile, removePublicUploadIfUnreferenced, io, emitState, logger: console
 });
 registerPersonalBannerRoutes(app, {
@@ -2476,7 +2479,7 @@ registerPersonalBannerRoutes(app, {
 
 registerMediaUploadRoute(app, {
   requireAuth, upload, validateUploadedContent, cleanName, siteModuleEnabled,
-  globalBanned, requestClientIp, canMedia, privateMediaLikesRequired: () => getLikeThreshold('privateMedia'),
+  globalBanned, requestClientIp, canMedia, canUsePrivateChat, privateMediaLikesRequired: () => getLikeThreshold('privateMedia'),
   db, getUser, getGuest, profile, canMessageClosedPrivate, displayName, keyName,
   hasConnectedSessionForUser, fs, path, privateMediaDirectory: PRIVATE_MEDIA_DIR,
   uploadDirectory: UP_DIR, syncFileAndDirectory, syncDirectory,
@@ -2616,6 +2619,7 @@ io.on('connection',socket=>{
   registerPrivateTyping(socket, {
     isCurrentSessionSocket,
     siteModuleEnabled,
+    canUsePrivateChat,
     accountKey,
     keyName,
     globalBanned,
@@ -2645,6 +2649,7 @@ io.on('connection',socket=>{
     roleOf,
     vipActive,
     userLikes,
+    canUsePrivateChat,
     allowPrivateMessage,
     emitToUser,
     db,
