@@ -7,7 +7,7 @@ const { normalizeVirtualAccounts, validateVirtualAccountInput, MAX_VIRTUAL_ACCOU
 
 function harness(overrides = {}) {
   const routes = new Map();
-  const state = { allowed: true, saves: 0, events: [], logs: [] };
+  const state = { allowed: true, saves: 0, events: [], logs: [], messages: [], now: 100000 };
   const db = { rooms: [{ id: 'public' }, { id: 'voice' }], virtualAccounts: [] };
   const app = {
     get(path, ...handlers) { routes.set('GET ' + path, handlers); },
@@ -22,6 +22,9 @@ function harness(overrides = {}) {
     db, crypto: { randomUUID: () => 'virtual-id-' + (state.saves + 1) },
     withChatPersistenceTransaction: callback => callback(),
     saveAsync: async () => { state.saves++; if (state.failSave) throw new Error('disk unavailable'); },
+    addMessage: async message => { if (state.failMessage) throw new Error('queue unavailable'); state.messages.push(message); },
+    blockedChatTerm: value => state.blocked === value,
+    now: () => state.now,
     io: { emit: (...args) => state.events.push(args) },
     logger: { error: (...args) => state.logs.push(args) },
     ...overrides
@@ -79,6 +82,31 @@ test('normalization bounds records, drops invalid rows, and does not accept huma
   assert.equal(normalized[0].speechMode, 'manual');
   assert.equal(Object.hasOwn(normalized[0], 'password'), false);
   assert.equal(Object.hasOwn(normalized[0], 'ip'), false);
+});
+
+test('manual speech is transparent, filtered, and rate-limited for enabled virtual accounts', async () => {
+  const h = harness();
+  await h.invoke('POST', '/api/admin/virtual-accounts', { body: valid });
+  const id = h.db.virtualAccounts[0].id;
+  const sent = await h.invoke('POST', '/api/admin/virtual-accounts/:id/speak', { params: { id }, body: { text: 'أهلاً بالجميع' } });
+  assert.equal(sent.statusCode, 200);
+  assert.equal(sent.body.message.virtualAccount, true);
+  assert.equal(sent.body.message.role, 'virtual');
+  assert.equal(sent.body.message.room, 'public');
+  assert.equal(h.state.messages.length, 1);
+  assert.equal((await h.invoke('POST', '/api/admin/virtual-accounts/:id/speak', { params: { id }, body: { text: 'رسالة ثانية' } })).statusCode, 429);
+  h.state.now += 10001;
+  h.state.blocked = 'كلمة ممنوعة';
+  assert.equal((await h.invoke('POST', '/api/admin/virtual-accounts/:id/speak', { params: { id }, body: { text: 'كلمة ممنوعة' } })).statusCode, 400);
+  assert.equal(h.state.messages.length, 1);
+});
+
+test('disabled virtual accounts cannot speak', async () => {
+  const h = harness();
+  await h.invoke('POST', '/api/admin/virtual-accounts', { body: { ...valid, enabled: false } });
+  const id = h.db.virtualAccounts[0].id;
+  assert.equal((await h.invoke('POST', '/api/admin/virtual-accounts/:id/speak', { params: { id }, body: { text: 'مرحباً' } })).statusCode, 409);
+  assert.equal(h.state.messages.length, 0);
 });
 
 test('virtual-account updates and deletes persist and emit events', async () => {
