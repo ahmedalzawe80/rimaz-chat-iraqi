@@ -90,7 +90,7 @@ The following controls were visible in the newly supplied recording. They are tr
 | Restart chat | No dedicated owner-confirmed restart control was found in the audited active UI. | Missing; avoid exposing a process restart endpoint to ordinary rank permissions. |
 | Pin wall / pin members | Existing pin-related functionality needs endpoint-level verification; do not assume the video controls map to existing member or wall pin behavior. | Partial / needs verification. |
 | Force reconnect | Socket reconnect lifecycle exists, but no explicit admin-selected target-member reconnect control was found. | Missing in audited active admin actions. |
-| Activate/deactivate site banner | No admin-controlled global banner activation setting was found. | Missing; keep it separate from the asset upload and from member/rank banners. |
+| Activate/deactivate site banner | PR #29 adds a separate `site_identity_manage`-protected activation switch for the global login banner. | Implemented on PR #29 branch; not merged. Separate from asset upload and member/rank banners. |
 | Create backup | Database JSON and full TAR.GZ backup generation already exist. | Present, but verify which button in the video invokes which backup format. |
 | Restore backup | Current restore UI accepts JSON with preview/confirmation safeguards; full TAR.GZ archive restore is not exposed. | Partial; full archive restore remains a separate recovery workflow. |
 | Repeat count | No corresponding extension setting was identified in the audited paths. | Missing / requires definition of what is repeated and where. |
@@ -121,10 +121,10 @@ The recording does not clearly identify the exact purpose of the second default-
 
 ### Current PR #29 implementation progress
 
-- Added `site_identity_manage` as a separate rank permission and placed it in the existing site-management permission group without reordering groups.
+- Added `site_identity_manage` as a separate rank permission and placed it in the existing site-management permission group without reordering groups. A dedicated `هوية الموقع` tab is visible only when that permission is enabled.
 - Added bounded admin fields for SEO title, description, and keywords. The server-rendered homepage now uses those values for the page title and SEO metadata, with the existing site name/tagline as safe fallbacks.
 - Added validated global theme, content, and button colors and applied them to the shared login/chat surfaces through CSS custom properties.
-- Added `/api/admin/site-assets/:asset` upload/delete routes for `logo`, `loginBanner`, and `defaultAvatar`. Uploads use the existing image validation pipeline, transactional persistence with rollback, and unreferenced-file cleanup.
+- Added `/api/admin/site-assets/:asset` upload/delete routes for `logo`, `loginBanner`, and `defaultAvatar`, plus a separately permissioned banner activation switch. Uploads use the existing image validation pipeline, transactional persistence with rollback, and unreferenced-file cleanup.
 - Extended public settings with the three site asset URLs and banner-enabled state. The login brand mark and wide login hero now consume the configured assets; the default avatar fallback is used by the existing avatar renderer. Connected clients refresh public settings after `site-settings-changed`.
 - Added route tests for asset allowlisting, permission denial, MIME rejection, save rollback, deletion cleanup, and public asset settings. Tests are authored but not executed in this environment; no CI workflow run is available for this branch.
 - These changes are only on the open PR branch. No merge or deployment has occurred.
