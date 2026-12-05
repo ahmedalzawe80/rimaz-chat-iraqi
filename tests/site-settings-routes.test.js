@@ -14,7 +14,7 @@ function harness(overrides = {}) {
   const routes = new Map();
   const state = { allowed: true, saves: 0, transactions: 0, events: [], logs: [], removedFiles: [], removedUploads: [] };
   const db = {
-    siteSettings: { siteName: 'ريماز', modules: { wall: true, privateChat: true }, logoUrl: '/uploads/logo.png', loginBannerUrl: '/uploads/banner.png', defaultAvatarUrl: '/uploads/avatar.png', metaTitle: 'عنوان قديم', metaDescription: 'وصف قديم', metaKeywords: 'كلمات قديمة' },
+    siteSettings: { siteName: 'ريماز', dailyMessageIntervalMinutes: 45, modules: { wall: true, privateChat: true }, logoUrl: '/uploads/logo.png', loginBannerUrl: '/uploads/banner.png', defaultAvatarUrl: '/uploads/avatar.png', metaTitle: 'عنوان قديم', metaDescription: 'وصف قديم', metaKeywords: 'كلمات قديمة' },
     adminAuditLogs: [{ id: 'old-audit' }]
   };
   const app = {
@@ -120,6 +120,7 @@ test('site settings normalize bounded text and only known module switches', asyn
   assert.equal(result.body.settings.metaTitle.length, 100);
   assert.equal(result.body.settings.metaDescription, 'وصف ميتا');
   assert.equal(result.body.settings.metaKeywords, 'كلمة، ثانية');
+  assert.equal(result.body.settings.dailyMessageIntervalMinutes, 45);
   assert.equal(result.body.settings.themeColor, '#123abc');
   assert.equal(result.body.settings.contentColor, '#faf8fa');
   assert.equal(result.body.settings.buttonColor, '#abcdef');
