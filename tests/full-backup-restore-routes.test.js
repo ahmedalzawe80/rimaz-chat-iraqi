@@ -183,7 +183,7 @@ test('end-to-end full archive restore validates real TAR.GZ, database/media pari
   const databasePath = path.join(data, 'data.json');
   fs.mkdirSync(staging, { recursive: true, mode: 0o700 });
   fs.mkdirSync(uploads, { recursive: true, mode: 0o700 });
-  fs.writeFileSync(databasePath, JSON.stringify({ users: { owner: { role: 'owner' } }, guests: {}, rooms: [], messages: [], profiles: {} }));
+  fs.writeFileSync(databasePath, JSON.stringify({ backupMarker: 'old-database-state', users: { owner: { role: 'owner' } }, guests: {}, rooms: [], messages: [], profiles: {} }));
   fs.writeFileSync(path.join(uploads, 'old.png'), 'old-media');
   const archivePath = path.join(staging, 'restore-full-1-' + 'b'.repeat(32) + '.tar.gz');
   const incoming = {
@@ -244,7 +244,7 @@ test('end-to-end full archive restore validates real TAR.GZ, database/media pari
     assert.equal(afterRestoreCalls, 1);
     const recovery = fs.readdirSync(data).filter(name => name.includes('.pre-full-restore-'));
     assert.equal(recovery.length, 2);
-    assert.equal(fs.readFileSync(path.join(data, recovery.find(name => name.startsWith('data.json.pre-full-restore-'))), 'utf8').includes('old'), true);
+    assert.equal(fs.readFileSync(path.join(data, recovery.find(name => name.startsWith('data.json.pre-full-restore-'))), 'utf8').includes('old-database-state'), true);
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }
