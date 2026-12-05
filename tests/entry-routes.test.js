@@ -85,6 +85,14 @@ test('registration enforces the configured password and duplicate-name rules', a
   assert.equal((await h.invoke('/api/register', { name: 'member', password: 'abc' })).statusCode, 409);
 });
 
+test('a username named admin does not receive privileged likes or administrative permissions', async () => {
+  const h = createHarness();
+  const result = await h.invoke('/api/register', { name: 'admin', password: 'abc' });
+  assert.equal(result.statusCode, 200);
+  assert.equal(h.dependencies.db.users.admin.likes, 0);
+  assert.equal(h.dependencies.hasPermission({ name: 'admin', role: 'member' }, 'panel_access'), false);
+});
+
 test('registration can bootstrap the owner only with the configured token and strong password', async () => {
   const h = createHarness({ env: { OWNER_NAME: 'owner', OWNER_BOOTSTRAP_PASSWORD: 'a-secure-bootstrap-token-123456' } });
   const rejected = await h.invoke('/api/register', { name: 'owner', password: 'long-enough-password', bootstrapToken: 'wrong-token-1234567890123456' });
