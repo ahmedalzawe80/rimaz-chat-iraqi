@@ -1793,7 +1793,7 @@ function filterAdminTabs(){
   membertools:can('avatar_delete')||can('member_ip'),
   statuses:can('member_status_manage'),
   wall:['wall_stop','wall_restart','wall_clear','wall_delete_user'].some(can),
-  stats:can('stats_view'),health:can('health_view'),audit:can('audit_view'),filter:can('chat_filter_manage'),site:can('site_admin'),siteidentity:can('site_identity_manage')
+  stats:can('stats_view'),health:can('health_view'),audit:can('audit_view'),filter:can('chat_filter_manage'),site:can('site_admin'),siteidentity:can('site_identity_manage'),backups:can('backup_manage')
  };
  document.querySelectorAll('.overlay.admin .tabs button').forEach(btn=>{const m=btn.getAttribute('onclick')?.match(/adminTab\('([^']+)'\)/);if(!m)return;btn.style.display=visible[m[1]]?'':'none';});
 }
