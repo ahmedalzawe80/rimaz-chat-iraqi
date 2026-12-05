@@ -34,7 +34,7 @@ test('creates and durably saves a session with normalized visibility flags', asy
   assert.equal(id, 'session-id');
   assert.deepEqual(state.sessions.get(id), {
     name: 'member', type: 'member', memberNumber: 17,
-    created: 123456, hidden: true, ghost: false
+    created: 123456, hidden: true, ghost: false, credentialVersion: 0
   });
   assert.equal(state.database.sessions[id], state.sessions.get(id));
   assert.deepEqual(state.calls.cancelled, ['member']);
