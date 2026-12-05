@@ -1482,7 +1482,10 @@ async function editVirtualAccount(id){
  const country=prompt('الدولة',a.country||'');if(country===null)return;
  const roomId=prompt('معرّف الغرفة: '+(data.rooms||[]).map(r=>r.id+' = '+r.name).join(' | '),a.roomId);if(roomId===null)return;
  const image=prompt('مسار الصورة العامة داخل الموقع (اختياري)',a.image||'');if(image===null)return;
- try{const r=await api('/api/admin/virtual-accounts/'+encodeURIComponent(id),{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({name,country,roomId,image})});if(!r?.ok)throw new Error(r?.error||'تعذر تعديل الحساب');toast('تم تعديل الحساب');window.adminCacheValid=false;await adminTab('virtualaccounts')}catch(e){toast(e.message)}
+ const rankId=prompt('معرّف الرتبة (none أو admin-full أو admin-shield أو crown-gold أو crown-silver أو super-black أو super-white أو super-red)',a.rankId||'none');if(rankId===null)return;
+ const status=prompt('الحالة: available أو busy أو away أو offline',a.status||'available');if(status===null)return;
+ const rankColor=prompt('لون الرتبة بصيغة #RRGGBB',a.rankColor||'#808080');if(rankColor===null)return;
+ try{const r=await api('/api/admin/virtual-accounts/'+encodeURIComponent(id),{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({name,country,roomId,image,rankId,status,rankColor})});if(!r?.ok)throw new Error(r?.error||'تعذر تعديل الحساب');toast('تم تعديل الحساب');window.adminCacheValid=false;await adminTab('virtualaccounts')}catch(e){toast(e.message)}
 }
 async function speakVirtualAccount(id){
  if(!(me?.owner||hasClientPermission('virtual_accounts_manage')))return toast('ما عندك صلاحية إدارة الحسابات الوهمية');
