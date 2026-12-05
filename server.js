@@ -2003,6 +2003,7 @@ registerPublicMessageRoutes(app, {
   roomBanned,
   roomMuted,
   blockedChatTerm,
+  recordMonitoredChatTerms,
   roomMessageRateLimitError,
   processBuiltInBotCommand: (...args) => processBuiltInBotCommand(...args),
   db,
@@ -2140,7 +2141,7 @@ registerMemberDecorationRoutes(app, {
 const BOT_DEFAULTS=Object.freeze({welcome:{enabled:false,text:'أهلاً وسهلاً بك في دردشة رماز ❤️'},antiSpam:{enabled:true},games:{enabled:false},stats:{enabled:false},adminCommands:{enabled:false}});
 function normalizedBotSettings(value={}){const b=value&&typeof value==='object'?value:{};return {welcome:{enabled:b.welcome?.enabled===true,text:String(b.welcome?.text||BOT_DEFAULTS.welcome.text).trim().slice(0,240)||BOT_DEFAULTS.welcome.text},antiSpam:{enabled:b.antiSpam?.enabled!==false},games:{enabled:b.games?.enabled===true},stats:{enabled:b.stats?.enabled===true},adminCommands:{enabled:b.adminCommands?.enabled===true}};}
 registerBotRoutes(app, { requireAdmin, isOwner, hasPermission, db, normalizedBotSettings, withChatPersistenceTransaction, saveAsync, io, logger: console });
-registerVirtualAccountRoutes(app, { requireAdmin, isOwner, hasPermission, db, crypto, withChatPersistenceTransaction, saveAsync, addMessage, blockedChatTerm, uploadImage, validateUploadedContent, removeUploadedFile, removePublicUploadIfUnreferenced, io, logger: console });
+registerVirtualAccountRoutes(app, { requireAdmin, isOwner, hasPermission, db, crypto, withChatPersistenceTransaction, saveAsync, addMessage, blockedChatTerm, recordMonitoredChatTerms, uploadImage, validateUploadedContent, removeUploadedFile, removePublicUploadIfUnreferenced, io, logger: console });
  // Rank definitions are editable independently from chat UI, buttons and colors.
 app.get('/api/admin/ranks' ,requireAdmin,(req,res)=>{const canAssign=isOwner(req.user)||hasPermission(req.user,'rank_assign');const canArt=canManageRankArt(req.user);if(!canAssign&&!canArt)return res.status(403).json({error:'ما عندك صلاحية عرض الرتب أو أشكالها'});const ranks=(db.rankDefinitions||[]).filter(r=>RANK_PERMISSION_PROFILES.includes(r.id)).slice().sort((a,b)=>Number(b.level)-Number(a.level)).map(r=>{const item={...r};if(!canAssign)delete item.permissions;return item;});res.json({appVersion:require('./package.json').version||'unknown',permissionSchemaVersion:15,permissionKeys:canAssign?ALL_PERMISSION_KEYS:[],ranks,catalog:canAssign?PERMISSION_CATALOG:{}});});
 // Rank definitions are fixed: only the seven built-in ranks can be assigned or permission-edited.
@@ -2531,7 +2532,7 @@ app.get('/api/admin/data',requireAdmin,(req,res)=>{
  if(!can('global_ban')&&!can('global_kick')){payload.globalBans=[];payload.globalIpBans=[];}
  if(!can('rank_assign'))payload.rankAudit=[];
  if(!can('audit_view'))payload.adminAuditLogs=[];
- if(!can('chat_filter_manage'))payload.chatFilter={enabled:false,words:[]};
+ if(!can('chat_filter_manage'))payload.chatFilter={enabled:false,words:[],blockedWords:[],allowedWords:[],monitoredWords:[],monitorLog:[]};
  if(!can('stats_view'))payload.stats={};
  if(!can('rank_assign'))payload.rankDefinitions=[];
  if(!can('gifts')&&!can('gift_catalog_manage')){payload.giftCatalog=[];payload.vipGiftCatalog=[];}
@@ -2595,11 +2596,13 @@ async function recordMonitoredChatTerms(user, room, text, channel='public'){
  const previous=db.chatFilter;
  const current=previous&&typeof previous==='object'?previous:{enabled:false,words:[],blockedWords:[],allowedWords:[],monitoredWords:[],monitorLog:[]};
  const event={id:crypto.randomUUID(),at:Date.now(),actor:String(user?.name||'حساب افتراضي').slice(0,32),channel:String(channel||'public').slice(0,16),room:channel==='public'||channel==='virtual'?String(room||'').slice(0,80):'',terms};
- await withChatPersistenceTransaction(async()=>{
-  db.chatFilter={...current,monitorLog:[...(Array.isArray(current.monitorLog)?current.monitorLog:[]),event].slice(-200)};
-  try{await saveAsync();return {ok:true};}
-  catch(error){db.chatFilter=previous;console.warn('Chat filter monitoring log save failed:',error.message);return {ok:false};}
- });
+ try{
+  await withChatPersistenceTransaction(async()=>{
+   db.chatFilter={...current,monitorLog:[...(Array.isArray(current.monitorLog)?current.monitorLog:[]),event].slice(-200)};
+   try{await saveAsync();return {ok:true};}
+   catch(error){db.chatFilter=previous;console.warn('Chat filter monitoring log save failed:',error.message);return {ok:false};}
+  });
+ }catch(error){console.warn('Chat filter monitoring transaction failed:',error.message);}
 }
 function roomMessageRateLimitError(sid,text,now=Date.now()){return chatMessagePolicy.roomMessageRateLimitError(sid,text,now);}
 function allowPrivateMessage(sid,text,now=Date.now()){return chatMessagePolicy.allowPrivateMessage(sid,text,now);}
@@ -2711,6 +2714,7 @@ io.on('connection',socket=>{
     roomMuted,
     roomBanned,
     blockedChatTerm,
+    recordMonitoredChatTerms,
     roomMessageRateLimitError,
     processBuiltInBotCommand,
     db,
@@ -2754,6 +2758,7 @@ io.on('connection',socket=>{
     canMessageClosedPrivate,
     displayName,
     blockedChatTerm,
+    recordMonitoredChatTerms,
     hasConnectedSessionForUser,
     roleOf,
     vipActive,
