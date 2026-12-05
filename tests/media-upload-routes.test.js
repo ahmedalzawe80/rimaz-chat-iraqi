@@ -188,3 +188,12 @@ test('private media denial uses the configured likes threshold and removes the s
   assert.match(result.body.error, /37 إعجاب/);
   assert.deepEqual(h.state.removedUploads, [file.path]);
 });
+
+test('private media is denied by the private-chat threshold before the separate media threshold', async () => {
+  const h = harness({ deps: { canUsePrivateChat: () => false } });
+  const file = uploadedFile();
+  const result = await h.invoke({ user: { name: 'Alice' }, body: { to: 'Bob', scope: 'private' }, file });
+  assert.equal(result.statusCode, 403);
+  assert.match(result.body.error, /المحادثات الخاصة تتطلب/);
+  assert.deepEqual(h.state.removedUploads, [file.path]);
+});
