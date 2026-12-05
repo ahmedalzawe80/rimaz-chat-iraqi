@@ -67,6 +67,26 @@ test('SEO renderer uses saved settings, escapes metadata, and updates canonical 
   assert.match(html, /"url":"https:\/\/seo-test\.example\//);
 });
 
+test('SEO renderer prefers admin-managed title, description, and keywords', () => {
+  const html = renderSeoIndex({
+    indexFile: '/virtual/index.html',
+    publicSiteUrl: 'https://seo-test.example',
+    siteSettings: {
+      siteName: 'اسم الموقع',
+      tagline: 'الوصف المختصر',
+      metaTitle: 'عنوان مخصص للمحركات',
+      metaDescription: 'وصف مخصص للمحركات',
+      metaKeywords: 'دردشة عراقية، ريماز، تعارف'
+    },
+    fsImpl: { readFileSync: () => fixtureHtml }
+  });
+  assert.ok(html.includes('<title>عنوان مخصص للمحركات</title>'));
+  assert.ok(html.includes('name="description" content="وصف مخصص للمحركات"'));
+  assert.ok(html.includes('name="keywords" content="دردشة عراقية، ريماز، تعارف"'));
+  assert.ok(html.includes('property="og:title" content="عنوان مخصص للمحركات"'));
+  assert.ok(html.includes('name="twitter:title" content="عنوان مخصص للمحركات"'));
+});
+
 test('SEO renderer preserves literal dollar replacement tokens in saved metadata', () => {
   const tagline = "literal $& token";
   const html = renderSeoIndex({
