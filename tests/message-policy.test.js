@@ -121,3 +121,17 @@ test('message policy rejects invalid dependency contracts', () => {
     /Maps/
   );
 });
+
+
+test('message policy exposes immutable runtime counts and owns window cleanup', () => {
+  const policy = createChatMessagePolicy({
+    getChatFilter: () => ({}),
+    getAntiSpamConfig: () => ({ enabled: true })
+  });
+  policy.roomMessageRateLimitError('room-session', 'hello');
+  policy.allowPrivateMessage('private-session', 'hello');
+  assert.deepEqual(policy.getWindowCounts(), { bot: 1, private: 1 });
+  assert.equal(Object.isFrozen(policy.getWindowCounts()), true);
+  policy.clearWindows();
+  assert.deepEqual(policy.getWindowCounts(), { bot: 0, private: 0 });
+});
