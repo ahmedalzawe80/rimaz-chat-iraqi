@@ -61,6 +61,7 @@ function harness(options = {}) {
     getUser: () => ({ likes: state.likes }),
     getGuest: () => null,
     getAvatarLikesRequired: () => options.avatarLikesRequired ?? 10,
+    canEditProfile: () => options.canEditProfile !== false,
     uploadImage,
     validateUploadedContent: () => pass,
     removeUploadedFile: file => { if (file) state.removedUploads.push(file.filename); },
@@ -227,4 +228,14 @@ test('avatar upload uses the current configured threshold before multipart parsi
   assert.equal(result.status, 403);
   assert.equal(h.state.uploadParses, 0);
   assert.match(result.body.error, /15 إعجاب/);
+});
+
+test('name and status updates are blocked below the configured profile threshold while unrelated profile fields remain available', async () => {
+  const h = harness({ canEditProfile: false });
+  const denied = await h.invoke('POST', '/api/profile', { body: { displayName: 'New name' } });
+  assert.equal(denied.status, 403);
+  assert.equal(h.state.saves, 0);
+  const bio = await h.invoke('POST', '/api/profile', { body: { bio: 'Updated bio' } });
+  assert.equal(bio.status, 200);
+  assert.equal(h.db.profiles.Alice.bio, 'Updated bio');
 });
