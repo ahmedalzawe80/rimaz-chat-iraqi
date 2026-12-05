@@ -306,9 +306,11 @@ test('room color accepts only supported themes and rolls back on failed saves', 
   assert.equal(changed.status, 200);
   assert.equal(h.db.rooms[2].theme, 'black');
 
-  const invalid = await h.invoke('PATCH', '/api/admin/room/:id', { params: { id: 'custom' }, body: { theme: 'javascript:alert(1)' } });
+  h.db.rooms[2].desc = 'الوصف الأصلي';
+  const invalid = await h.invoke('PATCH', '/api/admin/room/:id', { params: { id: 'custom' }, body: { theme: 'javascript:alert(1)', desc: 'تعديل يجب ألا يُطبق' } });
   assert.equal(invalid.status, 400);
   assert.equal(h.db.rooms[2].theme, 'black');
+  assert.equal(h.db.rooms[2].desc, 'الوصف الأصلي');
 
   h.state.failSave = true;
   const failed = await h.invoke('PATCH', '/api/admin/room/:id', { params: { id: 'custom' }, body: { theme: 'red' } });
