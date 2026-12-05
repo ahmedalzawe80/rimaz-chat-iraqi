@@ -2184,6 +2184,12 @@ async function prepareFullBackupEntries(){
  const entries=fullBackupTarEntries();
  const firstEntry=await entries.next();
  if(firstEntry.done)throw new Error('Full backup snapshot is empty');
+ if(Number(firstEntry.value?.size)>20*1024*1024){
+  try{await entries.return();}catch(_){}
+  const error=new RangeError('قاعدة البيانات أكبر من حد الاستعادة الآمن البالغ 20MB؛ لم يتم إنشاء أرشيف لا يمكن استعادته من لوحة الموقع');
+  error.code='FULL_BACKUP_DATABASE_SIZE_LIMIT';
+  throw error;
+ }
  return {entries,firstEntry};
 }
 async function* fullBackupTar(entries=fullBackupTarEntries(),firstEntry=null){
@@ -2203,7 +2209,8 @@ async function sendFullBackupResponse(res){
  catch(error){
   console.error('Full backup preparation failed:',error);
   const mediaIntegrityFailure=/Backup media integrity check failed|Referenced public upload/.test(String(error?.message||''));
-  return res.status(mediaIntegrityFailure?409:500).json({error:mediaIntegrityFailure?'تعذر تجهيز النسخة الكاملة: قاعدة البيانات تشير إلى ملف وسائط مفقود أو غير صالح. راجع سجل الخادم.':'تعذر تجهيز النسخة الاحتياطية الكاملة. راجع سجل الخادم.'});
+  const databaseSizeFailure=error?.code==='FULL_BACKUP_DATABASE_SIZE_LIMIT';
+  return res.status(mediaIntegrityFailure?409:databaseSizeFailure?413:500).json({error:mediaIntegrityFailure?'تعذر تجهيز النسخة الكاملة: قاعدة البيانات تشير إلى ملف وسائط مفقود أو غير صالح. راجع سجل الخادم.':databaseSizeFailure?error.message:'تعذر تجهيز النسخة الاحتياطية الكاملة. راجع سجل الخادم.'});
  }
  res.set('Cache-Control','no-store, no-cache, must-revalidate');
  res.set('Content-Type','application/gzip');
