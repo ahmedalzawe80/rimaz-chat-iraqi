@@ -22,7 +22,7 @@ Scope: compare the two supplied legacy Phone Host recordings against the current
 | Announcements | Announcement management exists; timed broadcast is separately available. | Present, different entry points |
 | Bots | Bot routes/settings existed behind an older entry point; PR #29 adds a dedicated tab after announcements, retaining the existing relative tab order and `bots_manage` server authorization. | Present in PR #29; not merged |
 | Site title / description / keywords | PR #29 adds bounded editable metadata title/description/keywords fields and renders them into server-side SEO title, description, Open Graph, Twitter, and keywords metadata with HTML escaping. | Implemented on PR #29 branch; not merged |
-| Theme/content colors | Profile colors exist for individual profiles; no equivalent global theme/content color editor was found in the site-settings route. | Missing in audited site settings |
+| Theme/content/button colors | PR #29 adds validated global theme, content, and button color settings, applied through CSS custom properties while preserving profile-specific colors as a separate feature. | Implemented on PR #29 branch; not merged |
 | Arbitrary JavaScript field | Not implemented. | Intentionally excluded: executing arbitrary admin-supplied JS is an avoidable stored-XSS/security risk |
 | Backup / restore history | Database JSON and full TAR.GZ backup generation exist. JSON restore has preview/confirmation safeguards. The current restore UI accepts JSON; full TAR.GZ archive restore and a user-facing snapshot history manager were not found. | Partial; full archive restore/history remain gaps |
 
@@ -76,7 +76,7 @@ The following controls were visible in the newly supplied recording. They are tr
 | Upload wide site/login banner | PR #29 adds a separate site-level login-banner upload and applies it to the login hero image. | Implemented on PR #29 branch; not merged. Separate from member/rank/chat banners. |
 | Upload default user image(s) | PR #29 adds one site-level default-avatar asset and uses it when a profile has no custom avatar. The video’s second default-image control remains ambiguous. | One default avatar implemented on PR #29 branch; second image role unresolved. |
 | Page title, description, keywords | The application already has server-rendered SEO metadata and static metadata in the HTML. The admin site-settings API does not yet persist editable title/description/keywords. | Partial; add controlled metadata fields while retaining server-side escaping and safe canonical/OG handling. |
-| Global template/content/button colors | Current settings API has no global theme palette editor; profile-specific colors are unrelated. | Missing in audited site settings. |
+| Global template/content/button colors | PR #29 adds validated global theme/content/button color fields and applies them to the shared chat theme surfaces. | Implemented on PR #29 branch; not merged. |
 | Daily message interval and room message-like threshold | No corresponding persisted settings or enforcement were identified in the audited site-settings route. | Missing / requires product semantics and server-side enforcement before adding UI. |
 | Per-action like thresholds | The video lists separate thresholds for name/status, profile image, microphone, private conversation, notifications, and private audio/video. Existing general like counters do not establish these individual gates. | Missing / needs a dedicated settings model and enforcement at each corresponding action. |
 | Arbitrary JavaScript field | Not present in Rimaz. | Intentionally excluded: running administrator-supplied JavaScript would introduce stored-XSS and account-takeover risk. |
@@ -123,6 +123,7 @@ The recording does not clearly identify the exact purpose of the second default-
 
 - Added `site_identity_manage` as a separate rank permission and placed it in the existing site-management permission group without reordering groups.
 - Added bounded admin fields for SEO title, description, and keywords. The server-rendered homepage now uses those values for the page title and SEO metadata, with the existing site name/tagline as safe fallbacks.
+- Added validated global theme, content, and button colors and applied them to the shared login/chat surfaces through CSS custom properties.
 - Added `/api/admin/site-assets/:asset` upload/delete routes for `logo`, `loginBanner`, and `defaultAvatar`. Uploads use the existing image validation pipeline, transactional persistence with rollback, and unreferenced-file cleanup.
 - Extended public settings with the three site asset URLs and banner-enabled state. The login brand mark and wide login hero now consume the configured assets; the default avatar fallback is used by the existing avatar renderer. Connected clients refresh public settings after `site-settings-changed`.
 - Added route tests for asset allowlisting, permission denial, MIME rejection, save rollback, deletion cleanup, and public asset settings. Tests are authored but not executed in this environment; no CI workflow run is available for this branch.
