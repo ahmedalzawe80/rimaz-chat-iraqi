@@ -73,6 +73,8 @@ test('virtual-account validation rejects duplicate names, unknown rooms and unsa
   assert.match(validateVirtualAccountInput({ ...valid, roomId: 'missing' }, { rooms }).error, /الغرفة/);
   assert.match(validateVirtualAccountInput({ ...valid, image: 'https://example.com/a.png' }, { rooms }).error, /الصورة/);
   assert.match(validateVirtualAccountInput({ ...valid, rankColor: 'red' }, { rooms }).error, /اللون/);
+  assert.match(validateVirtualAccountInput({ ...valid, name: 'اسم\\u0000خبيث' }, { rooms }).error, /اسم الحساب/);
+  assert.equal(normalizeVirtualAccounts([{ id: 'one', ...valid, name: '  مساعد   الغرفة  ' }], rooms)[0].name, 'مساعد الغرفة');
 });
 
 test('normalization bounds records, drops invalid rows, and does not accept human account data', () => {
