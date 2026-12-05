@@ -21,7 +21,7 @@ Scope: compare the two supplied legacy Phone Host recordings against the current
 | Subscriptions | Dedicated subscription administration exists. | Present |
 | Announcements | Announcement management exists; timed broadcast is separately available. | Present, different entry points |
 | Bots | Bot routes/settings existed behind an older entry point; PR #29 adds a dedicated tab after announcements, retaining the existing relative tab order and `bots_manage` server authorization. | Present in PR #29; not merged |
-| Site title / description / keywords | Current site settings persist site name, tagline, notice, registration/guest flags, and modules. No metadata title/description/keywords editor was found in the audited route/UI. | Partial; metadata fields missing |
+| Site title / description / keywords | PR #29 adds bounded editable metadata title/description/keywords fields and renders them into server-side SEO title, description, Open Graph, Twitter, and keywords metadata with HTML escaping. | Implemented on PR #29 branch; not merged |
 | Theme/content colors | Profile colors exist for individual profiles; no equivalent global theme/content color editor was found in the site-settings route. | Missing in audited site settings |
 | Arbitrary JavaScript field | Not implemented. | Intentionally excluded: executing arbitrary admin-supplied JS is an avoidable stored-XSS/security risk |
 | Backup / restore history | Database JSON and full TAR.GZ backup generation exist. JSON restore has preview/confirmation safeguards. The current restore UI accepts JSON; full TAR.GZ archive restore and a user-facing snapshot history manager were not found. | Partial; full archive restore/history remain gaps |
@@ -122,6 +122,7 @@ The recording does not clearly identify the exact purpose of the second default-
 ### Current PR #29 implementation progress
 
 - Added `site_identity_manage` as a separate rank permission and placed it in the existing site-management permission group without reordering groups.
+- Added bounded admin fields for SEO title, description, and keywords. The server-rendered homepage now uses those values for the page title and SEO metadata, with the existing site name/tagline as safe fallbacks.
 - Added `/api/admin/site-assets/:asset` upload/delete routes for `logo`, `loginBanner`, and `defaultAvatar`. Uploads use the existing image validation pipeline, transactional persistence with rollback, and unreferenced-file cleanup.
 - Extended public settings with the three site asset URLs and banner-enabled state. The login brand mark and wide login hero now consume the configured assets; the default avatar fallback is used by the existing avatar renderer. Connected clients refresh public settings after `site-settings-changed`.
 - Added route tests for asset allowlisting, permission denial, MIME rejection, save rollback, deletion cleanup, and public asset settings. Tests are authored but not executed in this environment; no CI workflow run is available for this branch.
