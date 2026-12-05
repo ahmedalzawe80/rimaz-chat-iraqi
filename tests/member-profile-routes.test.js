@@ -189,3 +189,31 @@ test('profile edit, avatar deletion and status updates each require their own pe
   assert.deepEqual(h.events, []);
   assert.deepEqual(h.removed, []);
 });
+
+test('admin member privacy preferences require separate permissions and persist', async () => {
+  const h = harness({ permissions: ['private_chat_manage'] });
+  const forbidden = await h.invoke('PATCH', '/api/admin/member-preferences/:name', {
+    params: { name: 'alice' }, body: { notificationsOpen: false }
+  });
+  assert.equal(forbidden.status, 403);
+  const saved = await h.invoke('PATCH', '/api/admin/member-preferences/:name', {
+    params: { name: 'alice' }, body: { privateOpen: false }
+  });
+  assert.equal(saved.status, 200);
+  assert.equal(h.db.profiles.alice.privateOpen, false);
+  assert.equal(h.events.at(-1)[0], 'profile-changed');
+});
+
+test('admin member privacy preferences protect owner and roll back failed saves', async () => {
+  const h = harness({ permissions: ['private_chat_manage', 'member_notifications_manage'] });
+  const owner = await h.invoke('PATCH', '/api/admin/member-preferences/:name', {
+    params: { name: 'owner' }, body: { privateOpen: false }
+  });
+  assert.equal(owner.status, 403);
+  h.state.failSave = true;
+  const failed = await h.invoke('PATCH', '/api/admin/member-preferences/:name', {
+    params: { name: 'alice' }, body: { notificationsOpen: false }
+  });
+  assert.equal(failed.status, 500);
+  assert.equal(h.db.profiles.alice.notificationsOpen, undefined);
+});
