@@ -16,6 +16,7 @@ function harness(options = {}) {
     logs: [],
     allowed: options.allowed !== false,
     revokePermissionOnUpload: false,
+    revokePermissionInTransaction: false,
     deniedPermission: ''
   };
   const db = {
@@ -49,7 +50,7 @@ function harness(options = {}) {
     db,
     cleanName: value => String(value || '').trim().replace(/\\s+/g, ' '),
     keyName: value => String(value || '').trim().toLowerCase(),
-    withChatPersistenceTransaction: async callback => callback(),
+    withChatPersistenceTransaction: async callback => { if (state.revokePermissionInTransaction) state.allowed = false; return callback(); },
     saveAsync: async () => {
       state.saves++;
       if (state.failSave) throw new Error('disk unavailable');
@@ -238,6 +239,21 @@ test('admin room image upload removes the file if room_image_manage is revoked d
   assert.equal(result.status, 403);
   assert.equal(h.state.uploadParses, 1);
   assert.deepEqual(h.state.removed, ['revoked-room.png']);
+  assert.equal(h.db.rooms[2].image, '/uploads/old.png');
+  assert.equal(h.state.saves, 0);
+});
+
+test('admin room image upload rechecks permission when its persistence transaction is dequeued', async () => {
+  const h = harness();
+  h.state.revokePermissionInTransaction = true;
+  const result = await h.invoke('POST', '/api/admin/room/:id/image', {
+    params: { id: 'custom' },
+    file: { filename: 'queued-revoked-room.png', mimetype: 'image/png' }
+  });
+
+  assert.equal(result.status, 403);
+  assert.equal(h.state.uploadParses, 1);
+  assert.deepEqual(h.state.removed, ['queued-revoked-room.png']);
   assert.equal(h.db.rooms[2].image, '/uploads/old.png');
   assert.equal(h.state.saves, 0);
 });
