@@ -14,7 +14,7 @@ function harness(overrides = {}) {
   const routes = new Map();
   const state = { allowed: true, saves: 0, transactions: 0, events: [], logs: [], removedFiles: [], removedUploads: [] };
   const db = {
-    siteSettings: { siteName: 'ريماز', modules: { wall: true, privateChat: true } },
+    siteSettings: { siteName: 'ريماز', modules: { wall: true, privateChat: true }, logoUrl: '/uploads/logo.png', loginBannerUrl: '/uploads/banner.png', defaultAvatarUrl: '/uploads/avatar.png' },
     adminAuditLogs: [{ id: 'old-audit' }]
   };
   const app = {
@@ -65,6 +65,15 @@ test('public site settings retain defaults and no-store cache policy', async () 
   assert.equal(result.body.siteName, 'ريماز');
   assert.equal(result.body.allowRegistration, true);
   assert.deepEqual(result.body.modules, { wall: true, privateChat: true });
+});
+
+test('public settings expose only the configured site identity asset URLs and banner state', async () => {
+  const h = harness();
+  const result = await h.invoke('GET', '/api/public/settings');
+  assert.equal(result.body.logoUrl, '/uploads/logo.png');
+  assert.equal(result.body.loginBannerUrl, '/uploads/banner.png');
+  assert.equal(result.body.defaultAvatarUrl, '/uploads/avatar.png');
+  assert.equal(result.body.loginBannerEnabled, true);
 });
 
 test('site settings reads and writes require owner or exact site_admin permission', async () => {
