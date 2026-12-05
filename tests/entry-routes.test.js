@@ -276,3 +276,16 @@ test('privileged login creates a ghost session when permission is granted', asyn
   assert.equal(result.statusCode, 200);
   assert.deepEqual(h.state.sessionCalls[0], ['member', 'member', { hidden: true, ghost: true }]);
 });
+
+test('administratively locked accounts cannot use normal or privileged login', async () => {
+  const h = createHarness();
+  h.dependencies.db.users.member.adminLocked = true;
+  const normal = await h.invoke('/api/login', { name: 'member', password: 'correct' });
+  assert.equal(normal.statusCode, 403);
+  assert.match(normal.body.error, /موقوف/);
+  const privileged = await h.invoke('/api/login-privileged', { name: 'member', password: 'correct', mode: 'ghost' });
+  assert.equal(privileged.statusCode, 403);
+  assert.match(privileged.body.error, /موقوف/);
+  assert.equal(h.state.sessionCalls.length, 0);
+  assert.equal(h.state.events.length, 0);
+});
