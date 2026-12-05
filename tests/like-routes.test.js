@@ -89,12 +89,31 @@ test('member likes increment and notify at the 400-like unlock threshold', async
 
 test('member likes enforce the ten-second rate limit and owners can bypass it', async () => {
   const h = harness();
-  h.db.lastLike['member::target'] = 15000;
+  h.db.lastLike[JSON.stringify(['member', 'target'])] = 15000;
   const limited = await h.call('/api/like', { body: { to: 'target' } });
   assert.equal(limited.statusCode, 429);
   assert.equal(limited.body.remaining, 5);
   const owner = await h.call('/api/like', { user: { name: 'owner', role: 'owner' }, body: { to: 'target' } });
   assert.equal(owner.statusCode, 200);
+});
+
+test('like rate-limit keys remain distinct when account names contain the old delimiter', async () => {
+  const h = harness();
+  h.users.set('c', { name: 'c', role: 'member', likes: 0 });
+  h.users.set('b::c', { name: 'b::c', role: 'member', likes: 0 });
+
+  const first = await h.call('/api/like', {
+    user: { name: 'a::b', role: 'member' },
+    body: { to: 'c' }
+  });
+  const second = await h.call('/api/like', {
+    user: { name: 'a', role: 'member' },
+    body: { to: 'b::c' }
+  });
+
+  assert.equal(first.statusCode, 200);
+  assert.equal(second.statusCode, 200);
+  assert.equal(Object.keys(h.db.lastLike).length, 2);
 });
 
 test('member like rejects invalid recipients and respects closed notification preferences', async () => {
@@ -116,7 +135,7 @@ test('failed member-like persistence restores both likes and last-like timestamp
   const result = await h.call('/api/like', { body: { to: 'target' } });
   assert.equal(result.statusCode, 500);
   assert.equal(h.users.get('target').likes, previousLikes);
-  assert.equal(h.db.lastLike['member::target'], undefined);
+  assert.equal(h.db.lastLike[JSON.stringify(['member', 'target'])], undefined);
   assert.equal(h.state.events.length, 0);
 });
 
