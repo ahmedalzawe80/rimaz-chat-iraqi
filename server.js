@@ -2151,7 +2151,7 @@ registerRankPermissionRoutes(app, { requireAdmin, isOwner, hasPermission, effect
 registerWelcomeMessageRoutes(app, { requireAdmin, hasPermission, db, crypto, withChatPersistenceTransaction, saveAsync, logger: console });
 
 registerChatToolsRoutes(app, {
-  requireAuth, requireAdmin, db, hasPermission, uploadSmallImage,
+  requireAuth, requireAdmin, db, hasPermission, siteModuleEnabled, uploadSmallImage,
   validateUploadedContent, removeUploadedFile, crypto,
   withChatPersistenceTransaction, saveAsync, removePublicUploadIfUnreferenced,
   logger: console
