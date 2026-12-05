@@ -317,3 +317,17 @@ test('room color accepts only supported themes and rolls back on failed saves', 
   assert.equal(failed.status, 500);
   assert.equal(h.db.rooms[2].theme, 'black');
 });
+
+test('room pinning requires its own permission, persists changes, and rolls back failures', async () => {
+  const h = harness();
+  h.state.deniedPermission = 'room_pin';
+  assert.equal((await h.invoke('POST', '/api/admin/room/:id/pin', { params: { id: 'custom' } })).status, 403);
+  h.state.deniedPermission = '';
+  const pinned = await h.invoke('POST', '/api/admin/room/:id/pin', { params: { id: 'custom' } });
+  assert.equal(pinned.status, 200);
+  assert.equal(h.db.rooms[2].pinned, true);
+  h.state.failSave = true;
+  const failed = await h.invoke('DELETE', '/api/admin/room/:id/pin', { params: { id: 'custom' } });
+  assert.equal(failed.status, 500);
+  assert.equal(h.db.rooms[2].pinned, true);
+});
