@@ -117,3 +117,12 @@ test('constructor rejects missing dependencies', () => {
   assert.throws(() => createPresenceService(), /socketUsers Map/);
   assert.throws(() => createPresenceService({ socketUsers: new Map(), sessions: new Map(), roomSockets: new Map() }), /io.sockets.sockets.get/);
 });
+
+test('pinned rooms appear before unpinned rooms without changing relative order within each group', () => {
+  const { service, database } = fixture();
+  database.rooms[1].pinned = true;
+  database.rooms.push({ id: 'other', name: 'غرفة أخرى' });
+  const rooms = service.visibleRooms({ name: 'Alice' });
+  assert.deepEqual(rooms.map(room => room.id), ['quiet', 'main', 'other']);
+  assert.equal(rooms[0].pinned, true);
+});
