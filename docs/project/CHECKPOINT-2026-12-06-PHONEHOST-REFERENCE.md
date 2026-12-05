@@ -121,3 +121,13 @@ At approximately 81 seconds, the recording shows a separate operational control 
 - Added `docs/project/VIRTUAL-ACCOUNTS-DESIGN-2026-12-06.md` to define the separate «الوهمي الناطق» feature before coding. This avoids conflating it with `db.botSettings`, command bots, or daily messages.
 - The design uses a separate bounded `db.virtualAccounts` model, dedicated `virtual_accounts_manage` permission, transactional CRUD, visible automated labels, no fake IP, no user/session records, and manual speech as the initial safe mode. Scheduled speech is deferred until rate limiting, duplicate suppression, and emergency disable are implemented and tested.
 - This design document is not an implementation claim. Virtual-account CRUD, presence rendering, and speech runtime remain unimplemented.
+
+
+### Virtual-account implementation — 2026-12-06
+
+- Added `db.virtualAccounts` as an independent collection, initialized for existing databases and normalized at startup against the current room list.
+- Added `virtual_accounts_manage` to the rank permission catalogue and advanced the permission schema to version 15. It is not aliased to `bots_manage`.
+- Added `lib/admin/virtual-account-policy.js` and `lib/admin/virtual-account-routes.js` with a 50-account cap, unique normalized names, room/rank/status/color validation, same-site public image path validation, stable IDs, owner/delegated authorization, transactional CRUD, rollback on failed persistence, and post-commit update events.
+- Added the «الوهمي الناطق» admin tab after members and before moderation, with create, edit, enable/disable, and delete controls. Built-in command bots remain directly after announcements.
+- Added focused policy/route tests and navigation/permission regression checks. No public presence or chat-message rendering has been connected yet; no manual speech action or scheduled/autonomous speech is available yet.
+- This remains an unmerged development PR. Exact-head CI and review are pending; no production deployment, restart, or live database change occurred.
