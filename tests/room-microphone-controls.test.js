@@ -4,7 +4,8 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { registerRoomMicrophoneControls } = require('../lib/chat/room-microphone-controls');
 
-function fixture({ current = true, enabled = true, allowed = true, mics = 3, initialSpeakers = [], members = ['sid-1', 'sid-2'] } = {}) {
+function fixture({ current = true, enabled = true, allowed = true, mics = 3, roomMicLikesRequired = 25, initialSpeakers = [], members = ['sid-1', 'sid-2'] } = {}) {
+  let requiredLikes = roomMicLikesRequired;
   const handlers = new Map(), events = [], states = [];
   const socketUsers = new Map([['sid-1', { name: 'Alice' }], ['sid-2', { name: 'Bob' }]]);
   const voiceSpeakers = new Map(initialSpeakers.length ? [['voice', new Map(initialSpeakers)]] : []);
@@ -21,7 +22,7 @@ function fixture({ current = true, enabled = true, allowed = true, mics = 3, ini
     siteModuleEnabled: name => name === 'voiceRooms' && enabled,
     canRaiseRoomMic: () => allowed,
     getRoom: room => room === 'voice' && roomKind ? { id: room, kind: roomKind, mics } : null,
-    roomMicLikesRequired: 25,
+    roomMicLikesRequired: () => requiredLikes,
     socketUsers,
     voiceSpeakers,
     roomSockets,
@@ -30,7 +31,7 @@ function fixture({ current = true, enabled = true, allowed = true, mics = 3, ini
     emitVoiceState: room => states.push(room),
     now: () => 1234
   });
-  return { socket, handlers, events, states, socketUsers, voiceSpeakers, roomSockets, setRoomKind: value => { roomKind = value; } };
+  return { socket, handlers, events, states, socketUsers, voiceSpeakers, roomSockets, setRoomKind: value => { roomKind = value; }, setRequiredLikes: value => { requiredLikes = value; } };
 }
 
 test('valid mic request records the chosen seat and returns the current peer roster', () => {
@@ -115,4 +116,11 @@ test('constructor rejects missing adapters and invalid room maps', () => {
     isCurrentSessionSocket() {}, siteModuleEnabled() {}, canRaiseRoomMic() {}, getRoom() {}, displayName() {}, profile() {}, emitVoiceState() {},
     socketUsers: [], voiceSpeakers: new Map(), roomSockets: new Map(), roomMicLikesRequired: 1
   }), /socketUsers must be a Map/);
+});
+
+test('microphone denial reports the latest configured threshold', () => {
+  const state = fixture({ allowed: false, roomMicLikesRequired: 25 });
+  state.setRequiredLikes(75);
+  state.handlers.get('request-mic')({ room: 'voice', raised: true, seatIndex: 0 });
+  assert.match(state.events[0].payload.error, /75 إعجاب/);
 });
