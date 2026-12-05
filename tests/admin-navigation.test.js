@@ -151,3 +151,10 @@ test('managed snapshot routes pass the central admin gate with backup_manage ins
   const legacyBackupRule = server.indexOf("if(p.startsWith('/api/admin/backup/'))return 'site_admin';");
   assert.ok(snapshotRule >= 0 && legacyBackupRule > snapshotRule);
 });
+
+test('full archive restore endpoints pass the central admin gate with site_admin', () => {
+  const server = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
+  const fullRestoreRule = server.indexOf("if(p.startsWith('/api/admin/restore/full/'))return 'site_admin';");
+  const databaseRestoreRule = server.indexOf("if(p.startsWith('/api/admin/restore/database/'))return 'site_admin';");
+  assert.ok(fullRestoreRule >= 0 && databaseRestoreRule > fullRestoreRule);
+});
