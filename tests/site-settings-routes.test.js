@@ -247,13 +247,13 @@ test('site settings route rejects incomplete authorization dependencies at regis
 test('site settings expose default like thresholds and allow bounded threshold updates', async () => {
   const h = harness();
   const publicSettings = await h.invoke('GET', '/api/public/settings');
-  assert.deepEqual(publicSettings.body.likeThresholds, { avatar: 10, roomMic: 30, notice: 400, privateMedia: 500 });
+  assert.deepEqual(publicSettings.body.likeThresholds, { profile: 0, privateChat: 0, avatar: 10, roomMic: 30, notice: 400, privateMedia: 500 });
 
   const saved = await h.invoke('PUT', '/api/admin/site-settings', {
-    body: { siteName: 'ريماز', likeThresholds: { avatar: 15, roomMic: 0, notice: 250, privateMedia: 750, unknown: 999 } }
+    body: { siteName: 'ريماز', likeThresholds: { profile: 12, privateChat: 20, avatar: 15, roomMic: 0, notice: 250, privateMedia: 750, unknown: 999 } }
   });
   assert.equal(saved.statusCode, 200);
-  assert.deepEqual(saved.body.settings.likeThresholds, { avatar: 15, roomMic: 0, notice: 250, privateMedia: 750 });
+  assert.deepEqual(saved.body.settings.likeThresholds, { profile: 12, privateChat: 20, avatar: 15, roomMic: 0, notice: 250, privateMedia: 750 });
   assert.deepEqual(h.state.events.at(-1)[1].likeThresholds, saved.body.settings.likeThresholds);
   assert.deepEqual((await h.invoke('GET', '/api/public/settings')).body.likeThresholds, saved.body.settings.likeThresholds);
 });
