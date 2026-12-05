@@ -24,7 +24,7 @@ function harness(options = {}) {
   const socketUsers = new Map(options.socketUsers || [['alice-session', { name: 'alice', room: 'public' }]]);
   const sockets = new Map();
   const socketEvents = [];
-  for (const sid of socketUsers.keys()) sockets.set(sid, { emit: (...args) => socketEvents.push([sid, ...args]), disconnect: force => socketEvents.push([sid, 'disconnect', force]) });
+  for (const sid of socketUsers.keys()) sockets.set(sid, { connected: true, emit: (...args) => socketEvents.push([sid, ...args]), disconnect: force => socketEvents.push([sid, 'disconnect', force]) });
   const pass = (_req, _res, next) => next();
   const app = {
     patch(path, ...handlers) { routes.set('PATCH ' + path, handlers); },
@@ -329,5 +329,37 @@ test('failed member password reset restores hash, credential version, and sessio
   assert.equal(h.db.users.alice.passwordChangedAt, 123);
   assert.equal(h.sessions.has('alice-session'), true);
   assert.equal(h.db.sessions['alice-session'].name, 'alice');
+  assert.deepEqual(h.socketEvents, []);
+});
+
+test('member reconnect requires its own permission and only targets connected non-owner members', async () => {
+  const denied = harness({ permissions: ['member_account_lock'] });
+  assert.equal((await denied.invoke('POST', '/api/admin/member-reconnect/:name', {
+    params: { name: 'alice' }, body: { name: 'alice' }
+  })).status, 403);
+
+  const owner = harness({ permissions: ['member_reconnect'] });
+  assert.equal((await owner.invoke('POST', '/api/admin/member-reconnect/:name', {
+    params: { name: 'owner' }, body: { name: 'owner' }
+  })).status, 403);
+
+  const h = harness({ permissions: ['member_reconnect'] });
+  const result = await h.invoke('POST', '/api/admin/member-reconnect/:name', {
+    params: { name: 'alice' }, body: { name: 'alice' }
+  });
+  assert.equal(result.status, 200);
+  assert.equal(result.body.requested, 1);
+  assert.deepEqual(h.socketEvents, [['alice-session', 'admin-force-reconnect', { requestedAt: h.socketEvents[0][2].requestedAt }]]);
+  assert.equal(h.sessions.has('alice-session'), true);
+  assert.equal(h.db.sessions['alice-session'].name, 'alice');
+});
+
+test('member reconnect reports offline targets without mutating their sessions', async () => {
+  const h = harness({ permissions: ['member_reconnect'], socketUsers: [] });
+  const result = await h.invoke('POST', '/api/admin/member-reconnect/:name', {
+    params: { name: 'alice' }, body: { name: 'alice' }
+  });
+  assert.equal(result.status, 409);
+  assert.equal(h.sessions.has('alice-session'), true);
   assert.deepEqual(h.socketEvents, []);
 });
