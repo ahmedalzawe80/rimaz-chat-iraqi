@@ -242,3 +242,31 @@ test('site settings route rejects incomplete authorization dependencies at regis
     withChatPersistenceTransaction() {}, crypto: { randomUUID }, saveAsync() {}, io: { emit() {} }
   }), /authorization, persistence, and event dependencies/);
 });
+
+
+test('site settings expose default like thresholds and allow bounded threshold updates', async () => {
+  const h = harness();
+  const publicSettings = await h.invoke('GET', '/api/public/settings');
+  assert.deepEqual(publicSettings.body.likeThresholds, { avatar: 10, roomMic: 30, notice: 400, privateMedia: 500 });
+
+  const saved = await h.invoke('PUT', '/api/admin/site-settings', {
+    body: { siteName: 'ريماز', likeThresholds: { avatar: 15, roomMic: 0, notice: 250, privateMedia: 750, unknown: 999 } }
+  });
+  assert.equal(saved.statusCode, 200);
+  assert.deepEqual(saved.body.settings.likeThresholds, { avatar: 15, roomMic: 0, notice: 250, privateMedia: 750 });
+  assert.deepEqual(h.state.events.at(-1)[1].likeThresholds, saved.body.settings.likeThresholds);
+  assert.deepEqual((await h.invoke('GET', '/api/public/settings')).body.likeThresholds, saved.body.settings.likeThresholds);
+});
+
+test('invalid like thresholds are rejected before persistence and existing values are preserved', async () => {
+  const h = harness();
+  const previous = h.db.siteSettings;
+  for (const value of [-1, 1000001, 1.5, ' ', null]) {
+    const result = await h.invoke('PUT', '/api/admin/site-settings', {
+      body: { siteName: 'ريماز', likeThresholds: { avatar: value } }
+    });
+    assert.equal(result.statusCode, 400);
+    assert.equal(h.db.siteSettings, previous);
+  }
+  assert.equal(h.state.saves, 0);
+});
