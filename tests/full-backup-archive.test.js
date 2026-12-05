@@ -70,7 +70,7 @@ test('extracts the supported full-backup database and public uploads with privat
 test('accepts POSIX NUL regular-file flags and USTAR prefix paths', async () => {
   const database = Buffer.from('{"format":"rimaz-full-backup","version":1}');
   const f = setup(archiveFile([
-    tarEntry('rimaz-database.json', database, '\\0', 'database')
+    tarEntry('rimaz-database.json', database, '\0', 'database')
   ]));
   try {
     const result = await extractFullBackupArchive(f.archive, f.destination);
