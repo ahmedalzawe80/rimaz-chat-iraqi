@@ -306,5 +306,5 @@ The exact-head validation is GitHub Actions run [#46981567116](https://github.co
 - `lib/admin/virtual-account-policy.js` — bounded, allowlisted virtual-account normalization and validation.
 - `lib/admin/virtual-account-routes.js` — dedicated permission-gated transactional CRUD API; safe room choices are returned without exposing unrelated admin data.
 - `tests/virtual-account-routes.test.js` — authorization, validation, limits, CRUD, and rollback coverage.
-- The admin sidebar exposes «الوهمي الناطق» directly after members and before moderation; built-in command-bot controls remain separately after announcements. The feature is not yet wired into public presence or chat-message rendering, and no autonomous/scheduled speech is enabled.
+- The admin sidebar exposes «الوهمي الناطق» directly after members and before moderation; built-in command-bot controls remain separately after announcements. Manual speech is available only for enabled accounts and is labeled «حساب افتراضي» in the message display name; it does not create online presence. Image values currently accept only validated same-site public asset paths; an in-panel upload flow and online-list presence rendering remain follow-up work. No autonomous/scheduled speech is enabled.
 
