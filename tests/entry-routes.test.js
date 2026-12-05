@@ -238,6 +238,14 @@ test('failed normal logins are counted and the next request is rate limited', as
   assert.equal(blocked.headers['Retry-After'], '60');
 });
 
+test('normal login binds its new session to the credential version verified before hashing completes', async () => {
+  const h = createHarness();
+  h.dependencies.db.users.member.passwordChangedAt = 12345;
+  const result = await h.invoke('/api/login', { name: 'member', password: 'correct' });
+  assert.equal(result.statusCode, 200);
+  assert.deepEqual(h.state.sessionCalls[0], ['member', 'member', { credentialVersion: 12345 }]);
+});
+
 test('successful login resets the failed-attempt counter', async () => {
   const h = createHarness();
   await h.invoke('/api/login', { name: 'member', password: 'wrong' });
@@ -274,7 +282,7 @@ test('privileged login creates a ghost session when permission is granted', asyn
   h.state.permissions.add('ghost_login');
   const result = await h.invoke('/api/login-privileged', { name: 'member', password: 'correct', mode: 'ghost' });
   assert.equal(result.statusCode, 200);
-  assert.deepEqual(h.state.sessionCalls[0], ['member', 'member', { hidden: true, ghost: true }]);
+  assert.deepEqual(h.state.sessionCalls[0], ['member', 'member', { hidden: true, ghost: true, credentialVersion: 0 }]);
 });
 
 test('administratively locked accounts cannot use normal or privileged login', async () => {
