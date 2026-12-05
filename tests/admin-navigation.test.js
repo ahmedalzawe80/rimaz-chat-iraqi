@@ -7,12 +7,12 @@ const path = require('node:path');
 
 const html = fs.readFileSync(path.join(__dirname, '..', 'public', 'index.html'), 'utf8');
 
-test('bot management is a first-class admin tab directly after announcements', () => {
+test('bot management follows members and precedes moderation in the Phone Host sidebar order', () => {
   const tabs = [...html.matchAll(/<button[^>]*onclick="adminTab\('([^']+)'\)"[^>]*>/g)].map(match => match[1]);
-  const announcements = tabs.indexOf('announcements');
+  const users = tabs.indexOf('users');
   const bots = tabs.indexOf('bots');
-  const ads = tabs.indexOf('ads');
-  assert.ok(announcements >= 0 && bots > announcements && ads > bots);
+  const moderation = tabs.indexOf('moderation');
+  assert.ok(users >= 0 && bots > users && moderation > bots);
 });
 
 test('bot tab is permission-filtered in both navigation and route authorization', () => {
@@ -97,4 +97,13 @@ test('the in-chat R brand strip is removed while login logo and banner remain ma
   assert.match(html, /document\.getElementById\('rimazSiteBanner'\)/);
   assert.match(html, /uploadSiteAsset\('loginBanner'\)/);
   assert.match(html, /deleteSiteAsset\('loginBanner'\)/);
+});
+
+test('legacy Phone Host core sections keep their recorded vertical order', () => {
+  const tabs = [...html.matchAll(/<button[^>]*onclick="adminTab\('([^']+)'\)"[^>]*>/g)].map(match => match[1]);
+  const expected = ['statuses','users','bots','moderation','rankpermissions','filter','rooms','shortcuts','subscriptions','messages','site','smileys'];
+  const positions = expected.map(tab => tabs.indexOf(tab));
+  assert.ok(positions.every(position => position >= 0));
+  assert.deepEqual(positions, [...positions].sort((a,b) => a-b));
+  assert.match(html, /onclick="closeLayer\(\)">خروج<\/button>/);
 });
