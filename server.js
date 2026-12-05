@@ -267,6 +267,7 @@ try {
   }
 }
 for (const [k,v] of Object.entries(defaults())) if (db[k] === undefined) db[k] = v;
+db.virtualAccounts=normalizeVirtualAccounts(db.virtualAccounts,db.rooms);
 if(!db.wallReadAt||typeof db.wallReadAt!=='object'||Array.isArray(db.wallReadAt))db.wallReadAt={};
 if(!Array.isArray(db.adminAuditLogs)) db.adminAuditLogs=[];
 if(!Array.isArray(db.loginHistory)) db.loginHistory=[];
