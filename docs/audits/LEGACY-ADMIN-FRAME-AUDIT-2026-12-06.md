@@ -162,3 +162,23 @@ The profile panel sampled near 100–104 seconds visibly offers name/status and 
 ## Safety / release status
 
 The current implementation changes are on PR #30. GitHub validation for commit `d217a7a7e58c4677417104c5fc9c48b3b91b1380` completed successfully: 548 tests passed, 0 failed; JavaScript syntax, dependency audit, production container build, and HTTP/Socket.IO smoke test all passed. PR #30 remains open and unmerged. No production data, hosting settings, persistent volume, or live deployment was changed; physical-phone visual verification and explicit release approval remain required.
+
+
+## Follow-up audit — numeric rank limits and room controls
+
+A second source inspection checked the current route behavior rather than inferring the legacy numeric field meanings:
+
+| Area | Verified current behavior | What remains unknown |
+|---|---|---|
+| Room creation | Both `POST /api/rooms` and `POST /api/admin/room` reject creation when the shared `db.rooms.length` reaches 250. This is a site-wide room-count ceiling, not a per-rank allowance. | The reference's «أقصى حد للغرف الثابتة = 1000» may be a per-rank quota for pinned/fixed rooms; the recording does not prove whether it means a total, per-rank, or another unit. |
+| Room pinning | Admin pin/unpin is a separate boolean operation protected by `room_pin`. The inspected handler does not enforce a numeric pinned-room quota. | Whether «الغرف الثابتة» means pinned rooms, persistent rooms, or a separate legacy room type is not established. |
+| Room capacity | A room's member capacity is independently bounded to 2–200. This is the number of occupants per room, not the number of rooms a rank can create. | No evidence links this field to the legacy 1000 value. |
+| Announcements | The admin broadcast route checks `announcement_post`; announcement text is truncated to 2,000 characters. There is no inspected per-rank quota of 1,000 announcements. | The legacy numeric 1000 could mean a quota, character count, or another limit; the video does not show units or reset period. |
+| Gift sending | The admin gift route checks `gifts` and replaces the member's current gift record with one selected catalog gift. | The legacy numeric 1000 is not represented as a verified send quota in this route. |
+| Gift catalogue | The upload route caps each catalogue at 200 entries, separately for standard and VIP catalogues, and requires animated GIF files. | The legacy numeric 1000 is not evidence that the catalogue should allow 1,000 items; it may be a different permission limit. |
+
+### Decision
+
+Do not silently change the global room ceiling from 250 to 1,000, because the legacy field is explicitly «أقصى حد للغرف الثابتة» and may not refer to all rooms. Do not reinterpret the announcement or gift values as character limits or quotas. The present branch has no confirmed numeric rank-quota model for these three labels. Implementing a quota now would invent behavior and could expand resource usage or delegated privileges.
+
+A safe next implementation requires either a clearer recording/frame of the numeric controls and their adjacent labels/help text, or a documented product rule defining the unit and reset window. Until then, retain current enforcement and mark these controls as semantic gaps, not completed matches.
