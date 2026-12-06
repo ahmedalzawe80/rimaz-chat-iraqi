@@ -30,6 +30,13 @@ test('public virtual presence contains only enabled non-offline safe display fie
   assert.equal(Object.hasOwn(rows[0], 'ip'), false);
 });
 
+test('administrative-looking virtual ranks are explicitly display-only', () => {
+  const rows = publicVirtualAccountPresence([
+    account({ rankId: 'admin-full' })
+  ], rooms);
+  assert.equal(rows[0].rankLabel, 'رتبة عرض: إداري كامل');
+});
+
 test('public online route keeps human users separate from virtual accounts', async () => {
   const routes = new Map();
   const app = { get(path, ...handlers) { routes.set(path, handlers); } };
