@@ -63,7 +63,7 @@ test('registers the three notification endpoints under their existing paths', ()
 test('notice sending preserves eligibility, target privacy, text bounds, and event payload', async () => {
   const h = harness();
   assert.equal((await h.call('POST', '/api/notify', { user: { name: 'member' }, body: { to: 'target', text: ' hello ' } })).statusCode, 200);
-  assert.deepEqual(h.state.notice, { type: 'notice', from: 'member', text: 'hello' });
+  assert.deepEqual(h.state.notice, { type: 'notice', from: 'member', text: 'hello', forceDelivery: false });
   assert.deepEqual(h.events, [['target', 'notification', { from: 'member', text: 'hello' }, { force: false }]]);
 
   h.state.canNotice = false;
