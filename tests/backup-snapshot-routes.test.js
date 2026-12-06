@@ -66,6 +66,20 @@ test('snapshot creation persists an audit entry and returns the stored snapshot'
   } finally { f.cleanup(); }
 });
 
+test('snapshot creation rechecks backup permission inside the persistence lock', async () => {
+  let checks = 0;
+  const f = setup({ permissionPolicy: () => ++checks === 1 });
+  try {
+    const res = await f.invoke('post', '/api/admin/backup/snapshots', {
+      user: { name: 'staff', permissions: ['backup_manage'] }
+    });
+    assert.equal(res.statusCode, 403);
+    assert.equal(checks, 2);
+    assert.equal(f.store.list().length, 0);
+    assert.deepEqual(f.db.adminAuditLogs, []);
+  } finally { f.cleanup(); }
+});
+
 test('snapshot creation rolls back the file and audit log when persistence fails', async () => {
   const f=setup();
   try {
