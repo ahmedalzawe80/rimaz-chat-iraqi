@@ -31,6 +31,15 @@ test('public virtual presence contains only enabled non-offline safe display fie
   assert.equal(Object.hasOwn(rows[0], 'ip'), false);
 });
 
+test('public virtual presence suppresses names that belong to real members or guests', () => {
+  const rows = publicVirtualAccountPresence([
+    account(),
+    account({ id: 'guest-collision', name: 'زائر حقيقي' }),
+    account({ id: 'safe', name: 'حساب مستقل' })
+  ], rooms, [' مساعد الغرفة ', 'زائر حقيقي']);
+  assert.deepEqual(rows.map(row => row.name), ['حساب مستقل']);
+});
+
 test('virtual rank label helper never represents a permission grant', () => {
   assert.equal(virtualAccountRankLabel('admin-full'), 'رتبة عرض: إداري كامل');
   assert.equal(virtualAccountRankLabel('admin-shield'), 'رتبة عرض: إداري');
@@ -50,7 +59,7 @@ test('public online route keeps human users separate from virtual accounts', asy
     requireAuth: (_req, _res, next) => next(),
     getOnlineUsers: () => [{ name: 'عضو حقيقي', type: 'member', displayName: 'عضو حقيقي', profile: {} }],
     defaultStatus: () => '(عضو جديد)',
-    db: { rooms, virtualAccounts: [account()] }
+    db: { rooms, virtualAccounts: [account()], users: { 'مساعد الغرفة': {} }, guests: {} }
   });
   const handlers = routes.get('/api/public-online');
   assert.ok(handlers);
@@ -62,7 +71,7 @@ test('public online route keeps human users separate from virtual accounts', asy
   handlers.at(-1)({}, res);
   assert.equal(result.body.users.length, 1);
   assert.equal(result.body.users[0].name, 'عضو حقيقي');
-  assert.equal(result.body.virtualAccounts.length, 1);
+  assert.equal(result.body.virtualAccounts.length, 0);
   assert.equal(result.body.virtualAccounts[0].virtualAccount, true);
   assert.equal(result.body.users.some(user => user.virtualAccount), false);
   assert.equal(result.headers['Cache-Control'], 'no-store');
@@ -74,7 +83,7 @@ test('authenticated member list appends virtual entries without member identity 
   const routes = new Map();
   const app = { get(path, ...handlers) { routes.set(path, handlers); } };
   const db = {
-    users: { 'عضو حقيقي': { likes: 12, points: 4 } },
+    users: { 'عضو حقيقي': { likes: 12, points: 4 }, 'مساعد الغرفة': { likes: 1, points: 0 } },
     guests: {},
     profiles: {},
     ignored: {},
@@ -110,7 +119,7 @@ test('authenticated member list appends virtual entries without member identity 
   handlers.at(-1)({ user: { name: 'عضو حقيقي' } }, { json(value) { result.body = value; } });
   const virtual = result.body.filter(row => row.virtualAccount);
   assert.equal(result.body.filter(row => row.type === 'member').length, 1);
-  assert.equal(virtual.length, 1);
+  assert.equal(virtual.length, 0);
   assert.equal(virtual[0].name, 'مساعد الغرفة');
   assert.equal(virtual[0].room, 'public');
   assert.equal(Object.hasOwn(virtual[0], 'memberNumber'), false);
