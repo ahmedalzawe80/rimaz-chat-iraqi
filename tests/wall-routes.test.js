@@ -151,6 +151,34 @@ test('each wall administration action requires its own permission before mutatio
 });
 
 
+test('wall administration rejects permissions revoked while waiting for persistence lock', async () => {
+  const cases = [
+    ['stop', 'wall_stop'],
+    ['restart', 'wall_restart'],
+    ['clear', 'wall_clear'],
+    ['delete-user', 'wall_delete_user']
+  ];
+  for (const [action, permission] of cases) {
+    let revoked = '';
+    const h = setup({
+      deps: {
+        hasPermission: (_user, requested) => requested !== revoked,
+        withChatPersistenceTransaction: work => { revoked = permission; return work(); }
+      }
+    });
+    const originalWall = h.db.wall;
+    const result = await h.call('POST', '/api/admin/wall/control', {
+      user: { name: 'moderator' },
+      body: { action, name: 'other' }
+    });
+    assert.equal(result.statusCode, 403, action);
+    assert.equal(h.db.wall, originalWall, action);
+    assert.equal(h.db.wallEnabled, true, action);
+    assert.equal(h.saves, 0, action);
+    assert.deepEqual(h.events, [], action);
+  }
+});
+
 test('non-owner wall cleanup preserves owner posts and retires only committed member media', async () => {
   const removed = [];
   const ownerPost = { id: 'owner-post', from: 'owner', media: { url: '/uploads/owner.png' } };
