@@ -2175,6 +2175,33 @@ registerChatToolsRoutes(app, {
 });
 
 registerChatFilterRoutes(app, { requireAdmin, hasPermission, db, withChatPersistenceTransaction, saveAsync, logger: console });
+
+app.get('/api/admin/audit-logs',requireAdmin,(req,res)=>{
+  if(!hasPermission(req.user,'audit_view'))return res.status(403).json({error:'ما عندك صلاحية عرض سجل العمليات'});
+  const items=projectAuditLogsForViewer((db.adminAuditLogs||[]).slice(0,500),hasPermission(req.user,'audit_details_view'));
+  res.set('Cache-Control','no-store');
+  res.json({items,total:(db.adminAuditLogs||[]).length});
+});
+app.delete('/api/admin/audit-logs',requireAdmin,async(req,res)=>{
+  if(!hasPermission(req.user,'audit_clear'))return res.status(403).json({error:'ما عندك صلاحية مسح سجل العمليات'});
+  const result=await withChatPersistenceTransaction(async()=>{
+    if(!hasPermission(req.user,'audit_clear'))return {forbidden:true};
+    const previous=db.adminAuditLogs;
+    const entry={id:crypto.randomUUID(),at:Date.now(),actor:String(req.user?.name||'إدارة').slice(0,32),method:'DELETE',path:'/api/admin/audit-logs',status:200,target:'',action:'مسح سجل العمليات',details:'تم مسح السجل مع الاحتفاظ بأثر عملية المسح'};
+    db.adminAuditLogs=[entry];
+    try{await saveAsync();return {entry};}
+    catch(error){
+      if(previous===undefined)delete db.adminAuditLogs;else db.adminAuditLogs=previous;
+      console.error('Admin audit clear save failed:',error.message);
+      return {error};
+    }
+  });
+  if(result.forbidden)return res.status(403).json({error:'ما عندك صلاحية مسح سجل العمليات'});
+  if(result.error)return res.status(500).json({error:'تعذر مسح سجل العمليات؛ بقي السجل السابق محفوظاً'});
+  res.set('Cache-Control','no-store');
+  return res.json({ok:true,items:[projectAuditLogsForViewer([result.entry],hasPermission(req.user,'audit_details_view'))[0]],total:1});
+});
+
 // Stream a standards-compliant USTAR archive without loading uploads into RAM.
 function tarOctal(value,length){return Buffer.from(Math.max(0,Number(value)||0).toString(8).padStart(length-1,'0')+'\0','ascii');}
 function tarHeader(name,size,mtime){
