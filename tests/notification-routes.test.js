@@ -26,7 +26,7 @@ function harness(overrides = {}) {
     getGuest: () => null,
     profile: () => ({ notificationsOpen: state.notificationsOpen }),
     isOwner: user => user.name === 'owner',
-    notify: async (_name, item) => { state.notice = item; return state.notifyResult !== false; },
+    notify: async (_name, item) => { state.notice = item; return state.notifyResult === undefined ? true : state.notifyResult; },
     emitToUser: (...args) => events.push(args),
     db,
     withChatPersistenceTransaction: async callback => { state.transactions++; return callback(); },
@@ -77,6 +77,12 @@ test('notice sending preserves eligibility, target privacy, text bounds, and eve
   assert.equal((await h.call('POST', '/api/notify', { user: { name: 'owner' }, body: { to: 'target', text: 'hello' } })).statusCode, 200);
   assert.deepEqual(h.events.at(-1), ['target', 'notification', { from: 'owner', text: 'hello' }, { force: true }]);
   h.state.notificationsOpen = true;
+  const deliveredBeforeQueueSkip = h.events.length;
+  h.state.notifyResult = null;
+  const preferenceClosedWhileQueued = await h.call('POST', '/api/notify', { body: { to: 'target', text: 'hello' } });
+  assert.equal(preferenceClosedWhileQueued.statusCode, 403);
+  assert.equal(h.events.length, deliveredBeforeQueueSkip);
+  h.state.notifyResult = undefined;
   assert.equal((await h.call('POST', '/api/notify', { body: { to: 'target', text: ' ' } })).statusCode, 400);
 });
 
