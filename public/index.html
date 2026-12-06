@@ -1928,7 +1928,7 @@ function canAccessAdminTab(tab){
 }
 function filterAdminTabs(){
  document.querySelectorAll('.overlay.admin .tabs button').forEach(btn=>{
-  const match=btn.getAttribute('onclick')?.match(/adminTab\\('([^']+)'\\)/);
+  const match=btn.getAttribute('onclick')?.match(/adminTab\('([^']+)'\)/);
   if(!match)return;
   btn.style.display=canAccessAdminTab(match[1])?'':'none';
  });
