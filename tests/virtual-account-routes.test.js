@@ -22,8 +22,9 @@ function harness(overrides = {}) {
     db, crypto: { randomUUID: () => 'virtual-id-' + (state.saves + 1) },
     withChatPersistenceTransaction: callback => { if (state.revokeOnTransaction) state.allowed = false; return callback(); },
     saveAsync: async () => { state.saves++; if (state.failSave) throw new Error('disk unavailable'); },
-    addMessage: async message => { if (state.failMessage) throw new Error('queue unavailable'); state.messages.push(message); },
+    addMessage: async message => { if (state.waitMessage) await state.waitMessage; if (state.failMessage) throw new Error('queue unavailable'); state.messages.push(message); },
     blockedChatTerm: value => state.blocked === value,
+    recordMonitoredChatTerms: async () => { if (state.failMonitor) throw new Error('monitor store unavailable'); },
     now: () => state.now,
     uploadImage: { single: () => (req, _res, next) => next() },
     validateUploadedContent: () => (_req, _res, next) => next(),
@@ -211,4 +212,33 @@ test('virtual-account limit is enforced without writing', async () => {
   const result = await h.invoke('POST', '/api/admin/virtual-accounts', { body: { ...valid, name: 'حساب جديد' } });
   assert.equal(result.statusCode, 409);
   assert.equal(h.state.saves, 0);
+});
+
+
+test('virtual-account speech reserves cooldown before async persistence to prevent concurrent duplicates', async () => {
+  const h = harness();
+  await h.invoke('POST', '/api/admin/virtual-accounts', { body: valid });
+  const id = h.db.virtualAccounts[0].id;
+  let release;
+  h.state.waitMessage = new Promise(resolve => { release = resolve; });
+  const first = h.invoke('POST', '/api/admin/virtual-accounts/:id/speak', { params: { id }, body: { text: 'الرسالة الأولى' } });
+  await Promise.resolve();
+  const second = await h.invoke('POST', '/api/admin/virtual-accounts/:id/speak', { params: { id }, body: { text: 'رسالة مكررة' } });
+  assert.equal(second.statusCode, 429);
+  release();
+  const sent = await first;
+  assert.equal(sent.statusCode, 200);
+  assert.equal(h.state.messages.length, 1);
+});
+
+test('monitor logging failure does not report a persisted virtual-account message as failed', async () => {
+  const h = harness();
+  await h.invoke('POST', '/api/admin/virtual-accounts', { body: valid });
+  h.state.failMonitor = true;
+  const id = h.db.virtualAccounts[0].id;
+  const result = await h.invoke('POST', '/api/admin/virtual-accounts/:id/speak', { params: { id }, body: { text: 'رسالة محفوظة' } });
+  assert.equal(result.statusCode, 200);
+  assert.equal(h.state.messages.length, 1);
+  assert.equal(h.state.events.at(-1)[0], 'room:public');
+  assert.match(h.state.logs[0][0], /monitoring record failed/i);
 });
