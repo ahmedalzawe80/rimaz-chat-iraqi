@@ -1579,6 +1579,7 @@ async function saveClassicMemberName(n){const value=(document.getElementById('cl
 function filterClassicRooms(){const q=(document.getElementById('classicRoomSearch')?.value||'').trim().toLowerCase();const select=document.getElementById('classicRoomChoice');if(!select)return;Array.from(select.options).forEach((o,i)=>{if(i===0)return;o.hidden=!!q&&!o.text.toLowerCase().includes(q)})}
 async function moveClassicMember(n){const to=document.getElementById('classicRoomChoice')?.value;if(!to)return toast('اختر المجموعة أولاً');const password=document.getElementById('classicRoomPassword')?.value||'';try{const r=await api('/api/admin/move-member',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:n,to,password,enforceRoomPassword:true})});toast(r.moved?'تم نقل العضو إلى '+r.room:'تعذر نقل العضو');if(r.moved)await openMemberProfile(n)}catch(e){toast(e.message)}}
 async function openAdmin(){try{const d=await api('/api/admin/data');window.adminCachedData=d;window.adminCacheAt=Date.now();window.adminCacheValid=true;syncRankDefinitions(d);window.adminCachedUsers=[...(d.users||[]),...(d.guests||[])];layer(`<div class="overlay admin">${head(me.owner?'لوحة صاحب الموقع':'لوحة الإدارة')}<div class="tabs">
+${(me?.owner||hasClientPermission('audit_view'))?`<button onclick="adminTab('audit')">سجل العمليات</button>`:''}
 <button class="active" onclick="adminTab('statuses')">الحالات</button>
 <button onclick="adminTab('users')">الأعضاء</button>
 <button onclick="adminTab('virtualaccounts')">الوهمي الناطق</button>
@@ -1591,7 +1592,6 @@ async function openAdmin(){try{const d=await api('/api/admin/data');window.admin
 <button onclick="adminTab('messages')">الرسائل</button>
 ${(me?.owner||hasClientPermission('site_admin')||hasClientPermission('site_identity_manage'))?`<button onclick="adminTab('site')">إدارة الموقع</button>`:''}
 <button onclick="adminTab('smileys')">إضافات</button>
-${(me?.owner||hasClientPermission('audit_view'))?`<button onclick="adminTab('audit')">سجل العمليات</button>`:''}
 <button onclick="adminTab('overview')">الرئيسية</button>
 <button onclick="adminTab('likes')">اللايكات</button>
 <button onclick="adminTab('move')">نقل زائر أو عضو</button>
