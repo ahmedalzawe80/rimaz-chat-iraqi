@@ -87,6 +87,8 @@ test('admin sidebar visibility and section entry share one permission policy', (
   assert.ok(html.includes('function canAccessAdminTab(tab)'));
   assert.ok(html.includes("btn.style.display=canAccessAdminTab(match[1])"));
   assert.ok(html.includes("if(!canAccessAdminTab(t))"));
+  assert.ok(html.indexOf("if(!canAccessAdminTab(t))") < html.indexOf("async function adminTab(t)") + 250);
+  assert.ok(html.includes("const owner=!!(me?.owner||me?.role==='owner')"));
   assert.ok(!html.includes('const allowedTabs={'));
   assert.ok(html.includes("siteidentity:can('site_identity_manage')"));
   assert.ok(html.includes("backups:can('backup_manage')"));
