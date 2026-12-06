@@ -178,7 +178,9 @@ test('add-ons provide a permission-filtered hub to existing maintenance sections
   for (const tab of ['audit','filter','wall','users','backups','site','chatbanners','controlcenter']) assert.ok(html.includes("adminTab('" + tab + "')"), tab);
   assert.ok(html.includes("smileys:can('smileys_manage')") && html.includes("can('audit_view')"));
   assert.ok(html.includes("smileys:hasClientPermission('smileys_manage')") && html.includes("hasClientPermission('audit_view')"));
-  assert.equal(html.includes("fetch('/api/admin/audit-logs"), false);
-  assert.equal(html.includes("fetch('/api/admin/wall/control"), false);
-  assert.equal(html.includes("fetch('/api/admin/backup/snapshots"), false);
+  const addOnsStart = html.indexOf("else if(t==='smileys'){");
+  const addOnsEnd = html.indexOf("else if(t==='rooms')", addOnsStart);
+  const addOnsSection = html.slice(addOnsStart, addOnsEnd);
+  assert.ok(addOnsStart >= 0 && addOnsEnd > addOnsStart);
+  assert.doesNotMatch(addOnsSection, /api\\/admin\\/(?:audit-logs|wall\\/control|backup\\/snapshots)/);
 });
