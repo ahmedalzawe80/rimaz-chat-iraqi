@@ -138,6 +138,8 @@ test('manual speech is transparent, filtered, and rate-limited for enabled virtu
   assert.equal(sent.statusCode, 200);
   assert.equal(sent.body.message.virtualAccount, true);
   assert.equal(sent.body.message.role, 'virtual');
+  assert.equal(sent.body.message.profile.rank, '');
+  assert.equal(sent.body.message.profile.rankLabel, 'رتبة عرض: بدون رتبة');
   assert.equal(sent.body.message.room, 'public');
   assert.equal(h.state.messages.length, 1);
   assert.equal((await h.invoke('POST', '/api/admin/virtual-accounts/:id/speak', { params: { id }, body: { text: 'رسالة ثانية' } })).statusCode, 429);
