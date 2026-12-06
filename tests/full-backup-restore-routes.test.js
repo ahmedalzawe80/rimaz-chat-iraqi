@@ -60,7 +60,7 @@ function setup(options = {}) {
   registerFullBackupRestoreRoutes(app, {
     requireAdmin(req, res, next) { next(); },
     isOwner(user) { return user?.name === 'owner'; },
-    hasPermission(user, permission) { return user?.permissions?.includes(permission) === true; },
+    hasPermission(user, permission) { return options.permissionPolicy ? options.permissionPolicy(user, permission) : user?.permissions?.includes(permission) === true; },
     upload, uploadGate(req, res, next) { next(); },
     stagingDirectory: staging, dataDirectory: data, databasePath: database, uploadsPath: uploads,
     defaults: () => ({ users: {}, guests: {}, rooms: [], messages: [] }),
