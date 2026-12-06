@@ -214,13 +214,16 @@ test('audit-log clearing has its own permission and preserves a durable audit ma
 });
 
  
-test('chat-filter monitor log can be cleared without changing filter rules and with rollback on failed save', () => {
+test('chat-filter monitor log can be cleared through its isolated admin route module with rollback', () => {
   const server = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
-  assert.ok(server.includes("if(p==='/api/admin/chat-filter'||p==='/api/admin/chat-filter/monitor-log')return 'chat_filter_manage'"));
-  assert.ok(server.includes("app.delete('/api/admin/chat-filter/monitor-log',requireAdmin"));
-  assert.ok(server.includes('db.chatFilter={...current,monitorLog:[]}'));
-  assert.ok(server.includes('db.chatFilter=previous'));
-  assert.ok(server.includes('Chat filter monitor log clear failed'));
+  const routes = fs.readFileSync(path.join(__dirname, '..', 'lib', 'admin', 'chat-filter-routes.js'), 'utf8');
+  assert.ok(server.includes("const { registerChatFilterRoutes } = require('./lib/admin/chat-filter-routes')"));
+  assert.ok(server.includes('registerChatFilterRoutes(app,'));
+  assert.ok(routes.includes("app.delete('/api/admin/chat-filter/monitor-log', requireAdmin"));
+  assert.ok(routes.includes('monitorLog: []'));
+  assert.ok(routes.includes('db.chatFilter = previous'));
+  assert.ok(routes.includes('Chat filter monitor log clear failed'));
+  assert.ok(routes.includes("app.put('/api/admin/chat-filter', requireAdmin"));
   assert.ok(html.includes('clearChatFilterMonitorLog()'));
   assert.ok(html.includes('لن تتغير قوائم الكلمات أو إعدادات الفلتر'));
 });
