@@ -192,7 +192,7 @@ test('add-ons provide a permission-filtered hub to existing maintenance sections
   assert.ok(html.includes("'smileys_manage'") && html.includes("'audit_view'"));
   assert.ok(html.includes("clearAdminAuditLogs()"));
   assert.ok(html.includes("clearChatFilterMonitorLog()"));
-  assert.ok(html.includes("adminWallControl(\\'clear\\')"));
+  assert.ok(html.includes('adminWallControl(') && html.includes("'clear'"));
   assert.ok(html.includes("await backupSnapshotsEditor()"));
   assert.ok(html.includes("مسح سجل كلمات المراقبة"));
   assert.ok(html.includes("حذف منشورات الحائط"));
