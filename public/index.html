@@ -1579,7 +1579,7 @@ async function saveClassicMemberName(n){const value=(document.getElementById('cl
 function filterClassicRooms(){const q=(document.getElementById('classicRoomSearch')?.value||'').trim().toLowerCase();const select=document.getElementById('classicRoomChoice');if(!select)return;Array.from(select.options).forEach((o,i)=>{if(i===0)return;o.hidden=!!q&&!o.text.toLowerCase().includes(q)})}
 async function moveClassicMember(n){const to=document.getElementById('classicRoomChoice')?.value;if(!to)return toast('اختر المجموعة أولاً');const password=document.getElementById('classicRoomPassword')?.value||'';try{const r=await api('/api/admin/move-member',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:n,to,password,enforceRoomPassword:true})});toast(r.moved?'تم نقل العضو إلى '+r.room:'تعذر نقل العضو');if(r.moved)await openMemberProfile(n)}catch(e){toast(e.message)}}
 async function openAdmin(){try{const d=await api('/api/admin/data');window.adminCachedData=d;window.adminCacheAt=Date.now();window.adminCacheValid=true;syncRankDefinitions(d);window.adminCachedUsers=[...(d.users||[]),...(d.guests||[])];layer(`<div class="overlay admin">${head(me.owner?'لوحة صاحب الموقع':'لوحة الإدارة')}<div class="tabs">
-<button class="active" onclick="adminTab('audit')">الحالات</button>
+<button class="active" onclick="adminTab('statuses')">الحالات</button>
 <button onclick="adminTab('users')">الأعضاء</button>
 <button onclick="adminTab('virtualaccounts')">الوهمي الناطق</button>
 <button onclick="adminTab('moderation')">الحظر</button>
@@ -1591,6 +1591,7 @@ async function openAdmin(){try{const d=await api('/api/admin/data');window.admin
 <button onclick="adminTab('messages')">الرسائل</button>
 ${(me?.owner||hasClientPermission('site_admin')||hasClientPermission('site_identity_manage'))?`<button onclick="adminTab('site')">إدارة الموقع</button>`:''}
 <button onclick="adminTab('smileys')">إضافات</button>
+${(me?.owner||hasClientPermission('audit_view'))?`<button onclick="adminTab('audit')">سجل العمليات</button>`:''}
 <button onclick="adminTab('overview')">الرئيسية</button>
 <button onclick="adminTab('likes')">اللايكات</button>
 <button onclick="adminTab('move')">نقل زائر أو عضو</button>
@@ -1609,7 +1610,7 @@ ${(me?.owner||hasClientPermission('health_view'))?`<button onclick="adminTab('he
 <button onclick="adminTab('statuses')">حالات الأعضاء</button>
 ${(me?.owner||hasClientPermission('backup_manage'))?`<button onclick="adminTab('backups')">النسخ المحفوظة</button>`:''}
 <button type="button" onclick="closeLayer()">خروج</button>
-</div><div id="adminBody" class="overlayBody adminPanel">${adminOverview(d)}</div></div>`,'admin');filterAdminTabs();if(me?.owner||hasClientPermission('audit_view'))adminTab('audit');else if(hasClientPermission('panel_access'))adminTab('overview');else if(!me.owner){const first=[...document.querySelectorAll('.overlay.admin .tabs button')].find(btn=>btn.style.display!=='none');const tab=first?.getAttribute('onclick')?.match(/adminTab\('([^']+)'\)/)?.[1];if(tab)adminTab(tab);}}catch(e){toast(e.message)}}
+</div><div id="adminBody" class="overlayBody adminPanel">${adminOverview(d)}</div></div>`,'admin');filterAdminTabs();if(me?.owner||hasClientPermission('member_status_manage'))adminTab('statuses');else if(hasClientPermission('audit_view'))adminTab('audit');else if(hasClientPermission('panel_access'))adminTab('overview');else if(!me.owner){const first=[...document.querySelectorAll('.overlay.admin .tabs button')].find(btn=>btn.style.display!=='none');const tab=first?.getAttribute('onclick')?.match(/adminTab\('([^']+)'\)/)?.[1];if(tab)adminTab(tab);}}catch(e){toast(e.message)}}
 function adminAuditRows(rows){return (rows||[]).map(x=>`<div class="adminUser"><div><b>${esc(x.actor||'الإدارة')}</b><br><small>${new Date(Number(x.at)||0).toLocaleString('ar-IQ')} · ${esc(x.method||'')} · ${esc(x.path||'')} · ${Number(x.status)||0}${x.details?' · '+esc(x.details):''}</small></div></div>`).join('')||'<p>لا توجد عمليات مسجلة بعد.</p>'}
 function filterAdminAudit(){const q=key(document.getElementById('auditSearch')?.value||'');const rows=(window.adminCachedData?.adminAuditLogs||[]).filter(x=>key([x.actor,x.path,x.method].join(' ')).includes(q));const box=document.getElementById('auditRows');if(box)box.innerHTML=adminAuditRows(rows)}
 async function refreshAdminAudit(){try{const r=await api('/api/admin/audit-logs');window.adminCachedData=window.adminCachedData||{};window.adminCachedData.adminAuditLogs=Array.isArray(r.items)?r.items:[];filterAdminAudit();toast('تم تحديث سجل العمليات ('+window.adminCachedData.adminAuditLogs.length+')')}catch(e){toast(e.message)}}
