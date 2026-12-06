@@ -1796,7 +1796,7 @@ try {
   const messageRoute = messageRouteStart >= 0 && messageRouteEnd > messageRouteStart ? publicMessageHandlers.slice(messageRouteStart, messageRouteEnd) : '';
   if (messageRoute.includes('socket.data?.sid === sessionId') && messageRoute.includes('socket.rooms.has(room)')) pass('HTTP messages require active membership in the requested room');
   else fail('HTTP messages require active membership in the requested room');
-  if (source.includes('db.privateMessages = [...previousMessages, message].slice(-5000)') && mediaUploadRoutesSource.includes('removePrivateMediaIfUnreferenced(oldMessage.media.url)') && source.includes('privateMessages: []') && source.includes('db.wall=previousWall')) pass('private media stays in memory, evicted media is removed only when unreferenced, and wall posts retain rollback protection');
+  if (mediaUploadRoutesSource.includes('db.privateMessages = [...currentMessages, message].slice(-5000)') && mediaUploadRoutesSource.includes('removePrivateMediaIfUnreferenced(oldMessage.media.url)') && mediaUploadRoutesSource.includes('await saveAsync()') && source.includes('privateMessages: []') && source.includes('db.wall=previousWall')) pass('private media stays in memory, evicted media is removed only when unreferenced, and wall posts retain rollback protection');
   else fail('private media stays in memory while wall posts retain rollback protection');
 } catch (error) { fail('upload/message authorization checks', error.message); }
 
@@ -3032,7 +3032,7 @@ try {
     ['private media upload enforces the private-chat module switch and removes rejected uploads',route.includes("if (scope === 'private' && !siteModuleEnabled('privateChat'))")&&route.indexOf("if (scope === 'private' && !siteModuleEnabled('privateChat'))")<route.indexOf('db.privateMessages =')],
     ['failed private-media moves clean up both upload and protected paths through guarded helpers',route.includes('removeUploadedFile(req.file);')&&route.includes("removePrivateMediaIfUnreferenced('/api/private/media/' + privateFilename);")&&route.includes('Private media durable move failed:')],
     ['wall media upload enforces the wall module switch and uses the shared bounded wall commit',route.includes("if (scope === 'wall' && !siteModuleEnabled('wall'))")&&route.indexOf("if (scope === 'wall' && !siteModuleEnabled('wall'))")<route.indexOf('appendWallPost(post)')&&route.includes('appendWallPost(post)')&&!route.includes('db.wall.push(post)')],
-    ['private media reopens hidden conversations through a durable transaction before delivery',route.includes('async function reopenHiddenPrivateConversation')&&route.includes('withChatPersistenceTransaction')&&route.includes('await saveAsync()')&&route.indexOf('await reopenHiddenPrivateConversation(user.name, to)')<route.indexOf('db.privateMessages =')&&route.includes('removePrivateMediaIfUnreferenced(media.url)')],
+    ['private media message and reciprocal hidden-state cleanup commit atomically before delivery',route.includes('withChatPersistenceTransaction(async () =>')&&route.includes('await saveAsync()')&&route.includes('db.privateMessages = [...currentMessages, message].slice(-5000)')&&route.includes('db.privateHidden = nextHidden')&&route.indexOf('await saveAsync()')<route.indexOf("emitToUser(to, 'private-media', message)")&&route.includes('removePrivateMediaIfUnreferenced(media.url)')],
     ['QuickTime MOV uploads have a safe extension and require a valid ISO-BMFF signature',source.includes("'video/quicktime':'.mov'")&&source.includes("['video/mp4','video/quicktime'].includes(mime) && actual==='mp4'")],
     ['private conversation media remains transient and is not persisted by save()',source.includes('const snapshot = { ...db, privateMessages: [] }')&&source.includes('purgePrivateHistoryAtStartup()')]
   ];
@@ -3156,7 +3156,7 @@ try {
   const source=(fs.readFileSync(server,'utf8')+'\n'+memberDecorationRoutesSource+'\n'+chatToolsRoutesSource + '\n' + memberProfileRoutesSource);
   const checks=[
     ['private text history remains globally capped at 5,000 messages',fs.readFileSync(path.join(root,'lib/chat/private-message-handler.js'),'utf8').includes('previousPrivateMessages.length + 1 - 5000')&&fs.readFileSync(path.join(root,'lib/chat/private-message-handler.js'),'utf8').includes('db.privateMessages = [...previousPrivateMessages, message].slice(-5000)')],
-    ['private media history uses the same 5,000-message cap',mediaUploadRoutesSource.includes('db.privateMessages = [...previousMessages, message].slice(-5000)')],
+    ['private media history uses the same 5,000-message cap',mediaUploadRoutesSource.includes('db.privateMessages = [...currentMessages, message].slice(-5000)')],
     ['private uploads are disk-backed rather than Multer memory buffers',source.includes('const uploadStorage = multer.diskStorage')&&source.includes('storage:uploadStorage')&&!source.includes('multer.memoryStorage()')]
   ];
   for(const [label,ok] of checks)ok?pass(label):fail(label);
