@@ -110,6 +110,32 @@ test('virtual-account image upload removes the new file if permission is revoked
   assert.equal(h.db.virtualAccounts[0].image, '');
 });
 
+test('virtual-account creation and updates reject names reserved by real members or guests', async () => {
+  const h = harness();
+  h.db.users = { 'عضو حقيقي': { name: 'عضو حقيقي' } };
+  h.db.guests = { 'زائر حقيقي': { name: 'زائر حقيقي' } };
+
+  const memberCollision = await h.invoke('POST', '/api/admin/virtual-accounts', {
+    body: { ...valid, name: '  عضو   حقيقي ' }
+  });
+  assert.equal(memberCollision.statusCode, 400);
+  assert.match(memberCollision.body.error, /محجوز/);
+
+  const guestCollision = await h.invoke('POST', '/api/admin/virtual-accounts', {
+    body: { ...valid, name: 'زائر حقيقي' }
+  });
+  assert.equal(guestCollision.statusCode, 400);
+  assert.match(guestCollision.body.error, /محجوز/);
+
+  await h.invoke('POST', '/api/admin/virtual-accounts', { body: valid });
+  const id = h.db.virtualAccounts[0].id;
+  const updateCollision = await h.invoke('PATCH', '/api/admin/virtual-accounts/:id', {
+    params: { id }, body: { name: 'عضو حقيقي' }
+  });
+  assert.equal(updateCollision.statusCode, 400);
+  assert.equal(h.db.virtualAccounts[0].name, valid.name);
+});
+
 test('virtual-account validation rejects duplicate names, unknown rooms and unsafe images', () => {
   const rooms = [{ id: 'public' }];
   const first = { id: 'one', ...valid };
