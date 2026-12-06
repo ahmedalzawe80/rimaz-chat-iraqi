@@ -217,3 +217,19 @@ This is not enough to conclude that the legacy checkbox meant «عرض الغر�
 ### Scope decision
 
 The public `POST /api/rooms` endpoint is intentionally a member-facing room-creation flow, distinct from `POST /api/admin/room`; it is outside this admin-only audit and has not been changed. Current room administration is granular and has regression coverage; no extra generic «إدارة الغرف» super-permission or guessed «الغرف الممتلئة والمغلقة» permission should be introduced.
+
+
+## Follow-up audit — member administration and nickname-related labels
+
+The current member-profile route implementation narrows the earlier permission mapping:
+
+- `profile_edit` does **not** rename the registered account/login name. It changes the member's display-name decoration (`displayName`) and three profile colors (`nameColor`, `fontColor`, `bgColor`). It protects the owner and higher-ranked targets and restores the profile if persistence fails.
+- `member_status_manage` is a separate action for setting a member status; it records update time and the acting administrator and rolls back on save failure.
+- `member_account_lock` applies only to registered member accounts. Locking persists `adminLocked`, revokes active sessions transactionally, and disconnects them only after the save succeeds. The owner is protected.
+- `member_password_reset` applies only to registered accounts, validates the new password at 8–72 UTF-8 bytes, hashes it with bcrypt, revokes existing sessions, and rolls back the password/session state if persistence fails. The owner is protected.
+- `member_reconnect` works for an online member or guest, requests a client reconnect without revoking its session, and rejects offline targets. The owner is protected.
+- `member-stats` is separate: changing likes requires `grant_likes`; changing points currently requires `panel_access`.
+
+This means the earlier legacy labels «تغيير النك» and «تغيير النكات» cannot safely be mapped to account-name changes based on current implementation. The existing `profile_edit` action edits decoration/colors, not the underlying registered name; `member_status_manage` changes status. The reference labels' exact intended effects remain unproven, and no account-name rename feature has been added.
+
+Likewise, the legacy «إدارة العضويات» checkbox appears broader than any one current capability. Current behavior is deliberately split into view, lock/unlock, password reset, reconnect, and other member actions with independent checks. Do not collapse these into one broad permission without proof of the legacy checkbox's actual scope.
