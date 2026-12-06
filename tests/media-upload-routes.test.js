@@ -36,6 +36,8 @@ function harness(overrides = {}) {
     requestClientIp: () => '127.0.0.1',
     canMedia: () => true,
     privateMediaLikesRequired: 10,
+    canUploadWallMedia: () => true,
+    wallMediaLikesRequired: 500,
     db,
     getUser: name => String(name).toLowerCase() === 'bob' ? { name: 'Bob', role: 'member' } : null,
     getGuest: () => null,
@@ -149,7 +151,7 @@ test('transaction queue failure also removes the moved private media file', asyn
   assert.deepEqual(h.emissions, []);
 });
 
-test('private media with no hidden conversation does not perform an unnecessary database save', async () => {
+test('private media remains transient and skips persistence when neither side has a hidden conversation', async () => {
   const h = harness({ db: { privateHidden: {} } });
   const result = await h.invoke({
     user: { name: 'Alice' }, body: { to: 'Bob', scope: 'private' }, file: uploadedFile()
@@ -157,6 +159,7 @@ test('private media with no hidden conversation does not perform an unnecessary 
   assert.equal(result.statusCode, 200);
   assert.equal(h.state.saves, 0);
   assert.equal(h.db.privateMessages.length, 1);
+  assert.deepEqual(h.emissions, [['Bob', 'private-media', result.body]]);
 });
 
 test('wall media persists through the wall service and broadcasts after commit', async () => {
@@ -170,6 +173,16 @@ test('wall media persists through the wall service and broadcasts after commit',
   assert.equal(result.body.media.url, '/uploads/photo.jpg');
   assert.deepEqual(h.events, [['wall-new', result.body]]);
   assert.equal(h.state.wallPost.id, 'media-id');
+});
+
+test('wall media upload enforces the configured likes gate and removes rejected staged file', async () => {
+  const h = harness({ deps: { canUploadWallMedia: () => false, wallMediaLikesRequired: () => 500 } });
+  const file = uploadedFile();
+  const result = await h.invoke({ user: { name: 'Alice' }, body: { scope: 'wall' }, file });
+  assert.equal(result.statusCode, 403);
+  assert.match(result.body.error, /500 إعجاب/);
+  assert.deepEqual(h.state.removedUploads, [file.path]);
+  assert.equal(h.state.wallPost, undefined);
 });
 
 test('unsupported media scope removes the uploaded file and returns a client error', async () => {

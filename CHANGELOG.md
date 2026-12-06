@@ -857,3 +857,39 @@
 - Extracted the authenticated chat-tools feed, smiley upload, and shortcut/smiley catalogue update routes into `lib/admin/chat-tools-routes.js`.
 - Preserved gifts visibility, separate shortcut/smiley permissions, image validation, catalogue limits, empty-catalogue confirmation, save rollback, and safe upload cleanup.
 - Added focused route tests and updated legacy regression checks to follow the module boundary.
+
+
+## 2026-12-06 — Virtual-account foundation
+
+- Added the separate `db.virtualAccounts` collection and dedicated `virtual_accounts_manage` capability, with the rank permission schema advanced to version 15.
+- Added bounded, validated, transactional create/update/delete routes and an admin sidebar manager for «الوهمي الناطق», distinct from built-in command bots.
+- Kept virtual accounts outside human user/guest/session records; no IP, login, private messaging, autonomous speech, or real-member presence is created. Added permission-gated manual speech through the durable chat-message pipeline with filtering, a 500-character cap, a 10-second per-account cooldown, and an explicit virtual-account label. Added a separate public presence projection for enabled, non-offline accounts in the authenticated member list and public entry-page online list, with clear virtual labels, rank color, avatar, status, and room. These entries remain outside human sessions and counts. Added in-panel image upload, preview, and replacement using the existing validated durable upload pipeline.
+- Added focused route/policy/presence and navigation regression tests. Exact-head CI is required before merge; no production deployment or restart was performed.
+
+
+## 2026-12-06 — Chat-filter policy completion
+
+- Restored the missing `saveChatFilter()` UI action and expanded the editor into allowed, blocked, and monitored phrase lists.
+- Preserved the legacy `words` property as a blocked-list alias; allowed phrases exempt only occurrences they contain, while monitored phrases permit delivery.
+- Added bounded admin-only monitoring metadata (sender, channel, public room, timestamp, matched terms) without storing message content or private recipients. Wired monitoring across public, private, and virtual-account message delivery.
+- Added regression tests for allowed exceptions and monitored-term matching.
+
+
+## 2026-12-06 — Administrative control review
+
+- Rechecked control-center module enforcement and wall administration. Added regression coverage for wall owner-post protection, persistence rollback, post-commit media cleanup, and stop/restart state broadcasts.
+- Corrected the central authorization mapping so managed backup snapshot endpoints use the dedicated `backup_manage` permission, while legacy full backup/restore endpoints remain protected by `site_admin`.
+- Clarified wall-clear UI copy: non-owner administrators can clear member posts but owner posts remain protected; only the owner can clear all posts.
+- Deferred unspecified destructive controls (bulk inactive-account deletion and global private-media purge) and process restart pending a confirmed retention/operational policy.
+
+- Fixed the central admin route map for full TAR.GZ restore preview/confirm so both endpoints use the intended `site_admin` permission rather than falling through to generic panel access; added a regression test.
+
+- The site-level gifts switch now also hides both gift catalogs from the authenticated chat-tool response while preserving shortcuts and smileys; gift sending remains blocked server-side when the module is disabled. Added a focused regression test.
+
+
+## 2026-12-06 — Final exact-head CI
+
+- Application-code head `8f128881dcdc6f77e4ae58d2e1f243ed0403abe8` passed both PR workflows: Node.js verification #322 and full validation #2620.
+- **513 tests passed, 0 failed**; dependency-tree verification, production audit (0 vulnerabilities in configured scope), syntax checks, Docker build, and HTTP/Socket.IO container smoke all passed.
+- Container smoke peak memory was 78,139,392 bytes under the 128 MiB cap; OOM and OOM-kill counters remained zero.
+- Automated CI does not replace real-device visual verification or authorize merge/deployment.

@@ -41,6 +41,7 @@ function setup(overrides = {}) {
     getUser: () => null,
     getGuest: () => null,
     removePublicUploadIfUnreferenced: () => {},
+    canCreateWallPost: () => true,
     ...overrides.deps
   };
   registerWallRoutes(app, deps);
@@ -101,6 +102,14 @@ test('wall posting validates text, persists the post, and emits the existing eve
   assert.deepEqual(events, [['wall-new', res.body]]);
 });
 
+test('wall posting enforces the configured likes gate before persistence', async () => {
+  const h = setup({ deps: { canCreateWallPost: () => false } });
+  const result = await h.call('POST', '/api/wall', { user: { name: 'member' }, body: { text: 'hello' } });
+  assert.equal(result.statusCode, 403);
+  assert.equal(h.db.wall.length, 2);
+  assert.deepEqual(h.events, []);
+});
+
 test('wall likes are idempotent and only the first like is persisted and broadcast', async () => {
   let saves = 0;
   const { call, db, events } = setup({ deps: { saveAsync: async () => { saves++; } } });
@@ -148,4 +157,94 @@ test('each wall administration action requires its own permission before mutatio
   assert.equal(h.db.wallEnabled, true);
   assert.equal(h.saves, 0);
   assert.deepEqual(h.events, []);
+});
+
+
+test('wall administration rejects permissions revoked while waiting for persistence lock', async () => {
+  const cases = [
+    ['stop', 'wall_stop'],
+    ['restart', 'wall_restart'],
+    ['clear', 'wall_clear'],
+    ['delete-user', 'wall_delete_user']
+  ];
+  for (const [action, permission] of cases) {
+    let revoked = '';
+    const h = setup({
+      deps: {
+        hasPermission: (_user, requested) => requested !== revoked,
+        withChatPersistenceTransaction: work => { revoked = permission; return work(); }
+      }
+    });
+    const originalWall = h.db.wall;
+    const result = await h.call('POST', '/api/admin/wall/control', {
+      user: { name: 'moderator' },
+      body: { action, name: 'other' }
+    });
+    assert.equal(result.statusCode, 403, action);
+    assert.equal(h.db.wall, originalWall, action);
+    assert.equal(h.db.wallEnabled, true, action);
+    assert.equal(h.saves, 0, action);
+    assert.deepEqual(h.events, [], action);
+  }
+});
+
+test('non-owner wall cleanup preserves owner posts and retires only committed member media', async () => {
+  const removed = [];
+  const ownerPost = { id: 'owner-post', from: 'owner', media: { url: '/uploads/owner.png' } };
+  const memberPost = { id: 'member-post', from: 'member', media: { url: '/uploads/member.png' } };
+  const h = setup({
+    db: { wall: [ownerPost, memberPost] },
+    deps: {
+      isOwnerName: name => String(name).toLowerCase() === 'owner',
+      isOwner: user => user?.role === 'owner',
+      removePublicUploadIfUnreferenced: url => removed.push(url)
+    }
+  });
+  const result = await h.call('POST', '/api/admin/wall/control', {
+    user: { name: 'moderator' }, body: { action: 'clear' }
+  });
+  assert.equal(result.statusCode, 200);
+  assert.deepEqual(h.db.wall, [ownerPost]);
+  assert.deepEqual(removed, ['/uploads/member.png']);
+  assert.deepEqual(h.events, [['wall-cleared', { removed: 1 }]]);
+});
+
+test('failed wall cleanup restores every post and leaves referenced media untouched', async () => {
+  const removed = [];
+  const posts = [
+    { id: 'one', from: 'member', media: { url: '/uploads/one.png' } },
+    { id: 'two', from: 'other', media: { url: '/uploads/two.png' } }
+  ];
+  const h = setup({
+    db: { wall: posts },
+    deps: {
+      saveAsync: async () => { throw new Error('disk unavailable'); },
+      removePublicUploadIfUnreferenced: url => removed.push(url)
+    }
+  });
+  const result = await h.call('POST', '/api/admin/wall/control', {
+    user: { name: 'owner', role: 'owner' }, body: { action: 'clear' }
+  });
+  assert.equal(result.statusCode, 500);
+  assert.equal(h.db.wall, posts);
+  assert.deepEqual(removed, []);
+  assert.deepEqual(h.events, []);
+});
+
+test('wall stop and restart persist state before broadcasting it', async () => {
+  const h = setup();
+  const stopped = await h.call('POST', '/api/admin/wall/control', {
+    user: { name: 'moderator' }, body: { action: 'stop' }
+  });
+  assert.equal(stopped.statusCode, 200);
+  assert.equal(h.db.wallEnabled, false);
+  const restarted = await h.call('POST', '/api/admin/wall/control', {
+    user: { name: 'moderator' }, body: { action: 'restart' }
+  });
+  assert.equal(restarted.statusCode, 200);
+  assert.equal(h.db.wallEnabled, true);
+  assert.deepEqual(h.events, [
+    ['wall-state', { enabled: false }],
+    ['wall-state', { enabled: true }]
+  ]);
 });

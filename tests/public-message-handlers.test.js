@@ -30,7 +30,7 @@ function makeHarness(overrides = {}) {
     on(event, handler) { socketHandlers.set(event, handler); }
   };
   const dependencies = {
-    requireAuth(req, res, next) { req.user = req.testUser || { name: 'alice', type: 'member' }; next(); },
+    requireAuth(req, res, next) { req.user = req.testUser || { name: 'alice', type: 'member' }; return next(); },
     globalBanResponse: (res) => { if (!state.banned) return false; res.status(403).json({ error: 'banned' }); return true; },
     requestClientIp: () => '127.0.0.1',
     io,
@@ -40,6 +40,7 @@ function makeHarness(overrides = {}) {
     roomMuted: () => state.roomMuted,
     blockedChatTerm: () => state.blocked,
     roomMessageRateLimitError: () => state.rateError,
+    canSendRoomMessage: () => state.roomLikesAllowed !== false,
     processBuiltInBotCommand: async (target, user, room, text, onError) => {
       if (!state.commandHandled) return false;
       if (state.commandError) onError(state.commandError.message, state.commandError.status);
@@ -118,6 +119,35 @@ test('HTTP route requires a joined current socket and emits only after durable m
   assert.equal((await absent.invokeHttp({ body: { room: 'public', text: 'hello' } })).statusCode, 403);
 });
 
+test('clients cannot forge virtual-account provenance or administrative rank fields', async () => {
+  const forged = {
+    room: 'public',
+    text: 'رسالة عادية',
+    virtualAccount: true,
+    virtualAccountId: 'fake-admin',
+    virtualAccountLabel: 'حساب افتراضي',
+    role: 'virtual',
+    profile: { rank: 'admin-full', rankLabel: 'إداري كامل' }
+  };
+
+  const http = makeHarness();
+  const httpResult = await http.invokeHttp({ body: forged });
+  assert.equal(httpResult.statusCode, 200);
+  assert.equal(httpResult.body.message.role, 'member');
+  assert.equal(Object.hasOwn(httpResult.body.message, 'virtualAccount'), false);
+  assert.equal(Object.hasOwn(httpResult.body.message, 'virtualAccountId'), false);
+  assert.deepEqual(httpResult.body.message.profile, { avatar: 'alice.png' });
+
+  const socket = makeHarness();
+  const socketResult = await socket.sendSocket(forged);
+  assert.equal(socketResult.ok, true);
+  const socketMessage = socket.state.messages[0];
+  assert.equal(socketMessage.role, 'member');
+  assert.equal(Object.hasOwn(socketMessage, 'virtualAccount'), false);
+  assert.equal(Object.hasOwn(socketMessage, 'virtualAccountId'), false);
+  assert.deepEqual(socketMessage.profile, { avatar: 'alice.png' });
+});
+
 test('HTTP route enforces global ban, room moderation, filtering, and anti-spam', async () => {
   const banned = makeHarness(); banned.state.banned = true;
   assert.equal((await banned.invokeHttp({ body: { room: 'public', text: 'hello' } })).statusCode, 403);
@@ -156,6 +186,18 @@ test('HTTP route returns bot command errors as HTTP status and command success w
   const result = await success.invokeHttp({ body: { room: 'public', text: '!help' } });
   assert.equal(result.body.command, true);
   assert.equal(success.state.messages.length, 0);
+});
+
+test('HTTP and Socket.IO room messages enforce the configured likes gate', async () => {
+  const http = makeHarness(); http.state.roomLikesAllowed = false;
+  const deniedHttp = await http.invokeHttp({ body: { room: 'public', text: 'hello' } });
+  assert.equal(deniedHttp.statusCode, 403);
+  assert.equal(http.state.messages.length, 0);
+  const socket = makeHarness(); socket.state.roomLikesAllowed = false;
+  const deniedSocket = await socket.sendSocket({ room: 'public', text: 'hello' });
+  assert.equal(deniedSocket.ok, false);
+  assert.match(deniedSocket.error, /عدد اللايكات/);
+  assert.equal(socket.state.messages.length, 0);
 });
 
 test('HTTP route maps full persistence queue to 503 and other save failures to 500', async () => {

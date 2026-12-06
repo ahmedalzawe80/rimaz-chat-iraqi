@@ -9,7 +9,7 @@ function harness(overrides = {}) {
   const app = {};
   for (const method of ['get', 'post', 'put']) app[method] = (path, ...handlers) => routes.push({ method, path, handlers });
   const noop = () => {};
-  const state = { removed: [], uploadParses: 0 };
+  const state = { removed: [], uploadParses: 0, permissionAllowed: true, revokePermissionOnTransaction: false };
   const uploadMiddleware = () => (_req, _res, next) => { state.uploadParses++; next(); };
   const db = {
     chatShortcuts: [{ id: 's1', title: 'س١', text: 'سلام' }],
@@ -17,10 +17,10 @@ function harness(overrides = {}) {
     giftCatalog: [{ id: 'g1' }], vipGiftCatalog: [{ id: 'v1' }]
   };
   const deps = {
-    requireAuth: noop, requireAdmin: noop, db, hasPermission: () => true,
+    requireAuth: noop, requireAdmin: noop, db, hasPermission: () => state.permissionAllowed, siteModuleEnabled: () => true,
     uploadSmallImage: { single: uploadMiddleware }, validateUploadedContent: () => (_req, _res, next) => next(),
     removeUploadedFile: file => { if (file) state.removed.push(file.filename); }, crypto: { randomUUID: () => 'new-id' },
-    withChatPersistenceTransaction: async fn => fn(), saveAsync: async () => {},
+    withChatPersistenceTransaction: async fn => { if (state.revokePermissionOnTransaction) state.permissionAllowed = false; return fn(); }, saveAsync: async () => {},
     removePublicUploadIfUnreferenced: noop, logger: { error: noop }, ...overrides
   };
   registerChatToolsRoutes(app, deps);
@@ -74,6 +74,17 @@ test('chat-tools read exposes gifts only when the account has the gifts permissi
   assert.deepEqual(hiddenRes.body.vipGifts, []);
 });
 
+test('chat-tools read hides both gift catalogs when the site gift module is disabled', () => {
+  const { routes } = harness({ siteModuleEnabled: () => false });
+  const route = routes.find(item => item.path === '/api/chat-tools');
+  const res = response();
+  route.handlers[1]({ user: {} }, res);
+  assert.deepEqual(res.body.gifts, []);
+  assert.deepEqual(res.body.vipGifts, []);
+  assert.equal(res.body.shortcuts.length, 1);
+  assert.equal(res.body.smileys.length, 1);
+});
+
 test('chat-tools catalog update restores both catalogs when durable save fails', async () => {
   const { routes, db } = harness({ saveAsync: async () => { throw new Error('disk full'); } });
   const beforeShortcuts = db.chatShortcuts;
@@ -90,6 +101,25 @@ test('chat-tools catalog update restores both catalogs when durable save fails',
   assert.equal(res.statusCode, 500);
   assert.equal(db.chatShortcuts, beforeShortcuts);
   assert.equal(db.customSmileys, beforeSmileys);
+});
+
+test('chat-tools catalog update rechecks each changed capability inside the persistence lock', async () => {
+  const h = harness();
+  h.state.revokePermissionOnTransaction = true;
+  const route = h.routes.find(item => item.path === '/api/admin/chat-tools');
+  const beforeShortcuts = h.db.chatShortcuts;
+  const beforeSmileys = h.db.customSmileys;
+  const res = response();
+  await route.handlers[1]({
+    user: {},
+    body: {
+      shortcuts: [{ id: 's2', title: 'س٢', text: 'مرحبا' }],
+      smileys: [{ id: 'm2', icon: '😄', name: 'فرح', shortcut: 'ف١' }]
+    }
+  }, res);
+  assert.equal(res.statusCode, 403);
+  assert.equal(h.db.chatShortcuts, beforeShortcuts);
+  assert.equal(h.db.customSmileys, beforeSmileys);
 });
 
 test('chat-tools refuses an accidental empty smiley catalog unless explicitly confirmed', async () => {

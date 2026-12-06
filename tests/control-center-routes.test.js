@@ -81,6 +81,27 @@ test('updates only known module keys, normalizes values to booleans, and emits a
   assert.deepEqual(events, [['site-settings-changed', { modules: res.body.modules }]]);
 });
 
+test('control-center update rejects permission revoked while waiting for persistence lock', async () => {
+  let checks = 0;
+  const originalSettings = { siteName: 'Rimaz', modules: { wall: true } };
+  const originalAudit = [{ id: 'old' }];
+  const h = setup({
+    db: { siteSettings: originalSettings, adminAuditLogs: originalAudit },
+    deps: {
+      hasPermission: (_user, permission) => permission === 'control_center_manage' && ++checks === 1
+    }
+  });
+  const result = await h.call('PUT', '/api/admin/control-center', {
+    user: { name: 'staff', permissions: ['control_center_manage'] },
+    body: { modules: { wall: false } }
+  });
+  assert.equal(result.statusCode, 403);
+  assert.equal(checks, 2);
+  assert.equal(h.db.siteSettings, originalSettings);
+  assert.equal(h.db.adminAuditLogs, originalAudit);
+  assert.deepEqual(h.events, []);
+});
+
 test('failed persistence restores settings and audit history and emits no event', async () => {
   const originalSettings = { siteName: 'Rimaz', modules: { wall: true } };
   const originalAudit = [{ id: 'existing' }];

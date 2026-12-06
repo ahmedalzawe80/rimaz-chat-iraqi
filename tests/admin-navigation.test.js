@@ -7,17 +7,17 @@ const path = require('node:path');
 
 const html = fs.readFileSync(path.join(__dirname, '..', 'public', 'index.html'), 'utf8');
 
-test('bot management is a first-class admin tab directly after announcements', () => {
+test('built-in bot settings remain a distinct entry directly after announcements', () => {
   const tabs = [...html.matchAll(/<button[^>]*onclick="adminTab\('([^']+)'\)"[^>]*>/g)].map(match => match[1]);
   const announcements = tabs.indexOf('announcements');
   const bots = tabs.indexOf('bots');
-  const ads = tabs.indexOf('ads');
-  assert.ok(announcements >= 0 && bots > announcements && ads > bots);
+  assert.ok(announcements >= 0 && bots === announcements + 1);
+  assert.match(html, /adminTab\('bots'\)">إدارة البوتات<\/button>/);
+  assert.doesNotMatch(html, /adminTab\('bots'\)">الوهمي الناطق/);
 });
-
 test('bot tab is permission-filtered in both navigation and route authorization', () => {
   assert.match(html, /bots:can\('bots_manage'\)/);
-  assert.match(html, /bots:hasClientPermission\('bots_manage'\)/);
+  assert.match(html, /bots:can\('bots_manage'\)/);
   assert.match(html, /t==='bots'\)\{if\(!me\?\.owner&&!hasClientPermission\('bots_manage'\)\)/);
 });
 
@@ -33,7 +33,7 @@ test('bot permission follows the existing rank-permission editor flow', () => {
   assert.match(html, /\['البوتات',\['bots_manage'\]\]/);
   assert.match(html, /bots_manage:'إدارة وتشغيل بوتات الدردشة'/);
   assert.match(html, /bots:can\('bots_manage'\)/);
-  assert.match(html, /bots:hasClientPermission\('bots_manage'\)/);
+  assert.match(html, /bots:can\('bots_manage'\)/);
 });
 
 test('bot API independently enforces the rank permission for reads and writes', () => {
@@ -44,11 +44,11 @@ test('bot API independently enforces the rank permission for reads and writes', 
 });
 
 
-test('site identity is a separately permission-filtered admin tab and rank permission', () => {
-  assert.match(html, /adminTab\('siteidentity'\)/);
+test('site identity controls are reached through one Manage Site navigation item', () => {
+  assert.match(html, /hasClientPermission\('site_admin'\)\|\|hasClientPermission\('site_identity_manage'\).*adminTab\('site'\)/);
+  assert.doesNotMatch(html, /adminTab\('siteidentity'\)/);
   assert.match(html, /siteidentity:can\('site_identity_manage'\)/);
-  assert.match(html, /siteidentity:hasClientPermission\('site_identity_manage'\)/);
-  assert.match(html, /\['إدارة الموقع',\['site_admin','site_identity_manage'\]\]/);
+  assert.match(html, /if\(t==='site'&&!me\?\.owner&&!hasClientPermission\('site_admin'\)\)t='siteidentity'/);
   const server = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
   assert.match(server, /site_identity_manage:'رفع واستبدال شعار الموقع وبنر الدخول والصورة الافتراضية'/);
   assert.match(server, /p\.startsWith\('\/api\/admin\/site-assets\/'\)\)return 'site_identity_manage'/);
@@ -65,7 +65,7 @@ test('site asset routes enforce their dedicated rank permission', () => {
 test('managed backup snapshots use a dedicated rank permission and visible tab', () => {
   assert.match(html, /adminTab\('backups'\)/);
   assert.match(html, /backups:can\('backup_manage'\)/);
-  assert.match(html, /backups:hasClientPermission\('backup_manage'\)/);
+  assert.match(html, /backups:can\('backup_manage'\)/);
   assert.match(html, /\['النسخ الاحتياطية',\['backup_manage'\]\]/);
   const server = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
   const routes = fs.readFileSync(path.join(__dirname, '..', 'lib', 'admin', 'backup-snapshot-routes.js'), 'utf8');
@@ -75,10 +75,168 @@ test('managed backup snapshots use a dedicated rank permission and visible tab',
   }
 });
 
-test('backup permission is included in the versioned rank permission catalogue', () => {
+test('rank permission catalogue version advances with new virtual-account capability', () => {
   const server = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
   const routes = fs.readFileSync(path.join(__dirname, '..', 'lib', 'admin', 'rank-permission-routes.js'), 'utf8');
-  assert.match(server, /permissionSchemaVersion:14/);
-  assert.match(routes, /permissionSchemaVersion:14/);
+  assert.match(server, /permissionSchemaVersion:16/);
+  assert.match(routes, /permissionSchemaVersion:16/);
   assert.match(server, /backup_manage:'إنشاء وعرض وتنزيل وحذف نسخ قاعدة البيانات المحفوظة'/);
+});
+
+test('admin sidebar visibility and section entry share one permission policy', () => {
+  assert.ok(html.includes('function canAccessAdminTab(tab)'));
+  assert.ok(html.includes("btn.style.display=canAccessAdminTab(match[1])"));
+  assert.ok(html.includes("if(!canAccessAdminTab(t))"));
+  assert.ok(html.indexOf("if(!canAccessAdminTab(t))") < html.indexOf("async function adminTab(t)") + 250);
+  assert.ok(html.includes("const owner=!!(me?.owner||me?.role==='owner')"));
+  assert.ok(!html.includes('const allowedTabs={'));
+  assert.ok(html.includes("siteidentity:can('site_identity_manage')"));
+  assert.ok(html.includes("backups:can('backup_manage')"));
+  assert.ok(html.includes("bots:can('bots_manage')"));
+});
+
+test('admin navigation is a left vertical sidebar with the selected section on the right', () => {
+  assert.match(html, /\.overlay\.admin\{display:grid!important;grid-template-columns:minmax\(120px,min\(36%,220px\)\) minmax\(0,1fr\)/);
+  assert.match(html, /\.admin>\.tabs\{grid-column:1!important;grid-row:2!important;display:flex!important;flex-direction:column!important/);
+  assert.match(html, /\.admin>\.adminPanel\{grid-column:2!important;grid-row:2!important/);
+  assert.ok(html.includes("const activeTab=(t==='roles'||t==='gifts')?'smileys':t"));
+  assert.ok(html.includes("btn.classList.toggle('active',match?.[1]===activeTab)"));
+  assert.match(html, /<button class="active" onclick="adminTab\('statuses'\)">الحالات<\/button>/);
+  assert.equal((html.match(/onclick="adminTab\('statuses'\)"/g)||[]).length,1);
+  assert.match(html, /if\(me\?\.owner\|\|hasClientPermission\('member_status_manage'\)\)adminTab\('statuses'\);else if\(hasClientPermission\('audit_view'\)\)adminTab\('audit'\)/);
+  assert.match(html, /<button onclick="adminTab\('audit'\)">سجل العمليات<\/button>/);
+});
+
+test('the in-chat R brand strip is removed while login logo and banner remain managed', () => {
+  assert.doesNotMatch(html, /<div class="chatSiteBrand"/);
+  assert.doesNotMatch(html, /chatSiteLogoFallback/);
+  assert.match(html, /document\.getElementById\('rlSiteLogo'\)/);
+  assert.match(html, /document\.getElementById\('rimazSiteBanner'\)/);
+  assert.match(html, /uploadSiteAsset\('loginBanner'\)/);
+  assert.match(html, /deleteSiteAsset\('loginBanner'\)/);
+});
+
+test('legacy Phone Host core sections keep their recorded vertical order', () => {
+  const tabs = [...html.matchAll(/<button[^>]*onclick="adminTab\('([^']+)'\)"[^>]*>/g)].map(match => match[1]);
+  const expected = ['audit','statuses','users','moderation','rankpermissions','filter','rooms','shortcuts','subscriptions','messages','site','smileys'];
+  const positions = expected.map(tab => tabs.indexOf(tab));
+  assert.ok(positions.every(position => position >= 0));
+  assert.deepEqual(positions, [...positions].sort((a,b) => a-b));
+  assert.match(html, /onclick="closeLayer\(\)">خروج<\/button>/);
+});
+
+
+test('add-on navigation groups rank artwork, gift icons, and smileys under one sidebar entry', () => {
+  const navStart = html.indexOf('<div class="tabs">', html.indexOf('async function openAdmin()'));
+  const navEnd = html.indexOf('</div><div id="adminBody"', navStart);
+  const nav = html.slice(navStart, navEnd);
+  assert.ok(!nav.includes("adminTab('roles')"));
+  assert.ok(!nav.includes("adminTab('gifts')"));
+  assert.ok(html.includes('زخارف الرتب والأعضاء'));
+  assert.ok(html.includes('أيقونات الهدايا والهدايا الممنوحة'));
+  assert.ok(html.includes("const activeTab=(t==='roles'||t==='gifts')?'smileys':t"));
+});
+
+
+test('virtual-account manager is separate from command bots and uses its own capability', () => {
+  const tabs = [...html.matchAll(/<button[^>]*onclick="adminTab\('([^']+)'\)"[^>]*>/g)].map(match => match[1]);
+  const users = tabs.indexOf('users');
+  const virtualAccounts = tabs.indexOf('virtualaccounts');
+  const moderation = tabs.indexOf('moderation');
+  const announcements = tabs.indexOf('announcements');
+  const bots = tabs.indexOf('bots');
+  assert.ok(users >= 0 && virtualAccounts === users + 1 && moderation === virtualAccounts + 1);
+  assert.ok(announcements >= 0 && bots === announcements + 1);
+  assert.ok(html.includes("virtualaccounts:can('virtual_accounts_manage')"));
+  assert.ok(html.includes("virtualaccounts:can('virtual_accounts_manage')"));
+  assert.ok(html.includes("t==='virtualaccounts'"));
+  assert.ok(html.includes("['الوهمي الناطق',['virtual_accounts_manage']]"));
+  const server = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
+  const routes = fs.readFileSync(path.join(__dirname, '..', 'lib', 'admin', 'virtual-account-routes.js'), 'utf8');
+  assert.ok(server.includes("virtual_accounts_manage:'إدارة الحسابات الوهمية الناطقة'"));
+  assert.ok(server.includes("p.startsWith('/api/admin/virtual-accounts'))return 'virtual_accounts_manage'"));
+  assert.ok(routes.includes("hasPermission(user, 'virtual_accounts_manage')"));
+  assert.ok(routes.includes("app.post('/api/admin/virtual-accounts'"));
+  assert.ok(routes.includes("app.patch('/api/admin/virtual-accounts/:id'"));
+  assert.ok(routes.includes("app.delete('/api/admin/virtual-accounts/:id'"));
+});
+
+test('managed snapshot routes pass the central admin gate with backup_manage instead of site_admin', () => {
+  const server = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
+  const snapshotRule = server.indexOf("if(p==='/api/admin/backup/snapshots'||p.startsWith('/api/admin/backup/snapshots/'))return 'backup_manage';");
+  const legacyBackupRule = server.indexOf("if(p.startsWith('/api/admin/backup/'))return 'site_admin';");
+  assert.ok(snapshotRule >= 0 && legacyBackupRule > snapshotRule);
+});
+
+test('full archive restore endpoints pass the central admin gate with site_admin', () => {
+  const server = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
+  const fullRestoreRule = server.indexOf("if(p.startsWith('/api/admin/restore/full/'))return 'site_admin';");
+  const databaseRestoreRule = server.indexOf("if(p.startsWith('/api/admin/restore/database/'))return 'site_admin';");
+  assert.ok(fullRestoreRule >= 0 && databaseRestoreRule > fullRestoreRule);
+});
+
+test('chat-tools catalog projection receives the site-level gifts module policy', () => {
+  const server = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
+  const routes = fs.readFileSync(path.join(__dirname, '..', 'lib', 'admin', 'chat-tools-routes.js'), 'utf8');
+  assert.match(server, /registerChatToolsRoutes\(app,\s*\{[\s\S]*?hasPermission, siteModuleEnabled, uploadSmallImage/);
+  assert.match(routes, /siteModuleEnabled\('gifts'\)&&hasPermission\(req\.user,'gifts'\)/);
+});
+
+
+test('add-ons provide a permission-filtered hub to existing maintenance sections without duplicating APIs', () => {
+  assert.match(html, /إدارة وصيانة الموقع/);
+  assert.match(html, /أدوات الصيانة الموثقة في مكان واحد/);
+  assert.match(html, /الأزرار تستخدم الوظائف الأصلية وصلاحيات الخادم/);
+  for (const permission of ['audit_view','chat_filter_manage','wall_clear','users_view','backup_manage','site_admin','chat_banners_manage','control_center_manage']) assert.ok(html.includes("hasClientPermission('" + permission + "')"), permission);
+  for (const tab of ['audit','filter','wall','users','backups','site','chatbanners','controlcenter']) assert.ok(html.includes("adminTab('" + tab + "')"), tab);
+  assert.ok(html.includes("smileys:smileysPermissions.some(can)||wallPermissions.some(can)"));
+  assert.ok(html.includes("'smileys_manage'") && html.includes("'audit_view'"));
+  assert.ok(html.includes("'audit_view','audit_clear','chat_filter_manage'"));
+  assert.ok(html.includes('إدارة الموقع ورابط الإذاعة وبنر الدخول'));
+  assert.ok(html.includes('هوية الموقع وبنر الدخول'));
+  assert.ok(html.includes('>إدارة الأعضاء</button>'));
+  assert.ok(html.includes("clearAdminAuditLogs()"));
+  assert.ok(html.includes("clearChatFilterMonitorLog()"));
+  assert.ok(html.includes('adminWallControl(') && html.includes("'clear'"));
+  assert.ok(html.includes("await backupSnapshotsEditor()"));
+  assert.ok(html.includes("مسح سجل كلمات المراقبة"));
+  assert.ok(html.includes("حذف منشورات الحائط"));
+  assert.ok(html.includes("تستخدم الوظائف الأصلية وصلاحيات الخادم"));
+  assert.ok(html.includes("adminTab('backups')"));
+  const addOnsStart = html.indexOf("else if(t==='smileys'){");
+  const addOnsEnd = html.indexOf("else if(t==='rooms')", addOnsStart);
+  const addOnsSection = html.slice(addOnsStart, addOnsEnd);
+  assert.ok(addOnsStart >= 0 && addOnsEnd > addOnsStart);
+  assert.equal(addOnsSection.includes('/api/admin/'), false);
+});
+
+
+test('audit-log clearing has its own permission and preserves a durable audit marker', () => {
+  const server = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
+  const permissions = fs.readFileSync(path.join(__dirname, '..', 'lib', 'admin', 'rank-permission-routes.js'), 'utf8');
+  assert.match(server, /audit_clear:'مسح سجل العمليات مع الاحتفاظ بأثر المسح'/);
+  assert.match(server, /if\(p==='\/api\/admin\/audit-logs'\)return req\.method==='DELETE'\?'audit_clear':'audit_view';/);
+  assert.match(server, /app\.delete\('\/api\/admin\/audit-logs',requireAdmin/);
+  assert.match(server, /db\.adminAuditLogs=\[entry\]/);
+  assert.match(server, /action:'مسح سجل العمليات'/);
+  assert.match(server, /Admin audit clear save failed/);
+  assert.match(permissions, /permissionSchemaVersion:16/);
+  assert.match(html, /hasClientPermission\('audit_clear'\)/);
+  assert.match(html, /clearAdminAuditLogs\(\)/);
+  assert.match(html, /سيبقى أثر واحد يثبت تنفيذ عملية المسح/);
+});
+
+ 
+test('chat-filter monitor log can be cleared through its isolated admin route module with rollback', () => {
+  const server = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
+  const routes = fs.readFileSync(path.join(__dirname, '..', 'lib', 'admin', 'chat-filter-routes.js'), 'utf8');
+  assert.ok(server.includes("const { registerChatFilterRoutes } = require('./lib/admin/chat-filter-routes')"));
+  assert.ok(server.includes('registerChatFilterRoutes(app,'));
+  assert.ok(routes.includes("app.delete('/api/admin/chat-filter/monitor-log', requireAdmin"));
+  assert.ok(routes.includes('monitorLog: []'));
+  assert.ok(routes.includes('db.chatFilter = previous'));
+  assert.ok(routes.includes('Chat filter monitor log clear failed'));
+  assert.ok(routes.includes("app.put('/api/admin/chat-filter', requireAdmin"));
+  assert.ok(html.includes('clearChatFilterMonitorLog()'));
+  assert.ok(html.includes('لن تتغير قوائم الكلمات أو إعدادات الفلتر'));
 });
