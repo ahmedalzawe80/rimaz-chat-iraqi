@@ -1891,7 +1891,7 @@ function canAccessAdminTab(tab){
  if(owner)return true;
  const can=p=>hasClientPermission(p);
  const wallPermissions=['wall_stop','wall_restart','wall_clear','wall_delete_user'];
- const smileysPermissions=['smileys_manage','gift_catalog_manage','gifts','vip','rank_assign','rank_art_manage','member_decoration_manage','audit_view','chat_filter_manage','backup_manage','site_admin','site_identity_manage','users_view','member_status_manage','avatar_delete','member_ip','virtual_accounts_manage','control_center_manage','chat_banners_manage'];
+ const smileysPermissions=['smileys_manage','gift_catalog_manage','gifts','vip','rank_assign','rank_art_manage','member_decoration_manage','audit_view','audit_clear','chat_filter_manage','backup_manage','site_admin','site_identity_manage','users_view','member_status_manage','avatar_delete','member_ip','virtual_accounts_manage','control_center_manage','chat_banners_manage'];
  const access={
   overview:can('panel_access'),
   users:can('users_view'),
@@ -2026,12 +2026,13 @@ b.innerHTML='<div class="adminCard"><h3>🛡️ فلتر الكلمات والع
  if(me?.owner||hasClientPermission('wall_clear'))wallActions.push('<button type="button" class="red" onclick="adminWallControl(\'clear\')">حذف منشورات الحائط</button>');
  if(wallActions.length)maintenanceCards.push('<div class="adminCard"><h3>🧱 الحائط</h3><p>حذف منشورات الحائط فقط؛ لا يحذف رسائل الدردشة أو حسابات الأعضاء. تبقى منشورات صاحب الموقع محمية من الإداري غير المالك.</p><div class="adminGrid">'+wallActions.join('')+'</div></div>');
  const memberActions=[];
- if(me?.owner||hasClientPermission('users_view'))memberActions.push('<button type="button" onclick="adminTab(\'users\')">إدارة الأعضاء وإعادة الاتصال</button>');
+ if(me?.owner||hasClientPermission('users_view'))memberActions.push('<button type="button" onclick="adminTab(\'users\')">إدارة الأعضاء</button>');
  if(me?.owner||hasClientPermission('member_status_manage'))memberActions.push('<button type="button" onclick="adminTab(\'statuses\')">حالات الأعضاء</button>');
  if(me?.owner||hasClientPermission('virtual_accounts_manage'))memberActions.push('<button type="button" onclick="adminTab(\'virtualaccounts\')">الوهمي الناطق</button>');
  if(memberActions.length)maintenanceCards.push('<div class="adminCard"><h3>👥 الأعضاء والحسابات</h3><div class="adminGrid">'+memberActions.join('')+'</div></div>');
  const siteActions=[];
- if(me?.owner||hasClientPermission('site_admin')||hasClientPermission('site_identity_manage'))siteActions.push('<button type="button" onclick="adminTab(\'site\')">إدارة الموقع وبنر الدخول ورابط الإذاعة</button>');
+ if(me?.owner||hasClientPermission('site_admin'))siteActions.push('<button type="button" onclick="adminTab(\'site\')">إدارة الموقع ورابط الإذاعة وبنر الدخول</button>');
+ else if(hasClientPermission('site_identity_manage'))siteActions.push('<button type="button" onclick="adminTab(\'site\')">هوية الموقع وبنر الدخول</button>');
  if(me?.owner||hasClientPermission('chat_banners_manage'))siteActions.push('<button type="button" onclick="adminTab(\'chatbanners\')">بنرات الدردشة</button>');
  if(me?.owner||hasClientPermission('avatar_delete')||hasClientPermission('member_ip'))siteActions.push('<button type="button" onclick="adminTab(\'membertools\')">أدوات الأعضاء</button>');
  if(me?.owner||hasClientPermission('control_center_manage'))siteActions.push('<button type="button" onclick="adminTab(\'controlcenter\')">مركز التحكم بوحدات الدردشة</button>');
