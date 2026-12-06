@@ -1516,11 +1516,15 @@ function isCurrentSessionSocket(socket){
   const sid=socket?.data?.sid,active=sid&&socketUsers.get(sid);
   return !!(sid&&socket?.connected&&active?.socketId===socket.id&&socket.data?.sid===sid);
 }
-function emitToUser(name,event,payload){
+function emitToUser(name,event,payload,options={}){
+  // Enforce member notification preferences at the final delivery boundary so
+  // every route (including legacy admin actions) observes the same policy.
+  if(!shouldDeliverMemberEvent(profile(name),event,options))return false;
   const target=keyName(name);
   for(const [sid,u] of socketUsers){
     if(keyName(u.name)===target)socketBySession(sid)?.emit(event,payload);
   }
+  return true;
 }
 function emitMemberNotification(name,event,payload,options={}){
   if(!shouldDeliverMemberEvent(profile(name),event,options))return false;
