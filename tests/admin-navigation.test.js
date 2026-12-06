@@ -190,6 +190,14 @@ test('add-ons provide a permission-filtered hub to existing maintenance sections
   for (const tab of ['audit','filter','wall','users','backups','site','chatbanners','controlcenter']) assert.ok(html.includes("adminTab('" + tab + "')"), tab);
   assert.ok(html.includes("smileys:smileysPermissions.some(can)||wallPermissions.some(can)"));
   assert.ok(html.includes("'smileys_manage'") && html.includes("'audit_view'"));
+  assert.ok(html.includes("clearAdminAuditLogs()"));
+  assert.ok(html.includes("clearChatFilterMonitorLog()"));
+  assert.ok(html.includes("adminWallControl(\\'clear\\')"));
+  assert.ok(html.includes("await backupSnapshotsEditor()"));
+  assert.ok(html.includes("مسح سجل كلمات المراقبة"));
+  assert.ok(html.includes("حذف منشورات الحائط"));
+  assert.ok(html.includes("تستخدم الوظائف الأصلية وصلاحيات الخادم"));
+  assert.equal((html.match(/adminTab\\('backups'\\)/g)||[]).length>=1,true);
   const addOnsStart = html.indexOf("else if(t==='smileys'){");
   const addOnsEnd = html.indexOf("else if(t==='rooms')", addOnsStart);
   const addOnsSection = html.slice(addOnsStart, addOnsEnd);
