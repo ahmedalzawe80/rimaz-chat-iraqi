@@ -2040,7 +2040,7 @@ try {
     if (!permissionServer.includes(key) || !permissionHtml.includes(key)) throw new Error(`missing ${key}`);
   }
   if (!permissionServer.includes("if(p==='/api/admin/audit-logs')return req.method==='DELETE'?'audit_clear':'audit_view'")) throw new Error('audit read/clear endpoints are not independently permission-gated');
-  if (!permissionServer.includes("if(p==='/api/admin/chat-filter')return 'chat_filter_manage'")) throw new Error('filter endpoint is not permission-gated');
+  if (!permissionServer.includes("if(p==='/api/admin/chat-filter'||p==='/api/admin/chat-filter/monitor-log')return 'chat_filter_manage'")) throw new Error('filter settings and monitor-log endpoints are not permission-gated');
   if (!permissionServer.includes("if(p==='/api/admin/profile/status')return 'member_status_manage'")) throw new Error('status endpoint is not permission-gated');
   if (permissionServer.includes('إدارة الصلاحيات مخصصة لرتبة ADMIN الكاملة')) throw new Error('rank permission assignment remains locked');
   pass('v46.26 granular permissions are present in rank editor and server routes');
