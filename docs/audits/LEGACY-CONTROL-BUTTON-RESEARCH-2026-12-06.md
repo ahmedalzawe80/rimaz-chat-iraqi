@@ -41,3 +41,12 @@ These are independent, publicly accessible chat sites and are used only as termi
 3. Keep «كشف النكات» deferred until the original system's matching rules and privacy model are verified. Prefer privacy-minimized correlation and a dedicated permission if ever approved; do not collect raw device fingerprints or expose raw IP by default.
 4. Keep wall/member pinning deferred until their exact data model and visible effect are confirmed.
 5. No merge, deployment, production restart, or production-data mutation is authorized by this research note.
+
+
+## CI follow-up
+
+After the documentation commit was pushed, GitHub Actions reported both workflows for commit `3fe50e8cac4d6d9867d18ec4ffd3e322faf25d67` as completed successfully:
+- Node.js verification — success.
+- Validate Rimaz Project — success.
+
+This confirms the documentation-only head passed the repository's configured checks. No application source was changed in that commit.
