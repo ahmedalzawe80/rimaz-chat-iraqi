@@ -24,7 +24,7 @@ test('public virtual presence contains only enabled non-offline safe display fie
   assert.equal(rows[0].online, true);
   assert.equal(rows[0].roomName, 'العام');
   assert.equal(rows[0].status, 'متاح');
-  assert.equal(rows[0].rankLabel, 'تاج ذهبي');
+  assert.equal(rows[0].rankLabel, 'رتبة عرض: تاج ذهبي');
   assert.equal(rows[0].avatar, '/uploads/helper.png');
   assert.equal(Object.hasOwn(rows[0], 'password'), false);
   assert.equal(Object.hasOwn(rows[0], 'ip'), false);
