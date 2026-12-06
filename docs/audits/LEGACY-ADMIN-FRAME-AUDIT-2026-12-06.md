@@ -182,3 +182,10 @@ A second source inspection checked the current route behavior rather than inferr
 Do not silently change the global room ceiling from 250 to 1,000, because the legacy field is explicitly «أقصى حد للغرف الثابتة» and may not refer to all rooms. Do not reinterpret the announcement or gift values as character limits or quotas. The present branch has no confirmed numeric rank-quota model for these three labels. Implementing a quota now would invent behavior and could expand resource usage or delegated privileges.
 
 A safe next implementation requires either a clearer recording/frame of the numeric controls and their adjacent labels/help text, or a documented product rule defining the unit and reset window. Until then, retain current enforcement and mark these controls as semantic gaps, not completed matches.
+
+
+## External terminology check — «كشف النكات»
+
+A web search found the phrase used as a member-card action in other Arabic chat interfaces, grouped alongside banner and gift actions (for example, the live page at https://sahr0.com/teams-chat labels a section «البنرات و كشف النك» and places «كشف النكات» beside banner/gift actions). A separate Arabic chat-development brief describes a rank restriction: a monitor must not use «كشف النكات» against a monitor above them in rank (https://mostaql.com/project/650049-%D8%A8%D8%B1%D9%85%D8%AC%D8%A9-%D9%85%D9%88%D9%82%D8%B9-%D8%B4%D8%A7%D8%AA-%D9%83%D8%AA%D8%A7%D8%A8%D9%8A-%D9%84%D9%84%D8%AC%D9%88%D8%A7%D9%84).
+
+This supports treating it as a separate, rank-protected member-card action. It does **not** establish exactly which nickname data is revealed, whether it is current/previous display names, or the storage and retention rules. The current repository search did not locate a confirmed nickname-history data model or route. Therefore no feature has been implemented under this label; do not substitute IP/device fingerprinting, cross-account identity matching, or private account information. Exact display behavior and allowed data still need a direct reference interaction or a precise product rule.
