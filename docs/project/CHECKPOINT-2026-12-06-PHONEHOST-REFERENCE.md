@@ -163,3 +163,16 @@ At approximately 81 seconds, the recording shows a separate operational control 
 - Regression suite: **513 passed, 0 failed**. Dependency tree, production audit (**0 vulnerabilities in configured production scope**), JavaScript syntax, Docker build, and production-container HTTP/Socket.IO smoke all passed.
 - Constrained container smoke used a 128 MiB memory limit; observed cgroup peak was 78,139,392 bytes, with OOM/OOM-kill counters at zero.
 - Root and public browser entry files remain byte-identical. A real-device visual check and explicit merge/deployment approval remain outstanding.
+
+### Permission-race hardening and exact-head validation — 2026-12-06
+
+- Audited administrative mutations that performed an authorization check before entering the serialized persistence queue. A permission revoked while the request waited could otherwise remain effective for that queued write.
+- Added authorization rechecks inside the persistence transaction for managed snapshot creation; virtual-account create/update/delete and image replacement; shortcut/smiley catalogue writes; control-center module updates; wall stop/restart/clear/member-post deletion; site settings and site-identity asset/banner operations; and chat-filter settings/monitor-log operations.
+- Virtual-account create/update/delete now also re-read the current collection inside the lock before validating or applying changes, preventing queued writes from applying against a stale collection snapshot. Rejected image writes remove only the newly uploaded unreferenced file.
+- Extracted the chat-filter administrative endpoints into `lib/admin/chat-filter-routes.js` so their authorization, rollback, and monitoring-log behavior can be tested directly. Kept the existing audit-log read/clear endpoints registered in `server.js`; audit clearing still preserves a durable single-entry marker and rechecks `audit_clear` inside the transaction.
+- Added regression tests for permission revocation while queued across snapshot creation, virtual-account operations, chat-tools catalogue writes, control-center updates, wall actions, site settings/identity changes, and chat-filter writes.
+- An intermediate CI run caught a static test that still expected the chat-filter route implementation inline in `server.js`, and also caught the audit-log registration being included in an overly broad extraction range. Restored the audit endpoints, updated the static assertion to check the new module boundary, and reran CI. No production changes were made.
+- Latest exact PR head: `d77a81278edc0a4ddd53726eb710bbb83630be94`.
+- GitHub Actions on that exact head: Node.js verification run **#413** and full validation run **#2711** both completed successfully. The Node suite reports **543 passed, 0 failed**. The full workflow passed dependency-tree verification, production dependency audit (**0 vulnerabilities**), syntax checks, Docker build, and HTTP/Socket.IO production-container smoke.
+- Constrained container smoke used a 128 MiB memory limit; cgroup peak was **82,644,992 bytes**, and OOM/OOM-kill counters remained **zero**.
+- Root and public entry files remain byte-identical. PR #30 remains open and unmerged. Real-device visual verification, merge approval, and production deployment remain outstanding. No production restart, deployment, merge, or live-data mutation was performed.
