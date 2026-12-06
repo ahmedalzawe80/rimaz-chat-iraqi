@@ -149,14 +149,15 @@ test('transaction queue failure also removes the moved private media file', asyn
   assert.deepEqual(h.emissions, []);
 });
 
-test('private media with no hidden conversation does not perform an unnecessary database save', async () => {
+test('private media is durably saved even when neither side has a hidden conversation', async () => {
   const h = harness({ db: { privateHidden: {} } });
   const result = await h.invoke({
     user: { name: 'Alice' }, body: { to: 'Bob', scope: 'private' }, file: uploadedFile()
   });
   assert.equal(result.statusCode, 200);
-  assert.equal(h.state.saves, 0);
+  assert.equal(h.state.saves, 1);
   assert.equal(h.db.privateMessages.length, 1);
+  assert.deepEqual(h.emissions, [['Bob', 'private-media', result.body]]);
 });
 
 test('wall media persists through the wall service and broadcasts after commit', async () => {
