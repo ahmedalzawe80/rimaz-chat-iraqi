@@ -1425,7 +1425,7 @@ function permissionForAdminPath(req){
  if(p.startsWith('/api/admin/subscriptions'))return 'subscriptions_manage';
  if(p.startsWith('/api/admin/ads'))return 'ads_manage';
  if(p.startsWith('/api/admin/control-center'))return 'control_center_manage';
- if(p==='/api/admin/chat-filter')return 'chat_filter_manage';
+ if(p==='/api/admin/chat-filter'||p==='/api/admin/chat-filter/monitor-log')return 'chat_filter_manage';
  if(p==='/api/admin/profile/status')return 'member_status_manage';
  if(p==='/api/admin/chat-tools/smiley-upload')return 'smileys_manage';
  if(p==='/api/admin/chat-tools')return req.method==='GET'?'shortcuts_manage':['shortcuts_manage','smileys_manage'];
@@ -2166,6 +2166,7 @@ registerChatToolsRoutes(app, {
   logger: console
 });
 
+app.delete('/api/admin/chat-filter/monitor-log',requireAdmin,async(req,res)=>{if(!hasPermission(req.user,'chat_filter_manage'))return res.status(403).json({error:'ما عندك صلاحية مسح سجل مراقبة الفلتر'});const result=await withChatPersistenceTransaction(async()=>{if(!hasPermission(req.user,'chat_filter_manage'))return {forbidden:true};const previous=db.chatFilter;const current=previous&&typeof previous==='object'?previous:{};db.chatFilter={...current,monitorLog:[]};try{await saveAsync();return {ok:true};}catch(error){db.chatFilter=previous;console.error('Chat filter monitor log clear failed:',error.message);return {error};}});if(result.forbidden)return res.status(403).json({error:'ما عندك صلاحية مسح سجل مراقبة الفلتر'});if(result.error)return res.status(500).json({error:'تعذر مسح سجل المراقبة؛ بقي السجل السابق محفوظاً'});res.set('Cache-Control','no-store');return res.json({ok:true,monitorLog:[]});});
 app.put('/api/admin/chat-filter',requireAdmin,async(req,res)=>{
   if(!hasPermission(req.user,'chat_filter_manage'))return res.status(403).json({error:'ما عندك صلاحية إدارة فلتر الكلمات'});
   const enabled=req.body?.enabled===true;
