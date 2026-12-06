@@ -200,3 +200,15 @@ test('audit-log clearing has its own permission and preserves a durable audit ma
   assert.match(html, /clearAdminAuditLogs\(\)/);
   assert.match(html, /سيبقى أثر واحد يثبت تنفيذ عملية المسح/);
 });
+
+ 
+test('chat-filter monitor log can be cleared without changing filter rules and with rollback on failed save', () => {
+  const server = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
+  assert.ok(server.includes("if(p==='/api/admin/chat-filter'||p==='/api/admin/chat-filter/monitor-log')return 'chat_filter_manage'"));
+  assert.ok(server.includes("app.delete('/api/admin/chat-filter/monitor-log',requireAdmin"));
+  assert.ok(server.includes('db.chatFilter={...current,monitorLog:[]}'));
+  assert.ok(server.includes('db.chatFilter=previous'));
+  assert.ok(server.includes('Chat filter monitor log clear failed'));
+  assert.ok(html.includes('clearChatFilterMonitorLog()'));
+  assert.ok(html.includes('لن تتغير قوائم الكلمات أو إعدادات الفلتر'));
+});
