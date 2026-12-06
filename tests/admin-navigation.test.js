@@ -90,6 +90,7 @@ test('admin navigation is a left vertical sidebar with the selected section on t
   assert.ok(html.includes("const activeTab=(t==='roles'||t==='gifts')?'smileys':t"));
   assert.ok(html.includes("btn.classList.toggle('active',match?.[1]===activeTab)"));
   assert.match(html, /<button class="active" onclick="adminTab\('statuses'\)">الحالات<\/button>/);
+  assert.equal((html.match(/onclick="adminTab\('statuses'\)"/g)||[]).length,1);
   assert.match(html, /if\(me\?\.owner\|\|hasClientPermission\('member_status_manage'\)\)adminTab\('statuses'\);else if\(hasClientPermission\('audit_view'\)\)adminTab\('audit'\)/);
   assert.match(html, /<button onclick="adminTab\('audit'\)">سجل العمليات<\/button>/);
 });
