@@ -2039,7 +2039,7 @@ try {
   for (const key of ['audit_view','stats_view','chat_filter_manage','member_status_manage']) {
     if (!permissionServer.includes(key) || !permissionHtml.includes(key)) throw new Error(`missing ${key}`);
   }
-  if (!permissionServer.includes("if(p==='/api/admin/audit-logs')return 'audit_view'")) throw new Error('audit endpoint is not permission-gated');
+  if (!permissionServer.includes("if(p==='/api/admin/audit-logs')return req.method==='DELETE'?'audit_clear':'audit_view'")) throw new Error('audit read/clear endpoints are not independently permission-gated');
   if (!permissionServer.includes("if(p==='/api/admin/chat-filter')return 'chat_filter_manage'")) throw new Error('filter endpoint is not permission-gated');
   if (!permissionServer.includes("if(p==='/api/admin/profile/status')return 'member_status_manage'")) throw new Error('status endpoint is not permission-gated');
   if (permissionServer.includes('إدارة الصلاحيات مخصصة لرتبة ADMIN الكاملة')) throw new Error('rank permission assignment remains locked');
@@ -2153,8 +2153,8 @@ try {
   }
   if (!permissionHtml.includes('عدم توافق نسخة الواجهة والسيرفر')) throw new Error('client compatibility preflight missing');
   const permissionRoutes = fs.readFileSync(path.join(root, 'lib/admin/rank-permission-routes.js'), 'utf8');
-  if (!(permissionServer + permissionRoutes).includes('permissionSchemaVersion:15') || !(permissionServer + permissionRoutes).includes('permissionKeys:ALL_PERMISSION_KEYS')) throw new Error('server permission schema metadata missing');
-  if (!permissionHtml.includes("['الأدوات والإضافات الجديدة',['audit_view','stats_view','health_view','chat_filter_manage','member_status_manage','private_chat_override','presence_hidden_view','hidden_login','ghost_login']]")) throw new Error('custom rank editor missing new permission group');
+  if (!(permissionServer + permissionRoutes).includes('permissionSchemaVersion:16') || !(permissionServer + permissionRoutes).includes('permissionKeys:ALL_PERMISSION_KEYS')) throw new Error('server permission schema metadata missing');
+  if (!permissionHtml.includes("['الأدوات والإضافات الجديدة',['audit_view','audit_clear','stats_view','health_view','chat_filter_manage','member_status_manage','private_chat_override','presence_hidden_view','hidden_login','ghost_login']]")) throw new Error('custom rank editor missing new permission group');
   pass('v46.27 Arabic permission labels and client/server schema compatibility');
 } catch (error) { fail('v46.27 permission compatibility checks', error.message); }
 
