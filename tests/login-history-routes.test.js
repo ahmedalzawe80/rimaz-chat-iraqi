@@ -16,9 +16,9 @@ function setup(options = {}) {
   registerLoginHistoryRoutes(app, {
     requireAdmin: pass,
     isOwner: user => user?.role === 'owner',
-    hasPermission: (_user, permission) => permission === 'site_admin' && state.permission,
+    hasPermission: (user, permission) => permission === 'site_admin' && state.permission && user?.permissions?.includes('site_admin'),
     db,
-    withChatPersistenceTransaction: work => work(),
+    withChatPersistenceTransaction: work => { if (state.revokeOnTransaction) state.permission = false; return work(); },
     saveAsync: async () => {
       state.saves++;
       if (state.failSave) throw new Error('disk unavailable');
@@ -46,7 +46,6 @@ test('login history read is restricted and returns a no-store bounded view', asy
   const h = setup();
   const denied = await h.call('GET', '/api/admin/login-history');
   assert.equal(denied.status, 403);
-  h.state.permission = true;
   const allowed = await h.call('GET', '/api/admin/login-history', { name: 'admin', permissions: ['site_admin'] });
   assert.equal(allowed.status, 200);
   assert.equal(allowed.headers['Cache-Control'], 'no-store');
@@ -78,8 +77,8 @@ test('failed login history clear restores the exact previous collection', async 
 test('login history clear rechecks authorization inside the persistence transaction', async () => {
   const h = setup();
   const previous = h.db.loginHistory;
-  h.state.permission = true;
+  h.state.revokeOnTransaction = true;
   const result = await h.call('DELETE', '/api/admin/login-history', { name: 'admin', permissions: ['site_admin'] });
-  assert.equal(result.status, 200);
-  assert.notEqual(h.db.loginHistory, previous);
+  assert.equal(result.status, 403);
+  assert.equal(h.db.loginHistory, previous);
 });
