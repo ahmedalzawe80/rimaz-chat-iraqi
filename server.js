@@ -1528,8 +1528,7 @@ function emitToUser(name,event,payload,options={}){
 }
 function emitMemberNotification(name,event,payload,options={}){
   if(!shouldDeliverMemberEvent(profile(name),event,options))return false;
-  emitToUser(name,event,payload);
-  return true;
+  return emitToUser(name,event,payload,options);
 }
 function countryCodeFromSocket(so){return presenceService.countryCodeFromSocket(so);}
 function getOnlineUsers(viewer=null,context=null){return presenceService.getOnlineUsers(viewer,context);}
