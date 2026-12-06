@@ -1638,8 +1638,8 @@ function notify(name,item){
   name=accountKey(name);
   const force=item?.forceDelivery===true,storedItem={...(item||{})};
   delete storedItem.forceDelivery;
-  if(!isMemberNotificationsEnabled(profile(name),{force}))return Promise.resolve(false);
   return withChatPersistenceTransaction(async()=>{
+    if(!isMemberNotificationsEnabled(profile(name),{force}))return null;
     const previous=db.notifications[name],had=Object.prototype.hasOwnProperty.call(db.notifications,name);
     db.notifications[name]=[{...storedItem,id:crypto.randomUUID(),at:Date.now()},...(Array.isArray(previous)?previous:[])].slice(0,100);
     try{await saveAsync();return true;}
