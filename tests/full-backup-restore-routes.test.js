@@ -103,6 +103,25 @@ test('full restore preview requires owner or site_admin authorization', async ()
   } finally { f.cleanup(); }
 });
 
+test('full restore rechecks authorization inside the persistence lock before replacing live files', async () => {
+  let checks = 0;
+  const f = setup({ permissionPolicy: () => ++checks <= 2 });
+  try {
+    const staff = { name: 'staff', permissions: ['site_admin'] };
+    const preview = await f.invoke('/api/admin/restore/full/preview', { user: staff });
+    assert.equal(preview.statusCode, 200);
+    const confirmed = await f.invoke('/api/admin/restore/full/confirm', {
+      user: staff,
+      body: { token: preview.body.token, confirmation: 'استعادة ريماز' }
+    });
+    assert.equal(confirmed.statusCode, 403);
+    assert.equal(checks, 3);
+    assert.equal(f.currentDatabase.users.old.role, 'owner');
+    assert.equal(f.afterRestoreCalls, 0);
+    assert.equal(fs.readFileSync(f.database, 'utf8').includes('old'), true);
+  } finally { f.cleanup(); }
+});
+
 test('full restore preview checks archive and media then confirm swaps database and uploads', async () => {
   const f = setup();
   try {
