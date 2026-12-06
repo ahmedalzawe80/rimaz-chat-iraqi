@@ -84,13 +84,13 @@ test('rank permission catalogue version advances with new virtual-account capabi
 });
 
 test('admin sidebar visibility and section entry share one permission policy', () => {
-  assert.match(html, /function canAccessAdminTab\\(tab\\)/);
-  assert.match(html, /btn\\.style\\.display=canAccessAdminTab\\(match\\[1\\]\\)/);
-  assert.match(html, /if\\(!canAccessAdminTab\\(t\\)\\)/);
-  assert.doesNotMatch(html, /const allowedTabs=\\{/);
-  assert.match(html, /siteidentity:can\\('site_identity_manage'\\)/);
-  assert.match(html, /backups:can\\('backup_manage'\\)/);
-  assert.match(html, /bots:can\\('bots_manage'\\)/);
+  assert.ok(html.includes('function canAccessAdminTab(tab)'));
+  assert.ok(html.includes("btn.style.display=canAccessAdminTab(match[1])"));
+  assert.ok(html.includes("if(!canAccessAdminTab(t))"));
+  assert.ok(!html.includes('const allowedTabs={'));
+  assert.ok(html.includes("siteidentity:can('site_identity_manage')"));
+  assert.ok(html.includes("backups:can('backup_manage')"));
+  assert.ok(html.includes("bots:can('bots_manage')"));
 });
 
 test('admin navigation is a left vertical sidebar with the selected section on the right', () => {
