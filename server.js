@@ -2184,12 +2184,14 @@ app.put('/api/admin/chat-filter',requireAdmin,async(req,res)=>{
   if(blockedRaw.length>200||allowedRaw.length>200||monitoredRaw.length>200)return res.status(400).json({error:'الحد الأعلى 200 عبارة لكل قائمة'});
   const blockedWords=normalizeList(blockedRaw),allowedWords=normalizeList(allowedRaw),monitoredWords=normalizeList(monitoredRaw);
   const result=await withChatPersistenceTransaction(async()=>{
+    if(!hasPermission(req.user,'chat_filter_manage'))return {forbidden:true};
     const old=db.chatFilter;
     const previous=old&&typeof old==='object'?old:{};
     db.chatFilter={...previous,enabled,words:blockedWords,blockedWords,allowedWords,monitoredWords,monitorLog:Array.isArray(previous.monitorLog)?previous.monitorLog.slice(-200):[]};
     try{await saveAsync();return {filter:db.chatFilter};}
     catch(error){db.chatFilter=old;console.error('chat filter save failed:',error);return {error};}
   });
+  if(result.forbidden)return res.status(403).json({error:'ما عندك صلاحية إدارة فلتر الكلمات'});
   if(result.error)return res.status(500).json({error:'تعذر حفظ إعدادات الفلتر'});
   return res.json({ok:true,chatFilter:result.filter});
 });
