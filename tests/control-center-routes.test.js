@@ -65,6 +65,7 @@ test('control-center reads require owner or exact permission and return no-store
   assert.equal(allowed.statusCode, 200);
   assert.equal(allowed.headers['Cache-Control'], 'no-store');
   assert.deepEqual(allowed.body.modules, defaults);
+  assert.equal(Object.hasOwn(allowed.body, 'settings'), false);
 });
 
 test('updates only known module keys, normalizes values to booleans, and emits after save', async () => {
