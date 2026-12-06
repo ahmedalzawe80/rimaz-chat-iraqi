@@ -22,7 +22,7 @@ function setup(options = {}) {
   let saveError = null;
   registerBackupSnapshotRoutes(app, {
     requireAdmin(req,res,next){ next?.(); },
-    hasPermission(user, permission){ return user?.permissions?.includes(permission) === true; },
+    hasPermission(user, permission){ return options.permissionPolicy ? options.permissionPolicy(user, permission) : user?.permissions?.includes(permission) === true; },
     store, db, crypto,
     withChatPersistenceTransaction(work){ return work(); },
     async saveAsync(){ if(saveError) throw saveError; return true; },
