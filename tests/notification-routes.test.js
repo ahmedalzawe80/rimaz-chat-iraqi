@@ -64,7 +64,7 @@ test('notice sending preserves eligibility, target privacy, text bounds, and eve
   const h = harness();
   assert.equal((await h.call('POST', '/api/notify', { user: { name: 'member' }, body: { to: 'target', text: ' hello ' } })).statusCode, 200);
   assert.deepEqual(h.state.notice, { type: 'notice', from: 'member', text: 'hello' });
-  assert.deepEqual(h.events, [['target', 'notification', { from: 'member', text: 'hello' }]]);
+  assert.deepEqual(h.events, [['target', 'notification', { from: 'member', text: 'hello' }, { force: false }]]);
 
   h.state.canNotice = false;
   assert.equal((await h.call('POST', '/api/notify', { body: { to: 'target', text: 'hello' } })).statusCode, 403);
@@ -75,6 +75,7 @@ test('notice sending preserves eligibility, target privacy, text bounds, and eve
   h.state.notificationsOpen = false;
   assert.equal((await h.call('POST', '/api/notify', { body: { to: 'target', text: 'hello' } })).statusCode, 403);
   assert.equal((await h.call('POST', '/api/notify', { user: { name: 'owner' }, body: { to: 'target', text: 'hello' } })).statusCode, 200);
+  assert.deepEqual(h.events.at(-1), ['target', 'notification', { from: 'owner', text: 'hello' }, { force: true }]);
   h.state.notificationsOpen = true;
   assert.equal((await h.call('POST', '/api/notify', { body: { to: 'target', text: ' ' } })).statusCode, 400);
 });
