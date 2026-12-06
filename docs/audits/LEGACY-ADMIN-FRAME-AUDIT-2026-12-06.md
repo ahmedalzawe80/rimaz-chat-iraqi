@@ -189,3 +189,31 @@ A safe next implementation requires either a clearer recording/frame of the nume
 A web search found the phrase used as a member-card action in other Arabic chat interfaces, grouped alongside banner and gift actions (for example, the live page at https://sahr0.com/teams-chat labels a section «البنرات و كشف النك» and places «كشف النكات» beside banner/gift actions). A separate Arabic chat-development brief describes a rank restriction: a monitor must not use «كشف النكات» against a monitor above them in rank (https://mostaql.com/project/650049-%D8%A8%D8%B1%D9%85%D8%AC%D8%A9-%D9%85%D9%88%D9%82%D8%B9-%D8%B4%D8%A7%D8%AA-%D9%83%D8%AA%D8%A7%D8%A8%D9%8A-%D9%84%D9%84%D8%AC%D9%88%D8%A7%D9%84).
 
 This supports treating it as a separate, rank-protected member-card action. It does **not** establish exactly which nickname data is revealed, whether it is current/previous display names, or the storage and retention rules. The current repository search did not locate a confirmed nickname-history data model or route. Therefore no feature has been implemented under this label; do not substitute IP/device fingerprinting, cross-account identity matching, or private account information. Exact display behavior and allowed data still need a direct reference interaction or a precise product rule.
+
+
+## Follow-up audit — room-management capabilities and member movement
+
+The current source and focused route tests confirm these independent admin actions:
+
+| Action | Enforced capability | Verified behavior |
+|---|---|---|
+| Create room | `room_create` | Admin creation checks the shared site-wide room count (250) and unique name. A newly pinned room additionally requires `room_pin`. |
+| Edit room details | `room_edit` | Updates name, description, welcome message, theme, required likes, capacity, and voice-room microphone count; invalid values are rejected and failed saves roll back. |
+| Delete room | `room_delete` | Protects the built-in `public` and `voice` rooms; clears room bans/mutes and runtime membership only after a successful save. |
+| Lock/unlock room | `room_lock` | Stores a bcrypt password hash; password length is validated and failed saves restore the prior state. |
+| Pin/unpin room | `room_pin` | Separate boolean action; create-as-pinned also checks this capability. There is no numeric pin quota in the inspected route. |
+| Room image | `room_image_manage` | Upload and delete are permission-gated; authorization is rechecked after multipart parsing and inside the persistence transaction. |
+| Move a member | `room_move` | Requires the member to be online; protects the owner and higher-ranked targets, verifies the destination exists, and emits a targeted move to the member's active sockets. |
+| Room entry | Not an admin-only operation | The membership handler separately checks password, room capacity, and any per-room likes threshold. Capacity is occupants per room, bounded in admin create/edit to 2–200. |
+
+The focused room-administration tests cover exact capability denial, rollback on failed saves, owner-protected built-in rooms, room pin permission, and upload permission revocation during parsing/transaction. The member-move route has a separate central permission check and owner/higher-rank protection.
+
+### «الغرف الممتلئة والمغلقة» remains unresolved
+
+The current admin data projection includes each room's safe fields, a derived `locked` boolean (from the stored password hash), and current `online` occupancy. The room record also carries its `capacity`, so a client can derive whether the room is full. Room data is included for administrators with at least one relevant room-management/moderation capability; there is no standalone `full_or_locked_rooms_view` capability in the current permission catalog or a dedicated endpoint with that name.
+
+This is not enough to conclude that the legacy checkbox meant «عرض الغرف الممتلئة والمغلقة». It could instead enable a special filter/list, a management action, or both. No implementation is added until the reference interaction identifies what becomes visible or enabled when this checkbox is toggled. In particular, do not treat it as an alias for `room_lock`, which changes a room's password, or for `room_view`, which is not a current independent capability.
+
+### Scope decision
+
+The public `POST /api/rooms` endpoint is intentionally a member-facing room-creation flow, distinct from `POST /api/admin/room`; it is outside this admin-only audit and has not been changed. Current room administration is granular and has regression coverage; no extra generic «إدارة الغرف» super-permission or guessed «الغرف الممتلئة والمغلقة» permission should be introduced.
