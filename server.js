@@ -82,6 +82,7 @@ const { projectAuditLogsForViewer } = require('./lib/admin/audit-log-policy');
 const { registerMemberDecorationRoutes } = require('./lib/admin/member-decoration-routes');
 const { registerAdminMemberProfileRoutes } = require('./lib/admin/member-profile-routes');
 const { registerChatToolsRoutes } = require('./lib/admin/chat-tools-routes');
+const { registerChatFilterRoutes } = require('./lib/admin/chat-filter-routes');
 const { registerAnnouncementRoutes } = require('./lib/admin/announcement-routes');
 const loginAttemptLimiter = createLoginAttemptLimiter();
 const multer = require('multer');
@@ -2173,30 +2174,7 @@ registerChatToolsRoutes(app, {
   logger: console
 });
 
-app.delete('/api/admin/chat-filter/monitor-log',requireAdmin,async(req,res)=>{if(!hasPermission(req.user,'chat_filter_manage'))return res.status(403).json({error:'ما عندك صلاحية مسح سجل مراقبة الفلتر'});const result=await withChatPersistenceTransaction(async()=>{if(!hasPermission(req.user,'chat_filter_manage'))return {forbidden:true};const previous=db.chatFilter;const current=previous&&typeof previous==='object'?previous:{};db.chatFilter={...current,monitorLog:[]};try{await saveAsync();return {ok:true};}catch(error){db.chatFilter=previous;console.error('Chat filter monitor log clear failed:',error.message);return {error};}});if(result.forbidden)return res.status(403).json({error:'ما عندك صلاحية مسح سجل مراقبة الفلتر'});if(result.error)return res.status(500).json({error:'تعذر مسح سجل المراقبة؛ بقي السجل السابق محفوظاً'});res.set('Cache-Control','no-store');return res.json({ok:true,monitorLog:[]});});
-app.put('/api/admin/chat-filter',requireAdmin,async(req,res)=>{
-  if(!hasPermission(req.user,'chat_filter_manage'))return res.status(403).json({error:'ما عندك صلاحية إدارة فلتر الكلمات'});
-  const enabled=req.body?.enabled===true;
-  const normalizeList=value=>[...new Set((Array.isArray(value)?value:[]).map(x=>String(x||'').trim().replace(/\s+/g,' ').slice(0,60)).filter(Boolean))];
-  const blockedRaw=Array.isArray(req.body?.blockedWords)?req.body.blockedWords:(Array.isArray(req.body?.words)?req.body.words:[]);
-  const allowedRaw=Array.isArray(req.body?.allowedWords)?req.body.allowedWords:[];
-  const monitoredRaw=Array.isArray(req.body?.monitoredWords)?req.body.monitoredWords:[];
-  if(blockedRaw.length>200||allowedRaw.length>200||monitoredRaw.length>200)return res.status(400).json({error:'الحد الأعلى 200 عبارة لكل قائمة'});
-  const blockedWords=normalizeList(blockedRaw),allowedWords=normalizeList(allowedRaw),monitoredWords=normalizeList(monitoredRaw);
-  const result=await withChatPersistenceTransaction(async()=>{
-    if(!hasPermission(req.user,'chat_filter_manage'))return {forbidden:true};
-    const old=db.chatFilter;
-    const previous=old&&typeof old==='object'?old:{};
-    db.chatFilter={...previous,enabled,words:blockedWords,blockedWords,allowedWords,monitoredWords,monitorLog:Array.isArray(previous.monitorLog)?previous.monitorLog.slice(-200):[]};
-    try{await saveAsync();return {filter:db.chatFilter};}
-    catch(error){db.chatFilter=old;console.error('chat filter save failed:',error);return {error};}
-  });
-  if(result.forbidden)return res.status(403).json({error:'ما عندك صلاحية إدارة فلتر الكلمات'});
-  if(result.error)return res.status(500).json({error:'تعذر حفظ إعدادات الفلتر'});
-  return res.json({ok:true,chatFilter:result.filter});
-});
-app.get('/api/admin/audit-logs',requireAdmin,(req,res)=>{if(!hasPermission(req.user,'audit_view'))return res.status(403).json({error:'ما عندك صلاحية عرض سجل العمليات'});const items=projectAuditLogsForViewer((db.adminAuditLogs||[]).slice(0,500),hasPermission(req.user,'audit_details_view'));res.set('Cache-Control','no-store');res.json({items,total:(db.adminAuditLogs||[]).length});});
-app.delete('/api/admin/audit-logs',requireAdmin,async(req,res)=>{if(!hasPermission(req.user,'audit_clear'))return res.status(403).json({error:'ما عندك صلاحية مسح سجل العمليات'});const result=await withChatPersistenceTransaction(async()=>{if(!hasPermission(req.user,'audit_clear'))return {forbidden:true};const previous=db.adminAuditLogs;const entry={id:crypto.randomUUID(),at:Date.now(),actor:String(req.user?.name||'إدارة').slice(0,32),method:'DELETE',path:'/api/admin/audit-logs',status:200,target:'',action:'مسح سجل العمليات',details:'تم مسح السجل مع الاحتفاظ بأثر عملية المسح'};db.adminAuditLogs=[entry];try{await saveAsync();return {entry};}catch(error){if(previous===undefined)delete db.adminAuditLogs;else db.adminAuditLogs=previous;console.error('Admin audit clear save failed:',error.message);return {error};}});if(result.forbidden)return res.status(403).json({error:'ما عندك صلاحية مسح سجل العمليات'});if(result.error)return res.status(500).json({error:'تعذر مسح سجل العمليات؛ بقي السجل السابق محفوظاً'});res.set('Cache-Control','no-store');return res.json({ok:true,items:[projectAuditLogsForViewer([result.entry],hasPermission(req.user,'audit_details_view'))[0]],total:1});});
+registerChatFilterRoutes(app, { requireAdmin, hasPermission, db, withChatPersistenceTransaction, saveAsync, logger: console });
 // Stream a standards-compliant USTAR archive without loading uploads into RAM.
 function tarOctal(value,length){return Buffer.from(Math.max(0,Number(value)||0).toString(8).padStart(length-1,'0')+'\0','ascii');}
 function tarHeader(name,size,mtime){
