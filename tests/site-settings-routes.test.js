@@ -12,7 +12,7 @@ const DEFAULT_SITE_MODULES = {
 
 function harness(overrides = {}) {
   const routes = new Map();
-  const state = { allowed: true, saves: 0, transactions: 0, events: [], logs: [], removedFiles: [], removedUploads: [] };
+  const state = { allowed: true, revokeOnTransaction: false, saves: 0, transactions: 0, events: [], logs: [], removedFiles: [], removedUploads: [] };
   const db = {
     siteSettings: { siteName: 'ريماز', dailyMessageIntervalMinutes: 45, modules: { wall: true, privateChat: true }, logoUrl: '/uploads/logo.png', loginBannerUrl: '/uploads/banner.png', defaultAvatarUrl: '/uploads/avatar.png', metaTitle: 'عنوان قديم', metaDescription: 'وصف قديم', metaKeywords: 'كلمات قديمة' },
     adminAuditLogs: [{ id: 'old-audit' }]
@@ -29,7 +29,7 @@ function harness(overrides = {}) {
     hasPermission: (_user, permission) => ['site_admin', 'site_identity_manage'].includes(permission) && state.allowed,
     db,
     DEFAULT_SITE_MODULES,
-    withChatPersistenceTransaction: async callback => { state.transactions++; return callback(); },
+    withChatPersistenceTransaction: async callback => { state.transactions++; if (state.revokeOnTransaction) state.allowed = false; return callback(); },
     crypto: { randomUUID },
     saveAsync: async () => { state.saves++; if (state.failSave) throw new Error('disk unavailable'); },
     io: { emit: (...args) => state.events.push(args) },
@@ -146,6 +146,44 @@ test('site settings normalize bounded text and only known module switches', asyn
   assert.equal(h.state.transactions, 1);
   assert.equal(h.state.events[0][0], 'site-settings-changed');
   assert.equal(h.db.adminAuditLogs[0].actor, 'manager');
+});
+
+test('site settings and identity writes reject permissions revoked while queued', async () => {
+  const h = harness();
+  const originalSettings = h.db.siteSettings;
+  const originalAudit = h.db.adminAuditLogs;
+  h.state.revokeOnTransaction = true;
+  const settings = await h.invoke('PUT', '/api/admin/site-settings', {
+    user: { name: 'manager' }, body: { siteName: 'تغيير غير مسموح' }
+  });
+  assert.equal(settings.statusCode, 403);
+  assert.equal(h.db.siteSettings, originalSettings);
+  assert.equal(h.db.adminAuditLogs, originalAudit);
+  assert.deepEqual(h.state.events, []);
+
+  h.state.allowed = true;
+  const banner = await h.invoke('PUT', '/api/admin/site-assets/banner-state', {
+    user: { name: 'identity-manager' }, body: { enabled: false }
+  });
+  assert.equal(banner.statusCode, 403);
+  assert.equal(h.db.siteSettings, originalSettings);
+
+  h.state.allowed = true;
+  const upload = await h.invoke('POST', '/api/admin/site-assets/:asset', {
+    user: { name: 'identity-manager' }, params: { asset: 'logo' },
+    file: { filename: 'revoked-logo.png', mimetype: 'image/png' }
+  });
+  assert.equal(upload.statusCode, 403);
+  assert.deepEqual(h.state.removedFiles, ['revoked-logo.png']);
+  assert.equal(h.db.siteSettings, originalSettings);
+
+  h.state.allowed = true;
+  const deletion = await h.invoke('DELETE', '/api/admin/site-assets/:asset', {
+    user: { name: 'identity-manager' }, params: { asset: 'logo' }
+  });
+  assert.equal(deletion.statusCode, 403);
+  assert.equal(h.db.siteSettings, originalSettings);
+  assert.deepEqual(h.state.events, []);
 });
 
 test('radio station URL is validated, persisted and exposed to chat clients', async () => {
