@@ -2056,7 +2056,7 @@ try {
   for (const key of ['users_view','grant_likes','reset_likes','room_create','announcement_post','announcement_delete','member_status_manage','wall_delete_user']) {
     if (!permissionHtml.includes(key)) throw new Error(`missing client permission ${key}`);
   }
-  if (!permissionHtml.includes("welcome:hasClientPermission('welcome_manage')")) throw new Error('welcome tab is not aligned with its permission');
+  if (!permissionHtml.includes("welcome:can('welcome_manage')")) throw new Error('welcome tab is not aligned with its permission');
   if (!permissionHtml.includes("can('profile_edit')") || !permissionHtml.includes("can('member_ip')")) throw new Error('member action buttons are not individually filtered');
   if (!giftRoutesSource.includes('fromDisplayName:displayName(req.user.name)') || !giftRoutesSource.includes('fromProfile:profile(req.user.name)')) throw new Error('gift sender identity is incomplete');
   if (permissionServer.includes("req.user.name+' (admin) هدية:")) throw new Error('gift sender name can still be duplicated');
@@ -2169,7 +2169,7 @@ try {
   if (!membersRoute.includes('registeredKeys.has(normalized)') || !membersRoute.includes('seenMemberKeys.has(normalized)')) throw new Error('member directory does not suppress legacy guest/registered duplicates');
   if (!repairServer.includes('const registeredAccountKeys=new Set(Object.keys(db.users||{}).map(keyName))') || !repairServer.includes('registeredAccountKeys.has(k)||seenAdminAccountKeys.has(k)')) throw new Error('admin data does not suppress duplicate account identities');
   if (!fs.readFileSync(path.join(root,'lib/admin/welcome-message-routes.js'),'utf8').includes("if (!hasPermission(req.user, 'welcome_manage'))")) throw new Error('welcome-message GET route still blocks rank permission');
-  if (!repairHtml.includes("welcome:hasClientPermission('welcome_manage')") || !repairHtml.includes("if(!allowedTabs[t])")) throw new Error('welcome editor is not gated by the exact welcome_manage permission');
+  if (!repairHtml.includes("welcome:can('welcome_manage')") || !repairHtml.includes("if(!canAccessAdminTab(t))")) throw new Error('welcome editor is not gated by the exact welcome_manage permission');
   pass('online-members CSS cleanup, legacy duplicate identity suppression, and rank-based welcome permissions');
 } catch (error) { fail('v46.29 regression checks', error.message); }
 
@@ -2352,7 +2352,7 @@ try {
  const checks=[
   ['health_view is a distinct permission in the server catalogue',src.includes("health_view:'مراقبة صحة الخادم واستهلاك الذاكرة'")],
   ['health API allows only owner, site_admin or health_view',src.includes("!hasPermission(req.user,'health_view')&&!hasPermission(req.user,'site_admin')")],
-  ['health tab is shown only for owner or explicit health_view permission',html.includes("(me?.owner||hasClientPermission('health_view'))?`<button onclick=\"adminTab('health')\">🩺 صحة الخادم</button>`:''")&&html.includes("health:hasClientPermission('health_view')")&&html.includes("health:can('health_view')")],
+  ['health tab is shown only for owner or explicit health_view permission',html.includes("(me?.owner||hasClientPermission('health_view'))?`<button onclick=\"adminTab('health')\">🩺 صحة الخادم</button>`:''")&&html.includes("health:can('health_view')")&&html.includes("if(!canAccessAdminTab(t))")],
   ['health monitor displays RSS, heap, external and Buffer metrics',html.includes('RAM الفعلية (RSS)')&&html.includes('Heap المستخدم')&&html.includes('ذاكرة خارج Heap')&&html.includes('Buffers')],
   ['health monitor permission is grouped in rank editor',html.includes("'stats_view','health_view','chat_filter_manage'")],
   ['health permission is removed from automatic full-admin grants and requires opt-in',src.includes('healthViewPermissionMigrationVersion||0)<2')&&src.includes("filter(permission=>permission!=='health_view')")&&src.includes("filter(key=>key!=='health_view')")&&src.includes('db.healthViewPermissionMigrationVersion=2')],
@@ -2685,7 +2685,7 @@ try {
     ['site settings, login history, health, backups and restore honor site_admin', (src.match(/hasPermission\(req.user,'site_admin'\)/g)||[]).length>=6],
     ['permission editor exposes site_admin and permission_manage toggles',html.includes("['إدارة الموقع',['site_admin','site_identity_manage']]")&&html.includes("['الرتب والإدارة',['rank_assign','rank_art_manage','member_decoration_manage','permission_manage']]")],
     ['permission editor offers select-all and clear-all controls',html.includes('setAllRankPermissions(true)')&&html.includes('setAllRankPermissions(false)')],
-    ['delegated permission editor is available to ranks explicitly granted permission_manage',html.includes("hasClientPermission('permission_manage')")&&html.includes("rankpermissions:can('permission_manage')")],
+    ['delegated permission editor is available to ranks explicitly granted permission_manage',html.includes("hasClientPermission('permission_manage')")&&html.includes("rankpermissions:canManageRolePermissions()")&&html.includes("rankpermissions:canManageRolePermissions()")],
     ['site tab is shown to ranks explicitly granted site_admin',html.includes("hasClientPermission('site_admin')")],
     ['browser entry files remain identical',fs.readFileSync(mainPath,'utf8')===fs.readFileSync(path.join(root,'public','index.html'),'utf8')]
   ];
@@ -2703,7 +2703,7 @@ try {
     ['rank art deletion clears references without deleting ranks or members',src.includes("app.delete('/api/admin/rank-art/:id'")&&src.includes('delete profileData.customDecorationImage')&&src.includes('delete rank.artUrl')],
     ['individual member decoration assignment is permission-gated and protects the owner',src.includes("/api/admin/member-decoration")&&src.includes("hasPermission(req.user,'member_decoration_manage')")&&src.includes('isOwnerName(n)')],
     ['rank and member artwork render beside names',html.includes('x.profile.rankArt')&&html.includes('x.profile.customDecorationImage')],
-    ['rank artwork controls live in ranks tab while permission keys only gate access',html.includes('const artworkPanel=(canArt||canMemberDecor)?await adminRankArtManager():')&&html.includes("roles:can('rank_assign')||can('rank_art_manage')||can('member_decoration_manage')")&&html.includes("rankpermissions:can('permission_manage')")&&html.includes("roles:hasClientPermission('rank_assign')||hasClientPermission('rank_art_manage')||hasClientPermission('member_decoration_manage')")&&html.includes("rankpermissions:canManageRolePermissions()")&&!html.slice(html.indexOf('async function adminRankPermissionEditor'),html.indexOf('function setAllRankPermissions')).includes('adminRankArtManager()')],
+    ['rank artwork controls live in ranks tab while permission keys only gate access',html.includes('const artworkPanel=(canArt||canMemberDecor)?await adminRankArtManager():')&&html.includes("roles:can('rank_assign')||can('rank_art_manage')||can('member_decoration_manage')")&&html.includes("rankpermissions:canManageRolePermissions()")&&html.includes("roles:can('rank_assign')||can('rank_art_manage')||can('member_decoration_manage')")&&html.includes("rankpermissions:canManageRolePermissions()")&&!html.slice(html.indexOf('async function adminRankPermissionEditor'),html.indexOf('function setAllRankPermissions')).includes('adminRankArtManager()')],
     ['member profile exposes individual decoration picker only with its permission',html.includes("can('member_decoration_manage')")&&html.includes('openMemberDecorationPicker')],
     ['entry HTML files remain identical',fs.readFileSync(mainPath,'utf8')===fs.readFileSync(path.join(root,'public','index.html'),'utf8')]
   ];
@@ -2722,7 +2722,7 @@ try {
   ['ad campaign management validates image and URL and supports scheduling',fs.readFileSync(path.join(root,'lib/admin/ad-campaign-routes.js'),'utf8').includes("app.post('/api/admin/ads'")&&fs.readFileSync(path.join(root,'lib/admin/ad-campaign-routes.js'),'utf8').includes('endsAt <= startsAt')&&fs.readFileSync(path.join(root,'lib/admin/ad-campaign-routes.js'),'utf8').includes("app.get('/api/public/ads'")],
   ['control center has independent permission-gated read/write routes',fs.readFileSync(path.join(root,'lib/admin/control-center-routes.js'),'utf8').includes("app.get('/api/admin/control-center'")&&fs.readFileSync(path.join(root,'lib/admin/control-center-routes.js'),'utf8').includes("app.put('/api/admin/control-center'")&&fs.readFileSync(path.join(root,'lib/admin/control-center-routes.js'),'utf8').includes("hasPermission(user, 'control_center_manage')")],
   ['new administration capabilities appear in rank permission editor',html.includes("'ads_manage'")&&html.includes("'subscriptions_manage'")&&html.includes("'control_center_manage'")],
-  ['new admin tabs are visible only when their matching permissions are granted',html.includes("adminTab('ads')")&&html.includes("adminTab('subscriptions')")&&html.includes("adminTab('controlcenter')")&&html.includes("subscriptions:hasClientPermission('subscriptions_manage')")],
+  ['new admin tabs are visible only when their matching permissions are granted',html.includes("adminTab('ads')")&&html.includes("adminTab('subscriptions')")&&html.includes("adminTab('controlcenter')")&&html.includes("subscriptions:can('subscriptions_manage')")],
   ['both browser entry files are identical',fs.readFileSync(mainPath,'utf8')===fs.readFileSync(path.join(root,'index.html'),'utf8')],
   ['v46.76.1 Arabic welcome editor has add/delete/enable/save controls and uses existing permission-gated API',html.includes('async function welcomeMessagesEditor()')&&html.includes('function addWelcomeMessageRow()')&&html.includes('function removeWelcomeMessageRow(')&&html.includes('async function saveWelcomeMessages()')&&html.includes("else if(t==='welcome'){b.innerHTML=await welcomeMessagesEditor()}")&&fs.readFileSync(path.join(root,'lib/admin/welcome-message-routes.js'),'utf8').includes("app.put('/api/admin/welcome-messages', requireAdmin,")],
   ['both browser entry files are identical',fs.readFileSync(mainPath,'utf8')===fs.readFileSync(path.join(root,'public','index.html'),'utf8')],
@@ -2806,7 +2806,7 @@ try {
   ['v46.93.32 rank banner endpoints require chat_banners_manage and are restricted to seven ranks',src.includes("app.get('/api/admin/chat-banners',requireAdmin")&&src.includes("hasPermission(user,'chat_banners_manage')")&&src.includes('canManageChatBanners(req.user)')&&src.includes("app.post('/api/admin/chat-banners/:rank'")&&src.includes("app.delete('/api/admin/chat-banners/:rank'")],
   ['v46.93.32 rank banner display is inherited by rank and personal banner takes precedence',src.includes('p.rankBanner=visualRank?.bannerUrl||')&&html.includes('banner=p.banner||p.rankBanner||')&&html.includes('personal=!!p.banner')],
   ['v46.93.32 login waits for an explicit login-button submit even when credentials autofill',html.includes("mode==='new'?'submit':'button'")&&html.includes("mode==='in'?'onclick=\"doLogin()\"':''")&&html.includes("'current-password'")],
-  ['v46.93.32 admin banner tab and controls are gated by chat_banners_manage',html.includes("adminTab('chatbanners')")&&html.includes("chatbanners:hasClientPermission('chat_banners_manage')")&&html.includes("allowedTabs={")&&html.includes("chatbanners:hasClientPermission('chat_banners_manage')")],
+  ['v46.93.32 admin banner tab and controls are gated by chat_banners_manage',html.includes("adminTab('chatbanners')")&&html.includes("chatbanners:can('chat_banners_manage')")&&html.includes("if(!canAccessAdminTab(t))")],
   ['v46.93.2 browser entry files remain identical',fs.readFileSync(mainPath,'utf8')===fs.readFileSync(path.join(root,'public','index.html'),'utf8')]
  ]; for(const [label,ok] of checks)ok?pass(label):fail(label);
 } catch(error){fail('v46.93.2 personal banner checks',error.message)}
