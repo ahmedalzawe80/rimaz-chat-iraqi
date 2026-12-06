@@ -83,6 +83,16 @@ test('rank permission catalogue version advances with new virtual-account capabi
   assert.match(server, /backup_manage:'إنشاء وعرض وتنزيل وحذف نسخ قاعدة البيانات المحفوظة'/);
 });
 
+test('admin sidebar visibility and section entry share one permission policy', () => {
+  assert.match(html, /function canAccessAdminTab\\(tab\\)/);
+  assert.match(html, /btn\\.style\\.display=canAccessAdminTab\\(match\\[1\\]\\)/);
+  assert.match(html, /if\\(!canAccessAdminTab\\(t\\)\\)/);
+  assert.doesNotMatch(html, /const allowedTabs=\\{/);
+  assert.match(html, /siteidentity:can\\('site_identity_manage'\\)/);
+  assert.match(html, /backups:can\\('backup_manage'\\)/);
+  assert.match(html, /bots:can\\('bots_manage'\\)/);
+});
+
 test('admin navigation is a left vertical sidebar with the selected section on the right', () => {
   assert.match(html, /\.overlay\.admin\{display:grid!important;grid-template-columns:minmax\(120px,min\(36%,220px\)\) minmax\(0,1fr\)/);
   assert.match(html, /\.admin>\.tabs\{grid-column:1!important;grid-row:2!important;display:flex!important;flex-direction:column!important/);
