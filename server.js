@@ -1515,12 +1515,15 @@ function isCurrentSessionSocket(socket){
   const sid=socket?.data?.sid,active=sid&&socketUsers.get(sid);
   return !!(sid&&socket?.connected&&active?.socketId===socket.id&&socket.data?.sid===sid);
 }
-function emitToUser(name,event,payload,options={}){
-  if(!shouldDeliverMemberEvent(profile(name),event,options))return false;
+function emitToUser(name,event,payload){
   const target=keyName(name);
   for(const [sid,u] of socketUsers){
     if(keyName(u.name)===target)socketBySession(sid)?.emit(event,payload);
   }
+}
+function emitMemberNotification(name,event,payload,options={}){
+  if(!shouldDeliverMemberEvent(profile(name),event,options))return false;
+  emitToUser(name,event,payload);
   return true;
 }
 function countryCodeFromSocket(so){return presenceService.countryCodeFromSocket(so);}
@@ -1631,12 +1634,14 @@ const dailyMessageScheduler = createDailyMessageScheduler({
 });
 dailyMessageScheduler.start();
 
-function notify(name,item,options={}){
+function notify(name,item){
   name=accountKey(name);
-  if(!isMemberNotificationsEnabled(profile(name),options))return Promise.resolve(false);
+  const force=item?.forceDelivery===true,storedItem={...(item||{})};
+  delete storedItem.forceDelivery;
+  if(!isMemberNotificationsEnabled(profile(name),{force}))return Promise.resolve(false);
   return withChatPersistenceTransaction(async()=>{
     const previous=db.notifications[name],had=Object.prototype.hasOwnProperty.call(db.notifications,name);
-    db.notifications[name]=[{...item,id:crypto.randomUUID(),at:Date.now()},...(Array.isArray(previous)?previous:[])].slice(0,100);
+    db.notifications[name]=[{...storedItem,id:crypto.randomUUID(),at:Date.now()},...(Array.isArray(previous)?previous:[])].slice(0,100);
     try{await saveAsync();return true;}
     catch(error){
       if(had)db.notifications[name]=previous;else delete db.notifications[name];
@@ -1656,8 +1661,8 @@ function notifyOwnerProtectedAttempt(actor,action){
   const ownerName=protectedOwnerAccountName(),actorName=String(actor?.name||'إداري').slice(0,32);
   const title='🛡️ محاولة إجراء على حساب صاحب الموقع';
   const text=`حاول ${actorName} تنفيذ إجراء «${String(action||'إداري').slice(0,100)}» على حسابك، لكن تم منع الإجراء بواسطة حماية صاحب الموقع.`;
-  notify(ownerName,{type:'admin-protected-attempt',title,from:actorName,text},{force:true}).catch(error=>console.error('Owner protection notification save failed:',error.message));
-  emitToUser(ownerName,'admin-action-notice',{title,text},{force:true});
+  notify(ownerName,{type:'admin-protected-attempt',title,from:actorName,text,forceDelivery:true}).catch(error=>console.error('Owner protection notification save failed:',error.message));
+  emitMemberNotification(ownerName,'admin-action-notice',{title,text},{force:true});
 }
 
 // Never trust the client-supplied filename/extension: files are served from /uploads.
@@ -1990,7 +1995,7 @@ registerNotificationRoutes(app, {
   profile,
   isOwner,
   notify,
-  emitToUser,
+  emitToUser: emitMemberNotification,
   db,
   withChatPersistenceTransaction,
   saveAsync,
@@ -2041,7 +2046,7 @@ registerLikeRoutes(app, {
   displayName,
   profile,
   notify,
-  emitToUser,
+  emitToUser: emitMemberNotification,
   io,
   level,
   now: () => Date.now(),
@@ -2051,7 +2056,7 @@ registerGiftRoutes(app, {
   requireAdmin, requireAuth, siteModuleEnabled, hasPermission, accountKey,
   denyHigherRankTarget, cleanName, getUser, getGuest, isOwnerName, isOwner, keyName,
   db, crypto, denyBadgeForRank, withChatPersistenceTransaction, profile,
-  saveAsync, emitToUser, displayName, roleOf, io, emitState,
+  saveAsync, emitToUser: emitMemberNotification, displayName, roleOf, io, emitState,
   uploadSmallImage, validateUploadedContent, fs, path, UP_DIR,
   removeUploadedFile, removePublicUploadIfUnreferenced, logger: console
 });
@@ -2075,7 +2080,7 @@ app.post('/api/admin/move-member',requireAdmin,async(req,res)=>{
 registerMemberActionRoutes(app, {
   requireAdmin, accountKey, keyName, hasPermission, getUser, getGuest,
   isOwnerName, isOwner, notifyOwnerProtectedAttempt, denyHigherRankTarget,
-  emitToUser, removeFromChat, withChatPersistenceTransaction, db, io,
+  emitToUser: emitMemberNotification, removeFromChat, withChatPersistenceTransaction, db, io,
   socketUsers, socketClientIp, saveAsync, profile, level, notify,
   displayName, roleOf, emitState, crypto, cleanName, denyBadgeForRank,
   socketBySession, removeSessionFromRoomRuntime, logger: console
@@ -2127,7 +2132,7 @@ app.post('/api/admin/rank',requireAdmin,async(req,res)=>{
   });
   if(result.error)return res.status(500).json({error:'تعذر حفظ منح الرتبة وإشعارها؛ لم يتم تطبيق التغيير'});
   io.emit('profile-changed',{name:n,profile:result.profile});
-  if(definition&&result.inboxItem)emitToUser(n,'rank-granted',{
+  if(definition&&result.inboxItem)emitMemberNotification(n,'rank-granted',{
     id:result.inboxItem.id,name:n,rank,rankName:definition.name,durationText:result.durationText,
     from:actor.name,fromDisplayName:displayName(actor.name),fromProfile:{...profile(actor.name)},fromRole:roleOf(actor),awardedAt:result.inboxItem.at
   });
