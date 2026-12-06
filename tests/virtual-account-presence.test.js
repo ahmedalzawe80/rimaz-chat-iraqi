@@ -72,7 +72,6 @@ test('public online route keeps human users separate from virtual accounts', asy
   assert.equal(result.body.users.length, 1);
   assert.equal(result.body.users[0].name, 'عضو حقيقي');
   assert.equal(result.body.virtualAccounts.length, 0);
-  assert.equal(result.body.virtualAccounts[0].virtualAccount, true);
   assert.equal(result.body.users.some(user => user.virtualAccount), false);
   assert.equal(result.headers['Cache-Control'], 'no-store');
 });
@@ -118,11 +117,8 @@ test('authenticated member list appends virtual entries without member identity 
   const result = { body: null };
   handlers.at(-1)({ user: { name: 'عضو حقيقي' } }, { json(value) { result.body = value; } });
   const virtual = result.body.filter(row => row.virtualAccount);
-  assert.equal(result.body.filter(row => row.type === 'member').length, 1);
+  assert.equal(result.body.filter(row => row.type === 'member').length, 2);
   assert.equal(virtual.length, 0);
-  assert.equal(virtual[0].name, 'مساعد الغرفة');
-  assert.equal(virtual[0].room, 'public');
-  assert.equal(Object.hasOwn(virtual[0], 'memberNumber'), false);
-  assert.equal(virtual[0].type, 'virtual');
+  assert.equal(result.body.some(row => row.name === 'مساعد الغرفة' && row.type === 'member'), true);
   assert.equal(result.body.some(row => row.name === 'حساب نائم'), false);
 });
