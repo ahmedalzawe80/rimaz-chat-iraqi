@@ -1133,6 +1133,9 @@ function canChangeAvatar(u){ return !!u&&(isFullPermissionAdmin(u)||userLikes(u)
 function canUsePrivateChat(u){ return !!u&&(isFullPermissionAdmin(u)||userLikes(u)>=getLikeThreshold('privateChat')); }
 function canNotice(u){ return !!u&&(isFullPermissionAdmin(u)||userLikes(u)>=getLikeThreshold('notice')); }
 function canMedia(u){ return !!u&&(isFullPermissionAdmin(u)||userLikes(u)>=getLikeThreshold('privateMedia')); }
+function canSendRoomMessage(u){ return !!u&&(isFullPermissionAdmin(u)||userLikes(u)>=getLikeThreshold('roomMessage')); }
+function canCreateWallPost(u){ return !!u&&(isFullPermissionAdmin(u)||userLikes(u)>=getLikeThreshold('wallPost')); }
+function canUploadWallMedia(u){ return !!u&&(isFullPermissionAdmin(u)||userLikes(u)>=getLikeThreshold('wallMedia')); }
 function canRaiseRoomMic(u){ return !!u&&(isFullPermissionAdmin(u)||userLikes(u)>=getLikeThreshold('roomMic')); }
 let vipSubscriptionIndexSource=null;
 let vipSubscriptionIndex=new Map();
@@ -1989,7 +1992,8 @@ registerWallRoutes(app, {
   isOwner,
   getUser,
   getGuest,
-  removePublicUploadIfUnreferenced
+  removePublicUploadIfUnreferenced,
+  canCreateWallPost
 });
 registerNotificationRoutes(app, {
   requireAuth,
@@ -2024,6 +2028,7 @@ registerPublicMessageRoutes(app, {
   blockedChatTerm,
   recordMonitoredChatTerms,
   roomMessageRateLimitError,
+  canSendRoomMessage,
   processBuiltInBotCommand: (...args) => processBuiltInBotCommand(...args),
   db,
   createId: () => crypto.randomUUID(),
@@ -2605,6 +2610,7 @@ registerPersonalBannerRoutes(app, {
 registerMediaUploadRoute(app, {
   requireAuth, upload, validateUploadedContent, cleanName, siteModuleEnabled,
   globalBanned, requestClientIp, canMedia, canUsePrivateChat, privateMediaLikesRequired: () => getLikeThreshold('privateMedia'),
+  canUploadWallMedia, wallMediaLikesRequired: () => getLikeThreshold('wallMedia'),
   db, getUser, getGuest, profile, canMessageClosedPrivate, displayName, keyName,
   hasConnectedSessionForUser, fs, path, privateMediaDirectory: PRIVATE_MEDIA_DIR,
   uploadDirectory: UP_DIR, syncFileAndDirectory, syncDirectory,
@@ -2743,6 +2749,7 @@ io.on('connection',socket=>{
     blockedChatTerm,
     recordMonitoredChatTerms,
     roomMessageRateLimitError,
+    canSendRoomMessage,
     processBuiltInBotCommand,
     db,
     addMessage,
