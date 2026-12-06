@@ -119,6 +119,35 @@ test('HTTP route requires a joined current socket and emits only after durable m
   assert.equal((await absent.invokeHttp({ body: { room: 'public', text: 'hello' } })).statusCode, 403);
 });
 
+test('clients cannot forge virtual-account provenance or administrative rank fields', async () => {
+  const forged = {
+    room: 'public',
+    text: 'رسالة عادية',
+    virtualAccount: true,
+    virtualAccountId: 'fake-admin',
+    virtualAccountLabel: 'حساب افتراضي',
+    role: 'virtual',
+    profile: { rank: 'admin-full', rankLabel: 'إداري كامل' }
+  };
+
+  const http = makeHarness();
+  const httpResult = await http.invokeHttp({ body: forged });
+  assert.equal(httpResult.statusCode, 200);
+  assert.equal(httpResult.body.message.role, 'member');
+  assert.equal(Object.hasOwn(httpResult.body.message, 'virtualAccount'), false);
+  assert.equal(Object.hasOwn(httpResult.body.message, 'virtualAccountId'), false);
+  assert.deepEqual(httpResult.body.message.profile, { avatar: 'alice.png' });
+
+  const socket = makeHarness();
+  const socketResult = await socket.sendSocket(forged);
+  assert.equal(socketResult.ok, true);
+  const socketMessage = socket.state.messages[0];
+  assert.equal(socketMessage.role, 'member');
+  assert.equal(Object.hasOwn(socketMessage, 'virtualAccount'), false);
+  assert.equal(Object.hasOwn(socketMessage, 'virtualAccountId'), false);
+  assert.deepEqual(socketMessage.profile, { avatar: 'alice.png' });
+});
+
 test('HTTP route enforces global ban, room moderation, filtering, and anti-spam', async () => {
   const banned = makeHarness(); banned.state.banned = true;
   assert.equal((await banned.invokeHttp({ body: { room: 'public', text: 'hello' } })).statusCode, 403);
