@@ -6,7 +6,7 @@ const { registerLoginHistoryRoutes } = require('../lib/admin/login-history-route
 
 function setup(options = {}) {
   const routes = new Map();
-  const db = { loginHistory: [{ name: 'alice', at: 1 }, { name: 'bob', at: 2 }] };
+  const db = { loginHistory: options.loginHistory ?? [{ name: 'alice', at: 1 }, { name: 'bob', at: 2 }] };
   const state = { saves: 0, failSave: false, permission: true };
   const pass = (_req, _res, next) => next();
   const app = {
@@ -81,4 +81,35 @@ test('login history clear rechecks authorization inside the persistence transact
   const result = await h.call('DELETE', '/api/admin/login-history', { name: 'admin', permissions: ['site_admin'] });
   assert.equal(result.status, 403);
   assert.equal(h.db.loginHistory, previous);
+});
+
+
+test('owner can inspect and clear login history without delegated site_admin permission', async () => {
+  const h = setup();
+  const owner = { name: 'owner', role: 'owner' };
+  const read = await h.call('GET', '/api/admin/login-history', owner);
+  assert.equal(read.status, 200);
+  const cleared = await h.call('DELETE', '/api/admin/login-history', owner);
+  assert.equal(cleared.status, 200);
+  assert.deepEqual(h.db.loginHistory, []);
+  assert.equal(h.state.saves, 1);
+});
+
+test('login history read caps returned rows at 500 and does not mutate stored history', async () => {
+  const history = Array.from({ length: 750 }, (_, index) => ({ id: String(index), at: index }));
+  const h = setup({ loginHistory: history });
+  const result = await h.call('GET', '/api/admin/login-history', { name: 'admin', permissions: ['site_admin'] });
+  assert.equal(result.status, 200);
+  assert.equal(result.body.total, 750);
+  assert.equal(result.body.items.length, 500);
+  assert.equal(h.db.loginHistory.length, 750);
+  assert.equal(h.db.loginHistory[0].id, '0');
+});
+
+test('empty login history can be cleared idempotently', async () => {
+  const h = setup({ loginHistory: [] });
+  const result = await h.call('DELETE', '/api/admin/login-history', { name: 'admin', permissions: ['site_admin'] });
+  assert.equal(result.status, 200);
+  assert.deepEqual(h.db.loginHistory, []);
+  assert.equal(h.state.saves, 1);
 });
