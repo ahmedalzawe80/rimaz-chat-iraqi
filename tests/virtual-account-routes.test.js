@@ -7,7 +7,7 @@ const { normalizeVirtualAccounts, validateVirtualAccountInput, MAX_VIRTUAL_ACCOU
 
 function harness(overrides = {}) {
   const routes = new Map();
-  const state = { allowed: true, saves: 0, events: [], logs: [], messages: [], now: 100000 };
+  const state = { allowed: true, revokeOnTransaction: false, saves: 0, events: [], logs: [], messages: [], now: 100000 };
   const db = { rooms: [{ id: 'public' }, { id: 'voice' }], virtualAccounts: [] };
   const app = {
     get(path, ...handlers) { routes.set('GET ' + path, handlers); },
@@ -20,7 +20,7 @@ function harness(overrides = {}) {
     isOwner: user => user?.owner === true,
     hasPermission: (_user, permission) => permission === 'virtual_accounts_manage' && state.allowed,
     db, crypto: { randomUUID: () => 'virtual-id-' + (state.saves + 1) },
-    withChatPersistenceTransaction: callback => callback(),
+    withChatPersistenceTransaction: callback => { if (state.revokeOnTransaction) state.allowed = false; return callback(); },
     saveAsync: async () => { state.saves++; if (state.failSave) throw new Error('disk unavailable'); },
     addMessage: async message => { if (state.failMessage) throw new Error('queue unavailable'); state.messages.push(message); },
     blockedChatTerm: value => state.blocked === value,
@@ -68,6 +68,44 @@ test('virtual accounts are created with stable identity and manual-only speech',
   assert.equal(result.body.account.enabled, true);
   assert.equal(h.state.saves, 1);
   assert.equal(h.state.events[0][0], 'virtual-accounts-updated');
+});
+
+test('virtual-account create, update and delete recheck permission inside the persistence lock', async () => {
+  const h = harness();
+  h.state.revokeOnTransaction = true;
+  const deniedCreate = await h.invoke('POST', '/api/admin/virtual-accounts', { body: valid });
+  assert.equal(deniedCreate.statusCode, 403);
+  assert.equal(h.db.virtualAccounts.length, 0);
+
+  h.state.allowed = true;
+  h.state.revokeOnTransaction = false;
+  await h.invoke('POST', '/api/admin/virtual-accounts', { body: valid });
+  const id = h.db.virtualAccounts[0].id;
+
+  h.state.revokeOnTransaction = true;
+  const deniedUpdate = await h.invoke('PATCH', '/api/admin/virtual-accounts/:id', {
+    params: { id }, body: { enabled: false }
+  });
+  assert.equal(deniedUpdate.statusCode, 403);
+  assert.equal(h.db.virtualAccounts[0].enabled, true);
+
+  h.state.allowed = true;
+  const deniedDelete = await h.invoke('DELETE', '/api/admin/virtual-accounts/:id', { params: { id } });
+  assert.equal(deniedDelete.statusCode, 403);
+  assert.equal(h.db.virtualAccounts.length, 1);
+});
+
+test('virtual-account image upload removes the new file if permission is revoked inside the lock', async () => {
+  const h = harness();
+  await h.invoke('POST', '/api/admin/virtual-accounts', { body: valid });
+  const id = h.db.virtualAccounts[0].id;
+  h.state.revokeOnTransaction = true;
+  const result = await h.invoke('POST', '/api/admin/virtual-accounts/:id/image', {
+    params: { id }, file: { filename: 'revoked.png', path: '/uploads/revoked.png' }
+  });
+  assert.equal(result.statusCode, 403);
+  assert.deepEqual(h.state.removedUploads, ['revoked.png']);
+  assert.equal(h.db.virtualAccounts[0].image, '');
 });
 
 test('virtual-account validation rejects duplicate names, unknown rooms and unsafe images', () => {
