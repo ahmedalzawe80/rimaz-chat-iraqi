@@ -32,7 +32,7 @@ Build this as a separate first-class feature, isolated from registered users, gu
 Persist a bounded `db.virtualAccounts` array. Each record should have:
 
 - Stable generated `id` (not a login name or session identifier)
-- `name` (validated and unique among virtual accounts)
+- `name` (validated and unique among virtual accounts, and never allowed to collide with a registered member or guest)
 - `enabled` boolean
 - `status` short public status text
 - `imageUrl` referencing an approved public image asset
