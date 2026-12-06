@@ -202,7 +202,7 @@ test('add-ons provide a permission-filtered hub to existing maintenance sections
   assert.ok(html.includes("مسح سجل كلمات المراقبة"));
   assert.ok(html.includes("حذف منشورات الحائط"));
   assert.ok(html.includes("تستخدم الوظائف الأصلية وصلاحيات الخادم"));
-  assert.equal((html.match(/adminTab\\('backups'\\)/g)||[]).length>=1,true);
+  assert.ok(html.includes("adminTab('backups')"));
   const addOnsStart = html.indexOf("else if(t==='smileys'){");
   const addOnsEnd = html.indexOf("else if(t==='rooms')", addOnsStart);
   const addOnsSection = html.slice(addOnsStart, addOnsEnd);
