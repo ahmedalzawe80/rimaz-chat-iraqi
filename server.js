@@ -1516,7 +1516,10 @@ function isCurrentSessionSocket(socket){
   const sid=socket?.data?.sid,active=sid&&socketUsers.get(sid);
   return !!(sid&&socket?.connected&&active?.socketId===socket.id&&socket.data?.sid===sid);
 }
-function emitToUser(name,event,payload,options={}){
+function emitToUser(name,event,payload){
+  // Keep the established three-argument helper contract; privileged callers
+  // may pass an explicit fourth options argument for narrowly scoped bypasses.
+  const options=arguments[3]||{};
   // Enforce member notification preferences at the final delivery boundary so
   // every route (including legacy admin actions) observes the same policy.
   if(!shouldDeliverMemberEvent(profile(name),event,options))return false;
