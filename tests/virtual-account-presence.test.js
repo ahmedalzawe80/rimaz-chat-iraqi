@@ -2,7 +2,7 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { publicVirtualAccountPresence } = require('../lib/admin/virtual-account-policy');
+const { publicVirtualAccountPresence, virtualAccountRankLabel } = require('../lib/admin/virtual-account-policy');
 const { registerRuntimeInfoRoutes } = require('../lib/http/runtime-info-routes');
 
 const rooms = [{ id: 'public', name: 'العام' }, { id: 'voice', name: 'الصوتية' }];
@@ -28,6 +28,11 @@ test('public virtual presence contains only enabled non-offline safe display fie
   assert.equal(rows[0].avatar, '/uploads/helper.png');
   assert.equal(Object.hasOwn(rows[0], 'password'), false);
   assert.equal(Object.hasOwn(rows[0], 'ip'), false);
+});
+
+test('virtual rank label helper never represents a permission grant', () => {
+  assert.equal(virtualAccountRankLabel('admin-full'), 'رتبة عرض: إداري كامل');
+  assert.equal(virtualAccountRankLabel('admin-shield'), 'رتبة عرض: إداري');
 });
 
 test('administrative-looking virtual ranks are explicitly display-only', () => {
