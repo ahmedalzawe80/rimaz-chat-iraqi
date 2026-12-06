@@ -12,7 +12,7 @@ const DEFAULT_SITE_MODULES = {
 
 function harness(overrides = {}) {
   const routes = new Map();
-  const state = { allowed: true, saves: 0, transactions: 0, events: [], logs: [], removedFiles: [], removedUploads: [] };
+  const state = { allowed: true, revokeOnTransaction: false, saves: 0, transactions: 0, events: [], logs: [], removedFiles: [], removedUploads: [] };
   const db = {
     siteSettings: { siteName: 'ريماز', dailyMessageIntervalMinutes: 45, modules: { wall: true, privateChat: true }, logoUrl: '/uploads/logo.png', loginBannerUrl: '/uploads/banner.png', defaultAvatarUrl: '/uploads/avatar.png', metaTitle: 'عنوان قديم', metaDescription: 'وصف قديم', metaKeywords: 'كلمات قديمة' },
     adminAuditLogs: [{ id: 'old-audit' }]
@@ -29,7 +29,7 @@ function harness(overrides = {}) {
     hasPermission: (_user, permission) => ['site_admin', 'site_identity_manage'].includes(permission) && state.allowed,
     db,
     DEFAULT_SITE_MODULES,
-    withChatPersistenceTransaction: async callback => { state.transactions++; return callback(); },
+    withChatPersistenceTransaction: async callback => { state.transactions++; if (state.revokeOnTransaction) state.allowed = false; return callback(); },
     crypto: { randomUUID },
     saveAsync: async () => { state.saves++; if (state.failSave) throw new Error('disk unavailable'); },
     io: { emit: (...args) => state.events.push(args) },
@@ -134,6 +134,7 @@ test('site settings normalize bounded text and only known module switches', asyn
   assert.equal(result.body.settings.metaDescription, 'وصف ميتا');
   assert.equal(result.body.settings.metaKeywords, 'كلمة، ثانية');
   assert.equal(result.body.settings.dailyMessageIntervalMinutes, 45);
+
   assert.equal(result.body.settings.themeColor, '#123abc');
   assert.equal(result.body.settings.contentColor, '#faf8fa');
   assert.equal(result.body.settings.buttonColor, '#abcdef');
@@ -146,6 +147,44 @@ test('site settings normalize bounded text and only known module switches', asyn
   assert.equal(h.state.transactions, 1);
   assert.equal(h.state.events[0][0], 'site-settings-changed');
   assert.equal(h.db.adminAuditLogs[0].actor, 'manager');
+});
+
+test('site settings and identity writes reject permissions revoked while queued', async () => {
+  const h = harness();
+  const originalSettings = h.db.siteSettings;
+  const originalAudit = h.db.adminAuditLogs;
+  h.state.revokeOnTransaction = true;
+  const settings = await h.invoke('PUT', '/api/admin/site-settings', {
+    user: { name: 'manager' }, body: { siteName: 'تغيير غير مسموح' }
+  });
+  assert.equal(settings.statusCode, 403);
+  assert.equal(h.db.siteSettings, originalSettings);
+  assert.equal(h.db.adminAuditLogs, originalAudit);
+  assert.deepEqual(h.state.events, []);
+
+  h.state.allowed = true;
+  const banner = await h.invoke('PUT', '/api/admin/site-assets/banner-state', {
+    user: { name: 'identity-manager' }, body: { enabled: false }
+  });
+  assert.equal(banner.statusCode, 403);
+  assert.equal(h.db.siteSettings, originalSettings);
+
+  h.state.allowed = true;
+  const upload = await h.invoke('POST', '/api/admin/site-assets/:asset', {
+    user: { name: 'identity-manager' }, params: { asset: 'logo' },
+    file: { filename: 'revoked-logo.png', mimetype: 'image/png' }
+  });
+  assert.equal(upload.statusCode, 403);
+  assert.deepEqual(h.state.removedFiles, ['revoked-logo.png']);
+  assert.equal(h.db.siteSettings, originalSettings);
+
+  h.state.allowed = true;
+  const deletion = await h.invoke('DELETE', '/api/admin/site-assets/:asset', {
+    user: { name: 'identity-manager' }, params: { asset: 'logo' }
+  });
+  assert.equal(deletion.statusCode, 403);
+  assert.equal(h.db.siteSettings, originalSettings);
+  assert.deepEqual(h.state.events, []);
 });
 
 test('radio station URL is validated, persisted and exposed to chat clients', async () => {
@@ -298,16 +337,39 @@ test('site settings route rejects incomplete authorization dependencies at regis
 });
 
 
+test('site settings save the daily message interval supplied by the admin', async () => {
+  const h = harness();
+  const result = await h.invoke('PUT', '/api/admin/site-settings', {
+    body: { siteName: 'ريماز', dailyMessageIntervalMinutes: 5 }
+  });
+  assert.equal(result.statusCode, 200);
+  assert.equal(result.body.settings.dailyMessageIntervalMinutes, 5);
+  assert.equal(h.db.siteSettings.dailyMessageIntervalMinutes, 5);
+  assert.equal(h.state.saves, 1);
+});
+
+test('daily message interval accepts only integer minutes from 1 to 1440', async () => {
+  const h = harness();
+  for (const value of [0, -1, 1441, 1.5, 'invalid']) {
+    const result = await h.invoke('PUT', '/api/admin/site-settings', {
+      body: { siteName: 'ريماز', dailyMessageIntervalMinutes: value }
+    });
+    assert.equal(result.statusCode, 400);
+  }
+  assert.equal(h.db.siteSettings.dailyMessageIntervalMinutes, 45);
+  assert.equal(h.state.saves, 0);
+});
+
 test('site settings expose default like thresholds and allow bounded threshold updates', async () => {
   const h = harness();
   const publicSettings = await h.invoke('GET', '/api/public/settings');
-  assert.deepEqual(publicSettings.body.likeThresholds, { profile: 0, privateChat: 0, avatar: 10, roomMic: 30, notice: 400, privateMedia: 500 });
+  assert.deepEqual(publicSettings.body.likeThresholds, { profile: 0, privateChat: 0, avatar: 10, roomMic: 30, notice: 400, privateMedia: 500, roomMessage: 8, wallPost: 10, wallMedia: 500 });
 
   const saved = await h.invoke('PUT', '/api/admin/site-settings', {
-    body: { siteName: 'ريماز', likeThresholds: { profile: 12, privateChat: 20, avatar: 15, roomMic: 0, notice: 250, privateMedia: 750, unknown: 999 } }
+    body: { siteName: 'ريماز', likeThresholds: { profile: 12, privateChat: 20, avatar: 15, roomMic: 0, notice: 250, privateMedia: 750, roomMessage: 6, wallPost: 9, wallMedia: 450, unknown: 999 } }
   });
   assert.equal(saved.statusCode, 200);
-  assert.deepEqual(saved.body.settings.likeThresholds, { profile: 12, privateChat: 20, avatar: 15, roomMic: 0, notice: 250, privateMedia: 750 });
+  assert.deepEqual(saved.body.settings.likeThresholds, { profile: 12, privateChat: 20, avatar: 15, roomMic: 0, notice: 250, privateMedia: 750, roomMessage: 6, wallPost: 9, wallMedia: 450 });
   assert.deepEqual(h.state.events.at(-1)[1].likeThresholds, saved.body.settings.likeThresholds);
   assert.deepEqual((await h.invoke('GET', '/api/public/settings')).body.likeThresholds, saved.body.settings.likeThresholds);
 });

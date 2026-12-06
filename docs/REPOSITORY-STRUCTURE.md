@@ -299,3 +299,42 @@ The exact-head validation is GitHub Actions run [#46981567116](https://github.co
 - Private media remains ephemeral and protected. If a sender's message reopens a previously hidden conversation, that state is durably committed before delivery, matching private text-message behavior.
 - A failed unhide save or transaction queue operation removes the newly moved private media file and does not publish a message.
 - `tests/media-upload-routes.test.js` covers route registration, durable conversation reopening, failure cleanup, ephemeral delivery, and wall-media persistence.
+
+
+## Virtual-account administration
+
+- `lib/admin/virtual-account-policy.js` — bounded, allowlisted virtual-account normalization and validation.
+- `lib/admin/virtual-account-routes.js` — dedicated permission-gated transactional CRUD API; safe room choices are returned without exposing unrelated admin data.
+- `tests/virtual-account-routes.test.js` — authorization, validation, limits, CRUD, image upload, and rollback coverage.
+- `tests/virtual-account-presence.test.js` — safe public projection, offline/disabled filtering, authenticated member-list isolation, and human-count separation.
+- The admin sidebar exposes «الوهمي الناطق» directly after members and before moderation; built-in command-bot controls remain separately after announcements. Manual speech is available only for enabled accounts and is labeled «حساب افتراضي» in the message display name; it does not create online presence. The admin panel now uploads, previews, and replaces account images through the existing image validation/durability pipeline, with rollback cleanup and old-image deletion only after the new reference is saved. Online-list presence is exposed as a separate, safe projection in the authenticated member list and public entry-page feed. Only enabled, non-offline virtual accounts are shown; they are visibly labeled and never enter human sessions, member/guest stores, room occupancy, or human online counts. No autonomous/scheduled speech is enabled.
+
+
+## Chat-filter policy
+
+- The existing Arabic-normalized filter now supports separate allowed, blocked, and monitored phrase lists while retaining the legacy `words` field as a backward-compatible alias for blocked terms.
+- Allowed phrases exempt only blocked-term occurrences contained inside the allowed phrase; unrelated blocked occurrences remain blocked. Monitored phrases do not block delivery.
+- Monitored matches are recorded with sender, channel, room (public channels only), timestamp, and matched terms; message text and private recipient are not stored. The log is bounded to 200 records and visible only through the `chat_filter_manage` admin dataset.
+- The admin filter editor has three separate lists and a monitor log view. Saving is permission-gated and uses the existing transactional persistence path.
+- `tests/message-policy.test.js` covers allowlist exceptions and monitored matching; `tests/runtime-info-routes.test.js` covers the updated online response contract.
+
+
+## Administrative control review — 2026-12-06
+
+- Audited the operational wall controls and confirmed each action is separately permission-gated: stop, restart, clear, and delete one member's posts. Failed persistence restores the previous post list/state; media cleanup occurs only after a successful save and only for removed posts.
+- Non-owner administrators cannot delete the site owner's protected wall posts. Updated the confirmation and button wording to disclose this behavior rather than promising a full clear; the owner still sees the full-clear wording.
+- Audited the central admin route permission map against the managed backup snapshot module. Found and corrected a shadowed capability boundary: snapshot endpoints now pass the outer `requireAdmin` gate with `backup_manage`, while legacy full backup/restore endpoints remain under `site_admin`.
+- Added regression tests for snapshot route mapping and wall clear protection, rollback, media cleanup ordering, and stop/restart broadcasts.
+- Inactive-account deletion, global private-media purge, and process restart remain intentionally unimplemented: the current evidence does not establish a safe retention policy or exact intended scope. Existing private-media cleanup remains reference-aware.
+
+- The same route-map review also corrected the full TAR.GZ restore path: `/api/admin/restore/full/preview` and `/confirm` now pass the central `site_admin` gate, matching the module's owner/site-admin authorization instead of falling through to generic `panel_access`.
+
+- The `gifts` site-module switch also suppresses both regular and VIP gift catalogs from the authenticated `/api/chat-tools` projection when disabled; shortcuts and smileys remain available. A focused regression test covers this separation.
+
+
+## Exact-head CI confirmation — 2026-12-06
+
+- Application-code head `8f128881dcdc6f77e4ae58d2e1f243ed0403abe8` passed Node.js verification workflow #322 and full validation workflow #2620.
+- The full suite completed with **513 tests passed, 0 failed**; verification checks, locked dependency-tree validation, production dependency audit (**0 vulnerabilities in the configured production scope**), JavaScript syntax, Docker build, and HTTP/Socket.IO production-container smoke tests all passed.
+- Container smoke ran under the configured 128 MiB memory limit; cgroup peak was 78,139,392 bytes and OOM/OOM-kill counters remained zero.
+- The repository browser entry files `index.html` and `public/index.html` are byte-identical. This is CI evidence only, not a real-phone visual test or a production deployment.

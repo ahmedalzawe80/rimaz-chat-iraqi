@@ -22,7 +22,7 @@ function setup(options = {}) {
   let saveError = null;
   registerBackupSnapshotRoutes(app, {
     requireAdmin(req,res,next){ next?.(); },
-    hasPermission(user, permission){ return user?.permissions?.includes(permission) === true; },
+    hasPermission(user, permission){ return options.permissionPolicy ? options.permissionPolicy(user, permission) : user?.permissions?.includes(permission) === true; },
     store, db, crypto,
     withChatPersistenceTransaction(work){ return work(); },
     async saveAsync(){ if(saveError) throw saveError; return true; },
@@ -66,6 +66,20 @@ test('snapshot creation persists an audit entry and returns the stored snapshot'
   } finally { f.cleanup(); }
 });
 
+test('snapshot creation rechecks backup permission inside the persistence lock', async () => {
+  let checks = 0;
+  const f = setup({ permissionPolicy: () => ++checks === 1 });
+  try {
+    const res = await f.invoke('post', '/api/admin/backup/snapshots', {
+      user: { name: 'staff', permissions: ['backup_manage'] }
+    });
+    assert.equal(res.statusCode, 403);
+    assert.equal(checks, 2);
+    assert.equal(f.store.list().length, 0);
+    assert.deepEqual(f.db.adminAuditLogs, []);
+  } finally { f.cleanup(); }
+});
+
 test('snapshot creation rolls back the file and audit log when persistence fails', async () => {
   const f=setup();
   try {
@@ -88,6 +102,21 @@ test('snapshot deletion restores the snapshot and audit log when persistence fai
     assert.equal(res.statusCode,500);
     assert.equal(f.store.list().length,1);
     assert.equal(f.db.adminAuditLogs,previous);
+  } finally { f.cleanup(); }
+});
+
+test('snapshot deletion rechecks backup permission inside the persistence lock', async () => {
+  let checks = 0;
+  const f = setup({ permissionPolicy: () => ++checks === 1 });
+  try {
+    const record = f.store.create(f.db, 'test');
+    const res = await f.invoke('delete', '/api/admin/backup/snapshots/:id', {
+      user: { name: 'staff', permissions: ['backup_manage'] }, params: { id: record.id }
+    });
+    assert.equal(res.statusCode, 403);
+    assert.equal(checks, 2);
+    assert.equal(f.store.list().length, 1);
+    assert.deepEqual(f.db.adminAuditLogs, []);
   } finally { f.cleanup(); }
 });
 

@@ -60,7 +60,7 @@ function setup(options = {}) {
   registerFullBackupRestoreRoutes(app, {
     requireAdmin(req, res, next) { next(); },
     isOwner(user) { return user?.name === 'owner'; },
-    hasPermission(user, permission) { return user?.permissions?.includes(permission) === true; },
+    hasPermission(user, permission) { return options.permissionPolicy ? options.permissionPolicy(user, permission) : user?.permissions?.includes(permission) === true; },
     upload, uploadGate(req, res, next) { next(); },
     stagingDirectory: staging, dataDirectory: data, databasePath: database, uploadsPath: uploads,
     defaults: () => ({ users: {}, guests: {}, rooms: [], messages: [] }),
@@ -100,6 +100,25 @@ test('full restore preview requires owner or site_admin authorization', async ()
     const response = await f.invoke('/api/admin/restore/full/preview', { user: { name: 'staff', permissions: [] } });
     assert.equal(response.statusCode, 403);
     assert.equal(response.body.error, 'ما عندك صلاحية استعادة النسخة الكاملة');
+  } finally { f.cleanup(); }
+});
+
+test('full restore rechecks authorization inside the persistence lock before replacing live files', async () => {
+  let checks = 0;
+  const f = setup({ permissionPolicy: () => ++checks <= 2 });
+  try {
+    const staff = { name: 'staff', permissions: ['site_admin'] };
+    const preview = await f.invoke('/api/admin/restore/full/preview', { user: staff });
+    assert.equal(preview.statusCode, 200);
+    const confirmed = await f.invoke('/api/admin/restore/full/confirm', {
+      user: staff,
+      body: { token: preview.body.token, confirmation: 'استعادة ريماز' }
+    });
+    assert.equal(confirmed.statusCode, 403);
+    assert.equal(checks, 3);
+    assert.equal(f.currentDatabase.users.old.role, 'owner');
+    assert.equal(f.afterRestoreCalls, 0);
+    assert.equal(fs.readFileSync(f.database, 'utf8').includes('old'), true);
   } finally { f.cleanup(); }
 });
 

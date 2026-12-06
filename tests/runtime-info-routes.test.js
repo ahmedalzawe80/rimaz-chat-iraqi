@@ -93,7 +93,7 @@ test('public online feed preserves the public projection and never exposes priva
   assert.deepEqual(res.result.body, { users: [
     { name: 'Member', type: 'member', memberNumber: 17, displayName: 'Display', avatar: '/uploads/a.webp', status: 'Here', rank: 'gold', role: 'moderator', vip: true },
     { name: 'Guest', type: 'guest', memberNumber: 0, displayName: '', avatar: '', status: 'default:Guest', rank: '', role: '', vip: false }
-  ] });
+  ], virtualAccounts: [] });
 });
 
 test('constructor rejects incomplete dependencies before registering routes', () => {

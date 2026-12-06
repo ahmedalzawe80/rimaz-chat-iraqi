@@ -26,7 +26,7 @@ function harness(overrides = {}) {
     getGuest: () => null,
     profile: () => ({ notificationsOpen: state.notificationsOpen }),
     isOwner: user => user.name === 'owner',
-    notify: async (_name, item) => { state.notice = item; return state.notifyResult !== false; },
+    notify: async (_name, item) => { state.notice = item; return state.notifyResult === undefined ? true : state.notifyResult; },
     emitToUser: (...args) => events.push(args),
     db,
     withChatPersistenceTransaction: async callback => { state.transactions++; return callback(); },
@@ -63,8 +63,8 @@ test('registers the three notification endpoints under their existing paths', ()
 test('notice sending preserves eligibility, target privacy, text bounds, and event payload', async () => {
   const h = harness();
   assert.equal((await h.call('POST', '/api/notify', { user: { name: 'member' }, body: { to: 'target', text: ' hello ' } })).statusCode, 200);
-  assert.deepEqual(h.state.notice, { type: 'notice', from: 'member', text: 'hello' });
-  assert.deepEqual(h.events, [['target', 'notification', { from: 'member', text: 'hello' }]]);
+  assert.deepEqual(h.state.notice, { type: 'notice', from: 'member', text: 'hello', forceDelivery: false });
+  assert.deepEqual(h.events, [['target', 'notification', { from: 'member', text: 'hello' }, { force: false }]]);
 
   h.state.canNotice = false;
   assert.equal((await h.call('POST', '/api/notify', { body: { to: 'target', text: 'hello' } })).statusCode, 403);
@@ -75,7 +75,14 @@ test('notice sending preserves eligibility, target privacy, text bounds, and eve
   h.state.notificationsOpen = false;
   assert.equal((await h.call('POST', '/api/notify', { body: { to: 'target', text: 'hello' } })).statusCode, 403);
   assert.equal((await h.call('POST', '/api/notify', { user: { name: 'owner' }, body: { to: 'target', text: 'hello' } })).statusCode, 200);
+  assert.deepEqual(h.events.at(-1), ['target', 'notification', { from: 'owner', text: 'hello' }, { force: true }]);
   h.state.notificationsOpen = true;
+  const deliveredBeforeQueueSkip = h.events.length;
+  h.state.notifyResult = null;
+  const preferenceClosedWhileQueued = await h.call('POST', '/api/notify', { body: { to: 'target', text: 'hello' } });
+  assert.equal(preferenceClosedWhileQueued.statusCode, 403);
+  assert.equal(h.events.length, deliveredBeforeQueueSkip);
+  h.state.notifyResult = undefined;
   assert.equal((await h.call('POST', '/api/notify', { body: { to: 'target', text: ' ' } })).statusCode, 400);
 });
 

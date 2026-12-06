@@ -182,3 +182,12 @@ This branch and its draft pull request are not a deployment. No production datab
 ## Authenticated media upload boundary
 
 `lib/chat/media-upload-routes.js` owns the HTTP upload route for private conversations and the wall. It preserves the existing upload/signature-validation middleware order, protected private-media move and directory sync, private-recipient policy, account-wide delivery, and bounded wall append service. Reopening a hidden conversation is committed through the persistence transaction before the ephemeral media message is emitted; failed commits clean up the newly moved protected file. Focused behavior and failure tests live in `tests/media-upload-routes.test.js`.
+
+
+## Virtual-account administration boundary
+
+- `lib/admin/virtual-account-policy.js` owns bounded normalization and validation for the separate virtual-account collection. It accepts only known room/rank/status values, safe same-site public image paths, unique names, and a fixed 50-account limit.
+- `lib/admin/virtual-account-routes.js` owns owner/delegated-permission protected list/create/update/delete endpoints and a manual speech endpoint. Mutations use the serialized durable transaction, restore the previous collection on save failure, and emit update events only after commit. Manual speech uses the durable public-message queue, the chat word filter, a 500-character limit, and a per-account 10-second cooldown.
+- `db.virtualAccounts` is independent from registered users, guests, sessions, built-in command-bot settings, and daily messages. The initial `speechMode` is fixed to `manual`; CRUD does not create logins, permissions, IP values, or chat presence.
+- `tests/virtual-account-routes.test.js` covers permission boundaries, validation, bounded normalization, CRUD, and persistence rollback.
+
