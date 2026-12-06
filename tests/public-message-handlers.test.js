@@ -40,6 +40,7 @@ function makeHarness(overrides = {}) {
     roomMuted: () => state.roomMuted,
     blockedChatTerm: () => state.blocked,
     roomMessageRateLimitError: () => state.rateError,
+    canSendRoomMessage: () => state.roomLikesAllowed !== false,
     processBuiltInBotCommand: async (target, user, room, text, onError) => {
       if (!state.commandHandled) return false;
       if (state.commandError) onError(state.commandError.message, state.commandError.status);
@@ -156,6 +157,18 @@ test('HTTP route returns bot command errors as HTTP status and command success w
   const result = await success.invokeHttp({ body: { room: 'public', text: '!help' } });
   assert.equal(result.body.command, true);
   assert.equal(success.state.messages.length, 0);
+});
+
+test('HTTP and Socket.IO room messages enforce the configured likes gate', async () => {
+  const http = makeHarness(); http.state.roomLikesAllowed = false;
+  const deniedHttp = await http.invokeHttp({ body: { room: 'public', text: 'hello' } });
+  assert.equal(deniedHttp.statusCode, 403);
+  assert.equal(http.state.messages.length, 0);
+  const socket = makeHarness(); socket.state.roomLikesAllowed = false;
+  const deniedSocket = await socket.sendSocket({ room: 'public', text: 'hello' });
+  assert.equal(deniedSocket.ok, false);
+  assert.match(deniedSocket.error, /عدد اللايكات/);
+  assert.equal(socket.state.messages.length, 0);
 });
 
 test('HTTP route maps full persistence queue to 503 and other save failures to 500', async () => {
