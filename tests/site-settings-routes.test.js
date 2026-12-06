@@ -135,12 +135,6 @@ test('site settings normalize bounded text and only known module switches', asyn
   assert.equal(result.body.settings.metaKeywords, 'كلمة، ثانية');
   assert.equal(result.body.settings.dailyMessageIntervalMinutes, 45);
 
-  const updatedInterval = await h.invoke('PUT', '/api/admin/site-settings', {
-    body: { siteName: 'ريماز', dailyMessageIntervalMinutes: 5 }
-  });
-  assert.equal(updatedInterval.statusCode, 200);
-  assert.equal(updatedInterval.body.settings.dailyMessageIntervalMinutes, 5);
-  assert.equal(h.db.siteSettings.dailyMessageIntervalMinutes, 5);
   assert.equal(result.body.settings.themeColor, '#123abc');
   assert.equal(result.body.settings.contentColor, '#faf8fa');
   assert.equal(result.body.settings.buttonColor, '#abcdef');
@@ -342,6 +336,17 @@ test('site settings route rejects incomplete authorization dependencies at regis
   }), /authorization, persistence, and event dependencies/);
 });
 
+
+test('site settings save the daily message interval supplied by the admin', async () => {
+  const h = harness();
+  const result = await h.invoke('PUT', '/api/admin/site-settings', {
+    body: { siteName: 'ريماز', dailyMessageIntervalMinutes: 5 }
+  });
+  assert.equal(result.statusCode, 200);
+  assert.equal(result.body.settings.dailyMessageIntervalMinutes, 5);
+  assert.equal(h.db.siteSettings.dailyMessageIntervalMinutes, 5);
+  assert.equal(h.state.saves, 1);
+});
 
 test('daily message interval accepts only integer minutes from 1 to 1440', async () => {
   const h = harness();
