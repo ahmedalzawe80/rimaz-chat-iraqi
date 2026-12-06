@@ -41,6 +41,7 @@ function setup(overrides = {}) {
     getUser: () => null,
     getGuest: () => null,
     removePublicUploadIfUnreferenced: () => {},
+    canCreateWallPost: () => true,
     ...overrides.deps
   };
   registerWallRoutes(app, deps);
@@ -99,6 +100,14 @@ test('wall posting validates text, persists the post, and emits the existing eve
   });
   assert.equal(db.wall.length, 3);
   assert.deepEqual(events, [['wall-new', res.body]]);
+});
+
+test('wall posting enforces the configured likes gate before persistence', async () => {
+  const h = setup({ deps: { canCreateWallPost: () => false } });
+  const result = await h.call('POST', '/api/wall', { user: { name: 'member' }, body: { text: 'hello' } });
+  assert.equal(result.statusCode, 403);
+  assert.equal(h.db.wall.length, 2);
+  assert.deepEqual(h.events, []);
 });
 
 test('wall likes are idempotent and only the first like is persisted and broadcast', async () => {
