@@ -91,6 +91,21 @@ test('snapshot deletion restores the snapshot and audit log when persistence fai
   } finally { f.cleanup(); }
 });
 
+test('snapshot deletion rechecks backup permission inside the persistence lock', async () => {
+  let checks = 0;
+  const f = setup({ permissionPolicy: () => ++checks === 1 });
+  try {
+    const record = f.store.create(f.db, 'test');
+    const res = await f.invoke('delete', '/api/admin/backup/snapshots/:id', {
+      user: { name: 'staff', permissions: ['backup_manage'] }, params: { id: record.id }
+    });
+    assert.equal(res.statusCode, 403);
+    assert.equal(checks, 2);
+    assert.equal(f.store.list().length, 1);
+    assert.deepEqual(f.db.adminAuditLogs, []);
+  } finally { f.cleanup(); }
+});
+
 test('snapshot deletion commits the audit record and removes only the selected snapshot', async () => {
   const f=setup();
   try {
