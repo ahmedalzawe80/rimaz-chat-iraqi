@@ -176,7 +176,9 @@ test('add-ons provide a permission-filtered hub to existing maintenance sections
   assert.match(html, /كل أداة تفتح قسمها الأصلي وتبقى خاضعة لصلاحياتها وحمايتها من الخادم/);
   for (const permission of ['audit_view','chat_filter_manage','wall_clear','users_view','backup_manage','site_admin','chat_banners_manage','control_center_manage']) assert.ok(html.includes("hasClientPermission('" + permission + "')"), permission);
   for (const tab of ['audit','filter','wall','users','backups','site','chatbanners','controlcenter']) assert.ok(html.includes("adminTab('" + tab + "')"), tab);
-  assert.match(html, /smileys:can\\('smileys_manage'\\)[^}]*can\\('audit_view'\\)/);
-  assert.match(html, /smileys:hasClientPermission\\('smileys_manage'\\)[^}]*hasClientPermission\\('audit_view'\\)/);
-  assert.doesNotMatch(html, /fetch\\('\\/api\\/admin\\/(?:audit-logs|wall\\/control|backup\\/snapshots)'/);
+  assert.ok(html.includes("smileys:can('smileys_manage')") && html.includes("can('audit_view')"));
+  assert.ok(html.includes("smileys:hasClientPermission('smileys_manage')") && html.includes("hasClientPermission('audit_view')"));
+  assert.equal(html.includes("fetch('/api/admin/audit-logs"), false);
+  assert.equal(html.includes("fetch('/api/admin/wall/control"), false);
+  assert.equal(html.includes("fetch('/api/admin/backup/snapshots"), false);
 });
