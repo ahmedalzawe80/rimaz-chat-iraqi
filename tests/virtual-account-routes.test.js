@@ -90,6 +90,7 @@ test('virtual-account create, update and delete recheck permission inside the pe
   assert.equal(h.db.virtualAccounts[0].enabled, true);
 
   h.state.allowed = true;
+  h.state.allowed = true;
   const deniedDelete = await h.invoke('DELETE', '/api/admin/virtual-accounts/:id', { params: { id } });
   assert.equal(deniedDelete.statusCode, 403);
   assert.equal(h.db.virtualAccounts.length, 1);
