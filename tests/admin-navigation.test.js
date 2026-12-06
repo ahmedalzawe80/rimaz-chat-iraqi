@@ -184,3 +184,19 @@ test('add-ons provide a permission-filtered hub to existing maintenance sections
   assert.ok(addOnsStart >= 0 && addOnsEnd > addOnsStart);
   assert.equal(addOnsSection.includes('/api/admin/'), false);
 });
+
+
+test('audit-log clearing has its own permission and preserves a durable audit marker', () => {
+  const server = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
+  const permissions = fs.readFileSync(path.join(__dirname, '..', 'lib', 'admin', 'rank-permission-routes.js'), 'utf8');
+  assert.match(server, /audit_clear:'مسح سجل العمليات مع الاحتفاظ بأثر المسح'/);
+  assert.match(server, /if\(p==='\/api\/admin\/audit-logs'\)return req\.method==='DELETE'\?'audit_clear':'audit_view';/);
+  assert.match(server, /app\.delete\('\/api\/admin\/audit-logs',requireAdmin/);
+  assert.match(server, /db\.adminAuditLogs=\[entry\]/);
+  assert.match(server, /action:'مسح سجل العمليات'/);
+  assert.match(server, /Admin audit clear save failed/);
+  assert.match(permissions, /permissionSchemaVersion:16/);
+  assert.match(html, /hasClientPermission\('audit_clear'\)/);
+  assert.match(html, /clearAdminAuditLogs\(\)/);
+  assert.match(html, /سيبقى أثر واحد يثبت تنفيذ عملية المسح/);
+});
