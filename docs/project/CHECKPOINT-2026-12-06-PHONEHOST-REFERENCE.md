@@ -176,3 +176,15 @@ At approximately 81 seconds, the recording shows a separate operational control 
 - GitHub Actions on that exact head: Node.js verification run **#413** and full validation run **#2711** both completed successfully. The Node suite reports **543 passed, 0 failed**. The full workflow passed dependency-tree verification, production dependency audit (**0 vulnerabilities**), syntax checks, Docker build, and HTTP/Socket.IO production-container smoke.
 - Constrained container smoke used a 128 MiB memory limit; cgroup peak was **82,644,992 bytes**, and OOM/OOM-kill counters remained **zero**.
 - Root and public entry files remain byte-identical. PR #30 remains open and unmerged. Real-device visual verification, merge approval, and production deployment remain outstanding. No production restart, deployment, merge, or live-data mutation was performed.
+
+### Operational add-ons maintenance hub — 2026-12-06
+
+- Reorganized the «إضافات» panel into permission-filtered maintenance groups: audit log, chat-filter monitor log, wall, members/virtual accounts, site settings/connectivity, and add-ons.
+- Exposed existing safe maintenance actions directly in the hub: clear audit log (requires `audit_clear` and preserves a durable audit marker), clear chat-filter monitor metadata (requires `chat_filter_manage` and leaves filter rules unchanged), and clear wall posts (requires `wall_clear`; non-owner administrators cannot remove owner posts).
+- Embedded the existing managed database snapshot editor for users with `backup_manage`; it reuses the existing snapshot endpoints and confirmation flow. No duplicate maintenance APIs were added.
+- Kept member reconnect within the existing member profile action and only described it as part of member management. Site identity-only administrators are shown the identity/banner entry, not the site-admin-only radio settings.
+- Added `audit_clear` to the shared Add-ons tab access policy so a role with that specific capability can reach the corresponding maintenance action.
+- Root `index.html` and `public/index.html` were fetched again and confirmed byte-identical.
+- Exact application-code head `19e668bc0634d80d0d12bd338c47f472874b9833` passed Node.js verification run **#423** and full validation run **#2721**. Regression suite: **543 passed, 0 failed**. Dependency audit, JavaScript syntax, Docker build, and HTTP/Socket.IO production-container smoke all passed. The 128 MiB container smoke peaked at **121,704,448 bytes**; OOM, OOM-kill, and OOM-group-kill counters were all zero.
+- Still intentionally deferred: global private-file purge, chat process restart/redeploy, wall/member pin operations, repeat-count behavior, and name-detection log controls because their exact semantics or safe policy are not established by the reference. Radio URL management remains in site settings; the reference's global login-banner toggle remains in site identity settings.
+- PR #30 remains open and unmerged. No production deployment, restart, or data mutation occurred. Real-phone visual verification remains outstanding.
