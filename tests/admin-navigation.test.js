@@ -185,7 +185,8 @@ test('chat-tools catalog projection receives the site-level gifts module policy'
 
 test('add-ons provide a permission-filtered hub to existing maintenance sections without duplicating APIs', () => {
   assert.match(html, /إدارة وصيانة الموقع/);
-  assert.match(html, /كل أداة تفتح قسمها الأصلي وتبقى خاضعة لصلاحياتها وحمايتها من الخادم/);
+  assert.match(html, /أدوات الصيانة الموثقة في مكان واحد/);
+  assert.match(html, /الأزرار تستخدم الوظائف الأصلية وصلاحيات الخادم/);
   for (const permission of ['audit_view','chat_filter_manage','wall_clear','users_view','backup_manage','site_admin','chat_banners_manage','control_center_manage']) assert.ok(html.includes("hasClientPermission('" + permission + "')"), permission);
   for (const tab of ['audit','filter','wall','users','backups','site','chatbanners','controlcenter']) assert.ok(html.includes("adminTab('" + tab + "')"), tab);
   assert.ok(html.includes("smileys:smileysPermissions.some(can)||wallPermissions.some(can)"));
