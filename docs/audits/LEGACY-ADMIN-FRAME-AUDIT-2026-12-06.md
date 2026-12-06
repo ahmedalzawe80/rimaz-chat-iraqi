@@ -41,6 +41,34 @@ The sampled «الوهمي الناطق» form visibly contains:
 
 The frame proves a configurable virtual account record. It does not show an automatic speech schedule, message script, or automatic private-message behavior. Therefore the word «الناطق» alone is not evidence for autonomous speech. PR #30 explicitly scopes virtual accounts to manual speech only and keeps them separate from human members, guests, sessions, and counters. Keep that safety boundary.
 
+### Permission mapping against current enforcement
+
+The following mappings are confirmed by the current permission catalog and route checks; they are semantic matches, not claims that every legacy checkbox has identical UI placement:
+
+| Legacy label | Current capability / route |
+|---|---|
+| حذف الحائط | `wall_clear` (clear eligible wall posts) and `wall_delete_user` (delete one member's posts) |
+| التنبيهات | `member_notifications_manage` toggles a member's notifications |
+| تغيير النك / تغيير النكات | `profile_edit` edits display-name decoration and profile colors; `member_status_manage` separately changes member status. Exact legacy distinction between the two labels remains unproven |
+| الباند | `ban_room` for room bans; `global_ban` for chat-wide bans |
+| الإعلانات | `announcement_post` and `announcement_delete` |
+| فتح الخاص | `private_chat_manage` changes a member's private-open setting; `private_chat_override` permits authorized sending despite a closed private chat |
+| نقل من الغرف | `room_move` |
+| إدارة الغرف / إنشاء الغرفة | `room_create`, `room_edit`, `room_delete`, `room_lock`, `room_image_manage`, `room_pin` |
+| إدارة العضويات | Split across member-management capabilities such as `users_view`, `member_account_lock`, `member_password_reset`, and `member_reconnect`; exact legacy bundle not proven |
+| إسكات العضو | `mute_room` |
+| تعديل لايكات العضو | `grant_likes` and `reset_likes` |
+| الفلتر / فلتر المراقبة | `chat_filter_manage` manages blocked, allowed, monitored phrases and monitor log |
+| الاشتراكات | `subscriptions_manage` |
+| الاختصارات | `shortcuts_manage` |
+| رسائل الدردشة | `messages_delete` only confirms message deletion; no evidence that this legacy label means the same thing |
+| تعديل الصلاحيات | `permission_manage` |
+| الهدايا | `gifts` sends gifts; `gift_catalog_manage` manages gift catalog |
+| لوحة التحكم | `panel_access` |
+| حذف صورة العضو | `avatar_delete` |
+
+Still unresolved and deliberately not guessed: «كشف النكات», «الغرف الممتلئة والمغلقة», the numeric limit units/reset periods (including 1000 for announcements and fixed rooms), and whether the two legacy nick labels represent separate actions. The current public room-creation endpoint is also distinct from the admin-only room-management endpoint; do not conflate them without establishing the intended legacy behavior.
+
 ## Legacy rank-permission controls
 
 The sampled permission editor shows independent enable checkboxes and numeric fields for at least:
@@ -99,18 +127,23 @@ Confirmed in the current branch's `lib/admin/site-settings-routes.js`:
 - metadata title, description, and keywords are bounded and returned publicly.
 - the app has one site-level `defaultAvatarUrl` asset field, in addition to logo and login banner.
 - generic like thresholds are stored as named `likeThresholds` and enforced by their respective application paths.
-- a daily-message interval field is preserved in the settings object, but this route constructs its next settings object using the stored interval rather than accepting a new interval from the request body. The separate welcome-message workflow must be checked before claiming the video control is fully matched.
+- the daily-message interval is now editable in the site-settings UI, persisted by `lib/admin/site-settings-routes.js`, bounded to integer minutes from 1 to 1440, and covered by regression tests. The welcome-message scheduler consumes the same saved interval.
 
-Not yet proven to match the legacy semantics:
+Implemented from the exact visible labels and values in the recording:
 
-- room-message likes threshold
-- wall-post likes threshold
-- wall audio/video upload threshold
-- wall-message interval
-- the exact lower-page likes threshold
+- room-message likes threshold: `likeThresholds.roomMessage`, default 8; enforced by both HTTP and Socket.IO message paths
+- wall-post likes threshold: `likeThresholds.wallPost`, default 10; enforced before a text wall post is persisted
+- wall media likes threshold: `likeThresholds.wallMedia`, default 500; enforced before wall media is accepted, and rejected staged uploads are removed
+- all three thresholds are editable in site settings, validated as non-negative integers up to 1,000,000, and covered by regression tests
+- full-permission administrators are exempt, consistent with the existing likes-gate policy
+
+Still unresolved from the recording:
+
+- wall-message interval (shown as 0 minutes); the recording does not establish whether this is a per-member cooldown, a global publishing interval, or another rule
+- the exact lower-page likes threshold whose label/value are outside the sampled viewport
 - the second image upload slot visible below «رفع صورة مستخدم» in the reference frame
 
-Do not map the reference values 8, 10, 500, or 0 onto the existing generic thresholds by guesswork. The exact action and scope must match first.
+Do not implement these unresolved fields until their exact target and enforcement semantics are established.
 
 The arbitrary JavaScript field is intentionally not reproduced in Rimaz: executing administrator-supplied JavaScript would create a stored-XSS and account-takeover path. The label «للمبرمجين فقط» does not make that execution safe.
 
@@ -122,10 +155,10 @@ The profile panel sampled near 100–104 seconds visibly offers name/status and 
 
 - Already represented in PR #30 scope: left vertical admin navigation, separate bot-management tab, separate manual virtual-account workflow, filter lists, wall maintenance actions, and permission-race hardening.
 - Existing app capabilities must be reused rather than duplicated: guest/registration switches, room management, shortcuts/smileys, subscriptions, announcements, bot settings, wall moderation, and the site identity assets.
-- Needs exact semantic mapping before implementation: the second default-image slot, the extra virtual-account field, numeric permission units/reset periods, the lower site likes threshold, room-message/wall likes thresholds, wall media threshold, and wall-message interval.
+- Needs exact semantic mapping before implementation: the second default-image slot, the extra virtual-account field, numeric permission units/reset periods, the lower site likes threshold, and wall-message interval.
 - Security-sensitive exclusion: arbitrary JavaScript execution.
 - Deferred pending verified behavior: «كشف النكات», «تثبيت الحائط», «تثبيت العضويات», and restart-chat controls.
 
 ## Safety / release status
 
-This is a documentation-only audit update. No application code, production data, hosting settings, persistent volume, or live deployment is changed. PR #30 remains open and unmerged; visual verification on a physical phone and explicit release approval remain required.
+The current implementation changes are on PR #30. GitHub validation for commit `d217a7a7e58c4677417104c5fc9c48b3b91b1380` completed successfully: 548 tests passed, 0 failed; JavaScript syntax, dependency audit, production container build, and HTTP/Socket.IO smoke test all passed. PR #30 remains open and unmerged. No production data, hosting settings, persistent volume, or live deployment was changed; physical-phone visual verification and explicit release approval remain required.
