@@ -155,6 +155,16 @@ test('disabled virtual accounts cannot speak', async () => {
   assert.equal(h.state.messages.length, 0);
 });
 
+test('offline virtual accounts cannot speak and receive an accurate status explanation', async () => {
+  const h = harness();
+  await h.invoke('POST', '/api/admin/virtual-accounts', { body: { ...valid, status: 'offline' } });
+  const id = h.db.virtualAccounts[0].id;
+  const result = await h.invoke('POST', '/api/admin/virtual-accounts/:id/speak', { params: { id }, body: { text: 'مرحباً' } });
+  assert.equal(result.statusCode, 409);
+  assert.match(result.body.error, /حالة متاحة أو مشغول أو بالخارج/);
+  assert.equal(h.state.messages.length, 0);
+});
+
 test('virtual-account image upload persists a safe public path and retires the replaced image', async () => {
   const h = harness();
   await h.invoke('POST', '/api/admin/virtual-accounts', { body: valid });
