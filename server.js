@@ -71,6 +71,7 @@ const { registerPersonalBannerRoutes } = require('./lib/profile/personal-banner-
 const { registerMemberReadRoutes } = require('./lib/profile/member-read-routes');
 const { registerLogoutRoute } = require('./lib/auth/logout-route');
 const { registerNotificationRoutes } = require('./lib/profile/notification-routes');
+const { isMemberNotificationsEnabled, shouldDeliverMemberEvent } = require('./lib/profile/notification-policy');
 const { registerRuntimeInfoRoutes } = require('./lib/http/runtime-info-routes');
 const { registerChatReadRoutes } = require('./lib/http/chat-read-routes');
 const { registerLikeRoutes } = require('./lib/profile/like-routes');
@@ -1514,11 +1515,13 @@ function isCurrentSessionSocket(socket){
   const sid=socket?.data?.sid,active=sid&&socketUsers.get(sid);
   return !!(sid&&socket?.connected&&active?.socketId===socket.id&&socket.data?.sid===sid);
 }
-function emitToUser(name,event,payload){
+function emitToUser(name,event,payload,options={}){
+  if(!shouldDeliverMemberEvent(profile(name),event,options))return false;
   const target=keyName(name);
   for(const [sid,u] of socketUsers){
     if(keyName(u.name)===target)socketBySession(sid)?.emit(event,payload);
   }
+  return true;
 }
 function countryCodeFromSocket(so){return presenceService.countryCodeFromSocket(so);}
 function getOnlineUsers(viewer=null,context=null){return presenceService.getOnlineUsers(viewer,context);}
@@ -1628,9 +1631,10 @@ const dailyMessageScheduler = createDailyMessageScheduler({
 });
 dailyMessageScheduler.start();
 
-function notify(name,item){
+function notify(name,item,options={}){
+  name=accountKey(name);
+  if(!isMemberNotificationsEnabled(profile(name),options))return Promise.resolve(false);
   return withChatPersistenceTransaction(async()=>{
-    name=accountKey(name);
     const previous=db.notifications[name],had=Object.prototype.hasOwnProperty.call(db.notifications,name);
     db.notifications[name]=[{...item,id:crypto.randomUUID(),at:Date.now()},...(Array.isArray(previous)?previous:[])].slice(0,100);
     try{await saveAsync();return true;}
@@ -1652,8 +1656,8 @@ function notifyOwnerProtectedAttempt(actor,action){
   const ownerName=protectedOwnerAccountName(),actorName=String(actor?.name||'إداري').slice(0,32);
   const title='🛡️ محاولة إجراء على حساب صاحب الموقع';
   const text=`حاول ${actorName} تنفيذ إجراء «${String(action||'إداري').slice(0,100)}» على حسابك، لكن تم منع الإجراء بواسطة حماية صاحب الموقع.`;
-  notify(ownerName,{type:'admin-protected-attempt',title,from:actorName,text}).catch(error=>console.error('Owner protection notification save failed:',error.message));
-  emitToUser(ownerName,'admin-action-notice',{title,text});
+  notify(ownerName,{type:'admin-protected-attempt',title,from:actorName,text},{force:true}).catch(error=>console.error('Owner protection notification save failed:',error.message));
+  emitToUser(ownerName,'admin-action-notice',{title,text},{force:true});
 }
 
 // Never trust the client-supplied filename/extension: files are served from /uploads.
@@ -2064,7 +2068,7 @@ app.post('/api/admin/move-member',requireAdmin,async(req,res)=>{
   const movable=active.filter(([,u])=>(u.room||'public')!==to);
   if(!movable.length)return res.status(400).json({error:'العضو موجود بالفعل في الغرفة المحددة'});
   let moved=0;
-  for(const [sid2,u2] of movable){const so=socketBySession(sid2);if(!so)continue;so.emit('admin-moved-room',{room:to,roomName:room.name,from:u2.room||'public'});so.emit('admin-action-notice',{title:'🔀 نقل بين الغرف',text:'تم نقلك إلى '+room.name});moved++;}
+  for(const [sid2,u2] of movable){const so=socketBySession(sid2);if(!so)continue;so.emit('admin-moved-room',{room:to,roomName:room.name,from:u2.room||'public'});if(shouldDeliverMemberEvent(profile(u2.name),'admin-action-notice'))so.emit('admin-action-notice',{title:'🔀 نقل بين الغرف',text:'تم نقلك إلى '+room.name});moved++;}
   if(!moved)return res.status(409).json({error:'تعذر نقل العضو؛ حدّث القائمة وجرب مرة ثانية'});
   emitState();return res.json({ok:true,name:n,to,room:room.name,moved});
 });
@@ -2111,8 +2115,8 @@ app.post('/api/admin/rank',requireAdmin,async(req,res)=>{
     if(until)p.rankUntil=until;else delete p.rankUntil;
     const durationText=!definition?'':days===0?'دائمة':'لمدة '+days+' يوم';
     const noticeText='لقد منحك '+actor.name+' رتبة '+(definition?.name||'بدون رتبة إضافية')+(durationText?' · '+durationText:'');
-    const inboxItem={id:crypto.randomUUID(),type:'rank-granted',title:'🏅 تم منحك رتبة',from:actor.name,text:noticeText,rank,rankUntil:p.rankUntil||null,at:grantedAt};
-    db.notifications=db.notifications||{};db.notifications[n]=[inboxItem,...(Array.isArray(db.notifications[n])?db.notifications[n]:[])].slice(0,100);
+    const inboxItem=isMemberNotificationsEnabled(p)?{id:crypto.randomUUID(),type:'rank-granted',title:'🏅 تم منحك رتبة',from:actor.name,text:noticeText,rank,rankUntil:p.rankUntil||null,at:grantedAt}:null;
+    if(inboxItem){db.notifications=db.notifications||{};db.notifications[n]=[inboxItem,...(Array.isArray(db.notifications[n])?db.notifications[n]:[])].slice(0,100);}
     try{await saveAsync();return {profile:p,inboxItem,until,durationText};}
     catch(error){
       if(hadProfile)db.profiles[n]=previousProfile;else delete db.profiles[n];
@@ -2123,11 +2127,11 @@ app.post('/api/admin/rank',requireAdmin,async(req,res)=>{
   });
   if(result.error)return res.status(500).json({error:'تعذر حفظ منح الرتبة وإشعارها؛ لم يتم تطبيق التغيير'});
   io.emit('profile-changed',{name:n,profile:result.profile});
-  if(definition)emitToUser(n,'rank-granted',{
+  if(definition&&result.inboxItem)emitToUser(n,'rank-granted',{
     id:result.inboxItem.id,name:n,rank,rankName:definition.name,durationText:result.durationText,
     from:actor.name,fromDisplayName:displayName(actor.name),fromProfile:{...profile(actor.name)},fromRole:roleOf(actor),awardedAt:result.inboxItem.at
   });
-  return res.json({ok:true,rank,rankName:definition?.name||'بدون رتبة إضافية',rankUntil:result.profile.rankUntil||null,name:n,type:guest?'guest':'member',cardQueued:!!definition,notificationId:result.inboxItem.id});
+  return res.json({ok:true,rank,rankName:definition?.name||'بدون رتبة إضافية',rankUntil:result.profile.rankUntil||null,name:n,type:guest?'guest':'member',cardQueued:!!definition,notificationId:result.inboxItem?.id||null});
 });
 app.get('/api/admin/member-ip/:name' ,requireAdmin,(req,res)=>{if(!hasPermission(req.user,'member_ip'))return res.status(403).json({error:'ما عندك صلاحية عرض معلومات الاتصال'});const n=keyName(req.params.name);if(isOwnerName(n))return res.status(403).json({error:'معلومات اتصال صاحب الموقع محمية'});if(denyHigherRankTarget(req.user,n,res))return;const matches=[];for(const so of io.sockets.sockets.values()){const sid2=so.data?.sid,u2=so.data?.user||socketUsers.get(sid2);if(u2&&keyName(u2.name)===n){matches.push({ip:socketClientIp(so),room:u2.room||'',connected:true});}}res.json({name:req.params.name,connections:matches});});
 function canManageRankArt(user){return isOwner(user)||hasPermission(user,'rank_art_manage')||hasPermission(user,'member_decoration_manage');}
