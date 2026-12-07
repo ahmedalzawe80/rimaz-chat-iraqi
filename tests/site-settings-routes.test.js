@@ -14,7 +14,7 @@ function harness(overrides = {}) {
   const routes = new Map();
   const state = { allowed: true, revokeOnTransaction: false, saves: 0, transactions: 0, events: [], logs: [], removedFiles: [], removedUploads: [] };
   const db = {
-    siteSettings: { siteName: 'ريماز', dailyMessageIntervalMinutes: 45, modules: { wall: true, privateChat: true }, logoUrl: '/uploads/logo.png', loginBannerUrl: '/uploads/banner.png', defaultAvatarUrl: '/uploads/avatar.png', metaTitle: 'عنوان قديم', metaDescription: 'وصف قديم', metaKeywords: 'كلمات قديمة' },
+    siteSettings: { siteName: 'ريماز', dailyMessageIntervalMinutes: 45, modules: { wall: true, privateChat: true }, logoUrl: '/uploads/logo.png', loginBannerUrl: '/uploads/banner.png', defaultAvatarUrl: '/uploads/avatar.png', defaultRoomImageUrl: '/uploads/room-default.png', metaTitle: 'عنوان قديم', metaDescription: 'وصف قديم', metaKeywords: 'كلمات قديمة' },
     adminAuditLogs: [{ id: 'old-audit' }]
   };
   const app = {
@@ -86,6 +86,7 @@ test('public settings expose only the configured site identity asset URLs and ba
   assert.equal(result.body.logoUrl, '/uploads/logo.png');
   assert.equal(result.body.loginBannerUrl, '/uploads/banner.png');
   assert.equal(result.body.defaultAvatarUrl, '/uploads/avatar.png');
+  assert.equal(result.body.defaultRoomImageUrl, '/uploads/room-default.png');
   assert.equal(result.body.loginBannerEnabled, true);
   assert.equal(result.body.metaTitle, 'عنوان قديم');
   assert.equal(result.body.metaDescription, 'وصف قديم');
@@ -440,4 +441,28 @@ test('dedicated radio link action requires site-admin permission and rechecks it
   assert.equal(h.db.siteSettings, previous);
   assert.equal(h.state.saves, 0);
   assert.equal(h.state.events.length, 0);
+});
+
+
+test('default room image is an independent public site asset with transactional upload and deletion', async () => {
+  const h = harness();
+  const uploaded = await h.invoke('POST', '/api/admin/site-assets/:asset', {
+    user: { name: 'identity-manager' },
+    params: { asset: 'defaultRoomImage' },
+    file: { filename: 'default-room-new.png', mimetype: 'image/png' }
+  });
+  assert.equal(uploaded.statusCode, 200);
+  assert.equal(uploaded.body.asset, 'defaultRoomImage');
+  assert.equal(h.db.siteSettings.defaultRoomImageUrl, '/uploads/default-room-new.png');
+  assert.equal((await h.invoke('GET', '/api/public/settings')).body.defaultRoomImageUrl, '/uploads/default-room-new.png');
+  assert.equal(h.state.events.at(-1)[1].defaultRoomImageUrl, '/uploads/default-room-new.png');
+
+  const deleted = await h.invoke('DELETE', '/api/admin/site-assets/:asset', {
+    user: { name: 'identity-manager' },
+    params: { asset: 'defaultRoomImage' }
+  });
+  assert.equal(deleted.statusCode, 200);
+  assert.equal(h.db.siteSettings.defaultRoomImageUrl, '');
+  assert.deepEqual(h.state.removedUploads, ['/uploads/default-room-new.png']);
+  assert.equal(h.state.events.at(-1)[1].defaultRoomImageUrl, '');
 });
