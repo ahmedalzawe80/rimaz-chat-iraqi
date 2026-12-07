@@ -3080,6 +3080,24 @@ img[src*="rimaz-default-avatar.png"]{object-fit:contain!important;object-positio
   line-height:var(--rimaz-chat-body-line)!important;
 }
 </style>
+<style id="rimaz-admin-full-viewport-reference-fix">
+/* Admin is a full-viewport workspace; other overlays retain the legacy right-side drawer. */
+@media(max-width:650px){
+  #layer>.overlay.admin{
+    position:absolute!important;
+    left:0!important;
+    right:0!important;
+    width:100%!important;
+    max-width:none!important;
+    min-width:0!important;
+    border-left:0!important;
+    border-right:0!important;
+    border-radius:0!important;
+    box-shadow:none!important;
+    box-sizing:border-box!important;
+  }
+}
+</style>
 </body></html>
 
 
