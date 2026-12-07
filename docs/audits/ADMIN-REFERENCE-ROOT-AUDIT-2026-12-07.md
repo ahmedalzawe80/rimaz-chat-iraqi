@@ -81,3 +81,16 @@ This first slice does not yet implement the reference «الحالات» activit
 - The old member profile status editor was moved under the «الأعضاء» section and remains protected by `member_status_manage`.
 
 The reference event examples were checked against the supplied video around 42s: room edit/create/delete, membership confirmation, wall post deletion, likes update, and public message clearing.
+
+
+## Third implementation slice — reference «الأعضاء» table
+
+- Replaced member cards with a table containing member, decoration, IP, and permission-filtered actions.
+- Decoration is read from the member's current profile decoration assignment.
+- Live full IP is included only when the viewer has `member_ip`, only for visible connected sessions, and never for the site owner or a higher-rank target.
+- A previously successful login IP can be shown in anonymized form only with `audit_details_view`; failed-login IPs are not used as member last-login addresses.
+- The member directory IP disclosure rule is extracted into `lib/admin/member-directory-policy.js` and covered by unit tests.
+- The member profile status editor remains available under «الأعضاء» for `member_status_manage`; it no longer occupies the reference «الحالات» tab.
+- The legacy mobile drawer selector now explicitly excludes `.overlay.admin`, so the admin workspace keeps its full-screen geometry. The grid sidebar track is 38% capped at 240px, matching the supplied phone reference.
+
+No raw IP is persisted by the new member directory. Live IP is projected only to a viewer with the existing explicit `member_ip` permission.
