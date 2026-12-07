@@ -68,3 +68,16 @@ Implemented on `feature/admin-reference-root-audit`:
 - Regression tests cover decoration snapshots, failed-password records, rollback on persistence failure, and delegated audit permissions.
 
 This first slice does not yet implement the reference «الحالات» activity table or the «الأعضاء» directory table. Those require separate event semantics and permission-safe source projections.
+
+
+## Second implementation slice — reference «الحالات» table
+
+- The «الحالات» tab now reads the existing successful administrative operation audit stream, not the member profile status editor.
+- The existing stream now stores explicit reference fields: event label, acting member, affected/second member, room name, and privacy-reduced IP.
+- Event labels are derived from the server route and allow-listed member action names (room create/edit/delete/lock/image/pin, member moderation/actions, membership assignment/cancel, public message deletion, filter changes). Unrecognized routes retain a bounded method/path label rather than an invented description.
+- Room and message context is snapshotted before destructive operations; the committed room name is preferred for edits, while the pre-delete snapshot is retained for deletions.
+- The table is exposed only to `audit_view`; second member, room, and IP fields require `audit_details_view`. IP is anonymized before persistence.
+- `adminAuditLogs` remains the single bounded persistent stream; no duplicate activity collection was added. Legacy rows without the new fields remain readable and show placeholders where historical data never existed.
+- The old member profile status editor was moved under the «الأعضاء» section and remains protected by `member_status_manage`.
+
+The reference event examples were checked against the supplied video around 42s: room edit/create/delete, membership confirmation, wall post deletion, likes update, and public message clearing.
