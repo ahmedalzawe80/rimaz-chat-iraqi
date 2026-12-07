@@ -6,7 +6,7 @@ const { registerBotRoutes } = require('../lib/admin/bot-routes');
 
 function harness(overrides = {}) {
   const routes = new Map();
-  const state = { events: [], logs: [], saves: 0, allowed: true };
+  const state = { events: [], logs: [], saves: 0, allowed: true, revokeOnTransaction: false };
   const db = { botSettings: { welcome: { enabled: false } } };
   const app = {
     get(path, ...handlers) { routes.set('GET ' + path, handlers); },
@@ -19,12 +19,12 @@ function harness(overrides = {}) {
     db,
     normalizedBotSettings: value => ({
       welcome: { enabled: value?.welcome?.enabled === true, text: String(value?.welcome?.text || 'welcome').trim().slice(0, 240) },
-      antiSpam: { enabled: value?.antiSpam?.enabled !== false },
+      antiSpam: { enabled: value?.antiSpam?.enabled !== false, repeatLimit: Number.isInteger(Number(value?.antiSpam?.repeatLimit)) && Number(value.antiSpam.repeatLimit) >= 1 && Number(value.antiSpam.repeatLimit) <= 10 ? Number(value.antiSpam.repeatLimit) : 3 },
       games: { enabled: value?.games?.enabled === true },
       stats: { enabled: value?.stats?.enabled === true },
       adminCommands: { enabled: value?.adminCommands?.enabled === true }
     }),
-    withChatPersistenceTransaction: callback => callback(),
+    withChatPersistenceTransaction: callback => { if (state.revokeOnTransaction) state.allowed = false; return callback(); },
     saveAsync: async () => { state.saves++; if (state.failSave) throw new Error('disk unavailable'); },
     io: { emit: (...args) => state.events.push(args) },
     logger: { error: (...args) => state.logs.push(args) },
@@ -85,4 +85,47 @@ test('failed bot settings persistence restores the previous settings and emits n
   assert.equal(h.db.botSettings, previous);
   assert.equal(h.state.events.length, 0);
   assert.equal(h.state.logs.length, 1);
+});
+
+
+test('repeat-limit setting is validated, persisted independently and preserves other bot settings', async () => {
+  const h = harness();
+  h.db.botSettings = { welcome: { enabled: true, text: 'hello' }, antiSpam: { enabled: false, repeatLimit: 3 }, games: { enabled: true } };
+  const result = await h.invoke('PUT', '/api/admin/bots/repeat-limit', { body: { repeatLimit: 5 } });
+  assert.equal(result.statusCode, 200);
+  assert.equal(result.body.repeatLimit, 5);
+  assert.equal(h.db.botSettings.antiSpam.enabled, false);
+  assert.equal(h.db.botSettings.antiSpam.repeatLimit, 5);
+  assert.equal(h.db.botSettings.welcome.text, 'hello');
+  assert.equal(h.db.botSettings.games.enabled, true);
+  assert.equal(h.state.saves, 1);
+  assert.equal(h.state.events[0][0], 'bots-settings-updated');
+});
+
+test('repeat-limit rejects non-integers and out-of-range values without persistence', async () => {
+  const h = harness();
+  for (const repeatLimit of [0, 11, 1.5, 'not-a-number', '']) {
+    const result = await h.invoke('PUT', '/api/admin/bots/repeat-limit', { body: { repeatLimit } });
+    assert.equal(result.statusCode, 400);
+  }
+  assert.equal(h.state.saves, 0);
+});
+
+test('repeat-limit rechecks permission inside the persistence transaction and rolls back failed saves', async () => {
+  const h = harness();
+  const previous = h.db.botSettings;
+  h.state.revokeOnTransaction = true;
+  const denied = await h.invoke('PUT', '/api/admin/bots/repeat-limit', { body: { repeatLimit: 4 } });
+  assert.equal(denied.statusCode, 403);
+  assert.equal(h.db.botSettings, previous);
+  assert.equal(h.state.saves, 0);
+  assert.equal(h.state.events.length, 0);
+
+  h.state.revokeOnTransaction = false;
+  h.state.allowed = true;
+  h.state.failSave = true;
+  const failed = await h.invoke('PUT', '/api/admin/bots/repeat-limit', { body: { repeatLimit: 4 } });
+  assert.equal(failed.statusCode, 500);
+  assert.equal(h.db.botSettings, previous);
+  assert.equal(h.state.events.length, 0);
 });
