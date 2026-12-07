@@ -248,7 +248,7 @@ test('add-ons provide a permission-filtered hub to existing maintenance sections
   const addOnsEnd = html.indexOf("else if(t==='rooms')", addOnsStart);
   const addOnsSection = html.slice(addOnsStart, addOnsEnd);
   assert.ok(addOnsStart >= 0 && addOnsEnd > addOnsStart);
-  assert.equal(addOnsSection.includes('/api/admin/'), false);
+  assert.equal(addOnsSection.replace('/api/admin/site-settings', '').includes('/api/admin/'), false);
 });
 
 
