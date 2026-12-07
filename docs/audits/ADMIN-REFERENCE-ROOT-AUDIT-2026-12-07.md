@@ -94,3 +94,29 @@ The reference event examples were checked against the supplied video around 42s:
 - The legacy mobile drawer selector now explicitly excludes `.overlay.admin`, so the admin workspace keeps its full-screen geometry. The grid sidebar track is 38% capped at 240px, matching the supplied phone reference.
 
 No raw IP is persisted by the new member directory. Live IP is projected only to a viewer with the existing explicit `member_ip` permission.
+
+
+## Remaining reference comparison — ban, permissions and site grouping
+
+### «الحظر» (video ~46s)
+Observed in the supplied reference:
+- VPN-block control (shown as not enabled in the captured state).
+- Browser allow-list/toggles.
+- Operating-system allow-list/toggles.
+- Add a device/IP rule.
+- A table with member, device identifier, IP, reason and expiry.
+
+Current code comparison:
+- It currently has global name/IP bans and per-room kick/ban/mute/unban controls.
+- It does not contain VPN detection, browser allow-list, OS allow-list, device-ID ban records, or the reference device/IP/reason/expiry table.
+- These are not safe to simulate with UI-only switches. VPN detection needs a real IP-intelligence source; browser/OS checks require a documented user-agent policy and must be treated as spoofable; device blocking should use an explicit random app-issued device token rather than invasive fingerprinting.
+
+### «الصلاحيات» (video ~50s)
+- Current code has a seven-rank permission catalog and a per-rank checkbox editor, with per-account overrides.
+- The rank-art library and rank assignment editor currently live in a separate «الرتب»/roles view.
+- The reference shows rank shapes as part of the permission workflow. The current UI therefore needs a visual rank selector tied to the existing rank IDs before permission changes are made.
+
+### «إدارة الموقع» (video ~58–76s)
+The reference groups site identity, site settings, rank artwork, gift icons, and numbered smileys under one management area. Current code separates site identity/settings, rank artwork/roles, and smiley/gift tools into separate admin tabs. The next UI refactor should group them under «إدارة الموقع» without changing their existing storage APIs or permission boundaries.
+
+These are confirmed code gaps, not yet implemented in this checkpoint.
