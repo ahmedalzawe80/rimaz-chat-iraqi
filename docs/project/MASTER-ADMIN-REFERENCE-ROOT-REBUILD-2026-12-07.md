@@ -174,3 +174,19 @@ No production deployment, merge, restart, or live-data mutation was performed.
 - [x] Align the admin editor with server validation so it reports overlong phrases without truncating them.
 - [x] Keep `index.html` and `public/index.html` byte-identical after the editor change.
 - [ ] Wait for exact-head CI results and continue the remaining reference mapping.
+
+
+## Progress checkpoint — Add-ons control mapping and regression correction (2026-12-07)
+
+- [x] Fix «عرض سجل الحالات» in the Add-ons maintenance card so it opens the «الحالات» page, not the login-attempt «السجل».
+- [x] Add a regression assertion for the correct `adminTab('statuses')` navigation target.
+- [x] Verify `index.html` and `public/index.html` are byte-identical after the fix.
+- [x] Confirm exact-head Node.js verification and full validation passed, including regression tests, production container build, and HTTP/Socket.IO smoke test. The full run is [#47807672162](https://github.com/ahmedalzawe80/rimaz-chat-iraqi/actions/runs/47807672162); Node.js verification is [#47807672388](https://github.com/ahmedalzawe80/rimaz-chat-iraqi/actions/runs/47807672388).
+- [x] Expand the button matrix for the reference «إضافات» screen and document evidence boundaries for every currently unresolved control.
+- [x] Audit private-media lifecycle across `server.js`, `lib/chat/private-media-routes.js`, `lib/chat/private-conversation-routes.js`, and `lib/chat/media-upload-routes.js`.
+- [x] Confirm private messages are transient, startup purges old private history/media, runtime cleanup is reference-aware, playback revalidates account ownership, and no all-files admin endpoint exists.
+- [ ] Do not implement «حذف ملفات الخاص» as a blanket directory purge. Wait for evidence whether the reference means orphan cleanup, selected-conversation deletion, or a full purge after stopping the service; any future destructive implementation requires owner-only authorization, preview/count, explicit confirmation, audit record, and isolated-data tests.
+- [ ] Continue with «إعادة الاتصال», «إضافة بنر», «عدد مرات التكرار», and «قواعد البيانات» by mapping exact state, APIs, authorization, and persistence before adding controls.
+- [ ] Continue the separate audit of «الحظر» after verifying VPN/browser/device policy and privacy boundaries.
+
+Latest branch head after this checkpoint: `a22816be788057db50180279c041d6a15f6bf123`. PR #32 remains open and unmerged; no production deployment, restart, or live-data mutation was performed.
