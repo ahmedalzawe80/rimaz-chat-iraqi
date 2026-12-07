@@ -6,6 +6,7 @@ const { createLoginAuditRecorder } = require('../lib/auth/login-audit-recorder')
 
 function fixture({ history, failSave = false, ip = '203.0.113.47', agent = 'test-agent' } = {}) {
   const database = { users: { member: { created: 1000 } }, profiles: { member: { customDecorationName: 'نجمة' } } };
+  database.profiles['m'.repeat(40)] = { customDecorationName: 'نجمة' };
   if (history !== undefined) database.loginHistory = history;
   const calls = { saves: 0, errors: [] };
   const service = createLoginAuditRecorder({
