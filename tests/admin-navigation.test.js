@@ -281,3 +281,14 @@ test('chat-filter monitor log can be cleared through its isolated admin route mo
   assert.ok(html.includes('clearChatFilterMonitorLog()'));
   assert.ok(html.includes('لن تتغير قوائم الكلمات أو إعدادات الفلتر'));
 });
+
+
+test('reference add-ons expose login-history deletion separately from admin-status clearing', () => {
+  assert.match(html, /سجل الدخول/);
+  assert.match(html, /onclick="clearLoginHistory\(\)">حذف سجل الدخول/);
+  assert.match(html, /onclick="clearAdminAuditLogs\(\)">مسح سجل العمليات/);
+  const routes = fs.readFileSync(path.join(__dirname, '..', 'lib', 'admin', 'login-history-routes.js'), 'utf8');
+  assert.match(routes, /app\.delete\('\/api\/admin\/login-history', requireAdmin/);
+  assert.match(routes, /hasPermission\(req\.user, 'audit_clear'\)/);
+  assert.match(html, /لا يحذف حسابات الأعضاء أو جلساتهم/);
+});
