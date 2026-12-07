@@ -334,3 +334,14 @@ test('shortcut manager uses a searchable data table while retaining edit and del
   assert.match(html, /editChatShortcut\(/);
   assert.match(html, /deleteChatTool\('shortcut'/);
 });
+
+
+test('admin content groups flow left-to-right while Arabic controls and text remain right-to-left', () => {
+  assert.match(html, /\.admin>\.adminPanel\{[^}]*direction:ltr!important/);
+  assert.match(html, /\.adminPanel :is\(input,textarea,select,button,th,td,p,span,label,strong,small,h1,h2,h3,h4\)\{direction:rtl!important\}/);
+  assert.match(html, /\.adminPanel \.adminDataTable\{direction:ltr!important\}/);
+  assert.match(html, /\.adminPanel \.adminDataTable th,\.adminPanel \.adminDataTable td\{text-align:right!important;direction:rtl!important\}/);
+  assert.match(html, /\.admin>\.tabs\{grid-column:1!important;grid-row:2!important;display:flex!important;flex-direction:column!important/);
+  assert.match(html, /\.admin \.tabs button\{[^}]*text-align:right!important/);
+  assert.match(html, /\.overlay:not\(\.admin\)/);
+});
