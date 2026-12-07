@@ -218,3 +218,14 @@ Latest documentation checkpoint commit: `836bf1e7f1d0de31080813de9f53ff1f5b3e97f
 - [ ] Continue review of the reference ban screen for exact permanent/temporary durations, IP/alias semantics and safe privacy retention; do not expand data collection or add device fingerprints without evidence and privacy review.
 
 PR #32 remains open/unmerged. No production deployment, restart, live ban changes, or other live data mutation was performed.
+
+
+## Ban-screen follow-up — permission boundaries and validation
+
+- [x] Hide room-ban list «رفع الحظر» unless the viewer has `ban_room`; the server already filtered the list for either `ban_room` or `kick_room`, so a kick-only moderator previously saw a non-functional unban button.
+- [x] Hide global-ban list «رفع الحظر» unless the viewer has `global_ban`; the list can also be returned to a global-kick-only moderator.
+- [x] Clarify confirmations: lifting an IP restriction removes only that IP entry and may leave the name ban active; lifting the name entry may leave IP restrictions active.
+- [x] Apply higher-rank target protection to global unban when a linked name is supplied. Orphan IP entries without a linked name can be cleared only by the owner.
+- [x] Add regression assertions for permission visibility and route tests for higher-rank protection / owner-only orphan-IP cleanup.
+- [x] Recheck root/public HTML byte identity.
+- [ ] Verify the latest full CI run before closing this checkpoint.
