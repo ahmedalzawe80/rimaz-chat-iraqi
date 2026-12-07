@@ -288,7 +288,7 @@ test('chat-filter monitor log can be cleared through its isolated admin route mo
 test('reference add-ons expose login-history deletion separately from admin-status clearing', () => {
   assert.match(html, /سجل الدخول/);
   assert.match(html, /onclick="clearLoginHistory\(\)">حذف سجل الدخول/);
-  assert.match(html, /onclick="clearAdminAuditLogs\(\)">مسح سجل العمليات/);
+  assert.match(html, /onclick="clearAdminAuditLogs\(\)">حذف سجل الحالات/);
   const routes = fs.readFileSync(path.join(__dirname, '..', 'lib', 'admin', 'login-history-routes.js'), 'utf8');
   assert.match(routes, /app\.delete\('\/api\/admin\/login-history', requireAdmin/);
   assert.match(routes, /const canClear = user => !!\(user && \(isOwner\(user\) \|\| hasPermission\(user, 'audit_clear'\)/);
