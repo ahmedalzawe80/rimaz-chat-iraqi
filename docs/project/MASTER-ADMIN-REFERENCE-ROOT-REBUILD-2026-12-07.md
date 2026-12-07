@@ -252,3 +252,15 @@ PR #32 remains open/unmerged. No production deployment, restart, live ban change
 - [ ] Do not add VPN, browser fingerprint, or device identity collection: the reference policy remains unverified and the current system has no proven consent/retention model for such collection.
 
 No production data or live bans were changed. PR #32 remains open and unmerged.
+
+
+## Progress checkpoint — searchable shortcut catalog table (2026-12-07)
+
+- [x] Replace the saved-shortcut card stack with a horizontally scrollable, RTL data table showing shortcut name, saved text, and edit/delete actions.
+- [x] Add client-side search across both shortcut name and saved text; filtering only changes the rendered rows and does not mutate the catalog.
+- [x] Preserve the existing add/edit/cancel/delete handlers, stable IDs, save endpoint, and server-side `shortcuts_manage` authorization.
+- [x] Add a focused navigation regression assertion for the searchable table and retained edit/delete actions.
+- [x] Confirm `index.html` and `public/index.html` have identical blob hashes after the UI change.
+- [ ] Run Node.js verification and full production-container validation against the exact current PR head; no workflow result has appeared for the latest code commit at this checkpoint.
+
+This is a presentation improvement to an existing catalog, not a new storage/API feature. No chat-send behavior, chat UI, database data, production service, or deployment was changed.
