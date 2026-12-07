@@ -325,3 +325,12 @@ test('room-ban list unban action passes the stored room instead of prompting for
   assert.match(html, /async function modUser\(action,n,roomHint\)/);
   assert.match(html, /const room=roomHint\?String\(roomHint\):prompt/);
 });
+
+test('shortcut manager uses a searchable data table while retaining edit and delete actions', () => {
+  assert.match(html, /function adminShortcutRows\\(rows\\)/);
+  assert.match(html, /id="shortcutSearch"[^>]*oninput="filterAdminShortcuts\\(\\)"/);
+  assert.match(html, /function filterAdminShortcuts\\(\\)/);
+  assert.match(html, /class="adminDataTable adminShortcutTable"/);
+  assert.match(html, /editChatShortcut\\(/);
+  assert.match(html, /deleteChatTool\\('shortcut'/);
+});
