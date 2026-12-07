@@ -292,3 +292,14 @@ test('reference add-ons expose login-history deletion separately from admin-stat
   assert.match(routes, /const canClear = user => !!\(user && \(isOwner\(user\) \|\| hasPermission\(user, 'audit_clear'\)/);
   assert.match(html, /لا يحذف حسابات الأعضاء أو جلساتهم/);
 });
+
+
+test('reference add-ons radio link uses its own safe site-settings endpoint', () => {
+  const routes = fs.readFileSync(path.join(__dirname, '..', 'lib', 'admin', 'site-settings-routes.js'), 'utf8');
+  assert.match(html, /id="addonsRadioStationUrl"/);
+  assert.match(html, /onclick="saveRadioStationLink\(\)">ربط/);
+  assert.match(html, /api\/admin\/site-settings\/radio/);
+  assert.match(routes, /app\.put\('\/api\/admin\/site-settings\/radio', requireAdmin/);
+  assert.match(routes, /normalizeRadioStationUrl\(req\.body\.radioStationUrl\)/);
+  assert.match(routes, /const nextSettings = \{ \.\.\.\(previousSettings \|\| \{\}\), radioStationUrl \}/);
+});
