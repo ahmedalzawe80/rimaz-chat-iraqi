@@ -241,6 +241,8 @@ test('add-ons provide a permission-filtered hub to existing maintenance sections
   assert.ok(html.includes("هذا هو سجل قسم «الحالات» نفسه"));
   assert.ok(html.indexOf("const loginHistoryActions=[];") < html.indexOf("const auditActions=[];"));
   assert.ok(html.includes("clearChatFilterMonitorLog()"));
+  assert.ok(html.includes("deleteChatFilter()"));
+  assert.ok(html.includes(">حذف الفلتر</button>"));
   assert.ok(html.includes('adminWallControl(') && html.includes("'clear'"));
   assert.ok(html.includes("await backupSnapshotsEditor()"));
   assert.ok(html.includes("مسح سجل كلمات المراقبة"));
