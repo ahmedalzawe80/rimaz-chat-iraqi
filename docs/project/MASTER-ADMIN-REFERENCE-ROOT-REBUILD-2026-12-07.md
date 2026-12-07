@@ -96,3 +96,16 @@ H. تشغيل الاختبارات على آخر commit ومراجعة diff وم
 
 ## User clarification after the first video pass
 The user explicitly emphasizes that the «إدارة الموقع» workflow in the reference includes smileys, rank/decorative artwork, and the site logo—not just generic site settings. Treat these as part of the reference workflow to map together, while preserving distinct backend permissions and storage ownership. Do not assume that current separate tabs («إضافات», «الرتب», «الهدايا», «بنرات الدردشة») reflect the reference's grouping. The exact sequence and subgroups must be checked against the video's scroll positions and the user's wording.
+
+
+## Progress checkpoint — 2026-12-07
+
+- [x] Save the named master plan and initial source audit.
+- [x] Implement the «السجل» login table with status/member/decoration/anonymized-IP columns, successful-login decoration snapshots, and durable failed-password events.
+- [x] Implement the «الحالات» activity table from the existing admin audit stream with actor/affected member/room/anonymized-IP fields and server-enforced detail permissions.
+- [x] Keep root and public entry files byte-identical.
+- [ ] Implement the «الأعضاء» reference table with permission-safe IP projection.
+- [ ] Continue source-to-video mapping for ban, rank permissions, rooms, shortcuts, subscriptions, messages, site management, and maintenance.
+- [ ] Run final CI, review the complete diff, and inspect on staging before merge/deployment.
+
+Current code work remains on `feature/admin-reference-root-audit` in PR #32. No production deployment has been performed.
