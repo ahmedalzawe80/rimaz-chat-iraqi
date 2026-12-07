@@ -157,3 +157,10 @@ The admin browser already rejected duplicate shortcut titles in its editor, but 
 The dedicated `/api/admin/chat-filter` route already has regression coverage for bounded lists, normalization, permission revocation while queued for persistence, and rollback on save failure. The filter UI and runtime matching semantics remain under review; this does not mark the full filter section complete.
 
 CI has not yet reported a run for the latest shortcut-validation commits. No merge or production deployment has been performed.
+
+
+## Eighth implementation slice — strict filter phrase validation
+
+The filter endpoint previously converted non-array fields to empty arrays, coerced non-string entries into text, and silently truncated phrases to 60 UTF-16 code units. This could turn malformed submissions into unintended configuration replacement or change the phrase the administrator entered. The route now rejects malformed list fields, non-string items, and overlong phrases before acquiring the persistence transaction. The editor no longer truncates phrases locally; it reports the length violation and leaves the entered text intact. Regression tests assert 400 responses, no persistence call, and preservation of the original configuration. Root and public HTML entry files were rechecked byte-identical after the UI change.
+
+This is input-contract hardening only. The actual filtering and monitoring semantics in `lib/chat/message-policy.js` remain unchanged and separately covered by their existing policy tests.
