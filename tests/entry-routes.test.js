@@ -235,7 +235,7 @@ test('failed normal logins are durably audited without changing rate limiting', 
   assert.equal((await h.invoke('/api/login', { name: 'member', password: 'wrong' })).statusCode, 401);
   assert.equal((await h.invoke('/api/login', { name: 'member', password: 'wrong' })).statusCode, 401);
   assert.equal(h.state.failedEvents.length, 2);
-  assert.deepEqual(h.state.failedEvents[0], [{ body: { name: 'member', password: 'wrong' }, headers: {}, socket: { remoteAddress: '203.0.113.7' } }, 'member', 'member']);
+  assert.deepEqual(h.state.failedEvents[0], [{ body: { name: 'member', password: 'wrong' }, headers: {}, socket: { remoteAddress: '203.0.113.7' }, loginAttemptKey: '203.0.113.7' }, 'member', 'member']);
   const blocked = await h.invoke('/api/login', { name: 'member', password: 'correct' });
   assert.equal(blocked.statusCode, 429);
   assert.equal(blocked.headers['Retry-After'], '60');
