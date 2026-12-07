@@ -58,5 +58,5 @@ test('new room creation records its name as the room and the actor as the room o
     ip: '203.0.113.0'
   });
   assert.equal(fields.room, 'تجريبي');
-  assert.equal(fields.secondMember, '');
+  assert.equal(fields.secondMember, 'creator');
 });
