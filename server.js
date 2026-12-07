@@ -1496,7 +1496,8 @@ function requireAdmin(req,res,next){
         const target=String(body.name||body.target||body.member||'').slice(0,40);
         const action=String(body.action||body.operation||body.rank||body.planId||body.title||'').slice(0,80);
         const roomRecord=db.rooms.find(room=>String(room.id)===String(req.params?.id||''));
-        const activity=buildAdminActivityFields({method:req.method,path:req.path,body,actor:req.user?.name,roomRecord,rooms:db.rooms,ip:anonymizeIpAddress(requestClientIp(req)),params:req.params});
+        const targetRecord=req.path.startsWith('/api/admin/message/')?db.messages.find(message=>String(message.id)===String(req.params?.id||'')):null;
+        const activity=buildAdminActivityFields({method:req.method,path:req.path,body,actor:req.user?.name,roomRecord,rooms:db.rooms,ip:anonymizeIpAddress(requestClientIp(req)),params:req.params,targetRecord});
         db.adminAuditLogs=[{id:Date.now().toString(36)+Math.random().toString(36).slice(2,7),at:Date.now(),actor:String(req.user?.name||'إدارة').slice(0,32),method:req.method,path:String(req.path||'').slice(0,120),status:res.statusCode,target,action,details:[target&&('العضو: '+target),action&&('التفصيل: '+action)].filter(Boolean).join(' · '),...activity},...(Array.isArray(previous)?previous:[])].slice(0,500);
         try{await saveAsync();}
         catch(error){if(previous===undefined)delete db.adminAuditLogs;else db.adminAuditLogs=previous;console.error('Admin audit log save failed:',error.message);}
