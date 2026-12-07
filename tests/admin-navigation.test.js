@@ -313,8 +313,8 @@ test('reference add-ons radio link uses its own safe site-settings endpoint', ()
 
 
 test('ban-list removal controls are visible only with their matching unban permissions', () => {
-  assert.match(html, /hasClientPermission\('global_ban'\)\?['"]style="display:none"/);
-  assert.match(html, /hasClientPermission\('ban_room'\)\?['"]style="display:none"/);
+  assert.ok(html.includes("hasClientPermission('global_ban'))?'style=\"display:none\"':''"));
+  assert.ok(html.includes("hasClientPermission('ban_room'))?'style=\"display:none\"':''"));
   assert.match(html, /قد يبقى حظر الاسم فعالاً/);
   assert.match(html, /قد يبقى حظر IP فعالاً/);
 });
