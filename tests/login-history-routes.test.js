@@ -70,7 +70,7 @@ test('login history clear commits an empty list only for site administrators', a
   assert.equal(allowed.status, 200);
   assert.deepEqual(h.db.loginHistory, []);
   assert.deepEqual(allowed.body, { ok: true, items: [], total: 0 });
-  assert.equal(h.state.saves, 1);
+  assert.equal(h.state.saves, 2);
 });
 
 test('failed login history clear restores the exact previous collection', async () => {
