@@ -37,3 +37,20 @@ The current «إضافات» section combines maintenance navigation, smiley man
 
 ## Next implementation decision
 The first root-level feature gap is the three distinct reference tables: `السجل`, `الحالات`, and `الأعضاء`. Before implementing, trace the exact available event sources and identify which routes currently create relevant records. Then design one normalized event model (or separate event collections only if semantics require it), with explicit event types, actor/target/room, decoration snapshot, privacy-safe IP handling, retention limits, and server-enforced view/clear permissions. Keep member profile status editing as a separate operation; do not overwrite it with the history table.
+
+
+## Authentication-event trace (deeper source inspection)
+
+- `lib/auth/entry-routes.js` calls `recordLoginEvent` only after a successful registration, successful normal login, successful privileged login, or guest entry. It does not record rejected password attempts in the persistent history.
+- Failed password attempts call `loginAttemptLimiter.recordFailure(req.loginAttemptKey)`. The limiter is a separate in-memory rate limiter (`lib/login-attempt-limiter.js`), not a persistent event log. Thus the reference sample «محاولة تخمين رقم سري» has no corresponding durable record in the current login history path.
+- `lib/auth/login-audit-recorder.js` stores successful-event fields: id, timestamp, account name, account type, mode, anonymized IP, and user-agent. It does not store a decoration/display-name snapshot.
+- `server.js`'s `requireAdmin` middleware records successful admin write requests to `db.adminAuditLogs` (actor, time, method, path, status, target/action/details). It is a distinct admin-operation audit stream, not a member activity/status table.
+- There is no generic persistent `statusHistory` or `memberHistory` collection in the current source search. The separate history model therefore needs a deliberate design, bounded retention, IP anonymization, and permission gates. Never store submitted passwords or credential hashes in any event record.
+
+## Implementation boundary from this trace
+
+The current code provides two legitimate sources that must remain semantically separate:
+1. Successful authentication/registration/guest-entry events (`loginHistory`).
+2. Successful administrative write events (`adminAuditLogs`).
+
+The reference's failed-password event needs a new safe recording path, while the requested «الحالات» stream needs its own defined event catalogue (actor/member, second member, room, IP and event label). Do not simply relabel `adminAuditLogs` or member profile status changes as «الحالات».
