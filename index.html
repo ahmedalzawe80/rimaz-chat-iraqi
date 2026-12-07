@@ -2075,9 +2075,10 @@ async function clearChatFilterMonitorLog(){if(!confirm('تأكيد مسح سجل
 async function saveChatFilter(){
  if(!(me?.owner||hasClientPermission('chat_filter_manage')))return toast('ما عندك صلاحية إدارة فلتر الكلمات');
  const enabled=!!document.getElementById('chatFilterEnabled')?.checked;
- const readList=id=>String(document.getElementById(id)?.value||'').split(/\r?\n/).map(value=>value.trim().replace(/\s+/g,' ').slice(0,60)).filter(Boolean);
+ const readList=id=>String(document.getElementById(id)?.value||'').split(/\r?\n/).map(value=>value.trim().replace(/\s+/g,' ')).filter(Boolean);
  const allowedWords=readList('chatFilterAllowedWords'),blockedWords=readList('chatFilterBlockedWords'),monitoredWords=readList('chatFilterMonitoredWords');
  if([allowedWords,blockedWords,monitoredWords].some(list=>list.length>200))return toast('الحد الأعلى 200 عبارة لكل قائمة');
+ if([allowedWords,blockedWords,monitoredWords].some(list=>list.some(term=>term.length>60)))return toast('كل عبارة يجب ألا تتجاوز 60 حرفاً؛ لم يتم اقتطاع أي عبارة');
  try{await api('/api/admin/chat-filter',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({enabled,words:blockedWords,blockedWords,allowedWords,monitoredWords})});window.adminCacheValid=false;toast('تم حفظ إعدادات الفلتر');await adminTab('filter')}catch(error){toast('تعذر حفظ إعدادات الفلتر: '+error.message)}
 }
 async function saveControlCenter(){const modules={};document.querySelectorAll('[data-module]').forEach(x=>modules[x.dataset.module]=x.checked);try{await api('/api/admin/control-center',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({modules})});toast('تم حفظ مركز التحكم')}catch(e){toast(e.message)}}
