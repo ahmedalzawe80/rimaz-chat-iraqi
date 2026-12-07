@@ -132,6 +132,16 @@ test('the in-chat R brand strip is removed while login logo and banner remain ma
   assert.match(html, /deleteSiteAsset\('loginBanner'\)/);
 });
 
+test('room management renders a searchable table and retains permission-gated room actions', () => {
+  assert.match(html, /function adminRoomRows\(rows\)/);
+  assert.match(html, /function filterAdminRooms\(\)/);
+  assert.match(html, /id="roomSearch"/);
+  assert.match(html, /adminRoomTable/);
+  assert.match(html, /setRoomLock\(/);
+  assert.match(html, /setRoomPinned\(/);
+  assert.match(html, /deleteRoom\(/);
+});
+
 test('admin messages render as a searchable table with deletion controls', () => {
   assert.match(html, /function adminMessageRows\(rows\)/);
   assert.match(html, /function filterAdminMessages\(\)/);
