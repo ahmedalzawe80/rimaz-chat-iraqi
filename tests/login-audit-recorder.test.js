@@ -5,7 +5,8 @@ const assert = require('node:assert/strict');
 const { createLoginAuditRecorder } = require('../lib/auth/login-audit-recorder');
 
 function fixture({ history, failSave = false, ip = '203.0.113.47', agent = 'test-agent' } = {}) {
-  const database = { users: { member: { created: 1000 } } };
+  const database = { users: { member: { created: 1000 } }, profiles: { member: { customDecorationName: 'نجمة' } } };
+  database.profiles['m'.repeat(40)] = { customDecorationName: 'نجمة' };
   if (history !== undefined) database.loginHistory = history;
   const calls = { saves: 0, errors: [] };
   const service = createLoginAuditRecorder({
@@ -34,11 +35,33 @@ test('records a successful login with privacy-reduced IPv4 and bounded fields', 
     name: 'm'.repeat(32),
     type: 'member',
     mode: 'normal',
+    decoration: 'نجمة',
     ip: '203.0.113.0',
     agent: 'a'.repeat(180)
   });
   assert.equal(state.database.loginHistory[1], old[0]);
   assert.equal(state.calls.saves, 1);
+});
+
+test('records failed password attempts with known decoration and without storing credentials', async () => {
+  const state = fixture();
+  await state.service.recordFailedLoginEvent(state.req, 'member', 'member');
+  const event = state.database.loginHistory[0];
+  assert.equal(event.mode, 'failed_password');
+  assert.equal(event.name, 'member');
+  assert.equal(event.type, 'member');
+  assert.equal(event.decoration, 'نجمة');
+  assert.equal(event.ip, '203.0.113.0');
+  assert.equal(Object.hasOwn(event, 'password'), false);
+  assert.equal(Object.hasOwn(event, 'hash'), false);
+  assert.equal(state.calls.saves, 1);
+});
+
+test('rolls back failed-password history when persistence fails', async () => {
+  const previous = [{ id: 'old' }];
+  const state = fixture({ history: previous, failSave: true });
+  await assert.rejects(state.service.recordFailedLoginEvent(state.req, 'member', 'member'), /disk unavailable/);
+  assert.equal(state.database.loginHistory, previous);
 });
 
 test('persists last-login time on registered account logins but not registration events', async () => {

@@ -168,3 +168,13 @@ test('room moderation endpoints enforce their matching granular permission', asy
   assert.equal(h.state.events, 0);
   assert.equal(h.socket.rooms.has('public'), true);
 });
+
+
+test('unban removes the member only from the specified room', async () => {
+  const h = harness();
+  h.db.roomBans.private = [{ name: 'Bob', until: 2000 }];
+  const result = await h.invoke('/api/admin/unban', { body: { name: 'Bob', room: 'private' } });
+  assert.equal(result.status, 200);
+  assert.deepEqual(h.db.roomBans.public, [{ name: 'Bob', until: 1000 }]);
+  assert.deepEqual(h.db.roomBans.private, []);
+});

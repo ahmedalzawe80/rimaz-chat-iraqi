@@ -64,6 +64,17 @@ test('rank permission reads require owner or exact permission_manage', async () 
   assert.equal((await h.invoke('GET', '/api/admin/permissions', { user: { owner: true } })).statusCode, 200);
 });
 
+test('rank permission read includes only the configured rank visual metadata', async () => {
+  const h = harness();
+  h.db.rankDefinitions[0].icon = '👑';
+  h.db.rankDefinitions[0].level = 100;
+  const result = await h.invoke('GET', '/api/admin/permissions');
+  assert.deepEqual(result.body.rankDefinitions, [
+    { id: 'admin-full', name: 'مدير', icon: '👑', level: 100, artUrl: '' },
+    { id: 'crown-gold', name: 'crown-gold', icon: '★', level: 0, artUrl: '' }
+  ]);
+});
+
 test('rank permission update rejects a null request body without throwing', async () => {
   const h = harness();
   const result = await h.invoke('PUT', '/api/admin/permissions', { body: null });

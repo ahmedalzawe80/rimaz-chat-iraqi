@@ -46,11 +46,20 @@ test('bot API independently enforces the rank permission for reads and writes', 
 
 test('site identity controls are reached through one Manage Site navigation item', () => {
   assert.match(html, /hasClientPermission\('site_admin'\)\|\|hasClientPermission\('site_identity_manage'\).*adminTab\('site'\)/);
-  assert.doesNotMatch(html, /adminTab\('siteidentity'\)/);
+  const navStart = html.indexOf('<div class="tabs">', html.indexOf('async function openAdmin()'));
+  const navEnd = html.indexOf('</div><div id="adminBody"', navStart);
+  const nav = html.slice(navStart, navEnd);
+  assert.match(nav, /adminTab\('smileys'\)">إضافات/);
+  assert.match(html, /if\(\['siteidentity','roles','siteSmileys'\]\.includes\(match\[1\]\)\)\{btn\.style\.display='none';return;\}/);
   assert.match(html, /siteidentity:can\('site_identity_manage'\)/);
-  assert.match(html, /if\(t==='site'&&!me\?\.owner&&!hasClientPermission\('site_admin'\)\)t='siteidentity'/);
+  assert.match(html, /if\(t==='site'&&!me\?\.owner&&!hasClientPermission\('site_admin'\)\)\{if\(hasClientPermission\('site_identity_manage'\)\)t='siteidentity'/);
+  assert.match(html, /function adminSiteWorkspaceNav\(\)/);
+  assert.ok(html.includes("adminTab(\\'siteidentity\\')"));
+  assert.ok(html.includes("adminTab(\\'roles\\')"));
+  assert.ok(html.includes("adminTab(\\'siteSmileys\\')"));
+  assert.ok(html.includes("adminTab(\\'gifts\\')"));
   const server = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
-  assert.match(server, /site_identity_manage:'رفع واستبدال شعار الموقع وبنر الدخول والصورة الافتراضية'/);
+  assert.match(server, /site_identity_manage:'رفع واستبدال شعار الموقع وبنر الدخول والصورة الافتراضية للمستخدم والغرفة'/);
   assert.match(server, /p\.startsWith\('\/api\/admin\/site-assets\/'\)\)return 'site_identity_manage'/);
 });
 
@@ -96,15 +105,22 @@ test('admin sidebar visibility and section entry share one permission policy', (
 });
 
 test('admin navigation is a left vertical sidebar with the selected section on the right', () => {
-  assert.match(html, /\.overlay\.admin\{display:grid!important;grid-template-columns:minmax\(120px,min\(36%,220px\)\) minmax\(0,1fr\)/);
+  assert.match(html, /\.overlay\.admin\{display:grid!important;grid-template-columns:minmax\(120px,min\(38%,240px\)\) minmax\(0,1fr\)/);
+  assert.match(html, /#layer>\.overlay:not\(\.admin\),#layer>\.privateOverlay/);
+  assert.match(html, /width:100%!important;max-width:none!important;left:0!important;right:0!important/);
   assert.match(html, /\.admin>\.tabs\{grid-column:1!important;grid-row:2!important;display:flex!important;flex-direction:column!important/);
   assert.match(html, /\.admin>\.adminPanel\{grid-column:2!important;grid-row:2!important/);
-  assert.ok(html.includes("const activeTab=(t==='roles'||t==='gifts')?'smileys':t"));
+  assert.ok(html.includes("const activeTab=(['siteidentity','roles','siteSmileys','gifts'].includes(t))?'site':t"));
   assert.ok(html.includes("btn.classList.toggle('active',match?.[1]===activeTab)"));
-  assert.match(html, /<button class="active" onclick="adminTab\('statuses'\)">الحالات<\/button>/);
+  assert.match(html, /hasClientPermission\('audit_view'\)\)\?\`<button class="active" onclick="adminTab\('statuses'\)">الحالات<\/button>/);
   assert.equal((html.match(/onclick="adminTab\('statuses'\)"/g)||[]).length,1);
-  assert.match(html, /if\(me\?\.owner\|\|hasClientPermission\('member_status_manage'\)\)adminTab\('statuses'\);else if\(hasClientPermission\('audit_view'\)\)adminTab\('audit'\)/);
-  assert.match(html, /<button onclick="adminTab\('audit'\)">سجل العمليات<\/button>/);
+  assert.match(html, /if\(me\?\.owner\|\|hasClientPermission\('audit_view'\)\)adminTab\('statuses'\);else if\(hasClientPermission\('member_status_manage'\)\|\|hasClientPermission\('users_view'\)\)adminTab\('users'\)/);
+  assert.match(html, /<button onclick="adminTab\('audit'\)">السجل<\/button>/);
+  assert.match(html, /statuses:can\('audit_view'\)/);
+  assert.match(html, /function adminSiteWorkspaceNav\(\)/);
+  assert.match(html, /site:can\('site_admin'\)\|\|can\('site_identity_manage'\)\|\|\['rank_assign','rank_art_manage','member_decoration_manage','smileys_manage','gift_catalog_manage','gifts','vip'\]\.some\(can\)/);
+  assert.match(html, /if\(\['site','siteidentity','roles','siteSmileys','gifts'\]\.includes\(t\)\)b\.innerHTML=adminSiteWorkspaceNav\(\)\+b\.innerHTML/);
+  assert.match(html, /users:can\('users_view'\)\|\|can\('member_status_manage'\)/);
 });
 
 test('the in-chat R brand strip is removed while login logo and banner remain managed', () => {
@@ -114,6 +130,24 @@ test('the in-chat R brand strip is removed while login logo and banner remain ma
   assert.match(html, /document\.getElementById\('rimazSiteBanner'\)/);
   assert.match(html, /uploadSiteAsset\('loginBanner'\)/);
   assert.match(html, /deleteSiteAsset\('loginBanner'\)/);
+});
+
+test('room management renders a searchable table and retains permission-gated room actions', () => {
+  assert.match(html, /function adminRoomRows\(rows\)/);
+  assert.match(html, /function filterAdminRooms\(\)/);
+  assert.match(html, /id="roomSearch"/);
+  assert.match(html, /adminRoomTable/);
+  assert.match(html, /setRoomLock\(/);
+  assert.match(html, /setRoomPinned\(/);
+  assert.match(html, /deleteRoom\(/);
+});
+
+test('admin messages render as a searchable table with deletion controls', () => {
+  assert.match(html, /function adminMessageRows\(rows\)/);
+  assert.match(html, /function filterAdminMessages\(\)/);
+  assert.match(html, /id="messageSearch"/);
+  assert.match(html, /adminMessageTable/);
+  assert.match(html, /deleteAdminMessage\(/);
 });
 
 test('legacy Phone Host core sections keep their recorded vertical order', () => {
@@ -132,9 +166,16 @@ test('add-on navigation groups rank artwork, gift icons, and smileys under one s
   const nav = html.slice(navStart, navEnd);
   assert.ok(!nav.includes("adminTab('roles')"));
   assert.ok(!nav.includes("adminTab('gifts')"));
-  assert.ok(html.includes('زخارف الرتب والأعضاء'));
-  assert.ok(html.includes('أيقونات الهدايا والهدايا الممنوحة'));
-  assert.ok(html.includes("const activeTab=(t==='roles'||t==='gifts')?'smileys':t"));
+  assert.ok(html.includes('الرتب وأشكالها'));
+  assert.ok(html.includes('شبكة السميلات'));
+  assert.ok(html.includes("adminTab('smileys')"));
+  assert.ok(html.includes('أيقونات الهدايا'));
+  assert.ok(html.includes("const activeTab=(['siteidentity','roles','siteSmileys','gifts'].includes(t))?'site':t"));
+  assert.match(html, /if\(\['siteidentity','roles','siteSmileys'\]\.includes\(match\[1\]\)\)\{btn\.style\.display='none';return;\}/);
+  assert.match(html, /const smileysPermissions=\['audit_view','audit_clear','chat_filter_manage'/);
+  assert.match(html, /const maintenanceNavigation/);
+  assert.match(html, /b\.innerHTML=maintenanceNavigation\+backupPanel/);
+  assert.match(html, /function adminSiteWorkspaceNav\(\)/);
 });
 
 
@@ -196,18 +237,25 @@ test('add-ons provide a permission-filtered hub to existing maintenance sections
   assert.ok(html.includes('هوية الموقع وبنر الدخول'));
   assert.ok(html.includes('>إدارة الأعضاء</button>'));
   assert.ok(html.includes("clearAdminAuditLogs()"));
+  assert.ok(html.includes("adminTab(\\'statuses\\')"));
+  assert.ok(html.includes("حذف سجل الحالات"));
+  assert.ok(html.includes("هذا هو سجل قسم «الحالات» نفسه"));
+  assert.ok(html.indexOf("const loginHistoryActions=[];") < html.indexOf("const auditActions=[];"));
   assert.ok(html.includes("clearChatFilterMonitorLog()"));
+  assert.ok(html.includes("deleteChatFilter()"));
+  assert.ok(html.includes(">حذف الفلتر</button>"));
   assert.ok(html.includes('adminWallControl(') && html.includes("'clear'"));
   assert.ok(html.includes("await backupSnapshotsEditor()"));
   assert.ok(html.includes("مسح سجل كلمات المراقبة"));
-  assert.ok(html.includes("حذف منشورات الحائط"));
+  assert.ok(html.includes("حذف الحائط"));
+  assert.ok(html.includes("me?.owner?") && html.includes("تم حذف الحائط بالكامل") && html.includes("تم حذف منشورات الأعضاء"));
   assert.ok(html.includes("تستخدم الوظائف الأصلية وصلاحيات الخادم"));
   assert.ok(html.includes("adminTab('backups')"));
   const addOnsStart = html.indexOf("else if(t==='smileys'){");
   const addOnsEnd = html.indexOf("else if(t==='rooms')", addOnsStart);
   const addOnsSection = html.slice(addOnsStart, addOnsEnd);
   assert.ok(addOnsStart >= 0 && addOnsEnd > addOnsStart);
-  assert.equal(addOnsSection.includes('/api/admin/'), false);
+  assert.equal(addOnsSection.replace('/api/admin/site-settings', '').replace('/api/admin/bots', '').includes('/api/admin/'), false);
 });
 
 
@@ -239,4 +287,83 @@ test('chat-filter monitor log can be cleared through its isolated admin route mo
   assert.ok(routes.includes("app.put('/api/admin/chat-filter', requireAdmin"));
   assert.ok(html.includes('clearChatFilterMonitorLog()'));
   assert.ok(html.includes('لن تتغير قوائم الكلمات أو إعدادات الفلتر'));
+});
+
+
+test('reference add-ons expose login-history deletion separately from admin-status clearing', () => {
+  assert.match(html, /سجل الدخول/);
+  assert.match(html, /onclick="clearLoginHistory\(\)">حذف سجل الدخول/);
+  assert.match(html, /onclick="clearAdminAuditLogs\(\)">حذف سجل الحالات/);
+  const routes = fs.readFileSync(path.join(__dirname, '..', 'lib', 'admin', 'login-history-routes.js'), 'utf8');
+  assert.match(routes, /app\.delete\('\/api\/admin\/login-history', requireAdmin/);
+  assert.match(routes, /const canClear = user => !!\(user && \(isOwner\(user\) \|\| hasPermission\(user, 'audit_clear'\)/);
+  assert.match(html, /لا يحذف حسابات الأعضاء أو جلساتهم/);
+});
+
+
+test('reference add-ons radio link uses its own safe site-settings endpoint', () => {
+  const routes = fs.readFileSync(path.join(__dirname, '..', 'lib', 'admin', 'site-settings-routes.js'), 'utf8');
+  assert.match(html, /id="addonsRadioStationUrl"/);
+  assert.match(html, /onclick="saveRadioStationLink\(\)">ربط/);
+  assert.match(html, /api\/admin\/site-settings\/radio/);
+  assert.match(routes, /app\.put\('\/api\/admin\/site-settings\/radio', requireAdmin/);
+  assert.match(routes, /normalizeRadioStationUrl\(req\.body\.radioStationUrl\)/);
+  assert.match(routes, /const nextSettings = \{ \.\.\.\(previousSettings \|\| \{\}\), radioStationUrl \}/);
+});
+
+
+test('ban-list removal controls are visible only with their matching unban permissions', () => {
+  assert.ok(html.includes("hasClientPermission('global_ban'))?'style=\"display:none\"':''"));
+  assert.ok(html.includes("hasClientPermission('ban_room'))?'style=\"display:none\"':''"));
+  assert.match(html, /قد يبقى حظر الاسم فعالاً/);
+  assert.match(html, /قد يبقى حظر IP فعالاً/);
+});
+
+
+test('room-ban list unban action passes the stored room instead of prompting for another room', () => {
+  assert.match(html, /modUser\('unban',\$\{jsq\(x\.name\)\},\$\{jsq\(x\.room\)\}\)/);
+  assert.match(html, /async function modUser\(action,n,roomHint\)/);
+  assert.match(html, /const room=roomHint\?String\(roomHint\):prompt/);
+});
+
+test('shortcut manager uses a searchable data table while retaining edit and delete actions', () => {
+  assert.match(html, /function adminShortcutRows\(rows\)/);
+  assert.match(html, /id="shortcutSearch"[^>]*oninput="filterAdminShortcuts\(\)"/);
+  assert.match(html, /function filterAdminShortcuts\(\)/);
+  assert.match(html, /class="adminDataTable adminShortcutTable"/);
+  assert.match(html, /editChatShortcut\(/);
+  assert.match(html, /deleteChatTool\('shortcut'/);
+});
+
+
+test('admin content groups flow left-to-right while Arabic controls and text remain right-to-left', () => {
+  assert.match(html, /\.admin>\.adminPanel\{[^}]*direction:ltr!important/);
+  assert.match(html, /\.adminPanel :is\(input,textarea,select,button,th,td,p,span,label,strong,small,h1,h2,h3,h4\)\{direction:rtl!important\}/);
+  assert.match(html, /\.adminPanel \.adminDataTable\{direction:ltr!important\}/);
+  assert.match(html, /\.adminPanel \.adminDataTable th,\.adminPanel \.adminDataTable td\{text-align:right!important;direction:rtl!important\}/);
+  assert.match(html, /\.admin>\.tabs\{grid-column:1!important;grid-row:2!important;display:flex!important;flex-direction:column!important/);
+  assert.match(html, /\.admin \.tabs button\{[^}]*text-align:right!important/);
+  assert.match(html, /\.overlay:not\(\.admin\)/);
+});
+
+
+test('reference default room image has its own upload/delete route and is used only as a room fallback', () => {
+  assert.match(html, /siteAsset-defaultRoomImage/);
+  assert.match(html, /uploadSiteAsset\('defaultRoomImage'\)/);
+  assert.match(html, /deleteSiteAsset\('defaultRoomImage'\)/);
+  assert.match(html, /defaultRoomImageUrl/);
+  assert.match(html, /r\.image\|\|DEFAULT_ROOM_IMAGE_URL/);
+  assert.match(html, /profileRoom\?\.image\|\|DEFAULT_ROOM_IMAGE_URL/);
+  const routes = fs.readFileSync(path.join(__dirname, '..', 'lib', 'admin', 'site-settings-routes.js'), 'utf8');
+  assert.match(routes, /defaultRoomImage: 'defaultRoomImageUrl'/);
+});
+
+
+test('reference repeat-count control is present in Add-ons and protected by bots_manage', () => {
+  assert.match(html, /عدد مرات التكرار/);
+  assert.match(html, /saveAddonRepeatLimit/);
+  assert.match(html, /api\/admin\/bots\/repeat-limit/);
+  assert.match(html, /'bots_manage'\];/);
+  const routes = fs.readFileSync(path.join(__dirname, '..', 'lib', 'admin', 'bot-routes.js'), 'utf8');
+  assert.match(routes, /app\.put\('\/api\/admin\/bots\/repeat-limit'/);
 });

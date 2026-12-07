@@ -14,7 +14,7 @@ function harness(overrides = {}) {
   const routes = new Map();
   const state = { allowed: true, revokeOnTransaction: false, saves: 0, transactions: 0, events: [], logs: [], removedFiles: [], removedUploads: [] };
   const db = {
-    siteSettings: { siteName: 'ريماز', dailyMessageIntervalMinutes: 45, modules: { wall: true, privateChat: true }, logoUrl: '/uploads/logo.png', loginBannerUrl: '/uploads/banner.png', defaultAvatarUrl: '/uploads/avatar.png', metaTitle: 'عنوان قديم', metaDescription: 'وصف قديم', metaKeywords: 'كلمات قديمة' },
+    siteSettings: { siteName: 'ريماز', dailyMessageIntervalMinutes: 45, modules: { wall: true, privateChat: true }, logoUrl: '/uploads/logo.png', loginBannerUrl: '/uploads/banner.png', defaultAvatarUrl: '/uploads/avatar.png', defaultRoomImageUrl: '/uploads/room-default.png', metaTitle: 'عنوان قديم', metaDescription: 'وصف قديم', metaKeywords: 'كلمات قديمة' },
     adminAuditLogs: [{ id: 'old-audit' }]
   };
   const app = {
@@ -86,6 +86,7 @@ test('public settings expose only the configured site identity asset URLs and ba
   assert.equal(result.body.logoUrl, '/uploads/logo.png');
   assert.equal(result.body.loginBannerUrl, '/uploads/banner.png');
   assert.equal(result.body.defaultAvatarUrl, '/uploads/avatar.png');
+  assert.equal(result.body.defaultRoomImageUrl, '/uploads/room-default.png');
   assert.equal(result.body.loginBannerEnabled, true);
   assert.equal(result.body.metaTitle, 'عنوان قديم');
   assert.equal(result.body.metaDescription, 'وصف قديم');
@@ -385,4 +386,83 @@ test('invalid like thresholds are rejected before persistence and existing value
     assert.equal(h.db.siteSettings, previous);
   }
   assert.equal(h.state.saves, 0);
+});
+
+
+test('dedicated radio link action updates only the radio URL and broadcasts the saved value', async () => {
+  const h = harness();
+  const previous = h.db.siteSettings;
+  const result = await h.invoke('PUT', '/api/admin/site-settings/radio', {
+    user: { name: 'manager' },
+    body: { radioStationUrl: 'https://radio.example/live.mp3' }
+  });
+  assert.equal(result.statusCode, 200);
+  assert.equal(result.body.radioStationUrl, 'https://radio.example/live.mp3');
+  assert.equal(h.db.siteSettings.siteName, previous.siteName);
+  assert.equal(h.db.siteSettings.dailyMessageIntervalMinutes, previous.dailyMessageIntervalMinutes);
+  assert.equal(h.db.siteSettings.radioStationUrl, 'https://radio.example/live.mp3');
+  assert.equal(h.state.saves, 1);
+  assert.equal(h.state.events.at(-1)[0], 'site-settings-changed');
+  assert.deepEqual(h.state.events.at(-1)[1], { radioStationUrl: 'https://radio.example/live.mp3' });
+});
+
+test('dedicated radio link action rejects unsafe values and rolls back failed persistence', async () => {
+  const h = harness();
+  const previous = h.db.siteSettings;
+  for (const radioStationUrl of ['javascript:alert(1)', 'data:audio/mpeg;base64,AAAA', 'https://user:pass@radio.example/live', 'not a URL']) {
+    const invalid = await h.invoke('PUT', '/api/admin/site-settings/radio', {
+      user: { owner: true }, body: { radioStationUrl }
+    });
+    assert.equal(invalid.statusCode, 400);
+    assert.equal(h.db.siteSettings, previous);
+  }
+  h.state.failSave = true;
+  const failed = await h.invoke('PUT', '/api/admin/site-settings/radio', {
+    user: { owner: true }, body: { radioStationUrl: 'https://radio.example/new.mp3' }
+  });
+  assert.equal(failed.statusCode, 500);
+  assert.equal(h.db.siteSettings, previous);
+  assert.equal(h.state.events.length, 0);
+});
+
+test('dedicated radio link action requires site-admin permission and rechecks it inside transaction', async () => {
+  const h = harness();
+  h.state.allowed = false;
+  assert.equal((await h.invoke('PUT', '/api/admin/site-settings/radio', {
+    body: { radioStationUrl: 'https://radio.example/live' }
+  })).statusCode, 403);
+  h.state.allowed = true;
+  h.state.revokeOnTransaction = true;
+  const previous = h.db.siteSettings;
+  const revoked = await h.invoke('PUT', '/api/admin/site-settings/radio', {
+    user: { name: 'manager' }, body: { radioStationUrl: 'https://radio.example/live' }
+  });
+  assert.equal(revoked.statusCode, 403);
+  assert.equal(h.db.siteSettings, previous);
+  assert.equal(h.state.saves, 0);
+  assert.equal(h.state.events.length, 0);
+});
+
+
+test('default room image is an independent public site asset with transactional upload and deletion', async () => {
+  const h = harness();
+  const uploaded = await h.invoke('POST', '/api/admin/site-assets/:asset', {
+    user: { name: 'identity-manager' },
+    params: { asset: 'defaultRoomImage' },
+    file: { filename: 'default-room-new.png', mimetype: 'image/png' }
+  });
+  assert.equal(uploaded.statusCode, 200);
+  assert.equal(uploaded.body.asset, 'defaultRoomImage');
+  assert.equal(h.db.siteSettings.defaultRoomImageUrl, '/uploads/default-room-new.png');
+  assert.equal((await h.invoke('GET', '/api/public/settings')).body.defaultRoomImageUrl, '/uploads/default-room-new.png');
+  assert.equal(h.state.events.at(-1)[1].defaultRoomImageUrl, '/uploads/default-room-new.png');
+
+  const deleted = await h.invoke('DELETE', '/api/admin/site-assets/:asset', {
+    user: { name: 'identity-manager' },
+    params: { asset: 'defaultRoomImage' }
+  });
+  assert.equal(deleted.statusCode, 200);
+  assert.equal(h.db.siteSettings.defaultRoomImageUrl, '');
+  assert.deepEqual(h.state.removedUploads, ['/uploads/room-default.png', '/uploads/default-room-new.png']);
+  assert.equal(h.state.events.at(-1)[1].defaultRoomImageUrl, '');
 });

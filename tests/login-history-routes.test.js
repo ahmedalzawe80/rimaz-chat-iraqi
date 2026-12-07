@@ -16,7 +16,7 @@ function setup(options = {}) {
   registerLoginHistoryRoutes(app, {
     requireAdmin: pass,
     isOwner: user => user?.role === 'owner',
-    hasPermission: (user, permission) => permission === 'site_admin' && state.permission && user?.permissions?.includes('site_admin'),
+    hasPermission: (user, permission) => ['site_admin', 'audit_view', 'audit_clear'].includes(permission) && state.permission && user?.permissions?.includes(permission),
     db,
     withChatPersistenceTransaction: work => { if (state.revokeOnTransaction) state.permission = false; return work(); },
     saveAsync: async () => {
@@ -42,6 +42,13 @@ function setup(options = {}) {
   return { call, db, state, routes };
 }
 
+test('audit_view can read login history without site_admin', async () => {
+  const h = setup();
+  const result = await h.call('GET', '/api/admin/login-history', { name: 'auditor', permissions: ['audit_view'] });
+  assert.equal(result.status, 200);
+  assert.equal(result.body.items.length, 2);
+});
+
 test('login history read is restricted and returns a no-store bounded view', async () => {
   const h = setup();
   const denied = await h.call('GET', '/api/admin/login-history');
@@ -57,11 +64,13 @@ test('login history clear commits an empty list only for site administrators', a
   const h = setup();
   const denied = await h.call('DELETE', '/api/admin/login-history');
   assert.equal(denied.status, 403);
+  const auditClear = await h.call('DELETE', '/api/admin/login-history', { name: 'auditor', permissions: ['audit_clear'] });
+  assert.equal(auditClear.status, 200);
   const allowed = await h.call('DELETE', '/api/admin/login-history', { name: 'admin', permissions: ['site_admin'] });
   assert.equal(allowed.status, 200);
   assert.deepEqual(h.db.loginHistory, []);
   assert.deepEqual(allowed.body, { ok: true, items: [], total: 0 });
-  assert.equal(h.state.saves, 1);
+  assert.equal(h.state.saves, 2);
 });
 
 test('failed login history clear restores the exact previous collection', async () => {

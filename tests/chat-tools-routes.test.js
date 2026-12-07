@@ -178,3 +178,85 @@ test('smiley image upload checks smileys_manage before multipart processing', as
   assert.equal(res.statusCode, 403);
   assert.equal(continued, false);
 });
+
+test('chat-tools rejects duplicate shortcut titles on the server', async () => {
+  const h = harness();
+  const route = h.routes.find(item => item.path === '/api/admin/chat-tools');
+  const previous = h.db.chatShortcuts;
+  const res = response();
+  await route.handlers[1]({ user: {}, body: {
+    shortcuts: [
+      { id: 's2', title: 'مرحبا', text: 'أهلاً' },
+      { id: 's3', title: '  مرحبا  ', text: 'هلا' }
+    ],
+    smileys: h.db.customSmileys
+  } }, res);
+  assert.equal(res.statusCode, 409);
+  assert.equal(h.db.chatShortcuts, previous);
+});
+
+test('chat-tools rejects duplicate smiley shortcuts including Arabic and Persian digit variants', async () => {
+  const h = harness();
+  const route = h.routes.find(item => item.path === '/api/admin/chat-tools');
+  const previous = h.db.customSmileys;
+  const res = response();
+  await route.handlers[1]({ user: {}, body: {
+    shortcuts: h.db.chatShortcuts,
+    smileys: [
+      { id: 'm2', icon: '🙂', name: 'واحد', shortcut: 'ض١' },
+      { id: 'm3', icon: '😄', name: 'اثنان', shortcut: 'ض۱' }
+    ]
+  } }, res);
+  assert.equal(res.statusCode, 409);
+  assert.equal(h.db.customSmileys, previous);
+});
+
+test('chat-tools rejects duplicate identifiers before mutating either catalog', async () => {
+  const h = harness();
+  const route = h.routes.find(item => item.path === '/api/admin/chat-tools');
+  const previousShortcuts = h.db.chatShortcuts;
+  const previousSmileys = h.db.customSmileys;
+  const res = response();
+  await route.handlers[1]({ user: {}, body: {
+    shortcuts: [
+      { id: 'same', title: 'واحد', text: 'أ' },
+      { id: 'same', title: 'اثنان', text: 'ب' }
+    ],
+    smileys: h.db.customSmileys
+  } }, res);
+  assert.equal(res.statusCode, 400);
+  assert.equal(h.db.chatShortcuts, previousShortcuts);
+  assert.equal(h.db.customSmileys, previousSmileys);
+});
+
+
+test('chat-tools treats internal whitespace variants as the same shortcut title', async () => {
+  const h = harness();
+  const route = h.routes.find(item => item.path === '/api/admin/chat-tools');
+  const previous = h.db.chatShortcuts;
+  const res = response();
+  await route.handlers[1]({ user: {}, body: {
+    shortcuts: [
+      { id: 's2', title: 'رسالة   ترحيب', text: 'أهلاً' },
+      { id: 's3', title: 'رسالة\tترحيب', text: 'هلا' }
+    ],
+    smileys: h.db.customSmileys
+  } }, res);
+  assert.equal(res.statusCode, 409);
+  assert.equal(h.db.chatShortcuts, previous);
+});
+
+test('smiley upload rejects Arabic/Persian digit aliases already used in the catalog', async () => {
+  const h = harness();
+  const route = h.routes.find(item => item.path === '/api/admin/chat-tools/smiley-upload');
+  const res = response();
+  await runHandlers(route.handlers, 1, {
+    user: {}, body: { name: 'duplicate', shortcut: 'ض۱' },
+    file: { filename: 'duplicate-smiley.png', mimetype: 'image/png' }
+  }, res);
+
+  assert.equal(res.statusCode, 409);
+  assert.deepEqual(h.state.removed, ['duplicate-smiley.png']);
+  assert.equal(h.db.customSmileys.length, 1);
+  assert.equal(h.db.customSmileys[0].shortcut, 'ض١');
+});

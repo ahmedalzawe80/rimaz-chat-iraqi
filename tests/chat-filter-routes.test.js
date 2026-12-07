@@ -42,6 +42,7 @@ test('chat-filter routes register the existing settings and monitor-log endpoint
   const h = setup();
   assert.deepEqual([...h.routes.keys()], [
     'DELETE /api/admin/chat-filter/monitor-log',
+    'DELETE /api/admin/chat-filter',
     'PUT /api/admin/chat-filter'
   ]);
 });
@@ -94,6 +95,77 @@ test('failed filter settings save restores the previous configuration', async ()
   const result = await h.call('PUT', '/api/admin/chat-filter', {
     body: { enabled: true, blockedWords: ['new word'] }
   });
+  assert.equal(result.statusCode, 500);
+  assert.equal(h.db.chatFilter, previous);
+  assert.equal(h.state.logs.length, 1);
+});
+
+
+test('chat-filter rejects non-text list items without changing the saved configuration', async () => {
+  const h = setup();
+  const previous = h.db.chatFilter;
+  const result = await h.call('PUT', '/api/admin/chat-filter', {
+    body: { enabled: true, blockedWords: ['valid', { value: 'not text' }] }
+  });
+  assert.equal(result.statusCode, 400);
+  assert.equal(h.db.chatFilter, previous);
+  assert.equal(h.state.saves, 0);
+});
+
+test('chat-filter rejects overlong phrases instead of silently truncating them', async () => {
+  const h = setup();
+  const previous = h.db.chatFilter;
+  const result = await h.call('PUT', '/api/admin/chat-filter', {
+    body: { enabled: true, blockedWords: ['x'.repeat(61)] }
+  });
+  assert.equal(result.statusCode, 400);
+  assert.equal(h.db.chatFilter, previous);
+  assert.equal(h.state.saves, 0);
+});
+
+test('chat-filter rejects malformed list fields instead of treating them as empty lists', async () => {
+  const h = setup();
+  const previous = h.db.chatFilter;
+  const result = await h.call('PUT', '/api/admin/chat-filter', {
+    body: { enabled: true, blockedWords: 'not-an-array' }
+  });
+  assert.equal(result.statusCode, 400);
+  assert.equal(h.db.chatFilter, previous);
+  assert.equal(h.state.saves, 0);
+});
+
+
+test('deleting chat-filter settings disables filtering and clears all word lists while retaining monitor history', async () => {
+  const h = setup();
+  const previousLog = [{ id: 'monitor-1' }];
+  h.db.chatFilter = { enabled: true, words: ['bad'], blockedWords: ['bad'], allowedWords: ['ok'], monitoredWords: ['watch'], monitorLog: previousLog, custom: 'preserved' };
+  const result = await h.call('DELETE', '/api/admin/chat-filter');
+  assert.equal(result.statusCode, 200);
+  assert.equal(result.body.chatFilter.enabled, false);
+  assert.deepEqual(result.body.chatFilter.words, []);
+  assert.deepEqual(result.body.chatFilter.blockedWords, []);
+  assert.deepEqual(result.body.chatFilter.allowedWords, []);
+  assert.deepEqual(result.body.chatFilter.monitoredWords, []);
+  assert.deepEqual(result.body.chatFilter.monitorLog, previousLog);
+  assert.equal(result.body.chatFilter.custom, 'preserved');
+  assert.equal(h.state.saves, 1);
+});
+
+test('chat-filter deletion rechecks permission under the persistence lock', async () => {
+  const h = setup();
+  const previous = h.db.chatFilter;
+  h.state.revokeOnTransaction = true;
+  const result = await h.call('DELETE', '/api/admin/chat-filter');
+  assert.equal(result.statusCode, 403);
+  assert.equal(h.db.chatFilter, previous);
+  assert.equal(h.state.saves, 0);
+});
+
+test('failed chat-filter deletion restores the previous settings and monitor log', async () => {
+  const h = setup();
+  const previous = h.db.chatFilter;
+  h.state.failSave = true;
+  const result = await h.call('DELETE', '/api/admin/chat-filter');
   assert.equal(result.statusCode, 500);
   assert.equal(h.db.chatFilter, previous);
   assert.equal(h.state.logs.length, 1);

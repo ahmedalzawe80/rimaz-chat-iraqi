@@ -44,13 +44,14 @@ const { createSessionTransientState } = require('./lib/chat/session-transient-st
 const { registerVoicePeerSignaling } = require('./lib/chat/voice-peer-signaling');
 const { registerRoomMicrophoneControls } = require('./lib/chat/room-microphone-controls');
 const { registerRoomMembershipHandlers } = require('./lib/chat/room-membership');
+const { projectActiveRoomBans } = require('./lib/admin/room-ban-projection');
 const { registerSessionDisconnectHandler } = require('./lib/chat/session-disconnect');
 const { registerPrivateCallSignaling } = require('./lib/chat/private-call-signaling');
 const { registerPrivateTyping } = require('./lib/chat/private-typing');
 const { createBuiltInBotCommandHandler } = require('./lib/chat/bot-commands');
 const { registerEntryRoutes } = require('./lib/auth/entry-routes');
 const { createSessionRevoker } = require('./lib/auth/session-revoker');
-const { createLoginAuditRecorder } = require('./lib/auth/login-audit-recorder');
+const { createLoginAuditRecorder, anonymizeIpAddress } = require('./lib/auth/login-audit-recorder');
 const { createSessionCreator } = require('./lib/auth/session-creator');
 const { registerBotRoutes } = require('./lib/admin/bot-routes');
 const { registerVirtualAccountRoutes } = require('./lib/admin/virtual-account-routes');
@@ -79,6 +80,8 @@ const { registerLikeRoutes } = require('./lib/profile/like-routes');
 const { registerGiftRoutes } = require('./lib/admin/gift-routes');
 const { registerMemberActionRoutes } = require('./lib/admin/member-action-routes');
 const { projectAuditLogsForViewer } = require('./lib/admin/audit-log-policy');
+const { buildAdminActivityFields } = require('./lib/admin/activity-log-policy');
+const { resolveMemberDirectoryIp } = require('./lib/admin/member-directory-policy');
 const { registerMemberDecorationRoutes } = require('./lib/admin/member-decoration-routes');
 const { registerAdminMemberProfileRoutes } = require('./lib/admin/member-profile-routes');
 const { registerChatToolsRoutes } = require('./lib/admin/chat-tools-routes');
@@ -1276,7 +1279,7 @@ const PERMISSION_CATALOG = {
   messages_delete:'حذف الرسائل', announcement_post:'نشر الإعلانات', announcement_delete:'حذف الإعلانات',
   gifts:'إرسال الهدايا', vip:'منح VIP', profile_edit:'تعديل ألوان الملف الشخصي',
   avatar_delete:'حذف الصور', grant_likes:'منح اللايكات',
-  rank_assign:'منح الشارات ومدتها', personal_banner:'إدارة البنر الشخصي — رفع وحذف بنر الحساب نفسه', chat_banners_manage:'إدارة بنرات الدردشة للرتب السبع', rank_art_manage:'إدارة مكتبة أشكال الرتب وربطها بالرتب', member_decoration_manage:'تخصيص وإزالة زخرفة عضو محدد', permission_manage:'تعديل صلاحيات الرتب', member_ip:'عرض IP', member_account_lock:'قفل وفتح حساب العضو وإلغاء جلساته الحالية', member_password_reset:'تغيير كلمة مرور عضو مسجل وإلغاء جلساته الحالية', member_reconnect:'طلب إعادة اتصال عضو متصل', private_chat_manage:'إدارة فتح وإغلاق الخاص لعضو محدد', member_notifications_manage:'إدارة فتح وإغلاق التنبيهات لعضو محدد', site_identity_manage:'رفع واستبدال شعار الموقع وبنر الدخول والصورة الافتراضية',
+  rank_assign:'منح الشارات ومدتها', personal_banner:'إدارة البنر الشخصي — رفع وحذف بنر الحساب نفسه', chat_banners_manage:'إدارة بنرات الدردشة للرتب السبع', rank_art_manage:'إدارة مكتبة أشكال الرتب وربطها بالرتب', member_decoration_manage:'تخصيص وإزالة زخرفة عضو محدد', permission_manage:'تعديل صلاحيات الرتب', member_ip:'عرض IP', member_account_lock:'قفل وفتح حساب العضو وإلغاء جلساته الحالية', member_password_reset:'تغيير كلمة مرور عضو مسجل وإلغاء جلساته الحالية', member_reconnect:'طلب إعادة اتصال عضو متصل', private_chat_manage:'إدارة فتح وإغلاق الخاص لعضو محدد', member_notifications_manage:'إدارة فتح وإغلاق التنبيهات لعضو محدد', site_identity_manage:'رفع واستبدال شعار الموقع وبنر الدخول والصورة الافتراضية للمستخدم والغرفة',
   reset_likes:'تصفير اللايكات', shortcuts_manage:'إدارة الاختصارات', smileys_manage:'إدارة السميلات', room_move:'نقل عضو بين الغرف', room_create:'إنشاء غرفة', room_edit:'تعديل بيانات الغرفة', room_delete:'حذف غرفة', room_lock:'تعيين أو إزالة كلمة مرور الغرفة', room_image_manage:'إدارة صور الغرف', room_pin:'تثبيت الغرف وإلغاء تثبيتها', gift_catalog_manage:'إضافة وحذف هدايا الكتالوج', wall_stop:'إيقاف الحائط', wall_restart:'تشغيل الحائط', wall_clear:'حذف جميع منشورات الحائط', wall_delete_user:'حذف منشورات عضو محدد من الحائط', welcome_manage:'إدارة رسائل الترحيب',
   audit_view:'عرض سجل العمليات وتصديره', audit_clear:'مسح سجل العمليات مع الاحتفاظ بأثر المسح', stats_view:'عرض إحصائيات الموقع', chat_filter_manage:'إدارة فلتر الكلمات', member_status_manage:'إدارة حالات الأعضاء', private_chat_override:'تجاوز إغلاق المحادثات الخاصة', presence_hidden_view:'مشاهدة الأعضاء المخفيين', hidden_login:'الدخول المخفي', ghost_login:'دخول الشبح', bots_manage:'إدارة وتشغيل بوتات الدردشة', virtual_accounts_manage:'إدارة الحسابات الوهمية الناطقة', site_admin:'إدارة الموقع الكاملة (الإعدادات والسجلات والنسخ والاستعادة)', backup_manage:'إنشاء وعرض وتنزيل وحذف نسخ قاعدة البيانات المحفوظة', subscriptions_manage:'إدارة خطط واشتراكات الأعضاء وتجديدها وإلغاؤها', ads_manage:'إدارة الحملات الإعلانية والصور والروابط والمدد', control_center_manage:'التحكم بتشغيل وإيقاف وحدات الدردشة', audit_details_view:'عرض تفاصيل الأهداف والإجراءات في سجل العمليات', health_view:'مراقبة صحة الخادم واستهلاك الذاكرة'
 };
@@ -1486,6 +1489,8 @@ function requireAdmin(req,res,next){
     const auditBefore=db.adminAuditLogs;
     const auditBeforeLength=Array.isArray(auditBefore)?auditBefore.length:-1;
     const auditBeforeFirst=Array.isArray(auditBefore)?auditBefore[0]?.id:undefined;
+    const auditRoomBefore=db.rooms.find(room=>String(room.id)===String(req.params?.id||''));
+    const auditMessageBefore=req.path.startsWith('/api/admin/message/')?db.messages.find(message=>String(message.id)===String(req.params?.id||'')):null;
     if(write)res.on('finish',()=>{
       if(res.statusCode<200||res.statusCode>=300)return;
       withChatPersistenceTransaction(async()=>{
@@ -1494,7 +1499,10 @@ function requireAdmin(req,res,next){
         const body=req.body&&typeof req.body==='object'?req.body:{};
         const target=String(body.name||body.target||body.member||'').slice(0,40);
         const action=String(body.action||body.operation||body.rank||body.planId||body.title||'').slice(0,80);
-        db.adminAuditLogs=[{id:Date.now().toString(36)+Math.random().toString(36).slice(2,7),at:Date.now(),actor:String(req.user?.name||'إدارة').slice(0,32),method:req.method,path:String(req.path||'').slice(0,120),status:res.statusCode,target,action,details:[target&&('العضو: '+target),action&&('التفصيل: '+action)].filter(Boolean).join(' · ')},...(Array.isArray(previous)?previous:[])].slice(0,500);
+        const auditRoomAfter=db.rooms.find(room=>String(room.id)===String(req.params?.id||''));
+        const roomRecord=req.method==='DELETE'&&!auditRoomAfter?auditRoomBefore:(auditRoomAfter||auditRoomBefore);
+        const activity=buildAdminActivityFields({method:req.method,path:req.path,body,actor:req.user?.name,roomRecord,rooms:db.rooms,ip:anonymizeIpAddress(requestClientIp(req)),params:req.params,targetRecord:auditMessageBefore});
+        db.adminAuditLogs=[{id:Date.now().toString(36)+Math.random().toString(36).slice(2,7),at:Date.now(),actor:String(req.user?.name||'إدارة').slice(0,32),method:req.method,path:String(req.path||'').slice(0,120),status:res.statusCode,target,action,details:[target&&('العضو: '+target),action&&('التفصيل: '+action)].filter(Boolean).join(' · '),...activity},...(Array.isArray(previous)?previous:[])].slice(0,500);
         try{await saveAsync();}
         catch(error){if(previous===undefined)delete db.adminAuditLogs;else db.adminAuditLogs=previous;console.error('Admin audit log save failed:',error.message);}
       }).catch(error=>console.error('Admin audit log transaction failed:',error.message));
@@ -1557,7 +1565,7 @@ function roomMuted(name,room){ return Array.isArray(db.roomMutes[room]) && db.ro
 const trustProxyForClientIp=createTrustedProxyTrust(process.env.TRUSTED_PROXY_CIDRS||'');
 const trustedProxyHeader=normalizeTrustedProxyHeader(process.env.TRUSTED_PROXY_HEADER||'');
 function requestClientIp(req){ return resolveClientIp(req.headers,req.socket?.remoteAddress||req.connection?.remoteAddress||'',trustProxyForClientIp,trustedProxyHeader); }
-const { recordLoginEvent } = createLoginAuditRecorder({
+const { recordLoginEvent, recordFailedLoginEvent } = createLoginAuditRecorder({
   getDatabase:()=>db,
   saveAsync,
   resolveRequestIp:requestClientIp,
@@ -1920,6 +1928,7 @@ registerEntryRoutes(app, {
   revokeSession: revokeUncommittedSession,
   sessionUser,
   recordLoginEvent,
+  recordFailedLoginEvent,
   isOwner,
   hasPermission,
   loginAttemptLimiter
@@ -2096,7 +2105,7 @@ registerMemberActionRoutes(app, {
   emitToUser: emitMemberNotification, removeFromChat, withChatPersistenceTransaction, db, io,
   socketUsers, socketClientIp, saveAsync, profile, level, notify,
   displayName, roleOf, emitState, crypto, cleanName, denyBadgeForRank,
-  socketBySession, removeSessionFromRoomRuntime, logger: console
+  socketBySession, removeSessionFromRoomRuntime, normalizeIp, logger: console
 });
 registerAnnouncementRoutes(app, {
   requireAdmin, hasPermission, crypto, db, displayName, roleOf, profile,
@@ -2162,8 +2171,8 @@ registerMemberDecorationRoutes(app, {
   notifyOwnerProtectedAttempt, denyHigherRankTarget, profile
 });
 // Built-in chat bots: durable settings, normalized defaults and permission-checked writes.
-const BOT_DEFAULTS=Object.freeze({welcome:{enabled:false,text:'أهلاً وسهلاً بك في دردشة رماز ❤️'},antiSpam:{enabled:true},games:{enabled:false},stats:{enabled:false},adminCommands:{enabled:false}});
-function normalizedBotSettings(value={}){const b=value&&typeof value==='object'?value:{};return {welcome:{enabled:b.welcome?.enabled===true,text:String(b.welcome?.text||BOT_DEFAULTS.welcome.text).trim().slice(0,240)||BOT_DEFAULTS.welcome.text},antiSpam:{enabled:b.antiSpam?.enabled!==false},games:{enabled:b.games?.enabled===true},stats:{enabled:b.stats?.enabled===true},adminCommands:{enabled:b.adminCommands?.enabled===true}};}
+const BOT_DEFAULTS=Object.freeze({welcome:{enabled:false,text:'أهلاً وسهلاً بك في دردشة رماز ❤️'},antiSpam:{enabled:true,repeatLimit:3},games:{enabled:false},stats:{enabled:false},adminCommands:{enabled:false}});
+function normalizedBotSettings(value={}){const b=value&&typeof value==='object'?value:{};return {welcome:{enabled:b.welcome?.enabled===true,text:String(b.welcome?.text||BOT_DEFAULTS.welcome.text).trim().slice(0,240)||BOT_DEFAULTS.welcome.text},antiSpam:{enabled:b.antiSpam?.enabled!==false,repeatLimit:Number.isSafeInteger(Number(b.antiSpam?.repeatLimit))&&Number(b.antiSpam.repeatLimit)>=1&&Number(b.antiSpam.repeatLimit)<=10?Number(b.antiSpam.repeatLimit):BOT_DEFAULTS.antiSpam.repeatLimit},games:{enabled:b.games?.enabled===true},stats:{enabled:b.stats?.enabled===true},adminCommands:{enabled:b.adminCommands?.enabled===true}};}
 registerBotRoutes(app, { requireAdmin, isOwner, hasPermission, db, normalizedBotSettings, withChatPersistenceTransaction, saveAsync, io, logger: console });
 registerVirtualAccountRoutes(app, { requireAdmin, isOwner, hasPermission, db, crypto, withChatPersistenceTransaction, saveAsync, addMessage, blockedChatTerm, recordMonitoredChatTerms, uploadImage, validateUploadedContent, removeUploadedFile, removePublicUploadIfUnreferenced, io, logger: console });
  // Rank definitions are editable independently from chat UI, buttons and colors.
@@ -2545,7 +2554,25 @@ app.get('/api/admin/data',requireAdmin,(req,res)=>{
  const visibleOnline=new Map(getOnlineUsers(req.user,presence).map(x=>[keyName(x.name),x]));
  const registeredAccountKeys=new Set(Object.keys(db.users||{}).map(keyName));
  const seenAdminAccountKeys=new Set();
- const payload={users:Object.entries(db.users).filter(([name])=>{const k=keyName(name);if(seenAdminAccountKeys.has(k))return false;seenAdminAccountKeys.add(k);return true;}).filter(([name])=>!hasInvisibleActiveSession(name,req.user,presence)).sort(([a],[b])=>Number(isOwnerName(b))-Number(isOwnerName(a))).map(([name,u])=>({name,type:'member',likes:Number(u.likes)||0,points:Number(u.points)||0,level:level(Number(u.likes)||0),role:isOwnerName(name)?'owner':'member',locked:u.adminLocked===true,vip:vipActive(name),online:visibleOnline.has(keyName(name)),room:visibleOnline.get(keyName(name))?.room||'',profile:profile(name)})),guests:Object.entries(db.guests).filter(([name])=>{const k=keyName(name);if(registeredAccountKeys.has(k)||seenAdminAccountKeys.has(k))return false;seenAdminAccountKeys.add(k);return true;}).sort(([a],[b])=>Number(isOwnerName(b))-Number(isOwnerName(a))).map(([name,g])=>({name,type:'guest',likes:Number(g.likes)||0,points:Number(g.points)||0,level:level(Number(g.likes)||0),role:isOwnerName(name)?'owner':'member',online:visibleOnline.has(keyName(name)),room:visibleOnline.get(keyName(name))?.room||'',profile:profile(name)})).filter(x=>x.online),rooms:db.rooms.map(r=>{const {passwordHash,...safe}=r;return {...safe,locked:!!passwordHash,online:onlineInRoom(r.id,req.user,presence)};}),announcements:(db.announcements||[]).slice(0,100),messages:db.messages.slice(-100).reverse(),virtualAccounts:normalizeVirtualAccounts(db.virtualAccounts,db.rooms),bans:Object.entries(db.roomBans||{}).flatMap(([room,items])=>(items||[]).map(x=>({room,name:typeof x==='string'?x:x.name,until:typeof x==='string'?null:x.until}))),mutes:Object.entries(db.roomMutes||{}).flatMap(([room,items])=>(items||[]).map(name=>({room,name}))),globalBans:Object.values(db.globalBans||{}).filter(x=>Number(x.until)>Date.now()),globalIpBans:Object.values(db.globalIpBans||{}).filter(x=>Number(x.until)>Date.now()),rankAudit:(db.rankAudit||[]).slice(0,200),adminAuditLogs:projectAuditLogsForViewer((db.adminAuditLogs||[]).slice(0,200),hasPermission(req.user,'audit_details_view')),chatFilter:db.chatFilter||{enabled:false,words:[]},stats:{registeredUsers:Object.keys(db.users||{}).length,knownGuests:Object.keys(db.guests||{}).length,onlineUsers:getOnlineUsers(req.user,presence).length,rooms:(db.rooms||[]).length,publicMessages:(db.messages||[]).length,privateMessages:(db.privateMessages||[]).length,wallPosts:(db.wall||[]).length,adminOperations:(db.adminAuditLogs||[]).length,rankChanges:(db.rankAudit||[]).length},rankDefinitions:(db.rankDefinitions||[]).filter(r=>RANK_PERMISSION_PROFILES.includes(r.id)).slice().sort((a,b)=>Number(b.level)-Number(a.level)),myPermissions:Object.keys(PERMISSION_CATALOG).filter(permission=>hasPermission(req.user,permission)),wallEnabled:db.wallEnabled!==false,wallCount:(db.wall||[]).length,giftCatalog:Array.isArray(db.giftCatalog)?db.giftCatalog:[],vipGiftCatalog:Array.isArray(db.vipGiftCatalog)?db.vipGiftCatalog:[],chatShortcuts:db.chatShortcuts||[],customSmileys:db.customSmileys||[] };
+ const canViewLiveMemberIp=hasPermission(req.user,'member_ip');
+ const canViewLastLoginIp=hasPermission(req.user,'audit_details_view');
+ const liveMemberIps=new Map(),lastLoginIps=new Map();
+ if(canViewLiveMemberIp){
+  for(const socket of io.sockets.sockets.values()){
+   const sid=socket.data?.sid,active=socketUsers.get(sid),name=active?.name||socket.data?.user?.name,k=keyName(name||'');
+   if(!name||!visibleOnline.has(k)||isOwnerName(name)||higherRankTargetError(req.user,name))continue;
+   liveMemberIps.set(k,socketClientIp(socket));
+  }
+ }
+ if(canViewLastLoginIp){
+  for(const event of Array.isArray(db.loginHistory)?db.loginHistory:[]){
+   if(!event||event.type!=='member'||event.mode==='failed_password'||!event.name||isOwnerName(event.name)||higherRankTargetError(req.user,event.name))continue;
+   const k=keyName(event.name);
+   if(!lastLoginIps.has(k))lastLoginIps.set(k,String(event.ip||''));
+  }
+ }
+ const memberIpForName=name=>resolveMemberDirectoryIp({canViewLiveIp:canViewLiveMemberIp,canViewAuditIp:canViewLastLoginIp,isOwner:isOwnerName(name),higherRank:higherRankTargetError(req.user,name),liveIp:liveMemberIps.get(keyName(name)),lastLoginIp:lastLoginIps.get(keyName(name))});
+ const payload={users:Object.entries(db.users).filter(([name])=>{const k=keyName(name);if(seenAdminAccountKeys.has(k))return false;seenAdminAccountKeys.add(k);return true;}).filter(([name])=>!hasInvisibleActiveSession(name,req.user,presence)).sort(([a],[b])=>Number(isOwnerName(b))-Number(isOwnerName(a))).map(([name,u])=>({name,type:'member',likes:Number(u.likes)||0,points:Number(u.points)||0,level:level(Number(u.likes)||0),role:isOwnerName(name)?'owner':'member',locked:u.adminLocked===true,vip:vipActive(name),online:visibleOnline.has(keyName(name)),room:visibleOnline.get(keyName(name))?.room||'',decoration:String(profile(name)?.customDecorationName||'').slice(0,80),ip:memberIpForName(name),profile:profile(name)})),guests:Object.entries(db.guests).filter(([name])=>{const k=keyName(name);if(registeredAccountKeys.has(k)||seenAdminAccountKeys.has(k))return false;seenAdminAccountKeys.add(k);return true;}).sort(([a],[b])=>Number(isOwnerName(b))-Number(isOwnerName(a))).map(([name,g])=>({name,type:'guest',likes:Number(g.likes)||0,points:Number(g.points)||0,level:level(Number(g.likes)||0),role:isOwnerName(name)?'owner':'member',online:visibleOnline.has(keyName(name)),room:visibleOnline.get(keyName(name))?.room||'',decoration:String(profile(name)?.customDecorationName||'').slice(0,80),ip:memberIpForName(name),profile:profile(name)})).filter(x=>x.online),rooms:db.rooms.map(r=>{const {passwordHash,...safe}=r;return {...safe,locked:!!passwordHash,online:onlineInRoom(r.id,req.user,presence)};}),announcements:(db.announcements||[]).slice(0,100),messages:db.messages.slice(-100).reverse(),virtualAccounts:normalizeVirtualAccounts(db.virtualAccounts,db.rooms),bans:projectActiveRoomBans(db.roomBans,Date.now()),mutes:Object.entries(db.roomMutes||{}).flatMap(([room,items])=>(items||[]).map(name=>({room,name}))),globalBans:Object.values(db.globalBans||{}).filter(x=>Number(x.until)>Date.now()),globalIpBans:Object.values(db.globalIpBans||{}).filter(x=>Number(x.until)>Date.now()),rankAudit:(db.rankAudit||[]).slice(0,200),adminAuditLogs:hasPermission(req.user,'audit_view')?projectAuditLogsForViewer((db.adminAuditLogs||[]).slice(0,200),hasPermission(req.user,'audit_details_view')):[],chatFilter:db.chatFilter||{enabled:false,words:[]},stats:{registeredUsers:Object.keys(db.users||{}).length,knownGuests:Object.keys(db.guests||{}).length,onlineUsers:getOnlineUsers(req.user,presence).length,rooms:(db.rooms||[]).length,publicMessages:(db.messages||[]).length,privateMessages:(db.privateMessages||[]).length,wallPosts:(db.wall||[]).length,adminOperations:(db.adminAuditLogs||[]).length,rankChanges:(db.rankAudit||[]).length},rankDefinitions:(db.rankDefinitions||[]).filter(r=>RANK_PERMISSION_PROFILES.includes(r.id)).slice().sort((a,b)=>Number(b.level)-Number(a.level)),myPermissions:Object.keys(PERMISSION_CATALOG).filter(permission=>hasPermission(req.user,permission)),wallEnabled:db.wallEnabled!==false,wallCount:(db.wall||[]).length,giftCatalog:Array.isArray(db.giftCatalog)?db.giftCatalog:[],vipGiftCatalog:Array.isArray(db.vipGiftCatalog)?db.vipGiftCatalog:[],chatShortcuts:db.chatShortcuts||[],customSmileys:db.customSmileys||[] };
  payload.subscriptionPlans=(isOwner(req.user)||hasPermission(req.user,'subscriptions_manage'))?(db.subscriptionPlans||[]):[];payload.subscriptions=(isOwner(req.user)||hasPermission(req.user,'subscriptions_manage'))?(db.subscriptions||[]):[];payload.adCampaigns=(isOwner(req.user)||hasPermission(req.user,'ads_manage'))?(db.adCampaigns||[]):[];
  // Always shape the response by the caller's exact permissions. panel_access
  // opens the panel only; it never grants access to every dataset or button.
@@ -2554,7 +2581,7 @@ app.get('/api/admin/data',requireAdmin,(req,res)=>{
  if(!can('virtual_accounts_manage'))payload.virtualAccounts=[];
  if(!can('users_view')){
    if(!needsTargets){payload.users=[];payload.guests=[];}
-   else {const safe=u=>({name:u.name,type:u.type,role:u.role,online:u.online,room:u.room,profile:{status:u.profile?.status,displayName:u.profile?.displayName,rank:u.profile?.rank}});payload.users=payload.users.map(safe);payload.guests=payload.guests.map(safe);}
+   else {const safe=u=>({name:u.name,type:u.type,role:u.role,online:u.online,room:u.room,decoration:can('member_decoration_manage')?u.decoration:'',ip:(can('member_ip')||can('audit_details_view'))?u.ip:'',profile:{status:u.profile?.status,displayName:u.profile?.displayName,rank:u.profile?.rank}});payload.users=payload.users.map(safe);payload.guests=payload.guests.map(safe);}
  }
  if(!['room_create','room_edit','room_delete','room_lock','room_image_manage','room_pin','kick_room','ban_room','mute_room','global_kick','global_ban','room_move'].some(can))payload.rooms=[];
  if(!can('announcement_post')&&!can('announcement_delete'))payload.announcements=[];
