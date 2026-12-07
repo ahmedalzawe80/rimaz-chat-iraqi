@@ -114,6 +114,13 @@ test('mobile admin sidebar matches reference width and wide tables remain readab
   assert.match(html, /\\.admin>\\.adminPanel\\{[^}]*overflow:auto!important/);
 });
 
+test('mobile admin workspace overrides the legacy right-side drawer and fills the viewport', () => {
+  assert.match(html, /#layer>\\.overlay\\.admin\\{[\\s\\S]*?left:0!important;[\\s\\S]*?right:0!important;[\\s\\S]*?width:100%!important/);
+  assert.match(html, /rimaz-admin-full-viewport-reference-fix/);
+  assert.match(html, /#layer>\\.overlay\\.admin/);
+  assert.match(html, /#layer>\\.overlay,#layer>\\.privateOverlay/);
+});
+
 test('the in-chat R brand strip is removed while login logo and banner remain managed', () => {
   assert.doesNotMatch(html, /<div class="chatSiteBrand"/);
   assert.doesNotMatch(html, /chatSiteLogoFallback/);
