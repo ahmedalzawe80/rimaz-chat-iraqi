@@ -299,3 +299,20 @@ This remains a PR-only code change. No merge, deployment, process restart, or li
 - [ ] Verify Node.js tests and full CI on exact commit 62fb2ee7544604957ee70678280311bd303e4b6c; workflow results had not appeared at the time this checkpoint was written.
 
 No live catalog, production data, deployment, restart, or merge was performed.
+
+
+## Progress checkpoint — reference default room image
+
+- [x] Re-open the original uploaded video and inspect the site-management section at full source resolution.
+- [x] Confirm that the reference has two separate controls: «رفع صورة مستخدم» and «رفع صورة غرفة».
+- [x] Trace the existing site-asset API and identify that only logo, login banner, and default user avatar were supported.
+- [x] Add a separately persisted defaultRoomImageUrl public setting and allowlisted defaultRoomImage upload/delete asset.
+- [x] Preserve the new field through general site-settings saves and publish it through site-settings-changed.
+- [x] Add independent upload/delete/preview controls to the site-management UI.
+- [x] Apply the room default only when a room has no custom image; retain the configured room image when present.
+- [x] Add route and navigation regression coverage for public exposure, upload/delete persistence, cleanup, and room fallback rendering.
+- [x] Confirm root/public HTML copies are byte-identical.
+- [ ] Verify Node.js and full production-container CI on exact current head dc3025899efe8ff3e12ff634fb3320052294457c.
+- [ ] Continue matching every remaining reference button; unresolved destructive/global controls remain blocked until exact semantics and safe test boundaries are established.
+
+This change only adds the missing reference room-image setting. It does not modify room records, overwrite existing room images, merge PR #32, deploy to Deplexo, restart the service, or mutate live data.
