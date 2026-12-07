@@ -286,3 +286,16 @@ This remains a PR-only code change. No merge, deployment, process restart, or li
 - [ ] Keep «كشف الأسماء», «حذف ملفات الخاص», «إعادة تشغيل الدردشة», «تثبيت الحائط», «تثبيت العضويات», «إضافة بنر», «عدد مرات التكرار», and «قواعد البيانات» blocked until their semantics and safe implementation boundaries are evidenced.
 - [ ] Resolve the second default-image control from the actual reference label/behavior before adding a new asset type; do not guess whether it is a room image or another default profile image.
 - [ ] Recheck the complete PR diff and all required checks before any merge decision. Production release remains separately gated by explicit approval.
+
+
+## Progress checkpoint — chat-tool catalog normalization (2026-12-07)
+
+- [x] Trace the saved-shortcut and smiley catalog writes through the UI/API route, server validation, permission checks, persistence transaction, and rollback behavior.
+- [x] Fix a root validation defect: shortcut-title normalization used an escaped whitespace pattern that did not collapse internal whitespace, allowing visually equivalent titles to bypass duplicate detection.
+- [x] Centralize shortcut-title and smiley-shortcut normalization so catalog edits and direct smiley uploads apply the same comparison rules.
+- [x] Make smiley upload reject Arabic/Persian digit variants already present in the catalog; on conflict, remove the staged upload and leave the saved catalog unchanged.
+- [x] Add regression coverage for internal-whitespace title duplicates and Arabic/Persian digit collisions on upload.
+- [x] Confirm index.html and public/index.html remain byte-identical; this change is server-side catalog validation only.
+- [ ] Verify Node.js tests and full CI on exact commit 62fb2ee7544604957ee70678280311bd303e4b6c; workflow results had not appeared at the time this checkpoint was written.
+
+No live catalog, production data, deployment, restart, or merge was performed.
