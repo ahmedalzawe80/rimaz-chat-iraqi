@@ -96,7 +96,7 @@ test('admin sidebar visibility and section entry share one permission policy', (
 });
 
 test('admin navigation is a left vertical sidebar with the selected section on the right', () => {
-  assert.match(html, /\.overlay\.admin\{display:grid!important;grid-template-columns:minmax\(120px,min\(36%,220px\)\) minmax\(0,1fr\)/);
+  assert.match(html, /\.overlay\.admin\{display:grid!important;grid-template-columns:minmax\(120px,min\(38%,240px\)\) minmax\(0,1fr\)/);
   assert.match(html, /\.admin>\.tabs\{grid-column:1!important;grid-row:2!important;display:flex!important;flex-direction:column!important/);
   assert.match(html, /\.admin>\.adminPanel\{grid-column:2!important;grid-row:2!important/);
   assert.ok(html.includes("const activeTab=(t==='roles'||t==='gifts')?'smileys':t"));
@@ -105,6 +105,13 @@ test('admin navigation is a left vertical sidebar with the selected section on t
   assert.equal((html.match(/onclick="adminTab\('statuses'\)"/g)||[]).length,1);
   assert.match(html, /if\(me\?\.owner\|\|hasClientPermission\('member_status_manage'\)\)adminTab\('statuses'\);else if\(hasClientPermission\('audit_view'\)\)adminTab\('audit'\)/);
   assert.match(html, /<button onclick="adminTab\('audit'\)">سجل العمليات<\/button>/);
+});
+
+test('mobile admin sidebar matches reference width and wide tables remain readable by horizontal scrolling', () => {
+  assert.match(html, /grid-template-columns:minmax\\(120px,min\\(38%,240px\\)\\) minmax\\(0,1fr\\)/);
+  assert.match(html, /\\.adminPanel table\\{width:max-content;min-width:100%;max-width:none/);
+  assert.match(html, /\\.adminPanel table th,\\.adminPanel table td\\{white-space:nowrap\\}/);
+  assert.match(html, /\\.admin>\\.adminPanel\\{[^}]*overflow:auto!important/);
 });
 
 test('the in-chat R brand strip is removed while login logo and banner remain managed', () => {
