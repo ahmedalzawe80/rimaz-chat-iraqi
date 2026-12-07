@@ -357,3 +357,13 @@ test('reference default room image has its own upload/delete route and is used o
   const routes = fs.readFileSync(path.join(__dirname, '..', 'lib', 'admin', 'site-settings-routes.js'), 'utf8');
   assert.match(routes, /defaultRoomImage: 'defaultRoomImageUrl'/);
 });
+
+
+test('reference repeat-count control is present in Add-ons and protected by bots_manage', () => {
+  assert.match(html, /عدد مرات التكرار/);
+  assert.match(html, /saveAddonRepeatLimit/);
+  assert.match(html, /api\/admin\/bots\/repeat-limit/);
+  assert.match(html, /'bots_manage'\];/);
+  const routes = fs.readFileSync(path.join(__dirname, '..', 'lib', 'admin', 'bot-routes.js'), 'utf8');
+  assert.match(routes, /app\.put\('\/api\/admin\/bots\/repeat-limit'/);
+});
