@@ -237,6 +237,8 @@ test('add-ons provide a permission-filtered hub to existing maintenance sections
   assert.ok(html.includes('هوية الموقع وبنر الدخول'));
   assert.ok(html.includes('>إدارة الأعضاء</button>'));
   assert.ok(html.includes("clearAdminAuditLogs()"));
+  assert.ok(html.includes("حذف سجل الحالات"));
+  assert.ok(html.includes("هذا هو سجل قسم «الحالات» نفسه"));
   assert.ok(html.includes("clearChatFilterMonitorLog()"));
   assert.ok(html.includes('adminWallControl(') && html.includes("'clear'"));
   assert.ok(html.includes("await backupSnapshotsEditor()"));
