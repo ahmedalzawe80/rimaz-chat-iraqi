@@ -152,7 +152,8 @@ test('add-on navigation groups rank artwork, gift icons, and smileys under one s
   assert.ok(html.includes("const activeTab=(['siteidentity','roles','smileys'].includes(t))?'site':t==='gifts'?'smileys':t"));
   assert.match(html, /if\(\['siteidentity','roles','siteSmileys'\]\.includes\(match\[1\]\)\)\{btn\.style\.display='none';return;\}/);
   assert.match(html, /const smileysPermissions=\['audit_view','audit_clear','chat_filter_manage'/);
-  assert.match(html, /const addonNavigation/);
+  assert.match(html, /const maintenanceNavigation/);
+  assert.match(html, /b\.innerHTML=maintenanceNavigation\+backupPanel/);
   assert.match(html, /function adminSiteWorkspaceNav\(\)/);
 });
 
