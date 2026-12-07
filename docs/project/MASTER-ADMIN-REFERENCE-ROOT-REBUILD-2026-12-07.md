@@ -229,3 +229,13 @@ PR #32 remains open/unmerged. No production deployment, restart, live ban change
 - [x] Add regression assertions for permission visibility and route tests for higher-rank protection / owner-only orphan-IP cleanup.
 - [x] Recheck root/public HTML byte identity.
 - [ ] Verify the latest full CI run before closing this checkpoint.
+
+
+## Research checkpoint — «كشف النكات» vs live IP display
+
+- [x] Compare the current member-card action with public descriptions from similar Arabic chat services.
+- Current implementation: `showMemberIp(name)` calls `GET /api/admin/member-ip/:name`; the endpoint returns current active connection IP and room only, and is gated by `member_ip`, owner protection, and higher-rank protection.
+- Public feature descriptions in comparable chat subscriptions describe «كشف النكات» as discovering/counting multiple memberships associated with a member/device, not merely displaying one live IP. These are comparable-site descriptions, not proof of the exact unavailable reference implementation.
+- [ ] Do not present the current live-IP display as a completed «كشف النكات» feature.
+- [ ] Keep true alias/device correlation unresolved until the exact reference behavior and privacy policy are established. Do not add browser/device fingerprinting, covert tracking, or automatic identity links based only on shared IP; shared networks can represent unrelated people.
+- The reference «مسح سجل كشف الأسماء» also remains unresolved because this repository has no dedicated alias-detection event log.
