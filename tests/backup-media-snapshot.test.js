@@ -27,10 +27,16 @@ test('collects only safe local upload references from supported media fields', (
     users: { a: { profile: { avatar: '/uploads/avatar.png', banner: '/uploads/banner.webp' } } },
     messages: [{ image: '/uploads/photo.jpg' }, { url: 'https://example.test/photo.jpg' }],
     unrelated: { text: '/uploads/not-media.txt' },
-    wall: [{ media: { url: '/uploads/wall.png' } }]
+    wall: [{ media: { url: '/uploads/wall.png' } }],
+    siteSettings: {
+      logoUrl: '/uploads/logo.png',
+      loginBannerUrl: '/uploads/login-banner.png',
+      defaultAvatarUrl: '/uploads/default-avatar.png',
+      defaultRoomImageUrl: '/uploads/default-room.png'
+    }
   };
   assert.deepEqual(collectReferencedUploadNames(database), [
-    'avatar.png', 'banner.webp', 'photo.jpg', 'wall.png'
+    'avatar.png', 'banner.webp', 'default-avatar.png', 'default-room.png', 'login-banner.png', 'logo.png', 'photo.jpg', 'wall.png'
   ]);
 });
 
@@ -94,3 +100,17 @@ test('refuses to create a media snapshot when a referenced file is missing', t =
 });
 
 
+
+
+test('site identity and default room assets are included in backup media references', () => {
+  const refs = collectReferencedUploadReferences({
+    siteSettings: {
+      logoUrl: '/uploads/logo.png',
+      loginBannerUrl: '/uploads/banner.png',
+      defaultAvatarUrl: '/uploads/avatar.png',
+      defaultRoomImageUrl: '/uploads/room.png'
+    }
+  });
+  assert.deepEqual(refs.map(item => item.filename), ['avatar.png', 'banner.png', 'logo.png', 'room.png']);
+  assert.ok(refs.every(item => item.locations.some(location => location.includes('siteSettings'))));
+});
