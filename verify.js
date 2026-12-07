@@ -2154,7 +2154,8 @@ try {
   if (!permissionHtml.includes('عدم توافق نسخة الواجهة والسيرفر')) throw new Error('client compatibility preflight missing');
   const permissionRoutes = fs.readFileSync(path.join(root, 'lib/admin/rank-permission-routes.js'), 'utf8');
   if (!(permissionServer + permissionRoutes).includes('permissionSchemaVersion:16') || !(permissionServer + permissionRoutes).includes('permissionKeys:ALL_PERMISSION_KEYS')) throw new Error('server permission schema metadata missing');
-  if (!permissionHtml.includes("['الأدوات والإضافات الجديدة',['audit_view','audit_clear','stats_view','health_view','chat_filter_manage','member_status_manage','private_chat_override','presence_hidden_view','hidden_login','ghost_login']]")) throw new Error('custom rank editor missing new permission group');
+  if (!permissionHtml.includes("['الأدوات والإضافات الجديدة',['audit_view','audit_details_view','audit_clear','stats_view','health_view','chat_filter_manage','member_status_manage','private_chat_override','presence_hidden_view','hidden_login','ghost_login']]")) throw new Error('custom rank editor missing new permission group');
+  if (!permissionHtml.includes('permissionRankGrid') || !permissionHtml.includes('selectPermissionRank') || !permissionRoutes.includes('rankDefinitions')) throw new Error('visual rank selector metadata is incomplete');
   pass('v46.27 Arabic permission labels and client/server schema compatibility');
 } catch (error) { fail('v46.27 permission compatibility checks', error.message); }
 
