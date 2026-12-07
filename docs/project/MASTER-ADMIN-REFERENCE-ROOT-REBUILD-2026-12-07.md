@@ -264,3 +264,25 @@ No production data or live bans were changed. PR #32 remains open and unmerged.
 - [ ] Run Node.js verification and full production-container validation against the exact current PR head; no workflow result has appeared for the latest code commit at this checkpoint.
 
 This is a presentation improvement to an existing catalog, not a new storage/API feature. No chat-send behavior, chat UI, database data, production service, or deployment was changed.
+
+
+## Progress checkpoint — admin content direction (2026-12-07)
+
+- [x] Trace the actual layout root: `.adminPanel` inherited `direction:rtl`, causing CSS grid/flex layout groups in the selected admin section to begin on the right.
+- [x] Set the admin content layout root to LTR so the first grid/flex item begins on the left and subsequent items proceed rightward.
+- [x] Preserve RTL direction for Arabic controls and text, including table cells; keep the main admin sidebar buttons and their order unchanged.
+- [x] Keep the change scoped to `.overlay.admin > .adminPanel`; the chat overlay and other site views are not targeted.
+- [x] Add regression assertions for the LTR admin layout root, RTL Arabic content, RTL table-cell reading, and unchanged left sidebar.
+- [x] Confirm `index.html` and `public/index.html` remain byte-identical.
+- [x] Exact-head Node.js verification passed: [#47818873104](https://github.com/ahmedalzawe80/rimaz-chat-iraqi/actions/runs/47818873104).
+- [x] Exact-head full validation passed: [#47818873112](https://github.com/ahmedalzawe80/rimaz-chat-iraqi/actions/runs/47818873112), including dependency checks, production audit, syntax, regression tests, production container build, and HTTP/Socket.IO smoke test.
+
+This remains a PR-only code change. No merge, deployment, process restart, or live-data mutation was performed.
+
+## Remaining safe work and evidence gates
+
+- [ ] Perform the full phone/staging visual comparison after a staging build is available; CI smoke tests do not prove visual parity on a physical phone.
+- [ ] Continue source-to-reference review of every Add-ons action and record exact API/permission/persistence behavior.
+- [ ] Keep «كشف الأسماء», «حذف ملفات الخاص», «إعادة تشغيل الدردشة», «تثبيت الحائط», «تثبيت العضويات», «إضافة بنر», «عدد مرات التكرار», and «قواعد البيانات» blocked until their semantics and safe implementation boundaries are evidenced.
+- [ ] Resolve the second default-image control from the actual reference label/behavior before adding a new asset type; do not guess whether it is a room image or another default profile image.
+- [ ] Recheck the complete PR diff and all required checks before any merge decision. Production release remains separately gated by explicit approval.
