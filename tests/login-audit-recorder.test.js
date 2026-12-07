@@ -43,14 +43,14 @@ test('records a successful login with privacy-reduced IPv4 and bounded fields', 
   assert.equal(state.calls.saves, 1);
 });
 
-test('records failed password attempts without storing credentials or a decoration snapshot', async () => {
+test('records failed password attempts with known decoration and without storing credentials', async () => {
   const state = fixture();
   await state.service.recordFailedLoginEvent(state.req, 'member', 'member');
   const event = state.database.loginHistory[0];
   assert.equal(event.mode, 'failed_password');
   assert.equal(event.name, 'member');
   assert.equal(event.type, 'member');
-  assert.equal(event.decoration, '');
+  assert.equal(event.decoration, 'نجمة');
   assert.equal(event.ip, '203.0.113.0');
   assert.equal(Object.hasOwn(event, 'password'), false);
   assert.equal(Object.hasOwn(event, 'hash'), false);
