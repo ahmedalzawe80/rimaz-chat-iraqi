@@ -386,3 +386,58 @@ test('invalid like thresholds are rejected before persistence and existing value
   }
   assert.equal(h.state.saves, 0);
 });
+
+
+test('dedicated radio link action updates only the radio URL and broadcasts the saved value', async () => {
+  const h = harness();
+  const previous = h.db.siteSettings;
+  const result = await h.invoke('PUT', '/api/admin/site-settings/radio', {
+    user: { name: 'manager' },
+    body: { radioStationUrl: 'https://radio.example/live.mp3' }
+  });
+  assert.equal(result.statusCode, 200);
+  assert.equal(result.body.radioStationUrl, 'https://radio.example/live.mp3');
+  assert.equal(h.db.siteSettings.siteName, previous.siteName);
+  assert.equal(h.db.siteSettings.dailyMessageIntervalMinutes, previous.dailyMessageIntervalMinutes);
+  assert.equal(h.db.siteSettings.radioStationUrl, 'https://radio.example/live.mp3');
+  assert.equal(h.state.saves, 1);
+  assert.equal(h.state.events.at(-1)[0], 'site-settings-changed');
+  assert.deepEqual(h.state.events.at(-1)[1], { radioStationUrl: 'https://radio.example/live.mp3' });
+});
+
+test('dedicated radio link action rejects unsafe values and rolls back failed persistence', async () => {
+  const h = harness();
+  const previous = h.db.siteSettings;
+  for (const radioStationUrl of ['javascript:alert(1)', 'data:audio/mpeg;base64,AAAA', 'https://user:pass@radio.example/live', 'not a URL']) {
+    const invalid = await h.invoke('PUT', '/api/admin/site-settings/radio', {
+      user: { owner: true }, body: { radioStationUrl }
+    });
+    assert.equal(invalid.statusCode, 400);
+    assert.equal(h.db.siteSettings, previous);
+  }
+  h.state.failSave = true;
+  const failed = await h.invoke('PUT', '/api/admin/site-settings/radio', {
+    user: { owner: true }, body: { radioStationUrl: 'https://radio.example/new.mp3' }
+  });
+  assert.equal(failed.statusCode, 500);
+  assert.equal(h.db.siteSettings, previous);
+  assert.equal(h.state.events.length, 0);
+});
+
+test('dedicated radio link action requires site-admin permission and rechecks it inside transaction', async () => {
+  const h = harness();
+  h.state.allowed = false;
+  assert.equal((await h.invoke('PUT', '/api/admin/site-settings/radio', {
+    body: { radioStationUrl: 'https://radio.example/live' }
+  })).statusCode, 403);
+  h.state.allowed = true;
+  h.state.revokeOnTransaction = true;
+  const previous = h.db.siteSettings;
+  const revoked = await h.invoke('PUT', '/api/admin/site-settings/radio', {
+    user: { name: 'manager' }, body: { radioStationUrl: 'https://radio.example/live' }
+  });
+  assert.equal(revoked.statusCode, 403);
+  assert.equal(h.db.siteSettings, previous);
+  assert.equal(h.state.saves, 0);
+  assert.equal(h.state.events.length, 0);
+});
