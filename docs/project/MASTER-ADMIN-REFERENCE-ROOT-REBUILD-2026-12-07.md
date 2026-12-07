@@ -190,3 +190,15 @@ No production deployment, merge, restart, or live-data mutation was performed.
 - [ ] Continue the separate audit of «الحظر» after verifying VPN/browser/device policy and privacy boundaries.
 
 Latest branch head after this checkpoint: `a22816be788057db50180279c041d6a15f6bf123`. PR #32 remains open and unmerged; no production deployment, restart, or live-data mutation was performed.
+
+
+## Progress checkpoint — final Add-ons semantics audit (2026-12-07)
+
+- [x] Verify wall/member pin controls against wall routes and online-presence projection: only room pinning is implemented; wall posts and online members have no matching pin state/action.
+- [x] Verify repeat policy: three identical messages per session in a five-second window, with independent public/private counters; reference meaning and scope remain unproven.
+- [x] Verify the three distinct banner systems: login-page banner toggle, per-rank chat banners, and personal member banners. No single switch has been proven equivalent to «إضافة بنر» in the video.
+- [x] Verify reconnect behavior: the existing endpoint sends a targeted reconnect event to a named member's active sockets; it is not a global enable/disable setting.
+- [ ] Obtain exact reference semantics before implementing any of these ambiguous controls.
+- [ ] Continue with the reference database table and ban-policy screens only after source/data and privacy boundaries are verified.
+
+Latest documentation checkpoint commit: `836bf1e7f1d0de31080813de9f53ff1f5b3e97fe`. The latest application-code/test head remains `3e38ed05c835aaa506c39dd4eed652188844a7ae`, whose CI checks passed. PR #32 is open/unmerged and no live production action has been performed.
