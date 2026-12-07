@@ -245,6 +245,7 @@ test('add-ons provide a permission-filtered hub to existing maintenance sections
   assert.ok(html.includes("await backupSnapshotsEditor()"));
   assert.ok(html.includes("مسح سجل كلمات المراقبة"));
   assert.ok(html.includes("حذف الحائط"));
+  assert.ok(html.includes("me?.owner?") && html.includes("تم حذف الحائط بالكامل") && html.includes("تم حذف منشورات الأعضاء"));
   assert.ok(html.includes("تستخدم الوظائف الأصلية وصلاحيات الخادم"));
   assert.ok(html.includes("adminTab('backups')"));
   const addOnsStart = html.indexOf("else if(t==='smileys'){");
