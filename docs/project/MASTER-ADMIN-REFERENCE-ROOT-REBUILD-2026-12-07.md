@@ -120,3 +120,11 @@ Current code work remains on `feature/admin-reference-root-audit` in PR #32. No 
 - [x] Integrate the full-viewport admin overlay correction into this branch rather than leaving the earlier width PR as a separate dependency.
 
 The remaining buttons still require section-by-section source mapping and implementation; they have not been declared complete.
+
+
+## Next implementation order after the three tables
+
+1. Rebuild «الحظر» only after defining the real VPN provider boundary, browser/OS policy, and a non-fingerprinting device token. Do not add cosmetic toggles.
+2. Align «الصلاحيات» with the reference's visual rank grid while keeping the seven existing rank IDs, server-side permission validation, and account overrides.
+3. Consolidate site identity, site settings, rank art, gift icons and smileys under one «إدارة الموقع» workspace, preserving existing endpoints and fine-grained permissions.
+4. Continue the remaining buttons (filter, rooms, shortcuts, subscriptions, messages, additions) with the same route/data/persistence audit before editing.
