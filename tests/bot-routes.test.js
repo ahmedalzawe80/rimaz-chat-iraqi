@@ -129,3 +129,16 @@ test('repeat-limit rechecks permission inside the persistence transaction and ro
   assert.equal(h.db.botSettings, previous);
   assert.equal(h.state.events.length, 0);
 });
+
+
+test('general bot settings updates preserve the configured repeat limit when the editor omits it', async () => {
+  const h = harness();
+  h.db.botSettings = { antiSpam: { enabled: true, repeatLimit: 6 }, games: { enabled: false } };
+  const result = await h.invoke('PUT', '/api/admin/bots', {
+    body: { bots: { antiSpam: { enabled: false }, games: { enabled: true } } }
+  });
+  assert.equal(result.statusCode, 200);
+  assert.equal(result.body.bots.antiSpam.enabled, false);
+  assert.equal(result.body.bots.antiSpam.repeatLimit, 6);
+  assert.equal(result.body.bots.games.enabled, true);
+});
