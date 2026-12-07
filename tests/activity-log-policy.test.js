@@ -49,6 +49,20 @@ test('room administration records room owner and name without misclassifying roo
   assert.equal(fields.room, 'تجريبي');
 });
 
+test('moderation and message deletion resolve the affected member from trusted server records', () => {
+  const moderation = buildAdminActivityFields({
+    method: 'POST', path: '/api/admin/kick', body: { name: 'target' }, actor: 'moderator', ip: '203.0.113.0'
+  });
+  assert.equal(moderation.secondMember, 'target');
+  const message = buildAdminActivityFields({
+    method: 'DELETE', path: '/api/admin/message/m1', body: {}, actor: 'moderator',
+    targetRecord: { from: 'message-author', room: 'r1' }, rooms: [{ id: 'r1', name: 'غرفة عامة' }]
+  });
+  assert.equal(message.eventLabel, 'مسح رسالة عامة');
+  assert.equal(message.secondMember, 'message-author');
+  assert.equal(message.room, 'غرفة عامة');
+});
+
 test('new room creation records its name as the room and the actor as the room owner', () => {
   const fields = buildAdminActivityFields({
     method: 'POST',
