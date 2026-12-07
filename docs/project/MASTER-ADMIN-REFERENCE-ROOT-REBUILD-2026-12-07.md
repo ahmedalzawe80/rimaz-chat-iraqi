@@ -332,3 +332,14 @@ This change only adds the missing reference room-image setting. It does not modi
 The earlier code head dfce7a14a93227a1b16fc01075b1e35407b2cedb passed both Node.js verification and full Validate Rimaz Project (syntax, regression tests, production container build, and HTTP/Socket.IO smoke). The repeat-count code head c32019f76e591f9ead58bb611b075a08900f9dee passed Node.js verification; its full Validate run reached successful tests, container build and smoke but was cancelled when the branch advanced. The newest head after backup-media coverage is awaiting its own exact-head CI run.
 
 No merge, Deplexo deployment, service restart, or live database mutation has been performed.
+
+
+## CI closeout — reference video slice
+
+- [x] Node.js verification run #609 passed on code head 0f101083213712c4cac588a071555af6177b79e1.
+- [x] Validate Rimaz Project run #2908 attempt 2 passed on the same code head, including regression tests, production image build and HTTP/Socket.IO smoke test.
+- [x] Latest branch head 07cc97af520a5c53a9383d5def199446e04d37bd adds only a source comment documenting why siteSettings asset URL fields are part of backup references.
+- [x] Root and public HTML copies remain byte-identical.
+- [ ] Continue the remaining reference actions whose behavior is not yet proven; do not invent semantics for destructive/global controls.
+
+PR #32 remains open and unmerged. No Deplexo deployment, service restart, or live database change occurred.
