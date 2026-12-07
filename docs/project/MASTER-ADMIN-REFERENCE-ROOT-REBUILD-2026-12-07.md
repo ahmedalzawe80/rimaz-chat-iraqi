@@ -138,3 +138,11 @@ The remaining buttons still require section-by-section source mapping and implem
 - [x] Preserve separate server permission enforcement for every grouped section.
 - [ ] Rebuild the «الحظر» controls after the VPN/device/browser policy design is verified.
 - [ ] Continue audit and implementation of filter, rooms, shortcuts, subscriptions, messages and additions.
+
+
+## Progress checkpoint — subscription and messages
+
+- [x] Convert subscription history from cards to a table with member decoration, latest duration, and remaining days.
+- [x] Convert the admin message list to a searchable table with delete action.
+- [x] Keep «إضافات» as a distinct top-level section; keep smileys, gifts, rank artwork and site identity under «إدارة الموقع».
+- [ ] Finish the remaining «الحظر» policy and the remaining buttons after route/data audit.
