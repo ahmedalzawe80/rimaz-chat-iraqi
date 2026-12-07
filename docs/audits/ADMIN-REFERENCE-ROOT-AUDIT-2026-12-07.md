@@ -120,3 +120,14 @@ Current code comparison:
 The reference groups site identity, site settings, rank artwork, gift icons, and numbered smileys under one management area. Current code separates site identity/settings, rank artwork/roles, and smiley/gift tools into separate admin tabs. The next UI refactor should group them under «إدارة الموقع» without changing their existing storage APIs or permission boundaries.
 
 These are confirmed code gaps, not yet implemented in this checkpoint.
+
+
+## Fourth implementation slice — rank visual selector and site workspace
+
+- The rank permission API now returns a safe seven-rank visual metadata list (rank ID, display name, icon, level and public art URL).
+- The «الصلاحيات» editor now presents a visual grid of the seven existing rank shapes; selecting a shape loads that rank's existing checkbox permissions. The rank IDs, permission schema, and account-specific overrides remain unchanged.
+- Added the missing `audit_details_view` permission to the rank permission group so it can be delegated explicitly.
+- The sidebar now groups site identity, site settings, rank artwork and smileys/gifts under one «إدارة الموقع» workspace with internal section links. The original granular permission checks and APIs remain in place; duplicate sub-pages are hidden from the main sidebar.
+- Users who only have one site sub-permission are routed to the first section they are actually allowed to manage; the workspace does not grant new server permissions.
+
+The «الحظر» page remains an identified gap: browser/OS allow-lists, device-ID rules and VPN detection are not yet implemented. No fake VPN switch has been added.
