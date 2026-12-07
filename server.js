@@ -2104,7 +2104,7 @@ registerMemberActionRoutes(app, {
   emitToUser: emitMemberNotification, removeFromChat, withChatPersistenceTransaction, db, io,
   socketUsers, socketClientIp, saveAsync, profile, level, notify,
   displayName, roleOf, emitState, crypto, cleanName, denyBadgeForRank,
-  socketBySession, removeSessionFromRoomRuntime, logger: console
+  socketBySession, removeSessionFromRoomRuntime, normalizeIp, logger: console
 });
 registerAnnouncementRoutes(app, {
   requireAdmin, hasPermission, crypto, db, displayName, roleOf, profile,
