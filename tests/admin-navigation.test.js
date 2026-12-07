@@ -59,7 +59,7 @@ test('site identity controls are reached through one Manage Site navigation item
   assert.ok(html.includes("adminTab(\\'siteSmileys\\')"));
   assert.ok(html.includes("adminTab(\\'gifts\\')"));
   const server = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
-  assert.match(server, /site_identity_manage:'رفع واستبدال شعار الموقع وبنر الدخول والصورة الافتراضية'/);
+  assert.match(server, /site_identity_manage:'رفع واستبدال شعار الموقع وبنر الدخول والصورة الافتراضية للمستخدم والغرفة'/);
   assert.match(server, /p\.startsWith\('\/api\/admin\/site-assets\/'\)\)return 'site_identity_manage'/);
 });
 
@@ -344,4 +344,16 @@ test('admin content groups flow left-to-right while Arabic controls and text rem
   assert.match(html, /\.admin>\.tabs\{grid-column:1!important;grid-row:2!important;display:flex!important;flex-direction:column!important/);
   assert.match(html, /\.admin \.tabs button\{[^}]*text-align:right!important/);
   assert.match(html, /\.overlay:not\(\.admin\)/);
+});
+
+
+test('reference default room image has its own upload/delete route and is used only as a room fallback', () => {
+  assert.match(html, /siteAsset-defaultRoomImage/);
+  assert.match(html, /uploadSiteAsset\('defaultRoomImage'\)/);
+  assert.match(html, /deleteSiteAsset\('defaultRoomImage'\)/);
+  assert.match(html, /defaultRoomImageUrl/);
+  assert.match(html, /r\.image\|\|DEFAULT_ROOM_IMAGE_URL/);
+  assert.match(html, /profileRoom\?\.image\|\|DEFAULT_ROOM_IMAGE_URL/);
+  const routes = fs.readFileSync(path.join(__dirname, '..', 'lib', 'admin', 'site-settings-routes.js'), 'utf8');
+  assert.match(routes, /defaultRoomImage: 'defaultRoomImageUrl'/);
 });
