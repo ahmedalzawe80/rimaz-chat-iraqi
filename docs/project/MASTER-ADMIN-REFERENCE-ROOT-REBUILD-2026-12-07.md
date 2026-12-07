@@ -128,3 +128,13 @@ The remaining buttons still require section-by-section source mapping and implem
 2. Align «الصلاحيات» with the reference's visual rank grid while keeping the seven existing rank IDs, server-side permission validation, and account overrides.
 3. Consolidate site identity, site settings, rank art, gift icons and smileys under one «إدارة الموقع» workspace, preserving existing endpoints and fine-grained permissions.
 4. Continue the remaining buttons (filter, rooms, shortcuts, subscriptions, messages, additions) with the same route/data/persistence audit before editing.
+
+
+## Progress checkpoint — permissions and site grouping
+
+- [x] Add visual rank-shape selector to «الصلاحيات» and preserve the seven stable rank IDs.
+- [x] Return only safe rank display metadata from the permission API.
+- [x] Group site identity/logo, site settings, rank artwork and smileys/gifts under «إدارة الموقع» internal navigation.
+- [x] Preserve separate server permission enforcement for every grouped section.
+- [ ] Rebuild the «الحظر» controls after the VPN/device/browser policy design is verified.
+- [ ] Continue audit and implementation of filter, rooms, shortcuts, subscriptions, messages and additions.
