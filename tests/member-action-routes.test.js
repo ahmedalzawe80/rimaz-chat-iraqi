@@ -10,8 +10,8 @@ test('member-card action route is registered once behind the audited admin middl
   const noop = () => {};
   const deps = {
     requireAdmin: noop, accountKey: String, keyName: String, hasPermission: () => true,
-    getUser: () => null, getGuest: () => null, isOwnerName: () => false, isOwner: () => false,
-    notifyOwnerProtectedAttempt: noop, denyHigherRankTarget: () => false,
+    getUser: () => null, getGuest: () => null, isOwnerName: () => false, isOwner: () => owner,
+    notifyOwnerProtectedAttempt: noop, denyHigherRankTarget: (_actor, _name, res) => { if (!denyTarget) return false; res.status(403).json({ error: 'higher rank protected' }); return true; },
     emitToUser: noop, removeFromChat: noop, withChatPersistenceTransaction: async fn => fn(),
     db: { globalBans: {}, globalIpBans: {}, roomBans: {}, roomMutes: {}, profiles: {} },
     io: { sockets: { sockets: new Map() }, emit: noop }, socketUsers: new Map(),
@@ -65,7 +65,7 @@ test('member action resolves its permission once before executing the authorized
 });
 
 
-function globalUnbanHarness({ allowed = true, failSave = false } = {}) {
+function globalUnbanHarness({ allowed = true, failSave = false, denyTarget = false, owner = false } = {}) {
   const routes = [];
   const db = {
     globalBans: { member: { name: 'member', until: 123 } },
@@ -135,8 +135,24 @@ test('global unban rejects missing or malformed targets and requires global-ban 
 test('global unban restores the original IP ban map when persistence fails', async () => {
   const h = globalUnbanHarness({ failSave: true });
   const original = h.db.globalIpBans;
-  const result = await h.invoke({ ip: '192.0.2.1' });
+  const result = await h.invoke({ name: 'member', ip: '192.0.2.1' });
   assert.equal(result.statusCode, 500);
   assert.equal(h.db.globalIpBans, original);
   assert.equal(Object.hasOwn(h.db.globalIpBans, '192.0.2.1'), true);
+});
+
+
+test('global unban respects higher-rank protection and limits orphan IP cleanup to the owner', async () => {
+  const protectedTarget = globalUnbanHarness({ denyTarget: true });
+  const denied = await protectedTarget.invoke({ name: 'member', ip: '192.0.2.1' });
+  assert.equal(denied.statusCode, 403);
+  assert.equal(protectedTarget.state.saves, 0);
+  assert.equal(Object.hasOwn(protectedTarget.db.globalIpBans, '192.0.2.1'), true);
+
+  const nonOwner = globalUnbanHarness();
+  assert.equal((await nonOwner.invoke({ ip: '192.0.2.1' })).statusCode, 403);
+  assert.equal(nonOwner.state.saves, 0);
+
+  const owner = globalUnbanHarness({ owner: true });
+  assert.equal((await owner.invoke({ ip: '192.0.2.1' }, { name: 'owner' })).statusCode, 200);
 });
