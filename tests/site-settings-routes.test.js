@@ -463,6 +463,6 @@ test('default room image is an independent public site asset with transactional 
   });
   assert.equal(deleted.statusCode, 200);
   assert.equal(h.db.siteSettings.defaultRoomImageUrl, '');
-  assert.deepEqual(h.state.removedUploads, ['/uploads/default-room-new.png']);
+  assert.deepEqual(h.state.removedUploads, ['/uploads/room-default.png', '/uploads/default-room-new.png']);
   assert.equal(h.state.events.at(-1)[1].defaultRoomImageUrl, '');
 });
