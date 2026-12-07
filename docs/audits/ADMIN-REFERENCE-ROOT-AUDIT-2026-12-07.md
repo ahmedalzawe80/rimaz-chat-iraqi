@@ -131,3 +131,12 @@ These are confirmed code gaps, not yet implemented in this checkpoint.
 - Users who only have one site sub-permission are routed to the first section they are actually allowed to manage; the workspace does not grant new server permissions.
 
 The «الحظر» page remains an identified gap: browser/OS allow-lists, device-ID rules and VPN detection are not yet implemented. No fake VPN switch has been added.
+
+
+## Fifth implementation slice — subscription and message tables
+
+- «الاشتراكات» now renders a wide data table with subscription, member, decoration, latest grant duration, remaining days, status, and the existing cancel action.
+- The server projects decoration from the member profile and computes duration from the latest grant history entry (not total account lifetime), plus remaining days from the current expiry.
+- «الرسائل» now renders a searchable table with member, room, message text/media marker, timestamp, and the existing delete action.
+- Both tables use the existing admin route permissions and preserve horizontal scrolling for full detail columns.
+- The «إضافات» sidebar entry remains separate from «إدارة الموقع». Smileys and gift icons are grouped under the site workspace; maintenance/backup controls remain under Add-ons. This avoids hiding the reference Add-ons button while grouping site assets as requested.
