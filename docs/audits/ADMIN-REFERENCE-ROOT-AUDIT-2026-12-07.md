@@ -54,3 +54,17 @@ The current code provides two legitimate sources that must remain semantically s
 2. Successful administrative write events (`adminAuditLogs`).
 
 The reference's failed-password event needs a new safe recording path, while the requested «الحالات» stream needs its own defined event catalogue (actor/member, second member, room, IP and event label). Do not simply relabel `adminAuditLogs` or member profile status changes as «الحالات».
+
+
+## First implementation slice — login audit table
+
+Implemented on `feature/admin-reference-root-audit`:
+- The reference login-history view is now a real four-column table: status, member, decoration snapshot, privacy-reduced IP.
+- Successful member login events snapshot `profiles[name].customDecorationName` at event time; later decoration changes do not rewrite historical rows.
+- Failed normal and privileged password checks create a bounded persistent `failed_password` event. Only attempted account name/type, timestamp, anonymized IP, and bounded user-agent are stored; passwords and credential hashes are never stored.
+- The existing rate limiter remains authoritative. Failure to write the audit event is logged but does not change the authentication response or bypass throttling.
+- Login-history view permission accepts owner, `audit_view`, or legacy `site_admin`; clearing requires owner, `audit_clear`, or legacy `site_admin`. Server checks remain authoritative.
+- Root and public HTML entry files are kept identical. Admin operation logs remain a separate card and are not mislabeled as member login history.
+- Regression tests cover decoration snapshots, failed-password records, rollback on persistence failure, and delegated audit permissions.
+
+This first slice does not yet implement the reference «الحالات» activity table or the «الأعضاء» directory table. Those require separate event semantics and permission-safe source projections.
