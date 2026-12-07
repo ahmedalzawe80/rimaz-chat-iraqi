@@ -33,6 +33,7 @@ function createHarness(overrides = {}) {
     revokeSession: async (...args) => { state.revokedSessions.push(args); },
     sessionUser: sid => ({ sid }),
     recordLoginEvent: async (...args) => { if (state.failLoginEvent) throw new Error('login event unavailable'); state.events.push(args); },
+    recordFailedLoginEvent: async (...args) => { state.failedEvents = state.failedEvents || []; if (state.failFailedLoginEvent) throw new Error('failed-login audit unavailable'); state.failedEvents.push(args); },
     isOwner: () => false,
     hasPermission: (_account, permission) => state.permissions.has(permission),
     loginAttemptLimiter: createLoginAttemptLimiter({ maxAttempts: 2, windowMs: 60000 }),
@@ -229,10 +230,12 @@ test('normal login revokes its session and returns a controlled error when login
   assert.deepEqual(resetKeys, ['203.0.113.7']);
 });
 
-test('failed normal logins are counted and the next request is rate limited', async () => {
+test('failed normal logins are durably audited without changing rate limiting', async () => {
   const h = createHarness();
   assert.equal((await h.invoke('/api/login', { name: 'member', password: 'wrong' })).statusCode, 401);
   assert.equal((await h.invoke('/api/login', { name: 'member', password: 'wrong' })).statusCode, 401);
+  assert.equal(h.state.failedEvents.length, 2);
+  assert.deepEqual(h.state.failedEvents[0], [{ body: { name: 'member', password: 'wrong' }, headers: {}, socket: { remoteAddress: '203.0.113.7' } }, 'member', 'member']);
   const blocked = await h.invoke('/api/login', { name: 'member', password: 'correct' });
   assert.equal(blocked.statusCode, 429);
   assert.equal(blocked.headers['Retry-After'], '60');
