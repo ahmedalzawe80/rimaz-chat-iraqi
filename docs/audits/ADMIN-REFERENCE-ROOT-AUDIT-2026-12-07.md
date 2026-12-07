@@ -140,3 +140,11 @@ The «الحظر» page remains an identified gap: browser/OS allow-lists, devic
 - «الرسائل» now renders a searchable table with member, room, message text/media marker, timestamp, and the existing delete action.
 - Both tables use the existing admin route permissions and preserve horizontal scrolling for full detail columns.
 - The «إضافات» sidebar entry remains separate from «إدارة الموقع». Smileys and gift icons are grouped under the site workspace; maintenance/backup controls remain under Add-ons. This avoids hiding the reference Add-ons button while grouping site assets as requested.
+
+
+## Sixth implementation slice — room management table
+
+- «الغرف» now keeps its existing create-room form and displays current rooms in a searchable table.
+- The table shows room, owner, type/voice mic count, online/capacity, required likes, lock/pin state, and the existing edit/image/lock/pin/delete actions.
+- Each action is rendered only when its dedicated permission is present; server route checks remain authoritative.
+- Room details stay horizontally scrollable on mobile rather than compressing action columns.
