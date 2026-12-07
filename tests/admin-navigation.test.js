@@ -318,3 +318,10 @@ test('ban-list removal controls are visible only with their matching unban permi
   assert.match(html, /قد يبقى حظر الاسم فعالاً/);
   assert.match(html, /قد يبقى حظر IP فعالاً/);
 });
+
+
+test('room-ban list unban action passes the stored room instead of prompting for another room', () => {
+  assert.match(html, /modUser\('unban',\$\{jsq\(x\.name\)\},\$\{jsq\(x\.room\)\}\)/);
+  assert.match(html, /async function modUser\(action,n,roomHint\)/);
+  assert.match(html, /const room=roomHint\?String\(roomHint\):prompt/);
+});
