@@ -152,3 +152,30 @@ test('message policy exposes immutable runtime counts and owns window cleanup', 
   policy.clearWindows();
   assert.deepEqual(policy.getWindowCounts(), { bot: 0, private: 0 });
 });
+
+
+test('repeat limit is configurable for public and private messages while preserving the default', () => {
+  let repeatLimit = 2;
+  const policy = createChatMessagePolicy({
+    getChatFilter: () => ({}),
+    getAntiSpamConfig: () => ({ enabled: true, repeatLimit })
+  });
+  assert.equal(policy.roomMessageRateLimitError('public-two', 'same'), '');
+  assert.equal(policy.roomMessageRateLimitError('public-two', 'same'), '');
+  assert.match(policy.roomMessageRateLimitError('public-two', 'same'), /بوت الحماية/);
+  assert.equal(policy.allowPrivateMessage('private-two', 'same'), true);
+  assert.equal(policy.allowPrivateMessage('private-two', 'same'), true);
+  assert.equal(policy.allowPrivateMessage('private-two', 'same'), false);
+
+  repeatLimit = 4;
+  assert.equal(policy.roomMessageRateLimitError('public-four', 'same'), '');
+  assert.equal(policy.roomMessageRateLimitError('public-four', 'same'), '');
+  assert.equal(policy.roomMessageRateLimitError('public-four', 'same'), '');
+  assert.equal(policy.roomMessageRateLimitError('public-four', 'same'), '');
+  assert.match(policy.roomMessageRateLimitError('public-four', 'same'), /بوت الحماية/);
+  assert.equal(policy.allowPrivateMessage('private-four', 'same'), true);
+  assert.equal(policy.allowPrivateMessage('private-four', 'same'), true);
+  assert.equal(policy.allowPrivateMessage('private-four', 'same'), true);
+  assert.equal(policy.allowPrivateMessage('private-four', 'same'), true);
+  assert.equal(policy.allowPrivateMessage('private-four', 'same'), false);
+});
