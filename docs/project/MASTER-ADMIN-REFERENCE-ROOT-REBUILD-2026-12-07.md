@@ -146,3 +146,10 @@ The remaining buttons still require section-by-section source mapping and implem
 - [x] Convert the admin message list to a searchable table with delete action.
 - [x] Keep «إضافات» as a distinct top-level section; keep smileys, gifts, rank artwork and site identity under «إدارة الموقع».
 - [ ] Finish the remaining «الحظر» policy and the remaining buttons after route/data audit.
+
+
+## Progress checkpoint — rooms
+
+- [x] Convert the current rooms list to a searchable table while preserving room creation and every existing room action.
+- [x] Keep each room action gated by its dedicated permission.
+- [ ] Finish the ban policy, shortcuts table, filter review, and the remaining Add-ons controls.
