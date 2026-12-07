@@ -164,3 +164,13 @@ The remaining buttons still require section-by-section source mapping and implem
 - [ ] Run the complete CI suite against the latest branch head; connector status has not yet reported a run for the newest commits.
 
 No production deployment, merge, restart, or live-data mutation was performed.
+
+
+## Progress checkpoint — strict filter input validation
+
+- [x] Reject malformed non-array filter fields and non-text list entries at the server boundary.
+- [x] Reject phrases longer than 60 characters rather than silently truncating and changing the user's configured phrase.
+- [x] Preserve the previous filter configuration and skip persistence on invalid input; add regression tests for malformed arrays, non-text entries, and overlong phrases.
+- [x] Align the admin editor with server validation so it reports overlong phrases without truncating them.
+- [x] Keep `index.html` and `public/index.html` byte-identical after the editor change.
+- [ ] Wait for exact-head CI results and continue the remaining reference mapping.
