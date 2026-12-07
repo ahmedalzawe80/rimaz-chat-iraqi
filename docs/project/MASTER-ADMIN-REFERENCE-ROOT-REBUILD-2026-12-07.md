@@ -153,3 +153,14 @@ The remaining buttons still require section-by-section source mapping and implem
 - [x] Convert the current rooms list to a searchable table while preserving room creation and every existing room action.
 - [x] Keep each room action gated by its dedicated permission.
 - [ ] Finish the ban policy, shortcuts table, filter review, and the remaining Add-ons controls.
+
+
+## Progress checkpoint — shortcut catalog validation
+
+- [x] Enforce unique shortcut titles on the server (trimmed, whitespace-normalized, case-insensitive), not only in the browser UI.
+- [x] Enforce unique smiley shortcuts on the server and normalize Arabic/Persian digit variants before comparison.
+- [x] Reject duplicate catalog identifiers before mutating either list.
+- [x] Add focused route regression tests for all three rejection paths and verify the previous in-memory catalog remains unchanged.
+- [ ] Run the complete CI suite against the latest branch head; connector status has not yet reported a run for the newest commits.
+
+No production deployment, merge, restart, or live-data mutation was performed.
