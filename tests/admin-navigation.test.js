@@ -327,10 +327,10 @@ test('room-ban list unban action passes the stored room instead of prompting for
 });
 
 test('shortcut manager uses a searchable data table while retaining edit and delete actions', () => {
-  assert.match(html, /function adminShortcutRows\\(rows\\)/);
-  assert.match(html, /id="shortcutSearch"[^>]*oninput="filterAdminShortcuts\\(\\)"/);
-  assert.match(html, /function filterAdminShortcuts\\(\\)/);
+  assert.match(html, /function adminShortcutRows\(rows\)/);
+  assert.match(html, /id="shortcutSearch"[^>]*oninput="filterAdminShortcuts\(\)"/);
+  assert.match(html, /function filterAdminShortcuts\(\)/);
   assert.match(html, /class="adminDataTable adminShortcutTable"/);
-  assert.match(html, /editChatShortcut\\(/);
-  assert.match(html, /deleteChatTool\\('shortcut'/);
+  assert.match(html, /editChatShortcut\(/);
+  assert.match(html, /deleteChatTool\('shortcut'/);
 });
