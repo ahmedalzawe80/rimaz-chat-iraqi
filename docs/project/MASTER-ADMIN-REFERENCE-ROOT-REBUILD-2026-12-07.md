@@ -202,3 +202,19 @@ Latest branch head after this checkpoint: `a22816be788057db50180279c041d6a15f6bf
 - [ ] Continue with the reference database table and ban-policy screens only after source/data and privacy boundaries are verified.
 
 Latest documentation checkpoint commit: `836bf1e7f1d0de31080813de9f53ff1f5b3e97fe`. The latest application-code/test head remains `3e38ed05c835aaa506c39dd4eed652188844a7ae`, whose CI checks passed. PR #32 is open/unmerged and no live production action has been performed.
+
+
+## Progress checkpoint — global ban/unban control repair (2026-12-07)
+
+- [x] Trace the reference-aligned moderation UI: room ban (15 minutes), global member ban (5 minutes), and active global name/IP ban list are distinct controls.
+- [x] Find a broken UI/API contract: `adminGlobalUnban()` called `POST /api/admin/global-unban`, but no matching route existed in the repository. The displayed unban buttons therefore failed.
+- [x] Add `POST /api/admin/global-unban` behind `requireAdmin` and the exact `global_ban` permission.
+- [x] Validate IP input using the same `normalizeIp` helper used by trusted client-IP resolution.
+- [x] Remove only the selected row: an IP-row action removes only that IP ban; a name-row action removes only that name ban. This prevents the UI from clearing both restrictions when the user selects one row.
+- [x] Persist changes transactionally and restore the original map if saving fails.
+- [x] Add regression tests for route registration, IP/name separation, permission denial, invalid target/IP, and rollback on persistence failure.
+- [x] Verify root/public HTML remains byte-identical; this change does not alter chat UI.
+- [ ] Wait for full production-container HTTP/Socket.IO smoke test on head `28ad0be26dd74025239908f7df92baa0824e2b36`; syntax and regression test steps have passed, production container build has passed, smoke test was still running at checkpoint.
+- [ ] Continue review of the reference ban screen for exact permanent/temporary durations, IP/alias semantics and safe privacy retention; do not expand data collection or add device fingerprints without evidence and privacy review.
+
+PR #32 remains open/unmerged. No production deployment, restart, live ban changes, or other live data mutation was performed.
