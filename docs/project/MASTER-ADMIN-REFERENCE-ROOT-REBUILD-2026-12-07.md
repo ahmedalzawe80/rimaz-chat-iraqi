@@ -239,3 +239,15 @@ PR #32 remains open/unmerged. No production deployment, restart, live ban change
 - [ ] Do not present the current live-IP display as a completed «كشف النكات» feature.
 - [ ] Keep true alias/device correlation unresolved until the exact reference behavior and privacy policy are established. Do not add browser/device fingerprinting, covert tracking, or automatic identity links based only on shared IP; shared networks can represent unrelated people.
 - The reference «مسح سجل كشف الأسماء» also remains unresolved because this repository has no dedicated alias-detection event log.
+
+## Ban-screen follow-up — expiry and list consistency audit (2026-12-07)
+
+- [x] Verify global-ban expiry enforcement: `globalBanStatus()` removes expired name/IP entries lazily when a matching login or socket is checked, schedules persistence, and returns remaining-time details for active bans.
+- [x] Verify global-ban list projection: `/api/admin/data` includes only global name/IP entries whose `until` is in the future.
+- [x] Verify room-ban enforcement: `roomBanned()` rejects expired timed entries on room access and schedules deferred persistence cleanup; legacy string entries remain permanent.
+- [ ] **Found UI consistency issue:** the `/api/admin/data` room-ban projection currently serializes every `roomBans` entry without filtering expired timed records. As a result, an expired 15-minute room ban can remain visible in the admin «قائمة المحظورين» until that member next attempts to enter that room and triggers lazy cleanup. This is stale display, not an active access restriction.
+- [ ] Correct the room-ban projection to use the same active/legacy-permanent semantics as `roomBanned()`, and add a focused regression test proving expired timed entries are hidden while active timed and legacy permanent entries remain visible. Avoid eagerly mutating/persisting ban state merely because an administrator opens the screen.
+- [x] Confirm the room-ban UI has separate controls for room-specific ban/unban, kick, and mute; global ban/unban is a separate flow. The current global list correctly distinguishes name and IP rows and warns that removing one does not remove the other.
+- [ ] Do not add VPN, browser fingerprint, or device identity collection: the reference policy remains unverified and the current system has no proven consent/retention model for such collection.
+
+No production data or live bans were changed. PR #32 remains open and unmerged.
