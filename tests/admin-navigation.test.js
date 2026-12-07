@@ -239,11 +239,12 @@ test('add-ons provide a permission-filtered hub to existing maintenance sections
   assert.ok(html.includes("clearAdminAuditLogs()"));
   assert.ok(html.includes("حذف سجل الحالات"));
   assert.ok(html.includes("هذا هو سجل قسم «الحالات» نفسه"));
+  assert.ok(html.indexOf("حذف سجل الدخول") < html.indexOf("حذف سجل الحالات"));
   assert.ok(html.includes("clearChatFilterMonitorLog()"));
   assert.ok(html.includes('adminWallControl(') && html.includes("'clear'"));
   assert.ok(html.includes("await backupSnapshotsEditor()"));
   assert.ok(html.includes("مسح سجل كلمات المراقبة"));
-  assert.ok(html.includes("حذف منشورات الحائط"));
+  assert.ok(html.includes("حذف الحائط"));
   assert.ok(html.includes("تستخدم الوظائف الأصلية وصلاحيات الخادم"));
   assert.ok(html.includes("adminTab('backups')"));
   const addOnsStart = html.indexOf("else if(t==='smileys'){");
