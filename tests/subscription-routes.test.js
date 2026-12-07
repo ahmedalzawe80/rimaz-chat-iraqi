@@ -68,6 +68,28 @@ test('registers all existing subscription administration endpoints unchanged', (
   ]);
 });
 
+test('subscription read projects decoration, latest duration and remaining days for the reference table', async () => {
+  const now = Date.now();
+  const h = setup({
+    db: {
+      profiles: { Alice: { customDecorationName: 'ذهبية' } },
+      subscriptions: [{
+        id: 'sub-1', name: 'Alice', planName: 'VIP', status: 'active',
+        startsAt: now - 20 * 86400000, expiresAt: now + 10 * 86400000,
+        history: [{ at: now - 20 * 86400000, action: 'grant-or-renew', days: 30 }]
+      }]
+    }
+  });
+  const result = await h.call('GET', '/api/admin/subscriptions', {
+    user: { name: 'admin', permissions: ['subscriptions_manage'] }
+  });
+  const item = result.body.subscriptions[0];
+  assert.equal(item.decoration, 'ذهبية');
+  assert.equal(item.durationDays, 30);
+  assert.ok(item.remainingDays >= 9 && item.remainingDays <= 10);
+  assert.equal(item.statusLabel, 'فعال');
+});
+
 test('subscription list is permission-gated, uncached, sorted, and reports duplicate active accounts', async () => {
   const { call } = setup({
     db: { subscriptions: [
