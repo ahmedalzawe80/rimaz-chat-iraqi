@@ -310,3 +310,11 @@ test('reference add-ons radio link uses its own safe site-settings endpoint', ()
   assert.match(routes, /normalizeRadioStationUrl\(req\.body\.radioStationUrl\)/);
   assert.match(routes, /const nextSettings = \{ \.\.\.\(previousSettings \|\| \{\}\), radioStationUrl \}/);
 });
+
+
+test('ban-list removal controls are visible only with their matching unban permissions', () => {
+  assert.match(html, /hasClientPermission\('global_ban'\)\?['"]style="display:none"/);
+  assert.match(html, /hasClientPermission\('ban_room'\)\?['"]style="display:none"/);
+  assert.match(html, /قد يبقى حظر الاسم فعالاً/);
+  assert.match(html, /قد يبقى حظر IP فعالاً/);
+});
