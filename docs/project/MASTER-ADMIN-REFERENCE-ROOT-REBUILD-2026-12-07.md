@@ -93,3 +93,6 @@ H. تشغيل الاختبارات على آخر commit ومراجعة diff وم
 - PR #31 لتعديلات عرض الشريط والجداول منفصل عن إعادة بناء وظائف الإدارة؛ لا نخلطهما.
 - أول عمل برمجي: جرد دوال الإدارة في `index.html` ومقارنتها بمسارات `lib/admin` واختباراتها، ثم تحديد أول فجوة مؤكدة.
 - هذه الخطة لا تمنح موافقة على عمليات إنتاجية أو نشر.
+
+## User clarification after the first video pass
+The user explicitly emphasizes that the «إدارة الموقع» workflow in the reference includes smileys, rank/decorative artwork, and the site logo—not just generic site settings. Treat these as part of the reference workflow to map together, while preserving distinct backend permissions and storage ownership. Do not assume that current separate tabs («إضافات», «الرتب», «الهدايا», «بنرات الدردشة») reflect the reference's grouping. The exact sequence and subgroups must be checked against the video's scroll positions and the user's wording.
