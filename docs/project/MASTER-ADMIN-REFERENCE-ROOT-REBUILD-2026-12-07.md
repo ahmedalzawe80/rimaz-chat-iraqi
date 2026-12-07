@@ -316,3 +316,19 @@ No live catalog, production data, deployment, restart, or merge was performed.
 - [ ] Continue matching every remaining reference button; unresolved destructive/global controls remain blocked until exact semantics and safe test boundaries are established.
 
 This change only adds the missing reference room-image setting. It does not modify room records, overwrite existing room images, merge PR #32, deploy to Deplexo, restart the service, or mutate live data.
+
+
+## Progress checkpoint — repeat count and backup media closure
+
+- [x] Match the reference «عدد مرات التكرار» field and its default value of 3.
+- [x] Replace hard-coded repeat threshold with a validated configurable value (1–10), preserving the current 5-second window and burst limits.
+- [x] Apply the same configured repeat threshold to public and private message policy without changing other rate-limit behavior.
+- [x] Add a dedicated bots_manage-protected transactional API and preserve the value when older bot-settings forms omit it.
+- [x] Add the repeat-count editor to the Add-ons section in the reference order: after backup tools and before the radio link.
+- [x] Add route, persistence rollback, permission-revocation, public/private policy and navigation regression tests.
+- [x] Extend backup media references to include logoUrl, loginBannerUrl, defaultAvatarUrl and defaultRoomImageUrl under siteSettings; add reference-location coverage.
+- [ ] Run final Node.js verification and full production-container CI on the newest documentation head.
+
+The earlier code head dfce7a14a93227a1b16fc01075b1e35407b2cedb passed both Node.js verification and full Validate Rimaz Project (syntax, regression tests, production container build, and HTTP/Socket.IO smoke). The repeat-count code head c32019f76e591f9ead58bb611b075a08900f9dee passed Node.js verification; its full Validate run reached successful tests, container build and smoke but was cancelled when the branch advanced. The newest head after backup-media coverage is awaiting its own exact-head CI run.
+
+No merge, Deplexo deployment, service restart, or live database mutation has been performed.
