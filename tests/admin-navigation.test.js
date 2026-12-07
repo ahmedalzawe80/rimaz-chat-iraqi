@@ -132,6 +132,14 @@ test('the in-chat R brand strip is removed while login logo and banner remain ma
   assert.match(html, /deleteSiteAsset\('loginBanner'\)/);
 });
 
+test('admin messages render as a searchable table with deletion controls', () => {
+  assert.match(html, /function adminMessageRows\(rows\)/);
+  assert.match(html, /function filterAdminMessages\(\)/);
+  assert.match(html, /id="messageSearch"/);
+  assert.match(html, /adminMessageTable/);
+  assert.match(html, /deleteAdminMessage\(/);
+});
+
 test('legacy Phone Host core sections keep their recorded vertical order', () => {
   const tabs = [...html.matchAll(/<button[^>]*onclick="adminTab\('([^']+)'\)"[^>]*>/g)].map(match => match[1]);
   const expected = ['audit','statuses','users','moderation','rankpermissions','filter','rooms','shortcuts','subscriptions','messages','site','smileys'];
