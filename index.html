@@ -2043,7 +2043,7 @@ b.innerHTML='<div class="adminCard"><h3>🛡️ فلتر الكلمات والع
  if(me?.owner||hasClientPermission('audit_clear'))auditActions.push('<button type="button" class="red" onclick="clearAdminAuditLogs()">حذف سجل الحالات</button>');
  if(auditActions.length)maintenanceCards.push('<div class="adminCard"><h3>🧾 سجل الحالات</h3><p>هذا هو سجل قسم «الحالات» نفسه؛ الحذف يستخدم مسار السجل الأصلي ويُبقي أثراً تدقيقياً واحداً يثبت تنفيذ المسح.</p><div class="adminGrid">'+auditActions.join('')+'</div></div>');
  const filterActions=[];
- if(me?.owner||hasClientPermission('chat_filter_manage'))filterActions.push('<button type="button" onclick="adminTab(\\'filter\\')">إدارة فلتر الكلمات</button><button type="button" class="red" onclick="deleteChatFilter()">حذف الفلتر</button><button type="button" class="red" onclick="clearChatFilterMonitorLog()">مسح سجل كلمات المراقبة</button>');
+ if(me?.owner||hasClientPermission('chat_filter_manage'))filterActions.push('<button type="button" onclick="adminTab(\'filter\')">إدارة فلتر الكلمات</button><button type="button" class="red" onclick="deleteChatFilter()">حذف الفلتر</button><button type="button" class="red" onclick="clearChatFilterMonitorLog()">مسح سجل كلمات المراقبة</button>');
  if(filterActions.length)maintenanceCards.push('<div class="adminCard"><h3>🛡️ فلتر الكلمات وسجل المراقبة</h3><p>مسح سجل المراقبة لا يغيّر قوائم الكلمات أو إعدادات الفلتر، ولا يحذف محتوى الرسائل لأنه غير مخزّن فيه.</p><div class="adminGrid">'+filterActions.join('')+'</div></div>');
  const wallActions=[];
  if(me?.owner||['wall_stop','wall_restart','wall_clear','wall_delete_user'].some(hasClientPermission))wallActions.push('<button type="button" onclick="adminTab(\'wall\')">إدارة الحائط</button>');
