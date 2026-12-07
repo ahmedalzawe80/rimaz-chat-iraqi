@@ -104,8 +104,19 @@ The user explicitly emphasizes that the «إدارة الموقع» workflow in 
 - [x] Implement the «السجل» login table with status/member/decoration/anonymized-IP columns, successful-login decoration snapshots, and durable failed-password events.
 - [x] Implement the «الحالات» activity table from the existing admin audit stream with actor/affected member/room/anonymized-IP fields and server-enforced detail permissions.
 - [x] Keep root and public entry files byte-identical.
-- [ ] Implement the «الأعضاء» reference table with permission-safe IP projection.
+- [x] Implement the «الأعضاء» reference table with permission-safe IP projection.
 - [ ] Continue source-to-video mapping for ban, rank permissions, rooms, shortcuts, subscriptions, messages, site management, and maintenance.
 - [ ] Run final CI, review the complete diff, and inspect on staging before merge/deployment.
 
 Current code work remains on `feature/admin-reference-root-audit` in PR #32. No production deployment has been performed.
+
+
+## Progress checkpoint — member directory
+
+- [x] Render «الأعضاء» as a table: member, decoration, IP, actions.
+- [x] Gate live IP by `member_ip` and higher-rank/owner protections.
+- [x] Permit only anonymized last-login IP under `audit_details_view`.
+- [x] Keep the member status editor in the member section.
+- [x] Integrate the full-viewport admin overlay correction into this branch rather than leaving the earlier width PR as a separate dependency.
+
+The remaining buttons still require section-by-section source mapping and implementation; they have not been declared complete.
