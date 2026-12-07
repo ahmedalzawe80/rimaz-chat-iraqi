@@ -1,0 +1,39 @@
+# First code-to-reference findings — 2026-12-07
+
+This is the first source-level audit on `feature/admin-reference-root-audit`. It compares the exact supplied video and the user's explicit table definitions with the current main source. It is a diagnostic report, not a claim that the sections are already fixed.
+
+## Confirmed structural mismatches
+
+### 1. The navigation model is not the legacy navigation model
+`openAdmin()` in `index.html` currently exposes a long mixed list: سجل العمليات، الحالات، الأعضاء، الوهمي الناطق، الحظر، الصلاحيات، فلتر، الغرف، الاختصارات، الاشتراكات، الرسائل، إدارة الموقع، إضافات، الرئيسية، اللايكات، نقل زائر أو عضو، الإعلانات، إدارة البوتات، الحملات الإعلانية، مركز التحكم، رسائل الترحيب، بنرات الدردشة، أدوات الأعضاء، الحائط، الإحصائيات، صحة الخادم، والنسخ المحفوظة.
+The reference has a compact 14-entry sidebar. Some current features are useful and must be preserved, but they should be organized under the reference's parent sections rather than left as unrelated top-level buttons. This requires a deliberate navigation map, not deleting functionality.
+
+### 2. «السجل» is not implemented as the requested table
+The current `audit` tab renders admin operation audit cards using `adminAuditRows()` with actor, timestamp, method, path, response status and optional details. A separate login-history card is rendered beside it.
+The login-history renderer `loginHistoryRows()` also uses cards, and current records contain name, type, mode, IP (anonymized), user-agent and timestamp. They do not contain a decoration snapshot. Neither renderer produces the reference columns requested by the user: الحالة، العضو، الزخرفة، IP.
+The login recorder is `lib/auth/login-audit-recorder.js`; it currently stores no decoration snapshot. Any future change must define the event vocabulary and snapshot policy explicitly, and must preserve the existing IP anonymization/privacy rules.
+
+### 3. «الحالات» currently means a member-profile status editor
+The current `statuses` tab in `adminTab()` renders a form with member selector, status textarea and save button. It is not a history/events table with الحالة، العضو، العضو الثاني، الغرفة، IP as the user described.
+There is no `statusHistory` or `memberHistory` data collection found in the repository search. Do not repurpose member profile status or fabricate rows. A separate event schema/recorder and its retention/privacy rules must be designed if this table represents historical actions.
+
+### 4. «الأعضاء» currently is not the reference members table
+`adminUsers(d)` currently renders a likes grant/reset form and account search using `adminUserRows()`. It does not render a table with العضو، الزخرفة، IP. The admin data projection includes profile and account metadata, but it does not expose IP in this list. IP lookup is a separate permission-gated member tool (`member_ip`), so any table IP column must respect that authorization and must not expose raw IP to staff without the relevant permission.
+
+### 5. Site assets and add-on tools are distributed across multiple current tabs
+The site tab includes site settings and some site identity assets (logo, login banner, default avatar). The room default image slot seen in the legacy reference is not represented in the current site asset form shown by `siteidentity`/the site section.
+The current «إضافات» section combines maintenance navigation, smiley management, rank artwork/member decorations, and gift tools. There are also separate roles/gifts/chat-banner tabs. This distribution does not yet match the user's requested single reference workflow for site management and its smileys/rank artwork/logo controls. Do not move controls blindly until their permissions and asset routes are mapped.
+
+## Confirmed video details from direct frame review
+- Around 40s the legacy menu is visible with the exact sequence recorded in the master plan.
+- Around 44s the virtual-account form and its table are visible.
+- Around 48s the rank permission editor shows many separate checkboxes and numeric fields; numeric units remain unproven.
+- Around 52s the room table includes room, owner and settings; settings include image change/delete.
+- Around 56s the messages section shows message title/text, actions to add welcome and daily messages, and a table with category/title/message.
+- Around 60s site settings show site description, keywords, a programmer-only JavaScript field, colors, message intervals/like thresholds and guest/registration toggles.
+- Around 64s site asset upload controls show logo, login banner and default user image (a further image slot continues below).
+- Around 68–72s the recording shows grids of rank/decorative icons and numbered smileys with per-item delete controls and an add button.
+- These observations are source-derived. Any unclear lower-page field or hidden behavior remains unresolved.
+
+## Next implementation decision
+The first root-level feature gap is the three distinct reference tables: `السجل`, `الحالات`, and `الأعضاء`. Before implementing, trace the exact available event sources and identify which routes currently create relevant records. Then design one normalized event model (or separate event collections only if semantics require it), with explicit event types, actor/target/room, decoration snapshot, privacy-safe IP handling, retention limits, and server-enforced view/clear permissions. Keep member profile status editing as a separate operation; do not overwrite it with the history table.
