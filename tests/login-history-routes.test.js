@@ -16,7 +16,7 @@ function setup(options = {}) {
   registerLoginHistoryRoutes(app, {
     requireAdmin: pass,
     isOwner: user => user?.role === 'owner',
-    hasPermission: (user, permission) => permission === 'site_admin' && state.permission && user?.permissions?.includes('site_admin'),
+    hasPermission: (user, permission) => ['site_admin', 'audit_view', 'audit_clear'].includes(permission) && state.permission && user?.permissions?.includes(permission),
     db,
     withChatPersistenceTransaction: work => { if (state.revokeOnTransaction) state.permission = false; return work(); },
     saveAsync: async () => {
