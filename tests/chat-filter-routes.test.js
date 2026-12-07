@@ -98,3 +98,37 @@ test('failed filter settings save restores the previous configuration', async ()
   assert.equal(h.db.chatFilter, previous);
   assert.equal(h.state.logs.length, 1);
 });
+
+
+test('chat-filter rejects non-text list items without changing the saved configuration', async () => {
+  const h = setup();
+  const previous = h.db.chatFilter;
+  const result = await h.call('PUT', '/api/admin/chat-filter', {
+    body: { enabled: true, blockedWords: ['valid', { value: 'not text' }] }
+  });
+  assert.equal(result.statusCode, 400);
+  assert.equal(h.db.chatFilter, previous);
+  assert.equal(h.state.saves, 0);
+});
+
+test('chat-filter rejects overlong phrases instead of silently truncating them', async () => {
+  const h = setup();
+  const previous = h.db.chatFilter;
+  const result = await h.call('PUT', '/api/admin/chat-filter', {
+    body: { enabled: true, blockedWords: ['x'.repeat(61)] }
+  });
+  assert.equal(result.statusCode, 400);
+  assert.equal(h.db.chatFilter, previous);
+  assert.equal(h.state.saves, 0);
+});
+
+test('chat-filter rejects malformed list fields instead of treating them as empty lists', async () => {
+  const h = setup();
+  const previous = h.db.chatFilter;
+  const result = await h.call('PUT', '/api/admin/chat-filter', {
+    body: { enabled: true, blockedWords: 'not-an-array' }
+  });
+  assert.equal(result.statusCode, 400);
+  assert.equal(h.db.chatFilter, previous);
+  assert.equal(h.state.saves, 0);
+});
