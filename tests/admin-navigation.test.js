@@ -46,9 +46,16 @@ test('bot API independently enforces the rank permission for reads and writes', 
 
 test('site identity controls are reached through one Manage Site navigation item', () => {
   assert.match(html, /hasClientPermission\('site_admin'\)\|\|hasClientPermission\('site_identity_manage'\).*adminTab\('site'\)/);
-  assert.doesNotMatch(html, /adminTab\('siteidentity'\)/);
+  const navStart = html.indexOf('<div class="tabs">', html.indexOf('async function openAdmin()'));
+  const navEnd = html.indexOf('</div><div id="adminBody"', navStart);
+  const nav = html.slice(navStart, navEnd);
+  assert.doesNotMatch(nav, /adminTab\('(siteidentity|roles|smileys)'\)/);
   assert.match(html, /siteidentity:can\('site_identity_manage'\)/);
-  assert.match(html, /if\(t==='site'&&!me\?\.owner&&!hasClientPermission\('site_admin'\)\)t='siteidentity'/);
+  assert.match(html, /if\(t==='site'&&!me\?\.owner&&!hasClientPermission\('site_admin'\)\)\{if\(hasClientPermission\('site_identity_manage'\)\)t='siteidentity'/);
+  assert.match(html, /function adminSiteWorkspaceNav\(\)/);
+  assert.match(html, /adminTab\('siteidentity'\)/);
+  assert.match(html, /adminTab\('roles'\)/);
+  assert.match(html, /adminTab\('smileys'\)/);
   const server = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
   assert.match(server, /site_identity_manage:'رفع واستبدال شعار الموقع وبنر الدخول والصورة الافتراضية'/);
   assert.match(server, /p\.startsWith\('\/api\/admin\/site-assets\/'\)\)return 'site_identity_manage'/);
@@ -141,7 +148,9 @@ test('add-on navigation groups rank artwork, gift icons, and smileys under one s
   assert.ok(!nav.includes("adminTab('gifts')"));
   assert.ok(html.includes('زخارف الرتب والأعضاء'));
   assert.ok(html.includes('أيقونات الهدايا والهدايا الممنوحة'));
-  assert.ok(html.includes("const activeTab=(t==='roles'||t==='gifts')?'smileys':t"));
+  assert.ok(html.includes("const activeTab=(['siteidentity','roles','smileys'].includes(t))?'site':t==='gifts'?'smileys':t"));
+  assert.match(html, /if\(\['siteidentity','roles','smileys'\]\.includes\(match\[1\]\)\)\{btn\.style\.display='none';return;\}/);
+  assert.match(html, /function adminSiteWorkspaceNav\(\)/);
 });
 
 
