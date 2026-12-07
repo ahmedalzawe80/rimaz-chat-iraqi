@@ -101,13 +101,16 @@ test('admin navigation is a left vertical sidebar with the selected section on t
   assert.match(html, /width:100%!important;max-width:none!important;left:0!important;right:0!important/);
   assert.match(html, /\.admin>\.tabs\{grid-column:1!important;grid-row:2!important;display:flex!important;flex-direction:column!important/);
   assert.match(html, /\.admin>\.adminPanel\{grid-column:2!important;grid-row:2!important/);
-  assert.ok(html.includes("const activeTab=(t==='roles'||t==='gifts')?'smileys':t"));
+  assert.ok(html.includes("const activeTab=(['siteidentity','roles','smileys'].includes(t))?'site':t==='gifts'?'smileys':t"));
   assert.ok(html.includes("btn.classList.toggle('active',match?.[1]===activeTab)"));
   assert.match(html, /hasClientPermission\('audit_view'\)\)\?\`<button class="active" onclick="adminTab\('statuses'\)">الحالات<\/button>/);
   assert.equal((html.match(/onclick="adminTab\('statuses'\)"/g)||[]).length,1);
   assert.match(html, /if\(me\?\.owner\|\|hasClientPermission\('audit_view'\)\)adminTab\('statuses'\);else if\(hasClientPermission\('member_status_manage'\)\|\|hasClientPermission\('users_view'\)\)adminTab\('users'\)/);
   assert.match(html, /<button onclick="adminTab\('audit'\)">السجل<\/button>/);
   assert.match(html, /statuses:can\('audit_view'\)/);
+  assert.match(html, /function adminSiteWorkspaceNav\(\)/);
+  assert.match(html, /site:can\('site_admin'\)\|\|can\('site_identity_manage'\)\|\|\['rank_assign','rank_art_manage','member_decoration_manage','smileys_manage','gift_catalog_manage','gifts','vip'\]\.some\(can\)/);
+  assert.match(html, /if\(\['site','siteidentity','roles','smileys'\]\.includes\(t\)\)b\.innerHTML=adminSiteWorkspaceNav\(\)\+b\.innerHTML/);
   assert.match(html, /users:can\('users_view'\)\|\|can\('member_status_manage'\)/);
 });
 
