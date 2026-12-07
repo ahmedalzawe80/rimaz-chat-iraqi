@@ -10,8 +10,8 @@ test('member-card action route is registered once behind the audited admin middl
   const noop = () => {};
   const deps = {
     requireAdmin: noop, accountKey: String, keyName: String, hasPermission: () => true,
-    getUser: () => null, getGuest: () => null, isOwnerName: () => false, isOwner: () => owner,
-    notifyOwnerProtectedAttempt: noop, denyHigherRankTarget: (_actor, _name, res) => { if (!denyTarget) return false; res.status(403).json({ error: 'higher rank protected' }); return true; },
+    getUser: () => null, getGuest: () => null, isOwnerName: () => false, isOwner: () => false,
+    notifyOwnerProtectedAttempt: noop, denyHigherRankTarget: () => false,
     emitToUser: noop, removeFromChat: noop, withChatPersistenceTransaction: async fn => fn(),
     db: { globalBans: {}, globalIpBans: {}, roomBans: {}, roomMutes: {}, profiles: {} },
     io: { sockets: { sockets: new Map() }, emit: noop }, socketUsers: new Map(),
@@ -77,8 +77,8 @@ function globalUnbanHarness({ allowed = true, failSave = false, denyTarget = fal
   registerMemberActionRoutes(app, {
     requireAdmin: noop, accountKey: String, keyName: value => String(value || '').trim().toLowerCase(),
     hasPermission: () => allowed,
-    getUser: () => null, getGuest: () => null, isOwnerName: () => false, isOwner: () => false,
-    notifyOwnerProtectedAttempt: noop, denyHigherRankTarget: () => false,
+    getUser: () => null, getGuest: () => null, isOwnerName: () => false, isOwner: () => owner,
+    notifyOwnerProtectedAttempt: noop, denyHigherRankTarget: (_actor, _name, res) => { if (!denyTarget) return false; res.status(403).json({ error: 'higher rank protected' }); return true; },
     emitToUser: noop, removeFromChat: noop,
     withChatPersistenceTransaction: async fn => { state.transactions++; return fn(); },
     db, io: { sockets: { sockets: new Map() }, emit: noop }, socketUsers: new Map(),
