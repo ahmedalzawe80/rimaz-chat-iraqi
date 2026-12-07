@@ -110,7 +110,7 @@ test('admin navigation is a left vertical sidebar with the selected section on t
   assert.match(html, /width:100%!important;max-width:none!important;left:0!important;right:0!important/);
   assert.match(html, /\.admin>\.tabs\{grid-column:1!important;grid-row:2!important;display:flex!important;flex-direction:column!important/);
   assert.match(html, /\.admin>\.adminPanel\{grid-column:2!important;grid-row:2!important/);
-  assert.ok(html.includes("const activeTab=(['siteidentity','roles','smileys'].includes(t))?'site':t==='gifts'?'smileys':t"));
+  assert.ok(html.includes("const activeTab=(['siteidentity','roles','siteSmileys','gifts'].includes(t))?'site':t"));
   assert.ok(html.includes("btn.classList.toggle('active',match?.[1]===activeTab)"));
   assert.match(html, /hasClientPermission\('audit_view'\)\)\?\`<button class="active" onclick="adminTab\('statuses'\)">الحالات<\/button>/);
   assert.equal((html.match(/onclick="adminTab\('statuses'\)"/g)||[]).length,1);
@@ -148,8 +148,10 @@ test('add-on navigation groups rank artwork, gift icons, and smileys under one s
   const nav = html.slice(navStart, navEnd);
   assert.ok(!nav.includes("adminTab('roles')"));
   assert.ok(!nav.includes("adminTab('gifts')"));
-  assert.ok(html.includes('زخارف الرتب والأعضاء'));
-  assert.ok(html.includes('أيقونات الهدايا والهدايا الممنوحة'));
+  assert.ok(html.includes('الرتب وأشكالها'));
+  assert.ok(html.includes('شبكة السميلات'));
+  assert.ok(html.includes("adminTab('smileys')"));
+  assert.ok(html.includes('أيقونات الهدايا'));
   assert.ok(html.includes("const activeTab=(['siteidentity','roles','smileys'].includes(t))?'site':t==='gifts'?'smileys':t"));
   assert.match(html, /if\(\['siteidentity','roles','siteSmileys'\]\.includes\(match\[1\]\)\)\{btn\.style\.display='none';return;\}/);
   assert.match(html, /const smileysPermissions=\['audit_view','audit_clear','chat_filter_manage'/);
