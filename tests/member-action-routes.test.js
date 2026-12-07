@@ -22,8 +22,9 @@ test('member-card action route is registered once behind the audited admin middl
     removeSessionFromRoomRuntime: noop
   };
   registerMemberActionRoutes(app, deps);
-  assert.equal(routes.length, 1);
+  assert.equal(routes.length, 2);
   assert.equal(routes[0].path, '/api/admin/member-action');
+  assert.equal(routes[1].path, '/api/admin/global-unban');
   assert.equal(routes[0].handlers[0], noop);
   assert.equal(typeof routes[0].handlers.at(-1), 'function');
 });
