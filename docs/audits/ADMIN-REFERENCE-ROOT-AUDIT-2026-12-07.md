@@ -148,3 +148,12 @@ The «الحظر» page remains an identified gap: browser/OS allow-lists, devic
 - The table shows room, owner, type/voice mic count, online/capacity, required likes, lock/pin state, and the existing edit/image/lock/pin/delete actions.
 - Each action is rendered only when its dedicated permission is present; server route checks remain authoritative.
 - Room details stay horizontally scrollable on mobile rather than compressing action columns.
+
+
+## Seventh implementation slice — shortcut and smiley catalog integrity
+
+The admin browser already rejected duplicate shortcut titles in its editor, but the `/api/admin/chat-tools` route did not enforce uniqueness. The server now rejects duplicate shortcut titles after whitespace/case normalization, duplicate non-empty smiley shortcuts after Arabic/Persian digit normalization, and duplicate IDs within each catalog. These checks run before the persistence transaction mutates either catalog. Added route tests assert the relevant 409/400 responses and that the previous catalog references remain intact.
+
+The dedicated `/api/admin/chat-filter` route already has regression coverage for bounded lists, normalization, permission revocation while queued for persistence, and rollback on save failure. The filter UI and runtime matching semantics remain under review; this does not mark the full filter section complete.
+
+CI has not yet reported a run for the latest shortcut-validation commits. No merge or production deployment has been performed.
