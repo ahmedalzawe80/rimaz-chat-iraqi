@@ -1557,7 +1557,7 @@ function roomMuted(name,room){ return Array.isArray(db.roomMutes[room]) && db.ro
 const trustProxyForClientIp=createTrustedProxyTrust(process.env.TRUSTED_PROXY_CIDRS||'');
 const trustedProxyHeader=normalizeTrustedProxyHeader(process.env.TRUSTED_PROXY_HEADER||'');
 function requestClientIp(req){ return resolveClientIp(req.headers,req.socket?.remoteAddress||req.connection?.remoteAddress||'',trustProxyForClientIp,trustedProxyHeader); }
-const { recordLoginEvent } = createLoginAuditRecorder({
+const { recordLoginEvent, recordFailedLoginEvent } = createLoginAuditRecorder({
   getDatabase:()=>db,
   saveAsync,
   resolveRequestIp:requestClientIp,
@@ -1920,6 +1920,7 @@ registerEntryRoutes(app, {
   revokeSession: revokeUncommittedSession,
   sessionUser,
   recordLoginEvent,
+  recordFailedLoginEvent,
   isOwner,
   hasPermission,
   loginAttemptLimiter
