@@ -25,6 +25,7 @@ const { syncFileAndDirectory, syncDirectory } = require('./lib/durable-file');
 const bcrypt = require('bcryptjs');
 const { createLoginAttemptLimiter } = require('./lib/login-attempt-limiter');
 const { createVoiceSignalSecurity } = require('./lib/chat/voice-signal-security');
+const { getWallPostCooldown } = require('./lib/chat/wall-post-policy');
 const { createChatMessagePolicy } = require('./lib/chat/message-policy');
 const { createPrivateMediaTicketStore } = require('./lib/chat/private-media-tickets');
 const { registerPrivateMediaRoutes } = require('./lib/chat/private-media-routes');
@@ -738,6 +739,8 @@ function removePublicUploadIfUnreferenced(url){
 }
 const MAX_WALL_POSTS=300;
 async function appendWallPostTransaction(post){
+  const cooldown=getWallPostCooldown({posts:db.wall,author:post?.from,intervalMinutes:db.siteSettings?.wallPostIntervalMinutes,now:Date.now(),keyName});
+  if(cooldown.remainingMs>0){const error=new Error('يجب الانتظار قبل نشر منشور آخر على الحائط');error.code='WALL_POST_COOLDOWN';error.retryAfterSeconds=Math.ceil(cooldown.remainingMs/1000);throw error;}
   const previousWall=db.wall;
   const previousWallLikes=db.wallLikes;
   const previousWallComments=db.wallComments;
