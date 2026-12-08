@@ -1,0 +1,119 @@
+# Admin reference video audit — 2026-12-08
+
+## Source and review method
+
+- Source supplied in this conversation: `SVID_20261206_143509_1.mp4`.
+- Runtime: approximately 117.7 seconds.
+- Reviewed the admin-panel sequence from the opening navigation view through the visible section screens. Timestamps below refer to the supplied video.
+- The reference is treated as evidence for visible labels and screen structure only. Where a control's effect is not demonstrated or its unit is not clear, this audit records it as unresolved instead of inventing behavior.
+
+## Reference navigation — confirmed
+
+The left navigation visible around 00:38–00:40 is:
+
+1. السجل
+2. الحالات
+3. الأعضاء
+4. الوهمي الناطق
+5. الحظر
+6. الصلاحيات
+7. فلتر
+8. الغرف
+9. الاختصارات
+10. الاشتراكات
+11. الرسائل
+12. إدارة الموقع
+13. إضافات
+14. خروج
+
+The main content is on the right. The left navigation remains a distinct vertical column. The reference is a full-width admin surface, not a centered half-width modal.
+
+## Section-by-section evidence and comparison
+
+| Reference section | What is visible in the video | Current Rimaz implementation on the reviewed main baseline | Result |
+|---|---|---|---|
+| السجل | Audit/log navigation item | Dedicated admin audit log, export, and permission-separated clear action with a durable clear marker | Present |
+| الحالات | Table of status-related operations and member/room columns; a next-page control is visible | Dedicated status-management section and `member_status_manage` permission | Partial; exact legacy table columns/actions still need a full interaction trace |
+| الأعضاء | Member administration entry | Search and like controls are in the Users tab; IP/avatar/account actions are in separate member tools/profile flows | Partial; not yet a single reference-equivalent member workspace |
+| الوهمي الناطق | Form for bot/virtual name, state, image, room, color/country fields and a saved-account table (00:44) | Separate manual virtual-account CRUD, image replacement, room/rank/status/country/color; explicitly separate from command bots and human sessions | Present in core behavior; compare exact field layout in visual pass |
+| الحظر | VPN control marked «غير مثبت»; allow-all and individual browser checkboxes; allow-all and individual OS checkboxes; add-device/IP/country input and a table with member/device/IP/reason/expiry fields (00:46) | Current moderation handles room/global kick, ban and mute. Login audit records privacy-reduced network information. No server-side browser/OS allowlist, VPN detector, or device restriction registry was found in the reviewed code | Missing |
+| الصلاحيات | Rank selector, rank order/name/icon fields, many per-action toggles and numeric fields. Visible examples include ban/announcement/gift/fixed-room values (00:48–00:50) | Granular boolean permission catalog and per-account overrides exist. The seven built-in ranks are fixed; current editor does not expose legacy rank order/name/icon editing or per-rank numeric quotas | Partial / important mismatch |
+| فلتر | Filter navigation entry | Separate allow, block and monitor lists; monitored matches are logged without storing message text; monitor log can be cleared | Present, but «حذف الفلتر» in the maintenance screen is not the same as clearing the monitor log |
+| الغرف | Room list/table, settings and image change/delete controls (00:52) | Room create/edit/delete, public/private/voice type, capacity, mic count, welcome text, image, lock and pin actions | Present |
+| الاختصارات | Shortcuts navigation entry | Dedicated shortcut editor and save/delete actions | Present |
+| الاشتراكات | Table with member, decoration, duration and remaining-days columns (00:54) | Manual subscription plans, assign/renew/cancel and member subscription data; no online payment gateway | Present in core behavior; exact reference columns need visual alignment |
+| الرسائل | Title and message fields; separate add-to-welcome and add-to-daily actions; saved message list (00:56) | Welcome and daily messages existed in a separate tab, while the Messages tab showed deletable recent chat messages | Navigation mismatch fixed in this branch: the reference «الرسائل» entry now combines welcome/daily messages and, when permitted, the existing recent-message deletion list |
+| إدارة الموقع | Site name/domain/SEO fields, JavaScript text area, theme/content/button colors, message/wall thresholds, guest settings and image uploads (00:58–01:04) | Site settings, radio URL, registration/guest switches, asset management and all nine like-threshold controls exist | Present in core behavior; arbitrary JavaScript execution is intentionally not added |
+| إضافات | Site logo/banner/default user/room image controls, rank/member artwork, gift icons and smileys (01:02–01:16) | Site identity uploads, room image management, rank artwork, member decoration, gift catalog and smileys exist in their current permission-separated areas | Present, grouped differently |
+| أدوات الصيانة داخل إضافات | Login-history clear, status-log clear, filter clear, name-detection-log clear, private-file deletion, wall deletion, chat restart, wall/member pin, reconnect, banner, backup create/restore, repeat count, radio URL and database rows (01:18–01:20) | Some safe controls exist across the site/add-ons/member/backup areas; see detailed matrix below | Partial |
+
+## Reference site-setting values visible in this recording
+
+These are the values displayed in the reference's current configuration, not proof that they are universal defaults:
+
+| Feature | Visible value |
+|---|---:|
+| Change name and status | 100 |
+| Change profile picture | 10 |
+| Raise room microphone | 5000 |
+| Private text conversations | 2000 |
+| Notifications | 7000 |
+| Send private photos/videos | 90000 |
+| Send room messages | 8 |
+| Create wall posts | 10 |
+| Upload wall media | 500 |
+
+Rimaz already has server-enforced settings for all nine corresponding threshold keys. Its current fallback defaults are different: profile 0, privateChat 0, avatar 10, roomMic 30, notice 400, privateMedia 500, roomMessage 8, wallPost 10, wallMedia 500. Do not silently replace these defaults with the reference's displayed configuration; changing defaults can change access for existing/future members. The owner can already configure the values in إدارة الموقع.
+
+## Maintenance-control comparison
+
+| Visible reference control | Current Rimaz state |
+|---|---|
+| حذف سجل الدخول | Present: login-history refresh/export/clear with server-side authorization |
+| حذف سجل الحالات | Not found as a dedicated clear operation |
+| حذف الفلتر | Not equivalent to the existing monitor-log clear; clearing the filter rules themselves is not implemented |
+| مسح سجل كشف الأسماء / «كشف النكات» | Not implemented; exact matching/correlation semantics remain unverified |
+| حذف ملفات الخاص | Not implemented; global private-media purge remains deliberately deferred |
+| حذف الحائط | Present: wall clear/delete-user actions with owner-post protection |
+| إعادة تشغيل الدردشة | Not implemented; production process restart/redeploy is deliberately not exposed as an in-chat admin button |
+| تثبيت الحائط | Not implemented; no wall-post pin model/action found |
+| تثبيت العضويات | Not implemented; not the same as the existing room-pin feature |
+| إعادة الاتصال | Present through the member reconnect action |
+| إضافة بنر | Present through chat/rank banner management; exact reference target should be confirmed before changing its scope |
+| إنشاء نسخة احتياطية | Present through managed database snapshots |
+| استعادة آخر نسخة احتياطية | Partial: full archive/database restore tooling exists under site-admin paths; managed snapshots are not currently a one-click restore-last-snapshot action |
+| عدد مرات التكرار | Current anti-spam logic has a fixed repeated-message threshold (three matching messages within five seconds; the fourth is blocked); the admin UI does not expose a configurable repeat count. The exact legacy scope is not proven |
+| رابط الإذاعة الراديو | Present in site settings and rendered as an in-chat player |
+| قواعد البيانات | Present as managed snapshot records with ID/date/status and create/download/delete operations |
+
+## Permission-editor mismatch
+
+The reference rank editor visibly contains both checkboxes and numeric inputs. Examples include a ban value, announcement value, maximum fixed-room count and gifts value (the recording shows values such as 1000). Rimaz currently has a granular boolean permission catalog, including room, moderation, messages, gifts, subscriptions, profile, member, wall, banner and backup capabilities. It does not currently model these numeric per-rank quotas, nor the reference's editable rank order/name/icon fields.
+
+Do not map numeric fields to guessed meanings (duration, count, daily quota, maximum simultaneous objects, or another unit). The exact meaning and enforcement scope must be established before adding schema fields or changing server authorization.
+
+## Unresolved controls — do not guess
+
+1. VPN: the reference itself displays «غير مثبت». A browser cannot reliably prove VPN use; a real server-side detection source and false-positive policy would be needed before implementing a blocking switch.
+2. Browser and OS allowlists: identify the exact supported browser/OS values and decide how unknown or spoofed user-agent strings behave. Enforcement must be server-side; hiding a UI alone is not sufficient.
+3. Device/IP/country table: the video shows these columns/inputs but does not prove whether rows are bans, allowlist entries, device registrations, or temporary restrictions. Do not implement until the operation and expiry semantics are confirmed.
+4. «كشف النكات» / name-detection log: prior research found similar chat tools that correlate account/nickname signals, but Rimaz does not collect device fingerprints. Do not add tracking or identity correlation based on a guessed interpretation.
+5. «تثبيت الحائط» and «تثبيت العضويات»: do not reuse `room_pin`; room pinning is a different feature.
+6. «عدد مرات التكرار»: do not expose the existing anti-spam threshold as this control until the exact trigger, time window and public/private scope are verified.
+7. «حذف ملفات الخاص» and «إعادة تشغيل الدردشة»: remain deferred because they are destructive or operationally disruptive and need explicit policy/approval.
+
+## Changes made in this branch
+
+- Admin panel is now fixed to the full viewport width rather than inheriting the ordinary overlay's 66% width.
+- Section content enters from left to right, with a reduced-motion fallback.
+- The legacy «الرسائل» navigation item now renders welcome/daily message management and preserves the separate recent-message deletion function when the account has that permission. The separate duplicate «رسائل الترحيب» sidebar item was removed; the underlying tab route remains compatible.
+- Root `index.html` and `public/index.html` are kept byte-identical.
+- Regression tests were added for the full-screen layout, left-to-right motion and combined Messages section.
+
+## Not done in this branch
+
+- No production deployment, process restart, database mutation or destructive cleanup.
+- No VPN/device/IP/OS restriction feature was guessed into existence.
+- No rank quota values or site threshold defaults were changed.
+- No global private-file purge, chat-process restart, wall/member pin or name-correlation feature was added.
+- Real-device visual verification and exact-head CI are still required before merge.
