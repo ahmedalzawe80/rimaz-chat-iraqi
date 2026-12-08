@@ -51,7 +51,7 @@ const { registerPrivateTyping } = require('./lib/chat/private-typing');
 const { createBuiltInBotCommandHandler } = require('./lib/chat/bot-commands');
 const { registerEntryRoutes } = require('./lib/auth/entry-routes');
 const { createSessionRevoker } = require('./lib/auth/session-revoker');
-const { createLoginAuditRecorder } = require('./lib/auth/login-audit-recorder');
+const { createLoginAuditRecorder, anonymizeIpAddress } = require('./lib/auth/login-audit-recorder');
 const { createSessionCreator } = require('./lib/auth/session-creator');
 const { registerBotRoutes } = require('./lib/admin/bot-routes');
 const { registerVirtualAccountRoutes } = require('./lib/admin/virtual-account-routes');
@@ -1498,7 +1498,7 @@ function requireAdmin(req,res,next){
         const secondMember=String(body.secondMember||body.member2||'').slice(0,40);
         const room=String(body.room||body.roomId||'').slice(0,40);
         const action=String(body.action||body.operation||body.rank||body.planId||body.title||'').slice(0,80);
-        db.adminAuditLogs=[{id:Date.now().toString(36)+Math.random().toString(36).slice(2,7),at:Date.now(),actor:String(req.user?.name||'إدارة').slice(0,32),method:req.method,path:String(req.path||'').slice(0,120),status:res.statusCode,target,secondMember,room,action,details:[target&&('العضو: '+target),secondMember&&('العضو الثاني: '+secondMember),room&&('الغرفة: '+room),action&&('التفصيل: '+action)].filter(Boolean).join(' · ')},...(Array.isArray(previous)?previous:[])].slice(0,500);
+        db.adminAuditLogs=[{id:Date.now().toString(36)+Math.random().toString(36).slice(2,7),at:Date.now(),actor:String(req.user?.name||'إدارة').slice(0,32),method:req.method,path:String(req.path||'').slice(0,120),status:res.statusCode,ip:anonymizeIpAddress(requestClientIp(req)),target,secondMember,room,action,details:[target&&('العضو: '+target),secondMember&&('العضو الثاني: '+secondMember),room&&('الغرفة: '+room),action&&('التفصيل: '+action)].filter(Boolean).join(' · ')},...(Array.isArray(previous)?previous:[])].slice(0,500);
         try{await saveAsync();}
         catch(error){if(previous===undefined)delete db.adminAuditLogs;else db.adminAuditLogs=previous;console.error('Admin audit log save failed:',error.message);}
       }).catch(error=>console.error('Admin audit log transaction failed:',error.message));
