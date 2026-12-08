@@ -2001,7 +2001,48 @@ function adminMemberStatusCard(){
  const options=(window.adminCachedUsers||[]).filter(u=>u.type!=='guest'||u.online).map(u=>'<option value="'+esc(u.name)+'">'+esc(u.name)+(u.online?' · متصل':'')+'</option>').join('');
  return '<div class="adminCard"><h3>📝 إدارة حالات الأعضاء</h3><p>تعديل الحالة الظاهرة في ملف العضو. حساب صاحب الموقع محمي.</p><select id="adminStatusTarget" onchange="loadAdminMemberStatus()"><option value="">— اختر العضو —</option>'+options+'</select><textarea id="adminMemberStatus" maxlength="100" rows="3" placeholder="اكتب الحالة الجديدة (100 حرف كحد أقصى)"></textarea><button onclick="saveAdminMemberStatus()">حفظ الحالة</button><p class="muted">تظهر التغييرات مباشرة للأعضاء المتصلين وتُحفظ في ملف العضو.</p></div>';
 }
-async function adminMessagesPanel(d){const sections=[];if(me?.owner||hasClientPermission('welcome_manage'))sections.push(await welcomeMessagesEditor());if(me?.owner||hasClientPermission('messages_delete'))sections.push(`<div class="adminCard"><h3>آخر الرسائل</h3><p>يمكن حذف الرسائل المخالفة من سجل الغرفة.</p>${(d.messages||[]).map(m=>`<div class="adminUser"><div><b>${esc(m.from||'')}</b><br><small>${esc(m.room||'')} · ${esc(m.text||'[وسائط]')} · ${m.at?new Date(m.at).toLocaleTimeString('ar-IQ'):''}</small></div><button class="red" onclick="deleteAdminMessage(${jsq(m.id)})">حذف</button></div>`).join('')||'<p>لا توجد رسائل.</p>'}`);return sections.join('')||'<div class="adminCard">لا توجد وظائف رسائل متاحة لهذه الصلاحيات.</div>';}
+
+async function adminMessagesEditor(){
+ if(!me?.owner&&!hasClientPermission('welcome_manage'))return '<div class="adminCard"><h3>إدارة الرسائل</h3><p>ما عندك صلاحية إدارة رسائل الترحيب واليومية.</p></div>';
+ let data;try{data=await api('/api/admin/welcome-messages')}catch(e){return '<div class="adminCard"><h3>إدارة الرسائل</h3><p class="error">تعذر تحميل الرسائل: '+esc(e.message||'خطأ غير معروف')+'</p><button onclick="adminTab(\'messages\')">إعادة المحاولة</button></div>'}
+ window.adminWelcomeMessages=Array.isArray(data?.messages)?data.messages.map(x=>({...x})):[];
+ window.adminDailyMessages=Array.isArray(data?.dailyMessages)?data.dailyMessages.map(x=>({...x,title:x.title||'رسالة يومية'})):[];
+ window.adminDailyMessageIntervalMinutes=Math.max(1,Math.min(1440,Number(data?.dailyMessageIntervalMinutes)||60));
+ return '<div class="adminCard"><h3>إدارة الرسائل</h3><label>عنوان الرسالة<input id="adminMessageTitle" maxlength="80" placeholder="عنوان الرسالة"></label><label>الرسالة<textarea id="adminMessageText" maxlength="1200" rows="4" placeholder="اكتب نص الرسالة"></textarea></label><div class="adminGrid"><button type="button" style="background:#32964b;color:#fff" onclick="adminMessageAdd(\'welcome\')">✔ إضافة إلى رسائل الترحيب</button><button type="button" style="background:#d94336;color:#fff" onclick="adminMessageAdd(\'daily\')">✔ إضافة إلى الرسائل اليومية</button></div></div><div class="adminCard"><h3>الرسائل</h3><div style="overflow-x:auto"><table class="adminRoomsReferenceTable"><thead><tr><th>التصنيف</th><th>العنوان</th><th>الرسالة</th></tr></thead><tbody id="adminMessagesTableBody">'+adminMessageRows()+'</tbody></table></div><div class="adminGrid"><button type="button" onclick="saveAdminMessages()">💾 حفظ الرسائل</button></div></div><div class="adminCard"><h3>إعداد الرسائل اليومية</h3><label>الفاصل بين الرسائل بالدقائق<input id="adminDailyMessageInterval" type="number" min="1" max="1440" step="1" value="'+window.adminDailyMessageIntervalMinutes+'"></label><p class="muted">تُرسل الرسائل اليومية المفعّلة بالتناوب إلى الغرفة العامة حسب الفاصل المحدد.</p></div>';
+}
+function adminMessageRows(){
+ const rows=[...(window.adminWelcomeMessages||[]).map(item=>({kind:'welcome',item})),...(window.adminDailyMessages||[]).map(item=>({kind:'daily',item}))];
+ return rows.map(({kind,item})=>'<tr><td>'+ (kind==='welcome'?'رسائل الترحيب':'الرسائل اليومية') +'</td><td>'+esc(item.title|| (kind==='welcome'?'الترحيب':'رسالة يومية'))+'<br><small>'+(item.enabled===false?'متوقفة':'مفعّلة')+'</small></td><td><div style="white-space:pre-wrap;text-align:right">'+esc(item.text||'')+'</div><div class="adminRoomExtraActions"><button type="button" onclick="adminMessageToggle(&quot;'+kind+'&quot;,'+jsq(item.id)+')">'+(item.enabled===false?'تفعيل':'إيقاف')+'</button><button type="button" class="red" onclick="adminMessageRemove(&quot;'+kind+'&quot;,'+jsq(item.id)+')">حذف</button></div></td></tr>').join('')||'<tr><td colspan="3">لا توجد رسائل محفوظة بعد.</td></tr>';
+}
+function adminMessageAdd(kind){
+ const title=document.getElementById('adminMessageTitle')?.value?.trim()||'',text=document.getElementById('adminMessageText')?.value?.trim()||'';
+ if(!text)return toast('اكتب نص الرسالة أولاً');
+ if(!title)return toast('اكتب عنوان الرسالة أولاً');
+ const target=kind==='daily'?window.adminDailyMessages:window.adminWelcomeMessages;
+ const limit=kind==='daily'?20:12;
+ if(target.length>=limit)return toast('وصلت إلى الحد الأعلى للرسائل في هذا التصنيف');
+ target.push({id:(kind==='daily'?'daily-':'welcome-')+Date.now()+'-'+Math.floor(Math.random()*100000),title,text,enabled:true});
+ document.getElementById('adminMessageTitle').value='';document.getElementById('adminMessageText').value='';
+ const body=document.getElementById('adminMessagesTableBody');if(body)body.innerHTML=adminMessageRows();
+}
+function adminMessageToggle(kind,id){
+ const target=kind==='daily'?window.adminDailyMessages:window.adminWelcomeMessages;
+ const item=target.find(x=>String(x.id)===String(id));if(!item)return;
+ item.enabled=item.enabled===false;const body=document.getElementById('adminMessagesTableBody');if(body)body.innerHTML=adminMessageRows();
+}
+function adminMessageRemove(kind,id){
+ const target=kind==='daily'?window.adminDailyMessages:window.adminWelcomeMessages;
+ const index=target.findIndex(x=>String(x.id)===String(id));if(index<0)return;
+ target.splice(index,1);const body=document.getElementById('adminMessagesTableBody');if(body)body.innerHTML=adminMessageRows();
+}
+async function saveAdminMessages(){
+ const dailyMessageIntervalMinutes=Number(document.getElementById('adminDailyMessageInterval')?.value||60);
+ if(!Number.isInteger(dailyMessageIntervalMinutes)||dailyMessageIntervalMinutes<1||dailyMessageIntervalMinutes>1440)return toast('الفاصل اليومي يجب أن يكون بين دقيقة و1440 دقيقة');
+ if((window.adminWelcomeMessages||[]).some(x=>!String(x.text||'').trim())||(window.adminDailyMessages||[]).some(x=>!String(x.text||'').trim()))return toast('لا يمكن حفظ رسالة فارغة');
+ try{await api('/api/admin/welcome-messages',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({messages:window.adminWelcomeMessages||[],dailyMessages:window.adminDailyMessages||[],dailyMessageIntervalMinutes})});toast('تم حفظ الرسائل بنجاح');await adminTab('messages')}catch(e){toast('تعذر حفظ الرسائل: '+e.message)}
+}
+async function adminMessagesPanel(d){const sections=[];if(me?.owner||hasClientPermission('welcome_manage'))sections.push(await adminMessagesEditor());if(me?.owner||hasClientPermission('messages_delete'))sections.push('<div class="adminCard"><h3>آخر الرسائل</h3><p>يمكن حذف الرسائل المخالفة من سجل الغرفة.</p>'+(d.messages||[]).map(m=>'<div class="adminUser"><div><b>'+esc(m.from||'')+'</b><br><small>'+esc(m.room||'')+' · '+esc(m.text||'[وسائط]')+' · '+(m.at?new Date(m.at).toLocaleTimeString('ar-IQ'):'')+'</small></div><button class="red" onclick="deleteAdminMessage('+jsq(m.id)+')">حذف</button></div>').join('')||'<p>لا توجد رسائل.</p>'+'</div>');return sections.join('')||'<div class="adminCard">لا توجد وظائف رسائل متاحة لهذه الصلاحيات.</div>';}
+
 async function adminTab(t){try{if(!canAccessAdminTab(t)){toast('هذا القسم غير متاح حسب صلاحياتك');return;}const activeTab=(t==='roles'||t==='gifts')?'smileys':t;document.querySelectorAll('.overlay.admin .tabs button').forEach(btn=>{const match=btn.getAttribute('onclick')?.match(/adminTab\('([^']+)'\)/);btn.classList.toggle('active',match?.[1]===activeTab);});if(t==='site'&&!me?.owner&&!hasClientPermission('site_admin'))t='siteidentity';let d=window.adminCachedData||null;const cacheFresh=!!(d&&window.adminCacheValid!==false&&Date.now()-(window.adminCacheAt||0)<30000);if(!cacheFresh){try{d=await api('/api/admin/data');window.adminCachedData=d;window.adminCacheAt=Date.now();window.adminCacheValid=true;syncRankDefinitions(d)}catch(fetchError){if(!d)throw fetchError;toast('تعذر تحديث البيانات؛ أعرض آخر بيانات محمّلة')}}const b=document.getElementById('adminBody');if(!b)return;window.adminCachedUsers=[...(d.users||[]),...(d.guests||[])];if(t==='loginhistory'){b.innerHTML=await loginHistoryEditor();return;}if(t==='backups'){b.innerHTML=await backupSnapshotsEditor();return;}if(t==='siteidentity'){const s=await api('/api/public/settings');b.innerHTML=`<div class="adminCard"><h3>🖼️ هوية الموقع</h3><p>إدارة شعار الموقع وبنر الدخول والصورة الافتراضية العامة. هذه إعدادات للموقع كله وليست بنرات أعضاء أو رتب.</p><div class="adminGrid">
 <div><b>شعار الموقع</b><input id="siteAsset-logo" type="file" accept="image/png,image/jpeg,image/webp,image/gif"><img id="siteLogoPreview" src="${esc(s.logoUrl||'')}" alt="معاينة الشعار" style="display:${s.logoUrl?'block':'none'};max-width:100%;max-height:90px;object-fit:contain"><button type="button" onclick="uploadSiteAsset('logo')">رفع الشعار</button><button type="button" class="plain" onclick="deleteSiteAsset('logo')">حذف الشعار</button></div>
 <div><b>بنر صفحة الدخول</b><input id="siteAsset-loginBanner" type="file" accept="image/png,image/jpeg,image/webp,image/gif"><img id="siteBannerPreview" src="${esc(s.loginBannerUrl||'')}" alt="معاينة البنر" style="display:${s.loginBannerUrl?'block':'none'};max-width:100%;max-height:90px;object-fit:contain"><button type="button" onclick="uploadSiteAsset('loginBanner')">رفع بنر الدخول</button><button type="button" class="plain" onclick="deleteSiteAsset('loginBanner')">حذف البنر</button></div>
