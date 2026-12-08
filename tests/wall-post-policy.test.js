@@ -19,7 +19,7 @@ test('wall post cooldown uses the latest post by the same normalized account onl
     { from: ' MEMBER ', at: 30000 }
   ];
   const result = getWallPostCooldown({ posts, author: 'member', intervalMinutes: 1, now: 45000, keyName });
-  assert.deepEqual(result, { remainingMs: 15000, lastPostAt: 30000, intervalMs: 60000 });
+  assert.deepEqual(result, { remainingMs: 45000, lastPostAt: 30000, intervalMs: 60000 });
 });
 
 test('wall post cooldown expires exactly at the configured boundary', () => {
