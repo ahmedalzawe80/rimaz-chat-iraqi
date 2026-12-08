@@ -34,11 +34,38 @@ test('records a successful login with privacy-reduced IPv4 and bounded fields', 
     name: 'm'.repeat(32),
     type: 'member',
     mode: 'normal',
+    status: 'success',
     ip: '203.0.113.0',
     agent: 'a'.repeat(180)
   });
   assert.equal(state.database.loginHistory[1], old[0]);
   assert.equal(state.calls.saves, 1);
+});
+
+test('records failed password attempts with privacy-reduced IP and no credential material', async () => {
+  const state = fixture({ ip: '203.0.113.47', agent: 'mobile-browser' });
+  await state.service.recordLoginFailure(state.req, 'unknown-member', 'member', 'normal');
+  assert.deepEqual(state.database.loginHistory[0], {
+    id: 'event-id',
+    at: 123456,
+    name: 'unknown-member',
+    type: 'member',
+    mode: 'normal',
+    status: 'failed',
+    ip: '203.0.113.0',
+    agent: 'mobile-browser'
+  });
+  assert.equal(state.calls.saves, 1);
+  assert.equal(Object.hasOwn(state.database.users.member, 'lastLoginAt'), false);
+  assert.equal(JSON.stringify(state.database.loginHistory).includes('password'), false);
+});
+
+test('failed login audit persistence rolls back the previous history collection', async () => {
+  const previous = [{ id: 'previous' }];
+  const state = fixture({ history: previous, failSave: true });
+  await assert.rejects(state.service.recordLoginFailure(state.req, 'member'), /disk unavailable/);
+  assert.equal(state.database.loginHistory, previous);
+  assert.equal(state.calls.errors.length, 1);
 });
 
 test('persists last-login time on registered account logins but not registration events', async () => {
