@@ -403,6 +403,16 @@ test('changing a selected backup invalidates its previous preview and ignores st
   assert.match(html, /document\.getElementById\('fullBackupRestoreFile'\)\?\.files\?\.\[0\]!==file/);
 });
 
+test('rank editor exposes owner-only rank order, name and icon fields', () => {
+  assert.match(html, /async function saveRankDefinition\\(id\\)/);
+  assert.match(html, /api\\/admin\\/ranks\\/['\"]\\+encodeURIComponent\\(id\\)/);
+  assert.match(html, /id=\"rankLevel-\\$\\{esc\\(r\\.id\\)\\}\"/);
+  assert.match(html, /id=\"rankName-\\$\\{esc\\(r\\.id\\)\\}\"/);
+  assert.match(html, /id=\"rankIcon-\\$\\{esc\\(r\\.id\\)\\}\"/);
+  assert.match(html, /me\\?\\.owner\\?/);
+  assert.match(html, /تغيير الترتيب يؤثر على ترتيب ظهور الرتب وعلى حماية الرتب الأعلى/);
+});
+
 test('backup administration exposes existing download and two-stage restore flows with separate permissions', () => {
   assert.match(html, /async function backupAdministrationEditor\(\)/);
   assert.match(html, /onclick="downloadDatabaseBackup\(\)"/);
