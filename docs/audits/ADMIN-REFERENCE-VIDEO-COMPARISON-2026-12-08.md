@@ -173,3 +173,20 @@ Updated the admin room view to:
 - Keep root `index.html` and `public/index.html` byte-identical.
 
 This is a confirmed structural comparison against the sampled video frame, not a claim of pixel-perfect device rendering. Existing route tests remain the authority for upload authorization, rollback, built-in room protection, and destructive room deletion behavior.
+
+
+## Follow-up — message-management composer and table from the reference video (2026-12-09)
+
+The supplied frame around 00:56 shows a single message-title field and message-text area, followed by two distinct actions: add to welcome messages and add to daily messages. Beneath them is a table headed «التصنيف», «العنوان», and «الرسالة».
+
+The previous Rimaz page used separate welcome-message and daily-message card editors. This was functionally capable of editing both lists, but did not match the reference's unified composer and classification table.
+
+Updated the admin message section to:
+- Use one shared title/text composer with separate green welcome and red daily add actions.
+- Display both categories in one three-column table, with per-row enable/disable and delete actions.
+- Keep the daily-message interval setting and the separate recent-message deletion tool.
+- Preserve the existing server permission, transaction, rollback, message-count bounds, and daily scheduler behavior.
+- Persist a bounded optional title on daily-message records for display in the admin table. The scheduler continues to publish the message text only; the new title is metadata and does not alter chat delivery.
+- Keep root `index.html` and `public/index.html` byte-identical.
+
+The change maps the visible structure and actions in the supplied frame. It does not claim pixel-perfect device rendering.
