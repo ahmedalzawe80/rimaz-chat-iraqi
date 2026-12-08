@@ -325,3 +325,13 @@ test('room administration follows the reference three-column room, owner, settin
   for (const action of ['setRoomLock','removeRoomLock','editRoom','setRoomPinned','deleteRoom']) assert.ok(section.includes(action), action);
   assert.match(section, /room_image_manage/);
 });
+
+test('reference message editor provides one composer, two category actions and a three-column message table', () => {
+  assert.match(html, /function adminMessagesEditor\(\)/);
+  assert.match(html, /إضافة إلى رسائل الترحيب/);
+  assert.match(html, /إضافة إلى الرسائل اليومية/);
+  assert.ok(html.includes('<th>التصنيف</th><th>العنوان</th><th>الرسالة</th>'));
+  assert.match(html, /function adminMessageAdd\(kind\)/);
+  assert.match(html, /function saveAdminMessages\(\)/);
+  assert.match(html, /dailyMessageIntervalMinutes/);
+});
