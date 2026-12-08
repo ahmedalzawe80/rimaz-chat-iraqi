@@ -6,7 +6,7 @@ const { registerRankPermissionRoutes } = require('../lib/admin/rank-permission-r
 
 function harness(overrides = {}) {
   const routes = new Map();
-  const state = { allowed: true, ownPermissions: ['kick_room'], revokeDuringQueue: false, saves: 0, transactions: 0, events: [], logs: [] };
+  const state = { allowed: true, ownPermissions: ['kick_room'], revokeDuringQueue: false, saves: 0, transactions: 0, emitStateCalls: 0, events: [], logs: [] };
   const db = {
     rankDefinitions: [{ id: 'admin-full', name: 'مدير', permissions: ['kick_room'] }],
     accountPermissions: {}
@@ -36,6 +36,7 @@ function harness(overrides = {}) {
     isOwnerName: name => name === 'site-owner',
     withChatPersistenceTransaction: async callback => { state.transactions++; if (state.revokeDuringQueue) { state.allowed = false; state.ownPermissions = []; } return callback(); },
     saveAsync: async () => { state.saves++; if (state.failSave) throw new Error('disk unavailable'); },
+    emitState: () => { state.emitStateCalls++; },
     io: { emit: (...args) => state.events.push(args) },
     logger: { error: (...args) => state.logs.push(args) },
     ...overrides
@@ -75,6 +76,7 @@ test('rank metadata can only be edited by the owner and persists name, order and
     { name: 'مدير عام', level: 9999, icon: '👑' }
   );
   assert.equal(h.state.saves, 1);
+  assert.equal(h.state.emitStateCalls, 1);
   assert.deepEqual(h.state.events, [
     ['rank-definitions-updated', { rank: 'admin-full' }],
     ['permissions-updated', { rank: 'admin-full' }]
@@ -110,6 +112,7 @@ test('failed rank metadata persistence restores all previous fields and emits no
   assert.equal(result.statusCode, 500);
   assert.deepEqual({ name: definition.name, level: definition.level, icon: definition.icon }, previous);
   assert.equal(h.state.events.length, 0);
+  assert.equal(h.state.emitStateCalls, 0);
   assert.equal(h.state.logs.length, 1);
 });
 
