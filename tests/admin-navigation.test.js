@@ -258,7 +258,7 @@ test('admin panel is fixed to the full viewport and section content enters from 
   assert.ok(html.includes('prefers-reduced-motion:reduce'));
 });
 
-test('legacy Messages section contains welcome and daily messages while preserving message deletion', () => {
+test('legacy Messages section uses the reference composer/table and preserves message deletion', () => {
   const navStart = html.indexOf('<div class="tabs">', html.indexOf('async function openAdmin()'));
   const navEnd = html.indexOf('</div><div id="adminBody"', navStart);
   const nav = html.slice(navStart, navEnd);
@@ -266,8 +266,12 @@ test('legacy Messages section contains welcome and daily messages while preservi
   assert.ok(!nav.includes("adminTab('welcome')"));
   assert.ok(html.includes("messages:can('messages_delete')||can('welcome_manage')"));
   assert.ok(html.includes("async function adminMessagesPanel(d)"));
-  assert.ok(html.includes("sections.push(await welcomeMessagesEditor())"));
-  assert.ok(html.includes("sections.push(" + String.fromCharCode(96) + "<div class=\"adminCard\"><h3>آخر الرسائل"));
+  assert.ok(html.includes("sections.push(await adminMessagesEditor())"));
+  assert.ok(html.includes("function adminMessagesEditor()"));
+  assert.ok(html.includes("function adminMessageAdd(kind)"));
+  assert.ok(html.includes("function saveAdminMessages()"));
+  assert.ok(html.includes("إضافة إلى رسائل الترحيب"));
+  assert.ok(html.includes("إضافة إلى الرسائل اليومية"));
   assert.ok(html.includes("await adminTab('messages')"));
 });
 
