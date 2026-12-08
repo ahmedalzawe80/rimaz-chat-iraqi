@@ -21,6 +21,7 @@ const { syncFileAndDirectory, syncDirectory } = require('./lib/durable-file');
 const { isWithinPersistentRoot, resolveDataDirectory, canInitializeEmptyDatabase } = require('./lib/data-directory');
 const { createDailyMessageScheduler } = require('./lib/chat/daily-message-scheduler');
 const { getLikeThresholds } = require('./lib/like-thresholds');
+const { getWallPostCooldown } = require('./lib/chat/wall-post-policy');
 
 const root = __dirname;
 const giftRoutesSource = fs.readFileSync(path.join(root, 'lib/admin/gift-routes.js'), 'utf8');
@@ -3455,7 +3456,7 @@ try {
   const wall=Array.from({length:300},(_,index)=>({id:'post-'+(index+1),media:index===0?{url:'/uploads/evicted-wall.mp4'}:null}));
   const db={wall,wallLikes:{'post-1':['member-a'],'post-2':['member-b']},wallComments:{'post-1':['old-comment'],'post-2':['keep-comment']}};
   const events=[];
-  const context={db,withChatPersistenceTransaction:work=>Promise.resolve().then(work),saveAsync:async()=>events.push(['save',db.wall.length]),removePublicUploadIfUnreferenced:url=>events.push(['unlink',url])};
+  const context={db,keyName:value=>String(value||'').trim().toLowerCase(),getWallPostCooldown,withChatPersistenceTransaction:work=>Promise.resolve().then(work),saveAsync:async()=>events.push(['save',db.wall.length]),removePublicUploadIfUnreferenced:url=>events.push(['unlink',url])};
   vm.createContext(context);
   vm.runInContext(helper+';globalThis.appendTestWallPost=appendWallPost;',context);
   const removed=await context.appendTestWallPost({id:'post-301',media:null});
@@ -3481,7 +3482,7 @@ try {
   const likes={'post-1':['member-a']},comments={'post-1':['comment']};
   const db={wall,wallLikes:likes,wallComments:comments};
   const events=[];
-  const context={db,withChatPersistenceTransaction:work=>Promise.resolve().then(work),saveAsync:async()=>{events.push('save');throw new Error('simulated disk failure');},removePublicUploadIfUnreferenced:url=>events.push('unlink:'+url)};
+  const context={db,keyName:value=>String(value||'').trim().toLowerCase(),getWallPostCooldown,withChatPersistenceTransaction:work=>Promise.resolve().then(work),saveAsync:async()=>{events.push('save');throw new Error('simulated disk failure');},removePublicUploadIfUnreferenced:url=>events.push('unlink:'+url)};
   vm.createContext(context);
   vm.runInContext(helper+';globalThis.appendTestWallPost=appendWallPost;',context);
   let rejected=false;
