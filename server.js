@@ -1493,8 +1493,10 @@ function requireAdmin(req,res,next){
         const previous=db.adminAuditLogs;
         const body=req.body&&typeof req.body==='object'?req.body:{};
         const target=String(body.name||body.target||body.member||'').slice(0,40);
+        const secondMember=String(body.secondMember||body.member2||'').slice(0,40);
+        const room=String(body.room||body.roomId||'').slice(0,40);
         const action=String(body.action||body.operation||body.rank||body.planId||body.title||'').slice(0,80);
-        db.adminAuditLogs=[{id:Date.now().toString(36)+Math.random().toString(36).slice(2,7),at:Date.now(),actor:String(req.user?.name||'إدارة').slice(0,32),method:req.method,path:String(req.path||'').slice(0,120),status:res.statusCode,target,action,details:[target&&('العضو: '+target),action&&('التفصيل: '+action)].filter(Boolean).join(' · ')},...(Array.isArray(previous)?previous:[])].slice(0,500);
+        db.adminAuditLogs=[{id:Date.now().toString(36)+Math.random().toString(36).slice(2,7),at:Date.now(),actor:String(req.user?.name||'إدارة').slice(0,32),method:req.method,path:String(req.path||'').slice(0,120),status:res.statusCode,target,secondMember,room,action,details:[target&&('العضو: '+target),secondMember&&('العضو الثاني: '+secondMember),room&&('الغرفة: '+room),action&&('التفصيل: '+action)].filter(Boolean).join(' · ')},...(Array.isArray(previous)?previous:[])].slice(0,500);
         try{await saveAsync();}
         catch(error){if(previous===undefined)delete db.adminAuditLogs;else db.adminAuditLogs=previous;console.error('Admin audit log save failed:',error.message);}
       }).catch(error=>console.error('Admin audit log transaction failed:',error.message));
