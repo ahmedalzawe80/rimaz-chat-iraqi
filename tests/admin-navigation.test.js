@@ -387,6 +387,9 @@ test('latest managed snapshot restore is a previewed site-admin action, not a on
   assert.match(html, /api\/admin\/restore\/database\/confirm/);
   assert.match(html, /ستُستبدل قاعدة البيانات فقط/);
   assert.match(html, /hasClientPermission\('site_admin'\)/);
+  const snapshotEditor=html.slice(html.indexOf('async function backupSnapshotsEditor'),html.indexOf('async function backupAdministrationEditor'));
+  assert.match(snapshotEditor, /id="latestSnapshotRestorePreview"/);
+  assert.equal((html.match(/id="latestSnapshotRestorePreview"/g)||[]).length,1);
 });
 
 test('changing a selected backup invalidates its previous preview and ignores stale preview responses', () => {
