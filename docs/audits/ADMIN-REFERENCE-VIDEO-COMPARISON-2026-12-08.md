@@ -88,9 +88,9 @@ Rimaz already has server-enforced settings for all nine corresponding threshold 
 
 ## Permission-editor mismatch
 
-The reference rank editor visibly contains both checkboxes and numeric inputs. Examples include a ban value, announcement value, maximum fixed-room count and gifts value (the recording shows values such as 1000). Rimaz currently has a granular boolean permission catalog, including room, moderation, messages, gifts, subscriptions, profile, member, wall, banner and backup capabilities. It does not currently model these numeric per-rank quotas, nor the reference's editable rank order/name/icon fields.
+The reference rank editor visibly contains checkboxes and numeric inputs. The rank metadata gap is now partly closed: the seven existing rank definitions expose owner-only name, order and icon editing; the saved order also drives the server's higher-rank protection comparison, so the visible order and authorization hierarchy cannot silently diverge. The editor still uses fixed built-in rank IDs; it does not add/delete arbitrary rank types. Rimaz retains its granular boolean permission catalog, including room, moderation, messages, gifts, subscriptions, profile, member, wall, banner and backup capabilities.
 
-Do not map numeric fields to guessed meanings (duration, count, daily quota, maximum simultaneous objects, or another unit). The exact meaning and enforcement scope must be established before adding schema fields or changing server authorization.
+The numeric per-rank quotas remain unimplemented. Visible examples include «الطرد», «الإعلانات», «أقصى حد للغرف الثابتة» and «الهدايا» with values such as 1000, but the video does not establish each unit, reset period, maximum scope or enforcement behavior. Do not map them to guessed meanings (duration, count, daily quota, simultaneous-object maximum, or another unit). Establish each quota's exact semantics and server enforcement before adding schema fields.
 
 ## Unresolved controls — do not guess
 
@@ -190,3 +190,45 @@ Updated the admin message section to:
 - Keep root `index.html` and `public/index.html` byte-identical.
 
 The change maps the visible structure and actions in the supplied frame. It does not claim pixel-perfect device rendering.
+
+
+## Full nested-control inventory — original recording review (2026-12-09)
+
+The supplied 117.77-second video was reopened and reviewed at one-second intervals. The following inventory records controls visible in the actual recording, including actions nested inside section forms. Timestamps are approximate video seconds; labels are transcribed as legibly as the recording permits. A visible label alone is not proof of its underlying business rule.
+
+### Control-center navigation and nested actions
+
+| Section | Visible nested controls and actions | Implementation review boundary |
+|---|---|---|
+| السجل | Search field, next-page control, event table with state/member/decoration/IP fields | Exact event source and retention must be matched to current login/audit records before claiming parity |
+| الحالات | Event table with operation, member, second member, room; next-page navigation | Existing admin audit log is mapped, but rows are only as complete as the originating events |
+| الأعضاء | Search, next-page, table of IP/member/decoration/status; a drop-down for bulk deletion/retention is visible | Exact meaning of the drop-down and table IP-retention semantics are not proven |
+| الوهمي الناطق | Add/edit virtual account: name, state, avatar upload, room, color, country and extra text field; save; table of avatar/name/rank/country/room/IP | Virtual accounts are separate from human accounts and command bots. The legacy IP column is not permission to invent or collect IPs for virtual accounts |
+| الحظر | VPN status; allow-all browser toggle and per-browser choices; allow-all OS toggle and per-OS choices; device/IP/country entry and table with reason/expiry data | VPN control is shown as «غير مثبت». Browser/OS allowlists and device/IP/country enforcement are not implemented; exact row semantics remain unknown |
+| الصلاحيات | Select rank; edit rank order, group/rank name and icon; checkbox permissions; numeric fields for ban, announcements, fixed-room maximum and gifts; save | Rank name/order/icon editing is now implemented for seven fixed rank IDs. Boolean permission toggles exist. Numeric quotas remain blocked pending exact semantics and server enforcement definitions |
+| فلتر | Word field; separate add-to-allowed, add-to-forbidden and add-to-monitored actions; table classification/word/delete | Allow/block/monitor lists exist. Deleting the filter is distinct from deleting only the monitor log |
+| الغرف | Room create/edit/delete, image preview/change/delete, lock/password set/remove, pin/unpin, capacity, type, welcome text and voice microphone settings | Existing room routes and controls are present; retain each action's individual permission and built-in room protections |
+| الإحصائيات | Statistics section in the left navigation | A visible navigation label is not enough to infer required charts, filters, date ranges or export actions; exact page content needs a clear reference interaction |
+| الاشتراكات | Subscription table with remaining days, duration, decoration/member and subscription type; assign/cancel plan controls are part of the current manager | Current plan/assign/cancel flows exist; verify remaining-days calculations and table columns against the reference interaction |
+| الرسائل | One title field and message body; separate add-to-welcome and add-to-daily actions; classification/title/message table | Combined composer and table are implemented; daily scheduler and recent-message deletion remain distinct functions |
+| إدارة الموقع | Domain selector; site name, page title, description, keywords, JavaScript field; theme/content/button colors; daily-message interval and room-message likes threshold; wall likes/media likes/post interval; guest-entry and registration toggles; thresholds for name/status, avatar, microphone, private conversations, notifications and private media; extra settings; save | Server-validated site settings and nine like thresholds exist. Arbitrary JavaScript execution is intentionally not added without a defined safe execution model |
+| إضافات — site assets | Logo preview/upload; login banner upload and activation; default user image upload; default room image upload | Site identity assets are distinct from member/rank banners |
+| إضافات — catalogs | Add/delete bracelet/accessory icons; add/delete gift icons; add/delete smileys; edit numeric smiley order | Artwork catalogs and smiley ordering exist; verify reference preservation and safe delete behavior |
+| إضافات — maintenance | Delete login history; delete status history; delete filter; clear name-detection log; delete private files; delete wall; restart chat; pin wall; pin memberships; reconnect; launch bot; create backup; restore last backup; edit repeat count; add radio URL; database rows with add/download/delete | Each item is separately tracked in the maintenance matrix. Do not merge distinct controls into room pin, wall clear, bot settings or snapshot deletion |
+
+### Nested member/profile popovers visible after the control-center pages
+
+The final part of the recording also shows in-chat profile/settings popovers (approximately 01:22–01:35). They are recorded here to avoid confusing them with admin-center navigation, but remain outside the admin-panel-only implementation scope unless the user explicitly expands scope:
+
+- Profile settings: decoration/name, status, name/font/background colors, save, font-size selection, change/delete avatar, disable private conversations, disable notifications, announcement, room management, password change, control panel and logout.
+- Member card: private conversation, notification, likes, send gift, «كشف النكات», delete avatar, banner, kick from room, kick, ban, mute, ignore and «أدوات إدارية».
+- The expanded administrative member editor shows decoration, likes, status, group/rank with duration in days, room selection, optional room password and move action.
+- Do not modify ordinary chat/profile surfaces as part of the admin-only task. Reuse corresponding server capabilities only when the same permission and target-protection rules are preserved.
+
+### Newly implemented from this pass
+
+- Added owner-only editing of an existing rank's name, order and icon, with bounded validation, transactional persistence and rollback on save failure.
+- Saved rank order now also determines higher-rank protection; previously the displayed level and the server's hard-coded hierarchy could disagree after an order change.
+- Successful rank metadata changes broadcast rank/permission events and refresh connected chat state.
+- Added route tests for owner-only access, unknown-rank rejection, name/order/icon bounds, rollback and live-state refresh; added UI navigation assertions.
+- This does not add arbitrary rank IDs or the reference's numeric quotas; those remain explicit gaps until their data model and enforcement are established.
