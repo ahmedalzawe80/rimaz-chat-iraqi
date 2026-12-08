@@ -78,12 +78,12 @@ Rimaz already has server-enforced settings for all nine corresponding threshold 
 | إعادة تشغيل الدردشة | Not implemented; production process restart/redeploy is deliberately not exposed as an in-chat admin button |
 | تثبيت الحائط | Not implemented; no wall-post pin model/action found |
 | تثبيت العضويات | Not implemented; not the same as the existing room-pin feature |
-| إعادة الاتصال | Present through the member reconnect action |
+| إعادة الاتصال | Unmapped: the existing member-specific reconnect action is not equivalent to the maintenance-panel reconnect control, whose global scope/behavior is not established |
 | إضافة بنر | Present through chat/rank banner management; exact reference target should be confirmed before changing its scope |
 | إنشاء نسخة احتياطية | Present through managed database snapshots, downloadable database JSON, and full TAR.GZ archive backup. The download controls are now exposed in the site-admin backup panel |
 | استعادة آخر نسخة احتياطية | Partial: site-admins can now access database JSON and full TAR.GZ upload, preview, validation, and explicit-confirmation restore controls. Managed snapshots remain separately listed/downloadable/deletable; there is still no one-click restore-last-managed-snapshot action |
 | عدد مرات التكرار | A configurable admin control exists (1–20) for identical public-room messages within five seconds. It is additionally constrained by a separate seven-message room-wide cap in that window. Private-message repetition remains a separate fixed threshold of three. The server enforces these limits; exact legacy scope is not proven. The maintenance field remains disabled until the saved value is fetched successfully, preventing a failed read from being mistaken for the default value |
-| رابط الإذاعة الراديو | Present in site settings and rendered as an in-chat player |
+| رابط الإذاعة الراديو | Present as a validated site-setting URL and rendered as an in-chat player; the reference places the quick URL field in maintenance, while Rimaz currently links to the site-settings editor |
 | قواعد البيانات | Present as managed snapshot records with ID/date/status and create/download/delete operations |
 
 ## Permission-editor mismatch
