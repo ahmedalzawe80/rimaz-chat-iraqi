@@ -1521,6 +1521,12 @@ async function saveBotsPanel(){
  const bots={welcome:{enabled:!!document.getElementById('botWelcomeEnabled')?.checked,text:document.getElementById('botWelcomeText')?.value||''},antiSpam:{enabled:!!document.getElementById('botAntiSpamEnabled')?.checked,repeatLimit:Number(document.getElementById('botRepeatLimit')?.value||3)},games:{enabled:!!document.getElementById('botGamesEnabled')?.checked},stats:{enabled:!!document.getElementById('botStatsEnabled')?.checked},adminCommands:{enabled:!!document.getElementById('botAdminEnabled')?.checked}};
  try{const r=await api('/api/admin/bots',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({bots})});if(!r?.ok)throw new Error(r?.error||'تعذر حفظ إعدادات البوتات');toast('تم حفظ إعدادات البوتات');await adminTab('bots')}catch(e){toast(e.message||'تعذر حفظ إعدادات البوتات')}
 }
+async function loadAntiSpamRepeatLimit(){
+ try{
+  const result=await api('/api/admin/bots'),value=Number(result.bots?.antiSpam?.repeatLimit),input=document.getElementById('maintenanceRepeatLimit');
+  if(input&&Number.isSafeInteger(value)&&value>=1&&value<=20)input.value=String(value);
+ }catch(error){console.warn('Unable to load anti-spam repeat limit:',error.message)}
+}
 async function saveAntiSpamRepeatLimit(){
  if(!(me?.owner||hasClientPermission('bots_manage')))return toast('ما عندك صلاحية إدارة إعدادات الحماية');
  const input=document.getElementById('maintenanceRepeatLimit'),repeatLimit=Number(input?.value);
@@ -2122,7 +2128,7 @@ b.innerHTML='<div class="adminCard"><h3>🛡️ فلتر الكلمات والع
  if(me?.owner||hasClientPermission('gift_catalog_manage')||hasClientPermission('gifts')||hasClientPermission('vip'))addonButtons.push('<button type="button" onclick="adminTab(\'gifts\')">أيقونات الهدايا والهدايا الممنوحة</button>');
  const addonNavigation=addonButtons.length?'<div class="adminCard"><h3>إضافات الموقع</h3><div class="adminGrid">'+addonButtons.join('')+'</div></div>':'';
  const smileyEditor=(me?.owner||hasClientPermission('smileys_manage'))?adminSmileys(d):'';
- b.innerHTML=maintenanceNavigation+backupPanel+addonNavigation+smileyEditor||'<div class="adminCard">لا توجد إضافات متاحة حسب صلاحيات حسابك.</div>';
+ b.innerHTML=maintenanceNavigation+backupPanel+addonNavigation+smileyEditor||'<div class="adminCard">لا توجد إضافات متاحة حسب صلاحيات حسابك.</div>';if(me?.owner||hasClientPermission('bots_manage'))loadAntiSpamRepeatLimit();
 }else if(t==='rooms')b.innerHTML=`<style>
 .adminRoomsReferenceTable{width:100%;border-collapse:collapse;table-layout:fixed;background:#fff;color:#222;font-size:13px}
 .adminRoomsReferenceTable th{background:#5d91e8;color:#fff;border:1px solid #263b5a;padding:8px 4px;text-align:center;font-weight:800}
