@@ -317,9 +317,9 @@ test('room administration follows the reference three-column room, owner, settin
   const end = html.indexOf("else if(t==='welcome')", start);
   const section = html.slice(start, end);
   assert.ok(start >= 0 && end > start);
-  assert.match(section, /<th>الغرفة<\\/th><th>صاحب الغرفة<\\/th><th>إعدادات<\\/th>/);
+  assert.ok(section.includes('<th>الغرفة</th><th>صاحب الغرفة</th><th>إعدادات</th>'));
   assert.match(section, /esc\(r\.owner\|\|'—'\)/);
-  assert.match(section, /adminRoomSettingsTitle">الصورة<\\/b>/);
+  assert.ok(section.includes('adminRoomSettingsTitle">الصورة</b>'));
   assert.match(section, /uploadRoomImage\(/);
   assert.match(section, /deleteRoomImage\(/);
   for (const action of ['setRoomLock','removeRoomLock','editRoom','setRoomPinned','deleteRoom']) assert.ok(section.includes(action), action);
