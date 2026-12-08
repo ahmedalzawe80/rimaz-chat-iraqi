@@ -209,3 +209,19 @@ test('smiley catalog rejects invalid order values without changing saved data', 
     assert.equal(h.db.customSmileys, before);
   }
 });
+
+
+test('chat-tools read returns smileys in their persisted numeric order', () => {
+  const h = harness();
+  h.db.customSmileys = [
+    { id: 'later', icon: '😎', name: 'لاحق', sortOrder: 9 },
+    { id: 'legacy', icon: '🙂', name: 'قديم' },
+    { id: 'first', icon: '😄', name: 'أول', sortOrder: 2 }
+  ];
+  const route = h.routes.find(item => item.path === '/api/chat-tools');
+  const res = response();
+  route.handlers[1]({ user: {} }, res);
+  assert.deepEqual(res.body.smileys.map(item => [item.id, item.sortOrder]), [
+    ['first', 2], ['legacy', 2], ['later', 9]
+  ]);
+});
