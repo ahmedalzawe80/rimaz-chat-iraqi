@@ -286,7 +286,7 @@ test('first-level admin navigation matches the reference list and keeps secondar
   const navStart = html.indexOf('<div class="tabs">', html.indexOf('async function openAdmin()'));
   const navEnd = html.indexOf('</div><div id="adminBody"', navStart);
   const nav = html.slice(navStart, navEnd);
-  const labels = [...nav.matchAll(/<button[^>]*>([^<]+)<\\/button>/g)].map(match => match[1].trim());
+  const labels = [...nav.matchAll(/<button[^>]*>([^<]+)<\/button>/g)].map(match => match[1].trim());
   const expected = ['السجل','الحالات','الأعضاء','الوهمي الناطق','الحظر','الصلاحيات','فلتر','الغرف','الاختصارات','الاشتراكات','الرسائل','إدارة الموقع','إضافات','خروج'];
   assert.deepEqual(labels, expected);
   for (const extra of ['الرئيسية','اللايكات','نقل زائر أو عضو','الإعلانات','إدارة البوتات','الحملات الإعلانية','مركز التحكم','بنرات الدردشة','أدوات الأعضاء','الحائط','الإحصائيات','صحة الخادم','النسخ المحفوظة']) {
