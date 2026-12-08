@@ -407,7 +407,7 @@ test('login history displays failed password attempts and exports their result w
   assert.ok(html.includes("x.status==='failed'?'محاولة تخمين رقم سري'"));
   assert.ok(html.includes("'النتيجة'"));
   assert.ok(html.includes('آخر 500 محاولة دخول ناجحة وفاشلة'));
-  assert.ok(html.includes('x.status,x.ip'));
+  assert.ok(html.includes("x.status==='failed'?'فشل':'نجاح'"));
 });
 
 test('rank editor exposes owner-only rank order, name and icon fields', () => {
