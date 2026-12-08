@@ -157,3 +157,19 @@ Implemented an explicit `sortOrder` field:
 - Existing catalog safety protections remain in place: permission checks, transactional save/rollback, and protection against accidental empty-catalog deletion.
 
 This change is scoped to the smiley catalog ordering visible in the recording. It does not infer or alter unrelated emoji categories or their artwork.
+
+
+## Follow-up — room administration table from the reference video (2026-12-09)
+
+The supplied frame at approximately 00:52 shows a three-column room table headed «الغرفة», «صاحب الغرفة», and «إعدادات». Each room's settings cell visibly contains a «الصورة» subsection, an image preview, and separate «تغيير» and «حذف» controls.
+
+The current Rimaz route already stores and returns the room owner, image, room kind, occupancy, capacity, lock state, and existing management actions. The previous admin UI rendered room details and all controls as repeated card-like rows; it did not show the owner column or the reference table structure.
+
+Updated the admin room view to:
+- Render the reference's three columns and include the saved room owner.
+- Put the image preview and its change/delete controls inside the «الصورة» settings subsection.
+- Preserve existing lock/unlock, edit, pin/unpin, and delete-room actions in a compact secondary action area rather than dropping existing capabilities.
+- Keep each action behind its existing client visibility and server-side permission checks; no route semantics or room data model changed.
+- Keep root `index.html` and `public/index.html` byte-identical.
+
+This is a confirmed structural comparison against the sampled video frame, not a claim of pixel-perfect device rendering. Existing route tests remain the authority for upload authorization, rollback, built-in room protection, and destructive room deletion behavior.
