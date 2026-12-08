@@ -240,3 +240,25 @@ test('chat-filter monitor log can be cleared through its isolated admin route mo
   assert.ok(html.includes('clearChatFilterMonitorLog()'));
   assert.ok(html.includes('لن تتغير قوائم الكلمات أو إعدادات الفلتر'));
 });
+
+
+test('admin panel is fixed to the full viewport and section content enters from left to right', () => {
+  assert.match(html, /\.overlay\.admin\{position:fixed!important;display:grid!important/);
+  assert.match(html, /width:100%!important;max-width:100vw!important/);
+  assert.match(html, /@keyframes rimazAdminPanelEnterFromLeft/);
+  assert.match(html, /animation:rimazAdminPanelEnterFromLeft/);
+  assert.match(html, /prefers-reduced-motion:reduce/);
+});
+
+test('legacy Messages section contains welcome and daily messages while preserving message deletion', () => {
+  const navStart = html.indexOf('<div class="tabs">', html.indexOf('async function openAdmin()'));
+  const navEnd = html.indexOf('</div><div id="adminBody"', navStart);
+  const nav = html.slice(navStart, navEnd);
+  assert.match(nav, /adminTab\('messages'\)">الرسائل<\/button>/);
+  assert.doesNotMatch(nav, /adminTab\('welcome'\)/);
+  assert.match(html, /messages:can\('messages_delete'\)\|\|can\('welcome_manage'\)/);
+  assert.match(html, /async function adminMessagesPanel\(d\)/);
+  assert.match(html, /sections\.push\(await welcomeMessagesEditor\(\)\)/);
+  assert.match(html, /sections\.push\(\x60<div class="adminCard"><h3>آخر الرسائل/);
+  assert.match(html, /await adminTab\('messages'\)/);
+});
