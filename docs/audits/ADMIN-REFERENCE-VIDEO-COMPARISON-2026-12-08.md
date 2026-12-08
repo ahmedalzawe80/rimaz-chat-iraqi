@@ -82,7 +82,7 @@ Rimaz already has server-enforced settings for all nine corresponding threshold 
 | إضافة بنر | Present through chat/rank banner management; exact reference target should be confirmed before changing its scope |
 | إنشاء نسخة احتياطية | Present through managed database snapshots |
 | استعادة آخر نسخة احتياطية | Partial: full archive/database restore tooling exists under site-admin paths; managed snapshots are not currently a one-click restore-last-snapshot action |
-| عدد مرات التكرار | Current anti-spam logic has a fixed repeated-message threshold (three matching messages within five seconds; the fourth is blocked); the admin UI does not expose a configurable repeat count. The exact legacy scope is not proven |
+| عدد مرات التكرار | A configurable admin control exists (1–20) for repeated public-room messages within the existing five-second window; the server enforces it. Private-message repetition remains a separate fixed threshold of three. This is a working control, but exact legacy scope is not proven |
 | رابط الإذاعة الراديو | Present in site settings and rendered as an in-chat player |
 | قواعد البيانات | Present as managed snapshot records with ID/date/status and create/download/delete operations |
 
@@ -99,7 +99,7 @@ Do not map numeric fields to guessed meanings (duration, count, daily quota, max
 3. Device/IP/country table: the video shows these columns/inputs but does not prove whether rows are bans, allowlist entries, device registrations, or temporary restrictions. Do not implement until the operation and expiry semantics are confirmed.
 4. «كشف النكات» / name-detection log: prior research found similar chat tools that correlate account/nickname signals, but Rimaz does not collect device fingerprints. Do not add tracking or identity correlation based on a guessed interpretation.
 5. «تثبيت الحائط» and «تثبيت العضويات»: do not reuse `room_pin`; room pinning is a different feature.
-6. «عدد مرات التكرار»: do not expose the existing anti-spam threshold as this control until the exact trigger, time window and public/private scope are verified.
+6. «عدد مرات التكرار»: the current admin setting controls repeated public-room messages only; private messages keep a separate fixed threshold. The reference's exact trigger and public/private scope are not demonstrated, so do not claim full behavioral parity.
 7. «حذف ملفات الخاص» and «إعادة تشغيل الدردشة»: remain deferred because they are destructive or operationally disruptive and need explicit policy/approval.
 
 ## Changes made in this branch
