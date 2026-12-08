@@ -7,7 +7,7 @@ const { createLoginAttemptLimiter } = require('../lib/login-attempt-limiter');
 
 function createHarness(overrides = {}) {
   const routes = new Map();
-  const state = { events: [], sessionCalls: [], revokedSessions: [], permissions: new Set(), logs: [], nextMemberNumber: 1 };
+  const state = { events: [], failedLoginEvents: [], sessionCalls: [], revokedSessions: [], permissions: new Set(), logs: [], nextMemberNumber: 1 };
   const user = { hash: 'stored-hash', role: 'member' };
   const db = { users: { member: user }, guests: {}, profiles: {}, siteSettings: {}, memberNumbers: {} };
   const app = { post(path, ...handlers) { routes.set(path, handlers); } };
@@ -33,6 +33,7 @@ function createHarness(overrides = {}) {
     revokeSession: async (...args) => { state.revokedSessions.push(args); },
     sessionUser: sid => ({ sid }),
     recordLoginEvent: async (...args) => { if (state.failLoginEvent) throw new Error('login event unavailable'); state.events.push(args); },
+    recordLoginFailure: async (...args) => { if (state.failLoginFailure) throw new Error('failed login event unavailable'); state.failedLoginEvents.push(args); },
     isOwner: () => false,
     hasPermission: (_account, permission) => state.permissions.has(permission),
     loginAttemptLimiter: createLoginAttemptLimiter({ maxAttempts: 2, windowMs: 60000 }),
@@ -233,9 +234,21 @@ test('failed normal logins are counted and the next request is rate limited', as
   const h = createHarness();
   assert.equal((await h.invoke('/api/login', { name: 'member', password: 'wrong' })).statusCode, 401);
   assert.equal((await h.invoke('/api/login', { name: 'member', password: 'wrong' })).statusCode, 401);
+  assert.equal(h.state.failedLoginEvents.length, 2);
+  assert.deepEqual(h.state.failedLoginEvents[0].slice(1), ['member', 'member', 'normal']);
   const blocked = await h.invoke('/api/login', { name: 'member', password: 'correct' });
   assert.equal(blocked.statusCode, 429);
   assert.equal(blocked.headers['Retry-After'], '60');
+});
+
+test('failed login audit persistence failure does not reveal credentials or change the authentication response', async () => {
+  const h = createHarness({ loginAttemptLimiter: { getRemainingMs: () => 0, recordFailure: () => 0, reset: () => 0 } });
+  h.state.failLoginFailure = true;
+  const result = await h.invoke('/api/login', { name: 'member', password: 'never-store-this-secret' });
+  assert.equal(result.statusCode, 401);
+  assert.match(result.body.error, /غير صحيح/);
+  assert.equal(h.state.failedLoginEvents.length, 0);
+  assert.ok(h.state.logs.some(args => String(args[0]).includes('Failed login audit persistence failed')));
 });
 
 test('normal login binds its new session to the credential version verified before hashing completes', async () => {
