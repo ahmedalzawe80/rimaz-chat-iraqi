@@ -339,3 +339,10 @@ test('reference message editor provides one composer, two category actions and a
   assert.match(html, /function saveAdminMessages\(\)/);
   assert.match(html, /dailyMessageIntervalMinutes/);
 });
+
+test('bot anti-spam repeat threshold is editable in the admin panel and included in saves', () => {
+  assert.match(html, /id="botRepeatLimit" type="number" min="1" max="20"/);
+  assert.match(html, /repeatLimit:Number\(document\.getElementById\('botRepeatLimit'\)\?\.value\|\|3\)/);
+  const server = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
+  assert.match(server, /repeatLimit:Number\.isSafeInteger\(repeatLimit\).*repeatLimit:3/);
+});
