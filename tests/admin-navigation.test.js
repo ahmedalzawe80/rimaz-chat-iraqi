@@ -404,13 +404,13 @@ test('changing a selected backup invalidates its previous preview and ignores st
 });
 
 test('rank editor exposes owner-only rank order, name and icon fields', () => {
-  assert.match(html, /async function saveRankDefinition\\(id\\)/);
-  assert.match(html, /api\\/admin\\/ranks\\/['\"]\\+encodeURIComponent\\(id\\)/);
-  assert.match(html, /id=\"rankLevel-\\$\\{esc\\(r\\.id\\)\\}\"/);
-  assert.match(html, /id=\"rankName-\\$\\{esc\\(r\\.id\\)\\}\"/);
-  assert.match(html, /id=\"rankIcon-\\$\\{esc\\(r\\.id\\)\\}\"/);
-  assert.match(html, /me\\?\\.owner\\?/);
-  assert.match(html, /تغيير الترتيب يؤثر على ترتيب ظهور الرتب وعلى حماية الرتب الأعلى/);
+  assert.ok(html.includes('async function saveRankDefinition(id){'));
+  assert.ok(html.includes("api('/api/admin/ranks/'+encodeURIComponent(id)"));
+  assert.ok(html.includes('id="rankLevel-${esc(r.id)}"'));
+  assert.ok(html.includes('id="rankName-${esc(r.id)}"'));
+  assert.ok(html.includes('id="rankIcon-${esc(r.id)}"'));
+  assert.ok(html.includes('me?.owner?`<div class="adminGrid"'));
+  assert.ok(html.includes('تغيير الترتيب يؤثر على ترتيب ظهور الرتب وعلى حماية الرتب الأعلى'));
 });
 
 test('backup administration exposes existing download and two-stage restore flows with separate permissions', () => {
