@@ -178,3 +178,34 @@ test('smiley image upload checks smileys_manage before multipart processing', as
   assert.equal(res.statusCode, 403);
   assert.equal(continued, false);
 });
+
+
+test('smiley catalog preserves and returns explicit numeric order', async () => {
+  const h = harness();
+  const route = h.routes.find(item => item.path === '/api/admin/chat-tools');
+  const res = response();
+  await route.handlers[1]({ user: {}, body: {
+    shortcuts: h.db.chatShortcuts,
+    smileys: [
+      { id: 'late', icon: '😎', name: 'متأخر', shortcut: 'م١', sortOrder: 20 },
+      { id: 'first', icon: '🙂', name: 'أول', shortcut: 'أ١', sortOrder: 2 }
+    ]
+  } }, res);
+  assert.equal(res.statusCode, 200);
+  assert.deepEqual(h.db.customSmileys.map(x => [x.id, x.sortOrder]), [['first', 2], ['late', 20]]);
+});
+
+test('smiley catalog rejects invalid order values without changing saved data', async () => {
+  const h = harness();
+  const before = h.db.customSmileys;
+  const route = h.routes.find(item => item.path === '/api/admin/chat-tools');
+  for (const sortOrder of [0, -1, 1.5, 10001, 'bad']) {
+    const res = response();
+    await route.handlers[1]({ user: {}, body: {
+      shortcuts: h.db.chatShortcuts,
+      smileys: [{ id: 'new', icon: '🙂', name: 'جديد', shortcut: 'ج١', sortOrder }]
+    } }, res);
+    assert.equal(res.statusCode, 400);
+    assert.equal(h.db.customSmileys, before);
+  }
+});
