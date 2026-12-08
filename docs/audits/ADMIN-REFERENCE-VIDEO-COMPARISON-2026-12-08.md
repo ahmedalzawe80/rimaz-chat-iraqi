@@ -229,6 +229,7 @@ The final part of the recording also shows in-chat profile/settings popovers (ap
 
 - Added owner-only editing of an existing rank's name, order and text symbol, with bounded validation, transactional persistence and rollback on save failure.
 - The login-history screen now records and labels failed password attempts alongside successful member/guest logins. It stores only the attempted account name, coarse IP prefix and bounded user-agent string; it never stores the submitted password. Failed-audit persistence errors do not change the authentication response.
+- Admin operation-history rows now also carry a privacy-reduced client IP; the IP is projected only to viewers with audit-detail permission and is included in the on-screen filter/export.
 - Moved rank artwork selection into each rank row as a reference-style icon gallery; selecting an icon is persisted through the existing rank-art assignment route. The shared artwork library retains its separate add/delete actions.
 - Saved rank order now also determines higher-rank protection; previously the displayed level and the server's hard-coded hierarchy could disagree after an order change.
 - Successful rank metadata changes broadcast rank/permission events and refresh connected chat state.
