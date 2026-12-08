@@ -301,3 +301,12 @@ test('first-level admin navigation matches the reference list and keeps secondar
     assert.ok(!labels.includes(extra), 'secondary section must not appear as a first-level item: ' + extra);
   }
 });
+
+
+test('reference status log displays operation, member, second member, room and paginates', () => {
+  assert.ok(html.includes('<th>الحالة</th><th>العضو</th><th>العضو الثاني</th><th>الغرفة</th>'));
+  assert.ok(html.includes('function changeAdminAuditPage(delta)'));
+  assert.ok(html.includes('onclick="changeAdminAuditPage(1)"'));
+  assert.ok(html.includes('x.secondMember'));
+  assert.ok(html.includes('x.room'));
+});
