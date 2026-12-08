@@ -96,15 +96,15 @@ test('admin sidebar visibility and section entry share one permission policy', (
 });
 
 test('admin navigation is a left vertical sidebar with the selected section on the right', () => {
-  assert.match(html, /\\.overlay\\.admin\\{display:grid!important;grid-template-columns:minmax\\(120px,min\\(36%,220px\\)\\) minmax\\(0,1fr\\)/);
-  assert.match(html, /\\.admin>\\.tabs\\{grid-column:1!important;grid-row:2!important;display:flex!important;flex-direction:column!important/);
-  assert.match(html, /\\.admin>\\.adminPanel\\{grid-column:2!important;grid-row:2!important/);
+  assert.match(html, /\.overlay\.admin\{display:grid!important;grid-template-columns:minmax\(120px,min\(36%,220px\)\) minmax\(0,1fr\)/);
+  assert.match(html, /\.admin>\.tabs\{grid-column:1!important;grid-row:2!important;display:flex!important;flex-direction:column!important/);
+  assert.match(html, /\.admin>\.adminPanel\{grid-column:2!important;grid-row:2!important/);
   assert.ok(html.includes("const activeTab=(t==='roles'||t==='gifts')?'smileys':t"));
   assert.ok(html.includes("btn.classList.toggle('active',match?.[1]===activeTab)"));
-  assert.match(html, /<button class="active" onclick="adminTab\\('audit'\\)">الحالات<\\/button>/);
-  assert.equal((html.match(/onclick="adminTab\\('statuses'\\)"/g)||[]).length,0);
-  assert.match(html, /if\\(me\\?\\.owner\\|\\|hasClientPermission\\('site_admin'\\)\\)adminTab\\('loginhistory'\\);else if\\(hasClientPermission\\('audit_view'\\)\\)adminTab\\('audit'\\)/);
-  assert.match(html, /<button onclick="adminTab\\('loginhistory'\\)">السجل<\\/button>/);
+  assert.match(html, /<button class="active" onclick="adminTab\('audit'\)">الحالات<\/button>/);
+  assert.equal((html.match(/onclick="adminTab\('statuses'\)"/g)||[]).length,0);
+  assert.match(html, /if\(me\?\.owner\|\|hasClientPermission\('site_admin'\)\)adminTab\('loginhistory'\);else if\(hasClientPermission\('audit_view'\)\)adminTab\('audit'\)/);
+  assert.match(html, /<button onclick="adminTab\('loginhistory'\)">السجل<\/button>/);
 });
 
 test('the in-chat R brand strip is removed while login logo and banner remain managed', () => {
