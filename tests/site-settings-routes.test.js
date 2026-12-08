@@ -14,7 +14,7 @@ function harness(overrides = {}) {
   const routes = new Map();
   const state = { allowed: true, revokeOnTransaction: false, saves: 0, transactions: 0, events: [], logs: [], removedFiles: [], removedUploads: [] };
   const db = {
-    siteSettings: { siteName: 'ريماز', dailyMessageIntervalMinutes: 45, modules: { wall: true, privateChat: true }, logoUrl: '/uploads/logo.png', loginBannerUrl: '/uploads/banner.png', defaultAvatarUrl: '/uploads/avatar.png', metaTitle: 'عنوان قديم', metaDescription: 'وصف قديم', metaKeywords: 'كلمات قديمة' },
+    siteSettings: { siteName: 'ريماز', dailyMessageIntervalMinutes: 45, wallPostIntervalMinutes: 0, modules: { wall: true, privateChat: true }, logoUrl: '/uploads/logo.png', loginBannerUrl: '/uploads/banner.png', defaultAvatarUrl: '/uploads/avatar.png', metaTitle: 'عنوان قديم', metaDescription: 'وصف قديم', metaKeywords: 'كلمات قديمة' },
     adminAuditLogs: [{ id: 'old-audit' }]
   };
   const app = {
@@ -385,4 +385,36 @@ test('invalid like thresholds are rejected before persistence and existing value
     assert.equal(h.db.siteSettings, previous);
   }
   assert.equal(h.state.saves, 0);
+});
+
+
+test('wall post interval is validated, persisted and defaults to disabled without changing likes thresholds', async () => {
+  const h = harness();
+  const invalidValues = [-1, 1441, 1.5, 'abc'];
+  for (const wallPostIntervalMinutes of invalidValues) {
+    const result = await h.invoke('PUT', '/api/admin/site-settings', {
+      user: { name: 'owner', owner: true },
+      body: { siteName: 'ريماز', wallPostIntervalMinutes }
+    });
+    assert.equal(result.statusCode, 400);
+  }
+  assert.equal(h.state.saves, 0);
+  const saved = await h.invoke('PUT', '/api/admin/site-settings', {
+    user: { name: 'owner', owner: true },
+    body: { siteName: 'ريماز', wallPostIntervalMinutes: '15' }
+  });
+  assert.equal(saved.statusCode, 200);
+  assert.equal(saved.body.settings.wallPostIntervalMinutes, 15);
+  assert.equal(h.db.siteSettings.wallPostIntervalMinutes, 15);
+  assert.equal(h.db.siteSettings.likeThresholds.wallPost, undefined);
+});
+
+test('legacy site settings without wall post interval retain the safe zero-minute default', async () => {
+  const h = harness();
+  delete h.db.siteSettings.wallPostIntervalMinutes;
+  const saved = await h.invoke('PUT', '/api/admin/site-settings', {
+    user: { name: 'owner', owner: true }, body: { siteName: 'ريماز' }
+  });
+  assert.equal(saved.statusCode, 200);
+  assert.equal(saved.body.settings.wallPostIntervalMinutes, 0);
 });
