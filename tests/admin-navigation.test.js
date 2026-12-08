@@ -21,6 +21,17 @@ test('bot tab is permission-filtered in both navigation and route authorization'
   assert.match(html, /t==='bots'\)\{if\(!me\?\.owner&&!hasClientPermission\('bots_manage'\)\)/);
 });
 
+test('saving bot toggles preserves the repeat limit configured in Maintenance', () => {
+  const start = html.indexOf('async function saveBotsPanel()');
+  const end = html.indexOf('\nasync function loadAntiSpamRepeatLimit()', start);
+  const save = html.slice(start, end);
+  assert.ok(start >= 0 && end > start);
+  assert.match(save, /const current=await api\('\/api\/admin\/bots'\)/);
+  assert.match(save, /const configuredRepeatLimit=Number\(current\.bots\?\.antiSpam\?\.repeatLimit\)/);
+  assert.match(save, /antiSpam:\{enabled:!!document\.getElementById\('botAntiSpamEnabled'\)\?\.checked,repeatLimit\}/);
+  assert.doesNotMatch(save, /repeatLimit:Number\(document\.getElementById\('botRepeatLimit'/);
+});
+
 test('bot editor is rendered inside the admin panel and saves back to that tab', () => {
   assert.match(html, /function adminBotsPanel\(settings\)/);
   assert.match(html, /b\.innerHTML=adminBotsPanel\(result\.bots\|\|\{\}\)/);
