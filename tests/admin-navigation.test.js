@@ -403,6 +403,13 @@ test('changing a selected backup invalidates its previous preview and ignores st
   assert.match(html, /document\.getElementById\('fullBackupRestoreFile'\)\?\.files\?\.\[0\]!==file/);
 });
 
+test('admin operation history displays and exports the privacy-reduced IP field', () => {
+  assert.ok(html.includes('<th>IP مخفي</th>'));
+  assert.ok(html.includes('<td>${cell(x.ip)}</td>'));
+  assert.ok(html.includes('x.room,x.ip'));
+  assert.ok(html.includes("'IP مخفي'"));
+});
+
 test('login history displays failed password attempts and exports their result without credentials', () => {
   assert.ok(html.includes("x.status==='failed'?'محاولة تخمين رقم سري'"));
   assert.ok(html.includes("'النتيجة'"));
