@@ -2025,7 +2025,7 @@ b.innerHTML='<div class="adminCard"><h3>🛡️ فلتر الكلمات والع
  if(me?.owner||hasClientPermission('site_admin'))loginActions.push('<button type="button" onclick="adminTab(\'loginhistory\')">عرض سجل الدخول</button><button type="button" class="red" onclick="clearLoginHistory()">حذف سجل الدخول</button>');
  if(loginActions.length)maintenanceCards.push('<div class="adminCard"><h3>🕘 سجل الدخول</h3><p>الحذف يستخدم مسار سجل الدخول الحالي ويطلب تأكيداً قبل التنفيذ.</p><div class="adminGrid">'+loginActions.join('')+'</div></div>');
  const filterActions=[];
- if(me?.owner||hasClientPermission('chat_filter_manage'))filterActions.push('<button type="button" onclick="adminTab(\'filter\')">إدارة فلتر الكلمات</button><button type="button" class="red" onclick="clearChatFilterMonitorLog()">مسح سجل كلمات المراقبة</button>');
+ if(me?.owner||hasClientPermission('chat_filter_manage'))filterActions.push('<button type="button" onclick="adminTab(\'filter\')">إدارة فلتر الكلمات</button><button type="button" class="red" onclick="deleteChatFilterRules()">حذف الفلتر</button><button type="button" class="red" onclick="clearChatFilterMonitorLog()">مسح سجل كلمات المراقبة</button>');
  if(filterActions.length)maintenanceCards.push('<div class="adminCard"><h3>🛡️ فلتر الكلمات وسجل المراقبة</h3><p>مسح سجل المراقبة لا يغيّر قوائم الكلمات أو إعدادات الفلتر، ولا يحذف محتوى الرسائل لأنه غير مخزّن فيه.</p><div class="adminGrid">'+filterActions.join('')+'</div></div>');
  const wallActions=[];
  if(me?.owner||['wall_stop','wall_restart','wall_clear','wall_delete_user'].some(hasClientPermission))wallActions.push('<button type="button" onclick="adminTab(\'wall\')">إدارة الحائط</button>');
@@ -2066,6 +2066,11 @@ async function cancelSubscription(name,subscriptionId){if(!subscriptionId)return
 async function createAdCampaign(){const file=document.getElementById('adImageFile')?.files?.[0];if(!file)return toast('اختر صورة الإعلان');const fd=new FormData();fd.append('file',file);fd.append('title',document.getElementById('adTitle')?.value||'');fd.append('url',document.getElementById('adUrl')?.value||'');const toIso=v=>v?new Date(v).toISOString():'';fd.append('startsAt',toIso(document.getElementById('adStart')?.value||''));fd.append('endsAt',toIso(document.getElementById('adEnd')?.value||''));try{await api('/api/admin/ads',{method:'POST',body:fd});toast('تم إنشاء الحملة الإعلانية');adminTab('ads')}catch(e){toast(e.message)}}
 async function toggleAdCampaign(id,enabled){try{await api('/api/admin/ads/'+encodeURIComponent(id),{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({enabled})});toast(enabled?'تم تشغيل الحملة':'تم إيقاف الحملة');adminTab('ads')}catch(e){toast(e.message)}}
 async function deleteAdCampaign(id){if(!confirm('حذف الحملة وصورتها؟'))return;try{await api('/api/admin/ads/'+encodeURIComponent(id),{method:'DELETE'});toast('تم حذف الحملة');adminTab('ads')}catch(e){toast(e.message)}}
+async function deleteChatFilterRules(){
+ if(!(me?.owner||hasClientPermission('chat_filter_manage')))return toast('ما عندك صلاحية حذف إعدادات الفلتر');
+ if(!confirm('سيتم إيقاف الفلتر وإفراغ قوائم المسموح والممنوع والمراقبة. سيبقى سجل المراقبة محفوظاً. هل تريد المتابعة؟'))return;
+ try{await api('/api/admin/chat-filter',{method:'DELETE'});window.adminCacheValid=false;toast('تم حذف إعدادات الفلتر');await adminTab('filter')}catch(error){toast(error.message)}
+}
 async function clearChatFilterMonitorLog(){if(!confirm('تأكيد مسح سجل كلمات المراقبة؟ لن تتغير قوائم الكلمات أو إعدادات الفلتر.'))return;try{await api('/api/admin/chat-filter/monitor-log',{method:'DELETE'});window.adminCacheValid=false;toast('تم مسح سجل المراقبة');await adminTab('filter')}catch(error){toast(error.message)}}
 async function saveChatFilter(){
  if(!(me?.owner||hasClientPermission('chat_filter_manage')))return toast('ما عندك صلاحية إدارة فلتر الكلمات');
