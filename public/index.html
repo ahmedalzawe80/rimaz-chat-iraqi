@@ -2040,7 +2040,7 @@ b.innerHTML='<div class="adminCard"><h3>🛡️ فلتر الكلمات والع
  else if(hasClientPermission('site_identity_manage'))siteActions.push('<button type="button" onclick="adminTab(\'site\')">هوية الموقع وبنر الدخول</button>');
  if(me?.owner||hasClientPermission('chat_banners_manage'))siteActions.push('<button type="button" onclick="adminTab(\'chatbanners\')">بنرات الدردشة</button>');
  if(me?.owner||hasClientPermission('avatar_delete')||hasClientPermission('member_ip'))siteActions.push('<button type="button" onclick="adminTab(\'membertools\')">أدوات الأعضاء</button>');
- if(me?.owner||hasClientPermission('control_center_manage'))siteActions.push('<button type="button" onclick="adminTab(\'controlcenter\')">مركز التحكم بوحدات الدردشة</button>');
+ if(me?.owner||hasClientPermission('control_center_manage'))siteActions.push(`<button type="button" onclick="adminTab('controlcenter')">مركز التحكم بوحدات الدردشة</button>`);
  if(siteActions.length)maintenanceCards.push('<div class="adminCard"><h3>⚙️ إعدادات الموقع والاتصال</h3><div class="adminGrid">'+siteActions.join('')+'</div></div>');
  const backupPanel=(me?.owner||hasClientPermission('backup_manage'))?await backupSnapshotsEditor():'';
  const maintenanceNavigation=maintenanceCards.length?'<div class="adminCard"><h3>إدارة وصيانة الموقع</h3><p>أدوات الصيانة الموثقة في مكان واحد. الأزرار تستخدم الوظائف الأصلية وصلاحيات الخادم، ولا تنشئ مسارات API مكررة.</p></div>'+maintenanceCards.join(''):'';
