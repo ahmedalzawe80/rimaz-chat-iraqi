@@ -21,6 +21,19 @@ test('bot tab is permission-filtered in both navigation and route authorization'
   assert.match(html, /t==='bots'\)\{if\(!me\?\.owner&&!hasClientPermission\('bots_manage'\)\)/);
 });
 
+test('maintenance exposes one login-history delete action beside its view shortcut', () => {
+  const start = html.indexOf('const maintenanceCards=[];');
+  const end = html.indexOf("const auditActions=[];", start);
+  const loginHistory = html.slice(start, end);
+  assert.ok(start >= 0 && end > start);
+  assert.equal((loginHistory.match(/clearLoginHistory\(\)/g)||[]).length, 0);
+  const actionsStart = html.indexOf('const loginActions=[];', end);
+  const actionsEnd = html.indexOf('const filterActions=[];', actionsStart);
+  const actions = html.slice(actionsStart, actionsEnd);
+  assert.equal((actions.match(/clearLoginHistory\(\)/g)||[]).length, 1);
+  assert.match(actions, /عرض سجل الدخول/);
+});
+
 test('saving bot toggles preserves the repeat limit configured in Maintenance', () => {
   const start = html.indexOf('async function saveBotsPanel()');
   const end = html.indexOf('\nasync function loadAntiSpamRepeatLimit()', start);
