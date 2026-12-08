@@ -377,6 +377,22 @@ test('reference message editor provides one composer, two category actions and a
   assert.match(html, /dailyMessageIntervalMinutes/);
 });
 
+test('backup administration exposes existing download and two-stage restore flows with separate permissions', () => {
+  assert.match(html, /async function backupAdministrationEditor\(\)/);
+  assert.match(html, /onclick="downloadDatabaseBackup\(\)"/);
+  assert.match(html, /onclick="downloadFullBackup\(\)"/);
+  assert.match(html, /id="databaseRestoreFile" type="file"/);
+  assert.match(html, /onclick="previewDatabaseRestore\(\)"/);
+  assert.match(html, /id="fullBackupRestoreFile" type="file"/);
+  assert.match(html, /onclick="previewFullBackupRestore\(\)"/);
+  assert.match(html, /backups:can\('backup_manage'\)\|\|can\('site_admin'\)/);
+  assert.match(html, /if\(t==='backups'\)\{b\.innerHTML=await backupAdministrationEditor\(\);return;\}/);
+  const editor = html.slice(html.indexOf('async function backupAdministrationEditor'), html.indexOf('async function createManagedDatabaseSnapshot'));
+  assert.match(editor, /hasClientPermission\('site_admin'\)/);
+  assert.match(editor, /hasClientPermission\('backup_manage'\)/);
+  assert.match(editor, /await backupSnapshotsEditor\(\)/);
+});
+
 test('maintenance panel exposes a validated anti-spam repeat setting backed by bot settings API', () => {
   assert.match(html, /id="maintenanceRepeatLimit" type="number" min="1" max="20"/);
   assert.match(html, /onclick="saveAntiSpamRepeatLimit\(\)"/);
