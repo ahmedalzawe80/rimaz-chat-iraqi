@@ -406,7 +406,7 @@ test('wall post interval is validated, persisted and defaults to disabled withou
   assert.equal(saved.statusCode, 200);
   assert.equal(saved.body.settings.wallPostIntervalMinutes, 15);
   assert.equal(h.db.siteSettings.wallPostIntervalMinutes, 15);
-  assert.equal(h.db.siteSettings.likeThresholds.wallPost, undefined);
+  assert.equal(saved.body.settings.likeThresholds.wallPost, 10);
 });
 
 test('legacy site settings without wall post interval retain the safe zero-minute default', async () => {
