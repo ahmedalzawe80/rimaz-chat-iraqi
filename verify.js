@@ -1840,9 +1840,9 @@ try {
   const roomModeration = fs.readFileSync(path.join(root, 'lib/admin/room-moderation-routes.js'), 'utf8');
   const roomModerationCompact = roomModeration.replace(/\s+/g, '');
   const wallRoutes = fs.readFileSync(path.join(root, 'lib/chat/wall-routes.js'), 'utf8');
-  const expectedLevels = ["'super-red':400","'super-white':500","'super-black':600","'crown-silver':700","'crown-gold':800","'admin-shield':900","'admin-full':1000"];
+  const expectedLevels = ["id:'super-red',name:'السوبر الأحمر',level:400","id:'super-white',name:'السوبر الأبيض',level:500","id:'super-black',name:'السوبر الأسود',level:600","id:'crown-silver',name:'البنر الفضي',level:700","id:'crown-gold',name:'البنر الذهبي',level:800","id:'admin-shield',name:'الإداري',level:900","id:'admin-full',name:'ADMIN كامل الصلاحيات',level:1000"];
   const checks = [
-    ['all seven built-in ranks have a fixed ascending hierarchy', expectedLevels.every(x => source.includes(x))],
+    ['seven built-in ranks retain safe ascending default levels and saved levels drive hierarchy', expectedLevels.every(x => source.includes(x)) && source.includes('const definition=rankDefinition(rank),level=Number(definition?.level)') && source.includes('Number.isSafeInteger(savedLevel)')],
     ['only strictly higher ranked targets are protected', source.includes('targetLevel>actorLevel')],
     ['legacy member-action VIP and gift handlers reject badge replacement on ranked accounts', memberActionRoutesSource.includes("if(action==='grant-vip')") && memberActionRoutesSource.includes("if(action==='gift')") && memberActionRoutesSource.includes('denyBadgeForRank(n,p,res)')],
     ['ordinary members/guests and the site owner are excluded from the new rank comparison', source.includes('if(!actor||isOwner(actor)||!targetName||isOwnerName(targetName))return false')],
