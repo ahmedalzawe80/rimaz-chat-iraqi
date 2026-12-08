@@ -34,6 +34,19 @@ test('maintenance exposes one login-history delete action beside its view shortc
   assert.match(actions, /عرض سجل الدخول/);
 });
 
+test('maintenance repeat limit cannot be saved until the persisted value loads', () => {
+  const start = html.indexOf('let antiSpamRepeatLimitLoaded=false;');
+  const end = html.indexOf('const PROFILE_EXTRA_COLORS=', start);
+  const loader = html.slice(start, end);
+  assert.ok(start >= 0 && end > start);
+  assert.match(html, /id="maintenanceRepeatLimit"[^>]*disabled/);
+  assert.match(loader, /antiSpamRepeatLimitLoaded=false/);
+  assert.match(loader, /input\.disabled=true/);
+  assert.match(loader, /antiSpamRepeatLimitLoaded=true/);
+  assert.match(loader, /if\(!antiSpamRepeatLimitLoaded\)return toast/);
+  assert.match(loader, /تعذر تحميل القيمة؛ أعد فتح الصيانة/);
+});
+
 test('saving bot toggles preserves the repeat limit configured in Maintenance', () => {
   const start = html.indexOf('async function saveBotsPanel()');
   const end = html.indexOf('\nasync function loadAntiSpamRepeatLimit()', start);
