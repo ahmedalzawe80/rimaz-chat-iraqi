@@ -23,6 +23,18 @@ test('member activity returns only the latest successful registered-member login
   assert.equal(Object.hasOwn(rows[0], 'password'), false);
 });
 
+test('member activity hides hidden and ghost login records from delegated admins', () => {
+  const history = [
+    { name: 'hidden-member', type: 'member', mode: 'hidden', status: 'success', at: 300, ip: '203.0.113.4' },
+    { name: 'ghost-member', type: 'member', mode: 'ghost', status: 'success', at: 200, ip: '203.0.113.5' },
+    { name: 'normal-member', type: 'member', mode: 'normal', status: 'success', at: 100, ip: '203.0.113.6' }
+  ];
+  const delegated = projectLatestMemberActivity(history, { keyName, normalizeIp, anonymizeIpAddress });
+  assert.deepEqual(delegated.map(row => row.name), ['normal-member']);
+  const owner = projectLatestMemberActivity(history, { keyName, normalizeIp, anonymizeIpAddress, includeHidden: true });
+  assert.deepEqual(owner.map(row => row.name), ['hidden-member', 'ghost-member', 'normal-member']);
+});
+
 test('member activity handles empty data, malformed rows and bounded output', () => {
   const rows = projectLatestMemberActivity([
     null, 'invalid', { name: 'a', type: 'member', at: 1, ip: '192.0.2.9' },
