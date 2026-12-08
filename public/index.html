@@ -2045,6 +2045,7 @@ b.innerHTML='<div class="adminCard"><h3>🛡️ فلتر الكلمات والع
  const backupPanel=(me?.owner||hasClientPermission('backup_manage'))?await backupSnapshotsEditor():'';
  const maintenanceNavigation=maintenanceCards.length?'<div class="adminCard"><h3>إدارة وصيانة الموقع</h3><p>أدوات الصيانة الموثقة في مكان واحد. الأزرار تستخدم الوظائف الأصلية وصلاحيات الخادم، ولا تنشئ مسارات API مكررة.</p></div>'+maintenanceCards.join(''):'';
  const addonButtons=[];
+ if(me?.owner||hasClientPermission('bots_manage'))addonButtons.push(`<button type="button" onclick="adminTab('bots')">إدارة البوتات</button>`);
  if(me?.owner||hasClientPermission('rank_assign')||hasClientPermission('rank_art_manage')||hasClientPermission('member_decoration_manage'))addonButtons.push('<button type="button" onclick="adminTab(\'roles\')">زخارف الرتب والأعضاء</button>');
  if(me?.owner||hasClientPermission('gift_catalog_manage')||hasClientPermission('gifts')||hasClientPermission('vip'))addonButtons.push('<button type="button" onclick="adminTab(\'gifts\')">أيقونات الهدايا والهدايا الممنوحة</button>');
  const addonNavigation=addonButtons.length?'<div class="adminCard"><h3>إضافات الموقع</h3><div class="adminGrid">'+addonButtons.join('')+'</div></div>':'';
