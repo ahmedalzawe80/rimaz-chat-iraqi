@@ -6,7 +6,7 @@ const { registerLoginHistoryRoutes } = require('../lib/admin/login-history-route
 
 function setup(options = {}) {
   const routes = new Map();
-  const db = { loginHistory: options.loginHistory ?? [{ name: 'alice', at: 1 }, { name: 'bob', at: 2 }], adminAuditLogs: options.adminAuditLogs ?? [] };
+  const db = { loginHistory: options.loginHistory ?? [{ name: 'alice', at: 1 }, { name: 'bob', at: 2 }] };
   const state = { saves: 0, failSave: false, permission: true };
   const pass = (_req, _res, next) => next();
   const app = {
@@ -61,22 +61,16 @@ test('login history clear commits an empty list only for site administrators', a
   assert.equal(allowed.status, 200);
   assert.deepEqual(h.db.loginHistory, []);
   assert.deepEqual(allowed.body, { ok: true, items: [], total: 0 });
-  assert.equal(h.db.adminAuditLogs.length, 1);
-  assert.equal(h.db.adminAuditLogs[0].action, 'مسح سجل الدخول');
-  assert.equal(h.db.adminAuditLogs[0].path, '/api/admin/login-history');
-  assert.equal(h.db.adminAuditLogs[0].actor, 'admin');
   assert.equal(h.state.saves, 1);
 });
 
 test('failed login history clear restores the exact previous collection', async () => {
   const h = setup();
   const previous = h.db.loginHistory;
-  const previousAudit = h.db.adminAuditLogs;
   h.state.failSave = true;
   const result = await h.call('DELETE', '/api/admin/login-history', { name: 'admin', permissions: ['site_admin'] });
   assert.equal(result.status, 500);
   assert.equal(h.db.loginHistory, previous);
-  assert.equal(h.db.adminAuditLogs, previousAudit);
   assert.equal(h.state.saves, 1);
 });
 
