@@ -142,3 +142,18 @@ Implemented `wallPostIntervalMinutes` as an independent site setting:
 - Added isolated policy tests, route tests, site-settings tests, and updated the bounded wall commit fixtures in `verify.js` to inject the new policy dependency.
 
 The cooldown remains independent of the likes threshold (`likeThresholds.wallPost`). No existing like threshold or legacy account permission is changed.
+
+
+## Follow-up — numeric smiley ordering from the reference video (2026-12-09)
+
+The reference recording around 00:68–00:76 shows the smiley/sticker administration grid with a numeric order field beside each item and a delete control. Rimaz previously supported adding/removing smileys and editing shortcuts, but its admin grid did not expose a persistent numeric order.
+
+Implemented an explicit `sortOrder` field:
+- Existing items without an order retain their current array order as their compatibility default.
+- The admin grid now exposes a numeric order input for each smiley; saving the item persists both its shortcut and its order.
+- The chat-tools API normalizes and returns the catalog sorted by the saved order.
+- New uploaded smileys and newly added text emoji receive the next order value automatically.
+- The API rejects non-integer values and values outside 1–10000 before changing the catalog.
+- Existing catalog safety protections remain in place: permission checks, transactional save/rollback, and protection against accidental empty-catalog deletion.
+
+This change is scoped to the smiley catalog ordering visible in the recording. It does not infer or alter unrelated emoji categories or their artwork.
