@@ -411,6 +411,8 @@ test('rank editor exposes owner-only rank order, name and icon fields', () => {
   assert.ok(html.includes('id="rankIcon-${esc(r.id)}"'));
   assert.ok(html.includes('id="rankArtChoice-${esc(r.id)}"'));
   assert.ok(html.includes('async function saveRankArtworkForRank(rank)'));
+  assert.ok(html.includes('id="rankArtPicker-${esc(r.id)}"'));
+  assert.ok(html.includes('function selectRankArtworkForRank(rank,artId)'));
   assert.ok(html.includes("(me?.owner||me?.role==='owner')?`<div class=\"adminGrid\""));
   assert.ok(html.includes('تغيير الترتيب يؤثر على ترتيب ظهور الرتب وعلى حماية الرتب الأعلى'));
 });
