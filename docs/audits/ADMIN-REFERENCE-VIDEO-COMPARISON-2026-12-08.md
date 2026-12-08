@@ -71,7 +71,7 @@ Rimaz already has server-enforced settings for all nine corresponding threshold 
 |---|---|
 | حذف سجل الدخول | Present: login-history refresh/export/clear with server-side authorization |
 | حذف سجل الحالات | Present through the existing `audit_clear` operation-log clear action; it preserves one durable marker proving the clear occurred |
-| حذف الفلتر | Not equivalent to the existing monitor-log clear; clearing the filter rules themselves is not implemented |
+| حذف الفلتر | Implemented on this branch: disables the filter and clears allowed/blocked/monitored lists while preserving the monitor audit log; permission-checked, transactional, and rollback-safe |
 | مسح سجل كشف الأسماء / «كشف النكات» | Not implemented; exact matching/correlation semantics remain unverified |
 | حذف ملفات الخاص | Not implemented; global private-media purge remains deliberately deferred |
 | حذف الحائط | Present: wall clear/delete-user actions with owner-post protection |
