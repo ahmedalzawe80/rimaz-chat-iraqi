@@ -1518,8 +1518,16 @@ function adminBotsPanel(settings){
 }
 async function saveBotsPanel(){
  if(!(me?.owner||hasClientPermission('bots_manage')))return toast('ما عندك صلاحية إدارة البوتات');
- const bots={welcome:{enabled:!!document.getElementById('botWelcomeEnabled')?.checked,text:document.getElementById('botWelcomeText')?.value||''},antiSpam:{enabled:!!document.getElementById('botAntiSpamEnabled')?.checked,repeatLimit:Number(document.getElementById('botRepeatLimit')?.value||3)},games:{enabled:!!document.getElementById('botGamesEnabled')?.checked},stats:{enabled:!!document.getElementById('botStatsEnabled')?.checked},adminCommands:{enabled:!!document.getElementById('botAdminEnabled')?.checked}};
- try{const r=await api('/api/admin/bots',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({bots})});if(!r?.ok)throw new Error(r?.error||'تعذر حفظ إعدادات البوتات');toast('تم حفظ إعدادات البوتات');await adminTab('bots')}catch(e){toast(e.message||'تعذر حفظ إعدادات البوتات')}
+ try{
+  // The bot panel does not edit the repeat threshold; preserve the value managed in Maintenance.
+  const current=await api('/api/admin/bots');
+  const configuredRepeatLimit=Number(current.bots?.antiSpam?.repeatLimit);
+  const repeatLimit=Number.isSafeInteger(configuredRepeatLimit)&&configuredRepeatLimit>=1&&configuredRepeatLimit<=20?configuredRepeatLimit:3;
+  const bots={welcome:{enabled:!!document.getElementById('botWelcomeEnabled')?.checked,text:document.getElementById('botWelcomeText')?.value||''},antiSpam:{enabled:!!document.getElementById('botAntiSpamEnabled')?.checked,repeatLimit},games:{enabled:!!document.getElementById('botGamesEnabled')?.checked},stats:{enabled:!!document.getElementById('botStatsEnabled')?.checked},adminCommands:{enabled:!!document.getElementById('botAdminEnabled')?.checked}};
+  const r=await api('/api/admin/bots',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({bots})});
+  if(!r?.ok)throw new Error(r?.error||'تعذر حفظ إعدادات البوتات');
+  toast('تم حفظ إعدادات البوتات');await adminTab('bots');
+ }catch(e){toast(e.message||'تعذر حفظ إعدادات البوتات')}
 }
 async function loadAntiSpamRepeatLimit(){
  try{
