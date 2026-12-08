@@ -243,41 +243,40 @@ test('chat-filter monitor log can be cleared through its isolated admin route mo
 
  
 test('admin panel is fixed to the full viewport and section content enters from left to right', () => {
-  assert.match(html, /\.overlay\.admin\{position:fixed!important;display:grid!important/);
-  assert.match(html, /width:100%!important;max-width:100vw!important/);
-  assert.match(html, /@keyframes rimazAdminPanelEnterFromLeft/);
-  assert.match(html, /animation:rimazAdminPanelEnterFromLeft/);
-  assert.match(html, /prefers-reduced-motion:reduce/);
+  assert.ok(html.includes('.overlay.admin{position:fixed!important;display:grid!important;'));
+  assert.ok(html.includes('width:100%!important;max-width:100vw!important'));
+  assert.ok(html.includes('@keyframes rimazAdminPanelEnterFromLeft'));
+  assert.ok(html.includes('animation:rimazAdminPanelEnterFromLeft'));
+  assert.ok(html.includes('prefers-reduced-motion:reduce'));
 });
 
 test('legacy Messages section contains welcome and daily messages while preserving message deletion', () => {
   const navStart = html.indexOf('<div class="tabs">', html.indexOf('async function openAdmin()'));
   const navEnd = html.indexOf('</div><div id="adminBody"', navStart);
   const nav = html.slice(navStart, navEnd);
-  assert.match(nav, /adminTab\('messages'\)">الرسائل<\/button>/);
-  assert.doesNotMatch(nav, /adminTab\('welcome'\)/);
-  assert.match(html, /messages:can\('messages_delete'\)\|\|can\('welcome_manage'\)/);
-  assert.match(html, /async function adminMessagesPanel\(d\)/);
-  assert.match(html, /sections\.push\(await welcomeMessagesEditor\(\)\)/);
-  assert.match(html, /sections\.push\(\x60<div class="adminCard"><h3>آخر الرسائل/);
-  assert.match(html, /await adminTab\('messages'\)/);
+  assert.ok(nav.includes("adminTab('messages')\">الرسائل</button>"));
+  assert.ok(!nav.includes("adminTab('welcome')"));
+  assert.ok(html.includes("messages:can('messages_delete')||can('welcome_manage')"));
+  assert.ok(html.includes("async function adminMessagesPanel(d)"));
+  assert.ok(html.includes("sections.push(await welcomeMessagesEditor())"));
+  assert.ok(html.includes("sections.push(`<div class=\"adminCard\"><h3>آخر الرسائل"));
+  assert.ok(html.includes("await adminTab('messages')"));
 });
 
- 
 test('legacy سجل and الحالات map to login history and admin operation history', () => {
   const navStart = html.indexOf('<div class="tabs">', html.indexOf('async function openAdmin()'));
   const navEnd = html.indexOf('</div><div id="adminBody"', navStart);
   const nav = html.slice(navStart, navEnd);
-  assert.match(nav, /adminTab\\('loginhistory'\\)">السجل<\\/button>/);
-  assert.match(nav, /adminTab\\('audit'\\)">الحالات<\\/button>/);
-  assert.doesNotMatch(nav, /adminTab\\('statuses'\\)/);
-  assert.match(html, /loginhistory:can\\('site_admin'\\)/);
-  assert.match(html, /audit:can\\('audit_view'\\)/);
-  assert.match(html, /if\\(t==='loginhistory'\\)\\{b\\.innerHTML=await loginHistoryEditor\\(\\);return;\\}/);
-  assert.match(html, /async function loginHistoryEditor\\(\\)/);
-  assert.match(html, /async function adminMemberStatusCard\\(\\)/);
-  assert.match(html, /membertools:can\\('avatar_delete'\\)\\|\\|can\\('member_ip'\\)\\|\\|can\\('member_status_manage'\\)/);
-  assert.match(html, /b\\.innerHTML\\+=adminMemberStatusCard\\(\\)/);
-  assert.match(html, /clearLoginHistory\\(\\)/);
-  assert.doesNotMatch(html, /loginHistoryRows\\(logs\\)/);
+  assert.ok(nav.includes("adminTab('loginhistory')\">السجل</button>"));
+  assert.ok(nav.includes("adminTab('audit')\">الحالات</button>"));
+  assert.ok(!nav.includes("adminTab('statuses')"));
+  assert.ok(html.includes("loginhistory:can('site_admin')"));
+  assert.ok(html.includes("audit:can('audit_view')"));
+  assert.ok(html.includes("if(t==='loginhistory'){b.innerHTML=await loginHistoryEditor();return;}"));
+  assert.ok(html.includes("async function loginHistoryEditor()"));
+  assert.ok(html.includes("async function adminMemberStatusCard()"));
+  assert.ok(html.includes("membertools:can('avatar_delete')||can('member_ip')||can('member_status_manage')"));
+  assert.ok(html.includes("b.innerHTML+=adminMemberStatusCard()"));
+  assert.ok(html.includes("clearLoginHistory()"));
+  assert.ok(!html.includes("loginHistoryRows(logs)"));
 });
