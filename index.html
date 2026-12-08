@@ -2031,7 +2031,10 @@ b.innerHTML='<div class="adminCard"><h3>🛡️ فلتر الكلمات والع
  if(me?.owner||hasClientPermission('virtual_accounts_manage'))memberActions.push('<button type="button" onclick="adminTab(\'virtualaccounts\')">الوهمي الناطق</button>');
  if(memberActions.length)maintenanceCards.push('<div class="adminCard"><h3>👥 الأعضاء والحسابات</h3><div class="adminGrid">'+memberActions.join('')+'</div></div>');
  const siteActions=[];
- if(me?.owner||hasClientPermission('site_admin'))siteActions.push('<button type="button" onclick="adminTab(\'site\')">إدارة الموقع ورابط الإذاعة وبنر الدخول</button>');
+ if(me?.owner||hasClientPermission('site_admin'))siteActions.push('<button type="button" onclick="adminTab(\\'site\\')">إدارة الموقع ورابط الإذاعة وبنر الدخول</button>');
+ if(me?.owner||hasClientPermission('ads_manage'))siteActions.push('<button type="button" onclick="adminTab(\\'ads\\')">الحملات الإعلانية</button>');
+ if(me?.owner||hasClientPermission('health_view'))siteActions.push('<button type="button" onclick="adminTab(\\'health\\')">صحة الخادم</button>');
+ if(me?.owner||hasClientPermission('backup_manage'))siteActions.push('<button type="button" onclick="adminTab(\\'backups\\')">النسخ المحفوظة</button>');
  else if(hasClientPermission('site_identity_manage'))siteActions.push('<button type="button" onclick="adminTab(\'site\')">هوية الموقع وبنر الدخول</button>');
  if(me?.owner||hasClientPermission('chat_banners_manage'))siteActions.push('<button type="button" onclick="adminTab(\'chatbanners\')">بنرات الدردشة</button>');
  if(me?.owner||hasClientPermission('avatar_delete')||hasClientPermission('member_ip'))siteActions.push('<button type="button" onclick="adminTab(\'membertools\')">أدوات الأعضاء</button>');
