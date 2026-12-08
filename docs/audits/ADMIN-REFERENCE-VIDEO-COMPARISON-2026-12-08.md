@@ -26,14 +26,14 @@ The left navigation visible around 00:38–00:40 is:
 13. إضافات
 14. خروج
 
-The main content is on the right. The left navigation remains a distinct vertical column. The reference is a full-width admin surface, not a centered half-width modal.
+The main content is on the right. The left navigation remains a distinct vertical column. The reference is a full-width admin surface, not a centered half-width modal. The recording does not open the first «السجل» item; mapping it to login history is provisional because a separate «حذف سجل الدخول» control is visible later.
 
 ## Section-by-section evidence and comparison
 
-| Reference section | What is visible in the video | Current Rimaz implementation on the reviewed main baseline | Result |
+| Reference section | What is visible in the video | Current Rimaz implementation on this branch | Result |
 |---|---|---|---|
-| السجل | Audit/log navigation item | Dedicated admin audit log, export, and permission-separated clear action with a durable clear marker | Present |
-| الحالات | Table of status-related operations and member/room columns; a next-page control is visible | Dedicated status-management section and `member_status_manage` permission | Partial; exact legacy table columns/actions still need a full interaction trace |
+| السجل | Navigation item is visible but its page is not opened in the recording | This branch exposes login history as a first-level tab under `site_admin`; this is a provisional mapping, not a confirmed reference behavior | Needs reference click confirmation |
+| الحالات | Visible action-history table with operation, member, second-member and room columns; a next-page control is visible (00:42) | The admin audit/operation log maps to this section. The separate member-profile status editor is moved into Member Tools | Mapped to operation history; exact columns/actions still need visual parity work |
 | الأعضاء | Member administration entry | Search and like controls are in the Users tab; IP/avatar/account actions are in separate member tools/profile flows | Partial; not yet a single reference-equivalent member workspace |
 | الوهمي الناطق | Form for bot/virtual name, state, image, room, color/country fields and a saved-account table (00:44) | Separate manual virtual-account CRUD, image replacement, room/rank/status/country/color; explicitly separate from command bots and human sessions | Present in core behavior; compare exact field layout in visual pass |
 | الحظر | VPN control marked «غير مثبت»; allow-all and individual browser checkboxes; allow-all and individual OS checkboxes; add-device/IP/country input and a table with member/device/IP/reason/expiry fields (00:46) | Current moderation handles room/global kick, ban and mute. Login audit records privacy-reduced network information. No server-side browser/OS allowlist, VPN detector, or device restriction registry was found in the reviewed code | Missing |
@@ -70,7 +70,7 @@ Rimaz already has server-enforced settings for all nine corresponding threshold 
 | Visible reference control | Current Rimaz state |
 |---|---|
 | حذف سجل الدخول | Present: login-history refresh/export/clear with server-side authorization |
-| حذف سجل الحالات | Not found as a dedicated clear operation |
+| حذف سجل الحالات | Present through the existing `audit_clear` operation-log clear action; it preserves one durable marker proving the clear occurred |
 | حذف الفلتر | Not equivalent to the existing monitor-log clear; clearing the filter rules themselves is not implemented |
 | مسح سجل كشف الأسماء / «كشف النكات» | Not implemented; exact matching/correlation semantics remain unverified |
 | حذف ملفات الخاص | Not implemented; global private-media purge remains deliberately deferred |
@@ -106,6 +106,7 @@ Do not map numeric fields to guessed meanings (duration, count, daily quota, max
 
 - Admin panel is now fixed to the full viewport width rather than inheriting the ordinary overlay's 66% width.
 - Section content enters from left to right, with a reduced-motion fallback.
+- The first-level «السجل» item now opens login history (provisional mapping; the reference recording does not open this item). The «الحالات» item now opens the admin operation/audit history shown in the reference; the member-profile status editor is available inside Member Tools instead. Login history was removed from the Site and Audit pages to avoid duplicate controls.
 - The legacy «الرسائل» navigation item now renders welcome/daily message management and preserves the separate recent-message deletion function when the account has that permission. The separate duplicate «رسائل الترحيب» sidebar item was removed; the underlying tab route remains compatible.
 - Root `index.html` and `public/index.html` are kept byte-identical.
 - Regression tests were added for the full-screen layout, left-to-right motion and combined Messages section.
@@ -116,4 +117,5 @@ Do not map numeric fields to guessed meanings (duration, count, daily quota, max
 - No VPN/device/IP/OS restriction feature was guessed into existence.
 - No rank quota values or site threshold defaults were changed.
 - No global private-file purge, chat-process restart, wall/member pin or name-correlation feature was added.
+- The content of the reference's first «السجل» item still needs confirmation by opening it in a reference recording.
 - Real-device visual verification and exact-head CI are still required before merge.
