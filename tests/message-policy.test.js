@@ -69,7 +69,7 @@ test('public anti-spam preserves seven-message and three-repeat limits', () => {
   assert.equal(policy.roomMessageRateLimitError('sid-c', 'message'), '');
 });
 
-test('public anti-spam repeat threshold is configurable and safely defaults to three', () => {
+test('public anti-spam repeat threshold is configurable without bypassing the room rate cap', () => {
   let repeatLimit = 2;
   const policy = createChatMessagePolicy({
     getChatFilter: () => ({}),
@@ -79,7 +79,8 @@ test('public anti-spam repeat threshold is configurable and safely defaults to t
   assert.equal(policy.roomMessageRateLimitError('configured', 'same'), '');
   assert.match(policy.roomMessageRateLimitError('configured', 'same'), /بوت الحماية/);
   repeatLimit = 20;
-  for (let index = 0; index < 20; index++) assert.equal(policy.roomMessageRateLimitError('maximum', 'same'), '');
+  // The repeat threshold may be 20, but the independent seven-message room cap still applies.
+  for (let index = 0; index < 7; index++) assert.equal(policy.roomMessageRateLimitError('maximum', 'same'), '');
   assert.match(policy.roomMessageRateLimitError('maximum', 'same'), /بوت الحماية/);
   repeatLimit = 0;
   for (let index = 0; index < 3; index++) assert.equal(policy.roomMessageRateLimitError('fallback', 'same'), '');
