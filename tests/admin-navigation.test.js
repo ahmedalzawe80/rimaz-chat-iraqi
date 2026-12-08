@@ -377,6 +377,18 @@ test('reference message editor provides one composer, two category actions and a
   assert.match(html, /dailyMessageIntervalMinutes/);
 });
 
+test('latest managed snapshot restore is a previewed site-admin action, not a one-click destructive restore', () => {
+  assert.match(html, /previewLatestManagedSnapshotRestore\(\)/);
+  assert.match(html, /confirmLatestManagedSnapshotRestore\(\)/);
+  assert.match(html, /معاينة استعادة أحدث نسخة محفوظة/);
+  assert.match(html, /api\('\/api\/admin\/backup\/snapshots'\)/);
+  assert.match(html, /api\/admin\/backup\/snapshots\/.*\/download/);
+  assert.match(html, /api\/admin\/restore\/database\/preview/);
+  assert.match(html, /api\/admin\/restore\/database\/confirm/);
+  assert.match(html, /ستُستبدل قاعدة البيانات فقط/);
+  assert.match(html, /hasClientPermission\('site_admin'\)/);
+});
+
 test('changing a selected backup invalidates its previous preview and ignores stale preview responses', () => {
   assert.match(html, /onchange="resetDatabaseRestorePreview\(\)"/);
   assert.match(html, /onchange="resetFullBackupRestorePreview\(\)"/);
