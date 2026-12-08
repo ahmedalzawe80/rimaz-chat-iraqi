@@ -7,11 +7,11 @@ const path = require('node:path');
 
 const html = fs.readFileSync(path.join(__dirname, '..', 'public', 'index.html'), 'utf8');
 
-test('built-in bot settings remain a distinct entry directly after announcements', () => {
-  const tabs = [...html.matchAll(/<button[^>]*onclick="adminTab\('([^']+)'\)"[^>]*>/g)].map(match => match[1]);
-  const announcements = tabs.indexOf('announcements');
-  const bots = tabs.indexOf('bots');
-  assert.ok(announcements >= 0 && bots === announcements + 1);
+test('built-in bot settings are nested under additions, not a first-level sidebar item', () => {
+  const navStart = html.indexOf('<div class="tabs">', html.indexOf('async function openAdmin()'));
+  const navEnd = html.indexOf('</div><div id="adminBody"', navStart);
+  const nav = html.slice(navStart, navEnd);
+  assert.doesNotMatch(nav, /adminTab\('bots'\)/);
   assert.match(html, /adminTab\('bots'\)">إدارة البوتات<\/button>/);
   assert.doesNotMatch(html, /adminTab\('bots'\)">الوهمي الناطق/);
 });
@@ -143,10 +143,11 @@ test('virtual-account manager is separate from command bots and uses its own cap
   const users = tabs.indexOf('users');
   const virtualAccounts = tabs.indexOf('virtualaccounts');
   const moderation = tabs.indexOf('moderation');
-  const announcements = tabs.indexOf('announcements');
-  const bots = tabs.indexOf('bots');
   assert.ok(users >= 0 && virtualAccounts === users + 1 && moderation === virtualAccounts + 1);
-  assert.ok(announcements >= 0 && bots === announcements + 1);
+  const navStart = html.indexOf('<div class="tabs">', html.indexOf('async function openAdmin()'));
+  const navEnd = html.indexOf('</div><div id="adminBody"', navStart);
+  assert.doesNotMatch(html.slice(navStart, navEnd), /adminTab\('bots'\)/);
+  assert.match(html, /adminTab\('bots'\)">إدارة البوتات/);
   assert.ok(html.includes("virtualaccounts:can('virtual_accounts_manage')"));
   assert.ok(html.includes("virtualaccounts:can('virtual_accounts_manage')"));
   assert.ok(html.includes("t==='virtualaccounts'"));
