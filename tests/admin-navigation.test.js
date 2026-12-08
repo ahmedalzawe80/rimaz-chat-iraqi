@@ -254,12 +254,12 @@ test('legacy Messages section contains welcome and daily messages while preservi
   const navStart = html.indexOf('<div class="tabs">', html.indexOf('async function openAdmin()'));
   const navEnd = html.indexOf('</div><div id="adminBody"', navStart);
   const nav = html.slice(navStart, navEnd);
-  assert.ok(nav.includes("adminTab('messages')\">الرسائل</button>"));
+  assert.ok(nav.includes("adminTab('messages')" + ">الرسائل</button>"));
   assert.ok(!nav.includes("adminTab('welcome')"));
   assert.ok(html.includes("messages:can('messages_delete')||can('welcome_manage')"));
   assert.ok(html.includes("async function adminMessagesPanel(d)"));
   assert.ok(html.includes("sections.push(await welcomeMessagesEditor())"));
-  assert.ok(html.includes("sections.push(`<div class=\"adminCard\"><h3>آخر الرسائل"));
+  assert.ok(html.includes("sections.push(" + String.fromCharCode(96) + "<div class=\"adminCard\"><h3>آخر الرسائل"));
   assert.ok(html.includes("await adminTab('messages')"));
 });
 
@@ -267,8 +267,8 @@ test('legacy سجل and الحالات map to login history and admin operation 
   const navStart = html.indexOf('<div class="tabs">', html.indexOf('async function openAdmin()'));
   const navEnd = html.indexOf('</div><div id="adminBody"', navStart);
   const nav = html.slice(navStart, navEnd);
-  assert.ok(nav.includes("adminTab('loginhistory')\">السجل</button>"));
-  assert.ok(nav.includes("adminTab('audit')\">الحالات</button>"));
+  assert.ok(nav.includes("adminTab('loginhistory')" + ">السجل</button>"));
+  assert.ok(nav.includes("adminTab('audit')" + ">الحالات</button>"));
   assert.ok(!nav.includes("adminTab('statuses')"));
   assert.ok(html.includes("loginhistory:can('site_admin')"));
   assert.ok(html.includes("audit:can('audit_view')"));
