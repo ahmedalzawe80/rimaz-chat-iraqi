@@ -56,6 +56,63 @@ function harness(overrides = {}) {
   return { invoke, state, db };
 }
 
+test('rank metadata can only be edited by the owner and persists name, order and icon', async () => {
+  const h = harness();
+  const denied = await h.invoke('PUT', '/api/admin/ranks/:id', {
+    user: { name: 'member' }, params: { id: 'admin-full' },
+    body: { name: 'مدير عام', level: 9999, icon: '👑' }
+  });
+  assert.equal(denied.statusCode, 403);
+  assert.equal(h.db.rankDefinitions[0].name, 'مدير');
+  const saved = await h.invoke('PUT', '/api/admin/ranks/:id', {
+    user: { owner: true }, params: { id: 'admin-full' },
+    body: { name: 'مدير عام', level: 9999, icon: '👑' }
+  });
+  assert.equal(saved.statusCode, 200);
+  assert.deepEqual(saved.body.rank, { id: 'admin-full', name: 'مدير عام', level: 9999, icon: '👑' });
+  assert.deepEqual(
+    { name: h.db.rankDefinitions[0].name, level: h.db.rankDefinitions[0].level, icon: h.db.rankDefinitions[0].icon },
+    { name: 'مدير عام', level: 9999, icon: '👑' }
+  );
+  assert.equal(h.state.saves, 1);
+  assert.deepEqual(h.state.events, [
+    ['rank-definitions-updated', { rank: 'admin-full' }],
+    ['permissions-updated', { rank: 'admin-full' }]
+  ]);
+});
+
+test('rank metadata rejects unknown ranks and invalid name, order or icon values', async () => {
+  const h = harness();
+  const owner = { owner: true };
+  const cases = [
+    [{ id: 'custom-rank' }, { name: 'رتبة', level: 100, icon: '★' }],
+    [{ id: 'admin-full' }, { name: '', level: 100, icon: '★' }],
+    [{ id: 'admin-full' }, { name: 'رتبة', level: 10000, icon: '★' }],
+    [{ id: 'admin-full' }, { name: 'رتبة', level: 100, icon: '★'.repeat(17) }]
+  ];
+  for (const [params, body] of cases) {
+    const result = await h.invoke('PUT', '/api/admin/ranks/:id', { user: owner, params, body });
+    assert.ok([400, 404].includes(result.statusCode));
+  }
+  assert.equal(h.state.saves, 0);
+  assert.equal(h.state.events.length, 0);
+});
+
+test('failed rank metadata persistence restores all previous fields and emits no update', async () => {
+  const h = harness();
+  const definition = h.db.rankDefinitions[0];
+  const previous = { name: definition.name, level: definition.level, icon: definition.icon };
+  h.state.failSave = true;
+  const result = await h.invoke('PUT', '/api/admin/ranks/:id', {
+    user: { owner: true }, params: { id: 'admin-full' },
+    body: { name: 'مدير جديد', level: 9999, icon: '👑' }
+  });
+  assert.equal(result.statusCode, 500);
+  assert.deepEqual({ name: definition.name, level: definition.level, icon: definition.icon }, previous);
+  assert.equal(h.state.events.length, 0);
+  assert.equal(h.state.logs.length, 1);
+});
+
 test('rank permission reads require owner or exact permission_manage', async () => {
   const h = harness();
   assert.equal((await h.invoke('GET', '/api/admin/permissions')).statusCode, 200);
