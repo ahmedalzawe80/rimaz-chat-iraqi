@@ -118,7 +118,7 @@ test('the in-chat R brand strip is removed while login logo and banner remain ma
 
 test('legacy Phone Host core sections keep their recorded vertical order', () => {
   const tabs = [...html.matchAll(/<button[^>]*onclick="adminTab\('([^']+)'\)"[^>]*>/g)].map(match => match[1]);
-  const expected = ['audit','statuses','users','moderation','rankpermissions','filter','rooms','shortcuts','subscriptions','messages','site','smileys'];
+  const expected = ['loginhistory','audit','users','virtualaccounts','moderation','rankpermissions','filter','rooms','shortcuts','subscriptions','messages','site','smileys'];
   const positions = expected.map(tab => tabs.indexOf(tab));
   assert.ok(positions.every(position => position >= 0));
   assert.deepEqual(positions, [...positions].sort((a,b) => a-b));
@@ -261,4 +261,23 @@ test('legacy Messages section contains welcome and daily messages while preservi
   assert.match(html, /sections\.push\(await welcomeMessagesEditor\(\)\)/);
   assert.match(html, /sections\.push\(\x60<div class="adminCard"><h3>آخر الرسائل/);
   assert.match(html, /await adminTab\('messages'\)/);
+});
+
+ 
+test('legacy سجل and الحالات map to login history and admin operation history', () => {
+  const navStart = html.indexOf('<div class="tabs">', html.indexOf('async function openAdmin()'));
+  const navEnd = html.indexOf('</div><div id="adminBody"', navStart);
+  const nav = html.slice(navStart, navEnd);
+  assert.match(nav, /adminTab\\('loginhistory'\\)">السجل<\\/button>/);
+  assert.match(nav, /adminTab\\('audit'\\)">الحالات<\\/button>/);
+  assert.doesNotMatch(nav, /adminTab\\('statuses'\\)/);
+  assert.match(html, /loginhistory:can\\('site_admin'\\)/);
+  assert.match(html, /audit:can\\('audit_view'\\)/);
+  assert.match(html, /if\\(t==='loginhistory'\\)\\{b\\.innerHTML=await loginHistoryEditor\\(\\);return;\\}/);
+  assert.match(html, /async function loginHistoryEditor\\(\\)/);
+  assert.match(html, /async function adminMemberStatusCard\\(\\)/);
+  assert.match(html, /membertools:can\\('avatar_delete'\\)\\|\\|can\\('member_ip'\\)\\|\\|can\\('member_status_manage'\\)/);
+  assert.match(html, /b\\.innerHTML\\+=adminMemberStatusCard\\(\\)/);
+  assert.match(html, /clearLoginHistory\\(\\)/);
+  assert.doesNotMatch(html, /loginHistoryRows\\(logs\\)/);
 });
