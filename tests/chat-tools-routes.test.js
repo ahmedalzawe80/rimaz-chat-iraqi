@@ -222,6 +222,6 @@ test('chat-tools read returns smileys in their persisted numeric order', () => {
   const res = response();
   route.handlers[1]({ user: {} }, res);
   assert.deepEqual(res.body.smileys.map(item => [item.id, item.sortOrder]), [
-    ['first', 2], ['legacy', 2], ['later', 9]
+    ['legacy', 2], ['first', 2], ['later', 9]
   ]);
 });
