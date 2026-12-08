@@ -310,3 +310,18 @@ test('reference status log displays operation, member, second member, room and p
   assert.ok(html.includes('x.secondMember'));
   assert.ok(html.includes('x.room'));
 });
+
+
+test('room administration follows the reference three-column room, owner, settings table', () => {
+  const start = html.indexOf("else if(t==='rooms')");
+  const end = html.indexOf("else if(t==='welcome')", start);
+  const section = html.slice(start, end);
+  assert.ok(start >= 0 && end > start);
+  assert.match(section, /<th>الغرفة<\\/th><th>صاحب الغرفة<\\/th><th>إعدادات<\\/th>/);
+  assert.match(section, /esc\(r\.owner\|\|'—'\)/);
+  assert.match(section, /adminRoomSettingsTitle">الصورة<\\/b>/);
+  assert.match(section, /uploadRoomImage\(/);
+  assert.match(section, /deleteRoomImage\(/);
+  for (const action of ['setRoomLock','removeRoomLock','editRoom','setRoomPinned','deleteRoom']) assert.ok(section.includes(action), action);
+  assert.match(section, /room_image_manage/);
+});
