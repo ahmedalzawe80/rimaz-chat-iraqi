@@ -227,7 +227,8 @@ The final part of the recording also shows in-chat profile/settings popovers (ap
 
 ### Newly implemented from this pass
 
-- Added owner-only editing of an existing rank's name, order and icon, with bounded validation, transactional persistence and rollback on save failure.
+- Added owner-only editing of an existing rank's name, order and text symbol, with bounded validation, transactional persistence and rollback on save failure.
+- Moved rank artwork selection into each rank row as a reference-style icon gallery; selecting an icon is persisted through the existing rank-art assignment route. The shared artwork library retains its separate add/delete actions.
 - Saved rank order now also determines higher-rank protection; previously the displayed level and the server's hard-coded hierarchy could disagree after an order change.
 - Successful rank metadata changes broadcast rank/permission events and refresh connected chat state.
 - Added route tests for owner-only access, unknown-rank rejection, name/order/icon bounds, rollback and live-state refresh; added UI navigation assertions.
