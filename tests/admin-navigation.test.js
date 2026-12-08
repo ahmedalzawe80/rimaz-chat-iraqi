@@ -280,3 +280,16 @@ test('legacy سجل and الحالات map to login history and admin operation 
   assert.ok(html.includes("clearLoginHistory()"));
   assert.ok(!html.includes("loginHistoryRows(logs)"));
 });
+
+
+test('first-level admin navigation matches the reference list and keeps secondary tools nested', () => {
+  const navStart = html.indexOf('<div class="tabs">', html.indexOf('async function openAdmin()'));
+  const navEnd = html.indexOf('</div><div id="adminBody"', navStart);
+  const nav = html.slice(navStart, navEnd);
+  const labels = [...nav.matchAll(/<button[^>]*>([^<]+)<\\/button>/g)].map(match => match[1].trim());
+  const expected = ['السجل','الحالات','الأعضاء','الوهمي الناطق','الحظر','الصلاحيات','فلتر','الغرف','الاختصارات','الاشتراكات','الرسائل','إدارة الموقع','إضافات','خروج'];
+  assert.deepEqual(labels, expected);
+  for (const extra of ['الرئيسية','اللايكات','نقل زائر أو عضو','الإعلانات','إدارة البوتات','الحملات الإعلانية','مركز التحكم','بنرات الدردشة','أدوات الأعضاء','الحائط','الإحصائيات','صحة الخادم','النسخ المحفوظة']) {
+    assert.ok(!labels.includes(extra), 'secondary section must not appear as a first-level item: ' + extra);
+  }
+});
