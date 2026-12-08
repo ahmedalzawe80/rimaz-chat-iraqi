@@ -377,6 +377,17 @@ test('reference message editor provides one composer, two category actions and a
   assert.match(html, /dailyMessageIntervalMinutes/);
 });
 
+test('changing a selected backup invalidates its previous preview and ignores stale preview responses', () => {
+  assert.match(html, /onchange="resetDatabaseRestorePreview\(\)"/);
+  assert.match(html, /onchange="resetFullBackupRestorePreview\(\)"/);
+  assert.match(html, /function resetDatabaseRestorePreview\(\)/);
+  assert.match(html, /function resetFullBackupRestorePreview\(\)/);
+  assert.match(html, /generation!==databaseRestorePreviewGeneration/);
+  assert.match(html, /generation!==fullBackupRestorePreviewGeneration/);
+  assert.match(html, /document\.getElementById\('databaseRestoreFile'\)\?\.files\?\.\[0\]!==file/);
+  assert.match(html, /document\.getElementById\('fullBackupRestoreFile'\)\?\.files\?\.\[0\]!==file/);
+});
+
 test('backup administration exposes existing download and two-stage restore flows with separate permissions', () => {
   assert.match(html, /async function backupAdministrationEditor\(\)/);
   assert.match(html, /onclick="downloadDatabaseBackup\(\)"/);
