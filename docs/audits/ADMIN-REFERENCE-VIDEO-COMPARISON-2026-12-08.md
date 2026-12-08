@@ -82,7 +82,7 @@ Rimaz already has server-enforced settings for all nine corresponding threshold 
 | إضافة بنر | Present through chat/rank banner management; exact reference target should be confirmed before changing its scope |
 | إنشاء نسخة احتياطية | Present through managed database snapshots |
 | استعادة آخر نسخة احتياطية | Partial: full archive/database restore tooling exists under site-admin paths; managed snapshots are not currently a one-click restore-last-snapshot action |
-| عدد مرات التكرار | A configurable admin control exists (1–20) for repeated public-room messages within the existing five-second window; the server enforces it. Private-message repetition remains a separate fixed threshold of three. This is a working control, but exact legacy scope is not proven |
+| عدد مرات التكرار | A configurable admin control exists (1–20) for identical public-room messages within five seconds. It is additionally constrained by a separate seven-message room-wide cap in that window. Private-message repetition remains a separate fixed threshold of three. The server enforces these limits; exact legacy scope is not proven |
 | رابط الإذاعة الراديو | Present in site settings and rendered as an in-chat player |
 | قواعد البيانات | Present as managed snapshot records with ID/date/status and create/download/delete operations |
 
