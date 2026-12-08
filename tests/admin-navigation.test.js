@@ -403,6 +403,15 @@ test('changing a selected backup invalidates its previous preview and ignores st
   assert.match(html, /document\.getElementById\('fullBackupRestoreFile'\)\?\.files\?\.\[0\]!==file/);
 });
 
+test('member administration searches latest login activity by member, masked IP and device', () => {
+  assert.ok(html.includes('function adminMemberActivityRows(rows)'));
+  assert.ok(html.includes('function filterMemberActivity()'));
+  assert.ok(html.includes('function changeMemberActivityPage(delta)'));
+  assert.ok(html.includes('ابحث باسم العضو أو IP أو الجهاز'));
+  assert.ok(html.includes("hasClientPermission('member_ip')"));
+  assert.ok(html.includes('window.adminMemberActivity=Array.isArray(d.memberActivity)?d.memberActivity:[]'));
+});
+
 test('admin operation history displays and exports the privacy-reduced IP field', () => {
   assert.ok(html.includes('<th>IP مخفي</th>'));
   assert.ok(html.includes('<td>${cell(x.ip)}</td>'));
