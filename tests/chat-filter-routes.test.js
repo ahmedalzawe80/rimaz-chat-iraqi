@@ -41,9 +41,48 @@ function setup() {
 test('chat-filter routes register the existing settings and monitor-log endpoints', () => {
   const h = setup();
   assert.deepEqual([...h.routes.keys()], [
+    'DELETE /api/admin/chat-filter',
     'DELETE /api/admin/chat-filter/monitor-log',
     'PUT /api/admin/chat-filter'
   ]);
+});
+
+test('clear-filter rules disables the filter and clears its lists while preserving monitor history', async () => {
+  const h = setup();
+  h.db.chatFilter = {
+    enabled: true,
+    words: ['blocked'],
+    blockedWords: ['blocked'],
+    allowedWords: ['allowed'],
+    monitoredWords: ['watch'],
+    monitorLog: [{ id: 'keep-me' }]
+  };
+  const result = await h.call('DELETE', '/api/admin/chat-filter');
+  assert.equal(result.statusCode, 200);
+  assert.equal(h.db.chatFilter.enabled, false);
+  assert.deepEqual(h.db.chatFilter.words, []);
+  assert.deepEqual(h.db.chatFilter.blockedWords, []);
+  assert.deepEqual(h.db.chatFilter.allowedWords, []);
+  assert.deepEqual(h.db.chatFilter.monitoredWords, []);
+  assert.deepEqual(h.db.chatFilter.monitorLog, [{ id: 'keep-me' }]);
+  assert.equal(h.state.saves, 1);
+});
+
+test('clear-filter rules rechecks permission inside the lock and restores on failed save', async () => {
+  const h = setup();
+  const previous = h.db.chatFilter;
+  h.state.revokeOnTransaction = true;
+  const denied = await h.call('DELETE', '/api/admin/chat-filter');
+  assert.equal(denied.statusCode, 403);
+  assert.equal(h.db.chatFilter, previous);
+  assert.equal(h.state.saves, 0);
+
+  h.state.revokeOnTransaction = false;
+  h.state.allowed = true;
+  h.state.failSave = true;
+  const failed = await h.call('DELETE', '/api/admin/chat-filter');
+  assert.equal(failed.statusCode, 500);
+  assert.equal(h.db.chatFilter, previous);
 });
 
 test('chat-filter settings normalize bounded lists and preserve the monitoring log', async () => {
