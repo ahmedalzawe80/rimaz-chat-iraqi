@@ -403,6 +403,13 @@ test('changing a selected backup invalidates its previous preview and ignores st
   assert.match(html, /document\.getElementById\('fullBackupRestoreFile'\)\?\.files\?\.\[0\]!==file/);
 });
 
+test('login history displays failed password attempts and exports their result without credentials', () => {
+  assert.ok(html.includes("x.status==='failed'?'محاولة تخمين رقم سري'"));
+  assert.ok(html.includes("'النتيجة'"));
+  assert.ok(html.includes('آخر 500 محاولة دخول ناجحة وفاشلة'));
+  assert.ok(html.includes('x.status,x.ip'));
+});
+
 test('rank editor exposes owner-only rank order, name and icon fields', () => {
   assert.ok(html.includes('async function saveRankDefinition(id){'));
   assert.ok(html.includes("api('/api/admin/ranks/'+encodeURIComponent(id)"));
