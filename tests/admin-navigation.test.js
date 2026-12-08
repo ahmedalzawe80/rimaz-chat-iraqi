@@ -274,7 +274,7 @@ test('legacy سجل and الحالات map to login history and admin operation 
   assert.ok(html.includes("audit:can('audit_view')"));
   assert.ok(html.includes("if(t==='loginhistory'){b.innerHTML=await loginHistoryEditor();return;}"));
   assert.ok(html.includes("async function loginHistoryEditor()"));
-  assert.ok(html.includes("async function adminMemberStatusCard()"));
+  assert.ok(html.includes("function adminMemberStatusCard()"));
   assert.ok(html.includes("membertools:can('avatar_delete')||can('member_ip')||can('member_status_manage')"));
   assert.ok(html.includes("b.innerHTML+=adminMemberStatusCard()"));
   assert.ok(html.includes("clearLoginHistory()"));
