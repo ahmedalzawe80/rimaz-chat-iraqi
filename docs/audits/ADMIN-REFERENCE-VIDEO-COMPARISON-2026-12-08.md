@@ -119,3 +119,12 @@ Do not map numeric fields to guessed meanings (duration, count, daily quota, max
 - No global private-file purge, chat-process restart, wall/member pin or name-correlation feature was added.
 - The content of the reference's first «السجل» item still needs confirmation by opening it in a reference recording.
 - Real-device visual verification and exact-head CI are still required before merge.
+
+
+## Follow-up — status table and audit-data boundary (2026-12-09)
+
+A full-resolution frame extracted from the supplied video at approximately 00:42 confirms that the «الحالات» page is a row-based event table. Its visible headings include «الحالة», «العضو», «العضو الثاني», and «الغرفة», with a «التالي» pagination control. The previous Rimaz rendering as stacked cards did not match this structure.
+
+The current PR now renders a horizontally scrollable table with those four reference columns, plus the administrator and timestamp, and 20 rows per page with previous/next controls. Search and CSV export include the same visible fields. The server audit record now stores `secondMember` and `room` only when those values are explicitly supplied in the admin request body; the audit projection exposes them only to viewers with `audit_details_view`. Root `index.html` and `public/index.html` remain byte-identical. Regression tests cover the additional privacy-filtered fields and the table/pagination structure.
+
+Important boundary: this is a visual and data-shape improvement to Rimaz's existing successful-admin-request audit log. It does not yet prove complete parity with the reference's legacy event stream: some reference rows may represent chat/room/member events that are not currently written to `adminAuditLogs`, and the second-member/room cells remain blank when the originating request does not explicitly provide them. Do not mark the «الحالات» function fully matched until each required event source is mapped and tested.
