@@ -197,6 +197,10 @@ test('add-ons provide a permission-filtered hub to existing maintenance sections
   assert.ok(html.includes('هوية الموقع وبنر الدخول'));
   assert.ok(html.includes('>إدارة الأعضاء</button>'));
   assert.ok(html.includes("clearAdminAuditLogs()"));
+  assert.ok(html.includes("const loginActions=[]"));
+  assert.ok(html.includes("hasClientPermission('site_admin')"));
+  assert.ok(html.includes("clearLoginHistory()"));
+  assert.ok(html.includes('حذف سجل الدخول'));
   assert.ok(html.includes("clearChatFilterMonitorLog()"));
   assert.ok(html.includes('adminWallControl(') && html.includes("'clear'"));
   assert.ok(html.includes("await backupSnapshotsEditor()"));
