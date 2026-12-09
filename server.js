@@ -1328,9 +1328,6 @@ function effectivePermissionsForUser(user){
 }
 function hasPermission(user,permission){if(!user||!permission||!Object.hasOwn(PERMISSION_CATALOG,permission))return false;if(isOwner(user))return true;return effectivePermissionsForUser(user).has(permission);}
 function isFullPermissionAdmin(user){if(!user)return false;if(isOwner(user))return true;const permissions=effectivePermissionsForUser(user);return ALL_PERMISSION_KEYS.filter(permission=>permission!=='health_view').every(permission=>permissions.has(permission));}
-function hasActiveVisualRank(p){return !!(p&&p.rank&&p.rank!=='none'&&(!p.rankUntil||Number(p.rankUntil)>Date.now())&&!!rankDefinition(p.rank));}
-function denyBadgeForRank(name,p,res){if(!hasActiveVisualRank(p))return false;res.status(409).json({error:'لا يمكن استبدالها بهدية أو VIP؛ أزل الرتبة أولاً'});return true;}
-
 // One-time migration only: convert the former generic role/override stores into the single seven-rank model.
 function migrateLegacyPermissionModel(){
  if(Number(db.permissionModelVersion)>=3)return;
