@@ -274,6 +274,7 @@ test('default room image is an allowlisted site asset and is exposed to room cli
   assert.equal(uploaded.statusCode, 200);
   assert.equal(uploaded.body.url, '/uploads/room-default.png');
   assert.equal(h.db.siteSettings.defaultRoomImageUrl, '/uploads/room-default.png');
+  assert.equal(h.state.events.at(-1)[1].defaultRoomImageUrl, '/uploads/room-default.png');
   assert.equal((await h.invoke('GET', '/api/public/settings')).body.defaultRoomImageUrl, '/uploads/room-default.png');
 });
 
@@ -329,6 +330,20 @@ test('site banner activation rolls back when persistence fails', async () => {
   assert.equal(h.state.events.length, 0);
 });
 
+
+test('saving unrelated site settings preserves the configured default room image and broadcasts it', async () => {
+  const h = harness();
+  const result = await h.invoke('PUT', '/api/admin/site-settings', {
+    user: { name: 'owner', owner: true },
+    body: { siteName: 'ريماز بعد التحديث' }
+  });
+  assert.equal(result.statusCode, 200);
+  assert.equal(result.body.settings.defaultRoomImageUrl, '/uploads/room-default.png');
+  assert.equal(h.db.siteSettings.defaultRoomImageUrl, '/uploads/room-default.png');
+  assert.equal(h.state.events.at(-1)[1].defaultRoomImageUrl, '/uploads/room-default.png');
+  assert.equal((await h.invoke('GET', '/api/public/settings')).body.defaultRoomImageUrl, '/uploads/room-default.png');
+});
+
 test('site identity asset deletion is transactional and removes only the replaced public reference', async () => {
   const h = harness();
   h.db.siteSettings.logoUrl = '/uploads/old-logo.png';
@@ -339,6 +354,20 @@ test('site identity asset deletion is transactional and removes only the replace
   assert.equal(h.db.siteSettings.logoUrl, '');
   assert.deepEqual(h.state.removedUploads, ['/uploads/old-logo.png']);
   assert.equal(h.state.events.at(-1)[1].logoUrl, '');
+});
+
+
+test('default room image deletion clears the public setting, broadcasts the change, and cleans the old upload', async () => {
+  const h = harness();
+  const result = await h.invoke('DELETE', '/api/admin/site-assets/:asset', {
+    params: { asset: 'defaultRoomImage' }
+  });
+  assert.equal(result.statusCode, 200);
+  assert.equal(result.body.asset, 'defaultRoomImage');
+  assert.equal(h.db.siteSettings.defaultRoomImageUrl, '');
+  assert.deepEqual(h.state.removedUploads, ['/uploads/room-default.png']);
+  assert.equal(h.state.events.at(-1)[1].defaultRoomImageUrl, '');
+  assert.equal((await h.invoke('GET', '/api/public/settings')).body.defaultRoomImageUrl, '');
 });
 
 test('site settings route rejects incomplete authorization dependencies at registration', () => {
