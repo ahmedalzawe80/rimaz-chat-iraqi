@@ -959,3 +959,17 @@ This addendum is based on reopening the exact uploaded 117.7-second MP4 and insp
 ### Scope and safety boundary
 
 This was a read-only comparison of the supplied recording and PR #37 source. No application source, route, database, permission behavior, deployment or production data was changed in this recheck. Do not add inert buttons or guessed inputs to make a screenshot look complete. Complete the visual inventory first, then implement only controls whose target, data model, authorization and behavior are supported by the reference and current application contracts.
+
+
+## Implementation update — rank permissions visual parity (2026-12-10)
+
+Reopened the supplied MP4 at the rank-permissions screen (approximately 00:50) and compared it with the current PR #37 implementation. The reference shows one continuous, flat sequence of blue-labelled permission rows with adjacent enable checkboxes; numeric rank limits appear inline among those rows rather than in a separate quota card.
+
+Implemented on the PR branch:
+- Replaced the category-card rendering with a single flat permission sequence, prioritizing the controls visible in the reference (wall deletion, notifications, nickname change/reveal, ban, announcements, private chat, room move/edit/create, membership, mute, likes, filter, subscriptions, shortcuts, and chat messages).
+- Moved the existing four numeric controls into the permission sequence: daily kick quota, daily announcements quota, concurrent fixed-room limit, and daily gift quota. The same existing input IDs and `saveRankDefinition()` persistence path are retained.
+- Kept all permission catalogue entries reachable exactly once; the existing account-specific permission override editor, rank selection, metadata fields, select-all controls, and save actions remain available.
+- Did not add a rank-delete button: the server model intentionally supports seven fixed rank IDs and has no delete-rank contract.
+- Kept `index.html` and `public/index.html` byte-identical and added a regression test for the flat renderer and inline quota fields.
+
+This is a visual-layout change only; it does not alter the permission catalogue, rank IDs, quota enforcement, authorization routes, or persisted data. CI is running on the resulting PR head and must pass before this change is considered validated.
