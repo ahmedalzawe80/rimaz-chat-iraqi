@@ -160,3 +160,54 @@ test('cancellation requires an exact ID for duplicate active terms and clears on
   assert.equal(db.profiles.Alice.vipSubscriptionId, undefined);
   assert.equal(db.subscriptions[1].history[0].action, 'cancel');
 });
+
+
+test('all subscription mutations reject permission revoked while waiting for persistence', async () => {
+  const cases = [
+    {
+      method: 'POST', path: '/api/admin/subscriptions/plans',
+      body: { name: 'Monthly', days: 30 }
+    },
+    {
+      method: 'DELETE', path: '/api/admin/subscriptions/plans/:id',
+      params: { id: 'plan-1' },
+      db: { subscriptionPlans: [{ id: 'plan-1', name: 'Monthly', days: 30 }] }
+    },
+    {
+      method: 'POST', path: '/api/admin/subscriptions/assign',
+      body: { name: 'Alice', planId: 'plan-1' },
+      db: { subscriptionPlans: [{ id: 'plan-1', name: 'Monthly', days: 30, enabled: true }] }
+    },
+    {
+      method: 'POST', path: '/api/admin/subscriptions/cancel',
+      body: { name: 'Alice' },
+      db: { subscriptions: [{ id: 'sub-1', name: 'Alice', status: 'active', expiresAt: Date.now() + 60000 }] }
+    }
+  ];
+
+  for (const scenario of cases) {
+    let checks = 0, saves = 0;
+    const h = setup({
+      db: scenario.db,
+      deps: {
+        hasPermission: (_user, permission) => permission === 'subscriptions_manage' && ++checks === 1,
+        async saveAsync() { saves++; return true; }
+      }
+    });
+    const previousPlans = h.db.subscriptionPlans;
+    const previousSubscriptions = h.db.subscriptions;
+    const previousAudit = h.db.adminAuditLogs;
+    const result = await h.call(scenario.method, scenario.path, {
+      user: { name: 'staff' },
+      body: scenario.body || {},
+      params: scenario.params || {}
+    });
+    assert.equal(result.statusCode, 403, scenario.path);
+    assert.equal(checks, 2, scenario.path);
+    assert.equal(saves, 0, scenario.path);
+    assert.equal(h.db.subscriptionPlans, previousPlans, scenario.path);
+    assert.equal(h.db.subscriptions, previousSubscriptions, scenario.path);
+    assert.equal(h.db.adminAuditLogs, previousAudit, scenario.path);
+    assert.deepEqual(h.audit, [], scenario.path);
+  }
+});
