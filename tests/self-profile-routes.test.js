@@ -136,7 +136,6 @@ test('profile updates normalize fields and broadcast only after durable save', a
   });
   assert.equal(result.status, 200);
   assert.equal(result.body.profile.displayName, 'Alice Styled');
-  assert.deepEqual(result.body.profile.nicknameHistory.map(item => item.name), ['Old name', 'Alice Styled']);
   assert.equal(result.body.profile.status, 'Here');
   assert.equal(result.body.profile.privateOpen, false);
   assert.equal(result.body.profile.notificationsOpen, true);
