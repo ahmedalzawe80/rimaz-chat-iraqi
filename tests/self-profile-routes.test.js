@@ -62,6 +62,7 @@ function harness(options = {}) {
     getGuest: () => null,
     getAvatarLikesRequired: () => options.avatarLikesRequired ?? 10,
     canEditProfile: () => options.canEditProfile !== false,
+    canChangeNickname: () => options.canChangeNickname === true,
     uploadImage,
     validateUploadedContent: () => pass,
     removeUploadedFile: file => { if (file) state.removedUploads.push(file.filename); },
@@ -238,4 +239,16 @@ test('name and status updates are blocked below the configured profile threshold
   const bio = await h.invoke('POST', '/api/profile', { body: { bio: 'Updated bio' } });
   assert.equal(bio.status, 200);
   assert.equal(h.db.profiles.Alice.bio, 'Updated bio');
+});
+
+test('nickname_change rank capability bypasses likes only for the member display name', async () => {
+  const h = harness({ canEditProfile: false, canChangeNickname: true });
+  const renamed = await h.invoke('POST', '/api/profile', { body: { displayName: 'New Nick' } });
+  assert.equal(renamed.status, 200);
+  assert.equal(h.db.profiles.Alice.displayName, 'New Nick');
+  const status = await h.invoke('POST', '/api/profile', { body: { status: 'New status' } });
+  assert.equal(status.status, 403);
+  const combined = await h.invoke('POST', '/api/profile', { body: { displayName: 'Another Nick', status: 'New status' } });
+  assert.equal(combined.status, 403);
+  assert.equal(h.db.profiles.Alice.displayName, 'New Nick');
 });
