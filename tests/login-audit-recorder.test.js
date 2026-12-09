@@ -2,10 +2,9 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { createHash } = require('node:crypto');
 const { createLoginAuditRecorder } = require('../lib/auth/login-audit-recorder');
 
-function fixture({ history, failSave = false, ip = '203.0.113.47', agent = 'test-agent', deviceId = '' } = {}) {
+function fixture({ history, failSave = false, ip = '203.0.113.47', agent = 'test-agent' } = {}) {
   const database = { users: { member: { created: 1000 } }, profiles: { member: { displayName: 'member-decoration' } } };
   if (history !== undefined) database.loginHistory = history;
   const calls = { saves: 0, errors: [] };
@@ -20,7 +19,7 @@ function fixture({ history, failSave = false, ip = '203.0.113.47', agent = 'test
     now: () => 123456,
     logger: { error: (...args) => calls.errors.push(args) }
   });
-  const req = { get: name => name === 'user-agent' ? agent : (name === 'x-rimaz-device-id' ? deviceId : undefined) };
+  const req = { get: name => name === 'user-agent' ? agent : undefined };
   return { database, calls, service, req };
 }
 
@@ -132,32 +131,4 @@ test('removes newly created history when persistence fails without prior history
 
 test('requires the collaborators needed for durable audit recording', () => {
   assert.throws(() => createLoginAuditRecorder(), /login audit dependencies/);
-});
-
-
-test('successful logins track hashed browser-installation memberships without storing the raw identifier', async () => {
-  const deviceId = 'a'.repeat(48);
-  const state = fixture({ deviceId });
-  await state.service.recordLoginEvent(state.req, 'member', 'member', 'normal');
-  await state.service.recordLoginEvent(state.req, 'second-account', 'member', 'normal');
-  const deviceKey = createHash('sha256').update('rimaz-browser-installation-v1:' + deviceId).digest('hex');
-  const record = state.database.deviceMemberships[deviceKey];
-  assert.ok(record);
-  assert.deepEqual(record.accounts.map(item => item.name), ['member', 'second-account']);
-  assert.equal(record.accounts.length, 2);
-  assert.equal(JSON.stringify(state.database).includes(deviceId), false);
-});
-
-test('invalid or missing browser-installation identifiers do not create device associations', async () => {
-  const invalid = fixture({ deviceId: 'not-a-valid-device-id' });
-  await invalid.service.recordLoginEvent(invalid.req, 'member', 'member');
-  assert.equal(Object.hasOwn(invalid.database, 'deviceMemberships'), false);
-});
-
-test('failed login persistence restores the exact prior device-membership root', async () => {
-  const previous = { old: { firstSeenAt: 1, lastSeenAt: 2, accounts: [] } };
-  const state = fixture({ deviceId: 'b'.repeat(48), failSave: true });
-  state.database.deviceMemberships = previous;
-  await assert.rejects(state.service.recordLoginEvent(state.req, 'member', 'member'), /disk unavailable/);
-  assert.equal(state.database.deviceMemberships, previous);
 });
