@@ -1649,7 +1649,7 @@ function changeAdminAuditPage(delta){const q=key(document.getElementById('auditS
 async function adminClientAccessPanel(){
  const result=await api('/api/admin/client-access'),access=result.clientAccess||{};
  const renderGroup=(key,title,items,group)=>'<div class="adminCard"><h4>'+title+'</h4><label class="adminUser"><input type="checkbox" data-client-allow-all="'+group+'" '+(access[key]?.allowAll!==false?'checked':'')+'> السماح بدخول جميع '+title+'</label><div class="adminGrid">'+Object.entries(items).map(([id,label])=>'<label class="adminUser"><input type="checkbox" data-client-item="'+group+'" data-client-id="'+id+'" '+(access[key]?.allowed?.[id]!==false?'checked':'')+'> '+esc(label)+'</label>').join('')+'</div></div>';
- return '<div class="adminCard"><h3>المتصفحات المسموح بها</h3><p>يُطبّق الاختيار على طلبات تسجيل العضوية ودخول الأعضاء والزوار من الخادم، وليس على إظهار الواجهة فقط.</p>'+
+ return '<div class="adminCard"><h3>المتصفحات المسموح بها</h3><p>يُطبّق الاختيار على طلبات تسجيل العضوية ودخول الأعضاء والزوار من الخادم، وليس على إظهار الواجهة فقط. يعتمد التصنيف على User-Agent المرسل من المتصفح؛ يمكن تزويره، لذلك لا يُعدّ وسيلة تحقق أمني أو بديلاً عن الحظر.</p>'+
   renderGroup('browsers','المتصفحات',result.browsers||{},'browsers')+
   renderGroup('operatingSystems','أنظمة التشغيل',result.operatingSystems||{},'operatingSystems')+
   '<div class="adminCard"><b>حظر VPN</b> <span style="color:#b33">غير مثبت</span><p class="muted">الفيديو يعرض الحالة «غير مثبت»؛ لا يوجد مصدر كشف موثوق مهيأ حالياً، لذلك لن ندّعي اكتشاف VPN أو نحظر أعضاءً بناءً على تخمين.</p></div>'+
