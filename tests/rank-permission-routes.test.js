@@ -253,7 +253,7 @@ test('restricted full and locked room access is part of the permission catalog',
   const result = await h.invoke('GET', '/api/admin/permissions', { user: { owner: true } });
   assert.ok(result.body.permissionKeys.includes('room_access_restricted'));
   assert.equal(result.body.catalog.room_access_restricted, 'الدخول إلى الغرف الممتلئة والمغلقة');
-  assert.equal(result.body.permissionSchemaVersion, 18);
+  assert.equal(result.body.permissionSchemaVersion, 19);
   assert.ok(result.body.permissionKeys.includes('nickname_change'));
   assert.equal(result.body.catalog.nickname_change, 'تغيير النك');
   assert.equal(result.body.catalog.profile_edit, 'تغيير النكات');
