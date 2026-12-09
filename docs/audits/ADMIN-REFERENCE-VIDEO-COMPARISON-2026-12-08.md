@@ -272,3 +272,8 @@ Privacy trade-off: the reference visibly displays complete IP addresses, so this
 ## Follow-up — subscription history table (frame 00:54)
 
 The reference subscription screen visibly contains columns for subscription, member, decoration, duration and remaining days. Rimaz now projects these values from each subscription and the member profile, persists the granted duration on assignment, and renders the corresponding table with the existing cancel action. Existing records without a stored duration fall back to the linked plan duration or the start/expiry interval. Added route and UI regression tests.
+
+
+## Follow-up — «الوهمي الناطق» form and table (frame 00:44)
+
+A zoomed review of the reference frame confirms the form fields: bot name, free-text status, image, room, color, country, and optional IP; the table columns are IP, room, country, rank, name, and image. Rimaz now stores a separate public status text (without changing the internal availability state), accepts an optional syntactically valid IP as admin-only metadata, and renders the corresponding table. The IP metadata is not exposed in public member/presence payloads. Existing virtual-account behavior for enable/disable and manual speech is preserved.
