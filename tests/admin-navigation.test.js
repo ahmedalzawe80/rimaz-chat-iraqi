@@ -137,6 +137,8 @@ test('admin sidebar visibility and section entry share one permission policy', (
   assert.ok(html.includes("siteidentity:can('site_identity_manage')"));
   assert.ok(html.includes("backups:can('backup_manage')"));
   assert.ok(html.includes("bots:can('bots_manage')"));
+  assert.ok(html.includes('users:memberPermissions.some(can)'));
+  assert.ok(html.includes("'member_nicknames_log_clear']"));
 });
 
 test('admin room action declarations remain valid after editor refactors', () => {
