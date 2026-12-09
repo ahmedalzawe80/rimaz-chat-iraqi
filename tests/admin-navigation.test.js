@@ -871,3 +871,33 @@ test('message editor matches the reference composer and keeps the daily interval
   assert.ok(save.includes('dailyMessages:window.adminDailyMessages'));
   assert.doesNotMatch(save, /dailyMessageIntervalMinutes/);
 });
+
+
+test('ban page presents the existing browser and OS access controls before moderation lists', () => {
+  const start = html.indexOf("else if(t==='moderation'){");
+  const end = html.indexOf("else if(t==='roles')", start);
+  const section = html.slice(start, end);
+  assert.ok(start >= 0 && end > start);
+  const access = section.indexOf('adminClientAccessPanel()');
+  const moderation = section.indexOf('طرد وحظر من الدردشة بالكامل');
+  assert.ok(access >= 0 && moderation > access);
+  assert.match(section, /siteGlobalMemberAction\\('global-kick'\\)/);
+  assert.match(section, /siteGlobalMemberAction\\('global-ban'\\)/);
+  assert.match(section, /modAction\\('ban'\\)/);
+  assert.match(section, /modAction\\('mute'\\)/);
+  assert.match(section, /adminGlobalUnban/);
+});
+
+test('room list is shown before the retained room creation form', () => {
+  const start = html.indexOf("else if(t==='rooms')b.innerHTML=");
+  const end = html.indexOf(";else if(t==='welcome')", start);
+  const section = html.slice(start, end);
+  assert.ok(start >= 0 && end > start);
+  const list = section.indexOf('الغرف الحالية');
+  const create = section.indexOf('إنشاء غرفة');
+  assert.ok(list >= 0 && create > list);
+  assert.match(section, /adminRoomsReferenceTable/);
+  assert.match(section, /uploadRoomImage/);
+  assert.match(section, /deleteRoomImage/);
+  assert.match(section, /createRoom\\(\\)/);
+});
