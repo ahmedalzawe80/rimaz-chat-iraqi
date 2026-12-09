@@ -554,11 +554,11 @@ test('site settings like-threshold labels and fallback values match reference fr
   assert.ok(html.includes('عدد اللايكات للمايك'));
   assert.ok(html.includes('عدد اللايكات للتنبيهات'));
   assert.ok(html.includes('عدد اللايكات لإرسال صور وفيديو خاص'));
-  assert.ok(html.includes('s.likeThresholds?.profile??0'));
-  assert.ok(html.includes('s.likeThresholds?.privateChat??0'));
-  assert.ok(html.includes('s.likeThresholds?.roomMic??30'));
-  assert.ok(html.includes('s.likeThresholds?.notice??400'));
-  assert.ok(html.includes('s.likeThresholds?.privateMedia??500'));
+  assert.ok(html.includes('s.likeThresholds?.profile??100'));
+  assert.ok(html.includes('s.likeThresholds?.privateChat??2000'));
+  assert.ok(html.includes('s.likeThresholds?.roomMic??5000'));
+  assert.ok(html.includes('s.likeThresholds?.notice??7000'));
+  assert.ok(html.includes('s.likeThresholds?.privateMedia??90000'));
 });
 
 
