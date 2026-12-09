@@ -126,11 +126,12 @@ test('public and admin room creation validate limits and emit only after save', 
   assert.equal(adminRoom.body.room.likesRequired, 25);
   assert.equal(adminRoom.body.room.passwordHash, undefined);
   const lockedRoom = await h.invoke('POST', '/api/admin/room', {
-    body: { name: 'محميّة', password: 'room-secret' }
+    body: { name: 'محميّة', password: 'room-secret', micEnabled: true }
   });
   assert.equal(lockedRoom.status, 200);
   assert.equal(lockedRoom.body.room.passwordHash, undefined);
   assert.equal(h.db.rooms.find(room => room.name === 'محميّة').passwordHash, 'hash:room-secret');
+  assert.equal(h.db.rooms.find(room => room.name === 'محميّة').micEnabled, true);
   assert.equal(h.state.events, 3);
 });
 
@@ -308,6 +309,18 @@ test('admin room mutations require their exact capability before persistence', a
   assert.equal(h.state.events, 0);
   assert.equal(h.state.uploadParses, 0);
   assert.equal(h.db.rooms.length, 3);
+});
+
+test('room microphone toggle requires a boolean and persists independently from room kind', async () => {
+  const h = harness();
+  const enabled = await h.invoke('PATCH', '/api/admin/room/:id', { params: { id: 'custom' }, body: { micEnabled: true } });
+  assert.equal(enabled.status, 200);
+  assert.equal(h.db.rooms[2].kind, 'private');
+  assert.equal(h.db.rooms[2].micEnabled, true);
+  assert.equal(h.db.rooms[2].mics, 5);
+  const invalid = await h.invoke('PATCH', '/api/admin/room/:id', { params: { id: 'custom' }, body: { micEnabled: 'yes', desc: 'لا يتغير' } });
+  assert.equal(invalid.status, 400);
+  assert.equal(h.db.rooms[2].desc, undefined);
 });
 
 test('room name color accepts safe hex values and rejects invalid values without partial updates', async () => {
