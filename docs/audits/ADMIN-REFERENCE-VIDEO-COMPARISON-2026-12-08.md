@@ -763,3 +763,19 @@ The room create dialog in the supplied video contains room name, description, we
 PR #37 now sends an optional image with the room form rather than creating/updating the room and uploading the image as a second request. The PATCH route also accepts an optional new password in that same request. The server validates the uploaded image, verifies image/lock/edit permissions, rechecks relevant permissions inside the persistence transaction, and persists all submitted room changes once. On failure it restores the previous room object and removes the staged image; on success it removes a replaced image only after the new reference is committed. The edit response omits `passwordHash`.
 
 The browser create and edit handlers now issue one request per save. Regression tests cover the multipart create/edit success paths, save-failure rollback, upload cleanup, and image permission rejection before multipart parsing. The JSON-only legacy request path remains supported for callers that do not upload an image.
+
+
+## Follow-up — visual alignment pass (2026-12-09)
+
+The video was re-opened and sampled at the navigation and main-panel portions (approximately 00:38–01:20). This pass is presentation-only; no admin action, API route, permission rule, or persistence behavior was intentionally changed.
+
+Visual changes applied in PR #37:
+- Sidebar width now follows the reference proportion (about 39% on the 590px recording viewport, capped at 230px on wider screens).
+- Sidebar background is white with a single divider; menu entries are plain text rows rather than individually boxed white buttons.
+- Selected navigation item uses the reference blue fill; the exit action is black with white text.
+- Main-panel section headings use compact blue labels; default action buttons are blue, destructive actions red, and save actions green.
+- Admin cards, labels, fields, and spacing are compacted toward the reference's white form/table surface.
+
+Confirmed navigation order remains: السجل، الحالات، الأعضاء، الوهمي الناطق، الحظر، الصلاحيات، فلتر، الغرف، الاختصارات، الاشتراكات، الرسائل، إدارة الموقع، إضافات، خروج (subject to permission filtering).
+
+Scope boundary: this pass does not claim that every section has reached pixel-level parity. The next visual pass must compare the room list/editor, rank-permission matrix, site settings, add-ons/maintenance, and member/profile views individually against their corresponding video frames. Only after the visual inventory is complete should we audit each visible control's behavior, one by one.
