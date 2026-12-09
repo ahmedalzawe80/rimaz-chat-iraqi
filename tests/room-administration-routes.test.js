@@ -76,6 +76,7 @@ function harness(options = {}) {
       user: options.user || { name: 'Alice' },
       body: options.body || {},
       params: options.params || {},
+      headers: options.headers || {},
       file: options.file
     };
     const result = { status: 200, body: null };
@@ -135,6 +136,38 @@ test('public and admin room creation validate limits and emit only after save', 
   assert.equal(h.state.events, 3);
 });
 
+
+test('admin room creation stores an uploaded image in the same durable room transaction', async () => {
+  const h = harness();
+  const result = await h.invoke('POST', '/api/admin/room', {
+    headers: { 'content-type': 'multipart/form-data; boundary=test' },
+    body: { name: 'غرفة بصورة', micEnabled: 'true', pinned: 'false', capacity: '30', password: 'room-secret' },
+    file: { filename: 'room-create.png', mimetype: 'image/png' }
+  });
+  assert.equal(result.status, 200);
+  const room = h.db.rooms.find(item => item.id === result.body.id);
+  assert.equal(room.image, '/uploads/room-create.png');
+  assert.equal(room.passwordHash, 'hash:room-secret');
+  assert.equal(result.body.room.passwordHash, undefined);
+  assert.equal(h.state.saves, 1);
+  assert.equal(h.state.uploadParses, 1);
+  assert.equal(h.state.events, 1);
+});
+
+test('failed multipart room creation removes the staged image and does not leave a room record', async () => {
+  const h = harness();
+  h.state.failSave = true;
+  const result = await h.invoke('POST', '/api/admin/room', {
+    headers: { 'content-type': 'multipart/form-data; boundary=test' },
+    body: { name: 'غرفة فاشلة' },
+    file: { filename: 'failed-room.png', mimetype: 'image/png' }
+  });
+  assert.equal(result.status, 500);
+  assert.equal(h.db.rooms.length, 3);
+  assert.deepEqual(h.state.removed, ['failed-room.png']);
+  assert.equal(h.state.events, 0);
+});
+
 test('room creation rejects short, duplicate, and over-limit names without persistence', async () => {
   const h = harness();
   assert.equal((await h.invoke('POST', '/api/admin/room', { body: { name: 'x' } })).status, 400);
@@ -191,6 +224,63 @@ test('room edits enforce unique names and roll back complete records', async () 
   });
   assert.equal(result.status, 500);
   assert.deepEqual(room, previous);
+});
+
+
+test('room edit saves fields, password and image atomically and never returns the password hash', async () => {
+  const h = harness();
+  const result = await h.invoke('PATCH', '/api/admin/room/:id', {
+    params: { id: 'custom' },
+    headers: { 'content-type': 'multipart/form-data; boundary=test' },
+    body: { name: 'غرفة معدلة', desc: 'وصف جديد', welcomeMessage: 'أهلاً', capacity: '35', likesRequired: '12', micEnabled: 'true', kind: 'private', mics: '6', nameColor: '#123456', password: 'new-secret' },
+    file: { filename: 'room-edit.png', mimetype: 'image/png' }
+  });
+  assert.equal(result.status, 200);
+  assert.equal(h.db.rooms[2].name, 'غرفة معدلة');
+  assert.equal(h.db.rooms[2].image, '/uploads/room-edit.png');
+  assert.equal(h.db.rooms[2].passwordHash, 'hash:new-secret');
+  assert.equal(result.body.room.passwordHash, undefined);
+  assert.deepEqual(h.state.removed, ['/uploads/old.png']);
+  assert.equal(h.state.saves, 1);
+  assert.equal(h.state.uploadParses, 1);
+  assert.equal(h.state.events, 1);
+});
+
+test('failed atomic room edit restores all fields and keeps the previous image', async () => {
+  const h = harness();
+  const previous = { ...h.db.rooms[2] };
+  h.state.failSave = true;
+  const result = await h.invoke('PATCH', '/api/admin/room/:id', {
+    params: { id: 'custom' },
+    headers: { 'content-type': 'multipart/form-data; boundary=test' },
+    body: { name: 'لا تحفظ', password: 'new-secret' },
+    file: { filename: 'failed-edit.png', mimetype: 'image/png' }
+  });
+  assert.equal(result.status, 500);
+  assert.deepEqual(h.db.rooms[2], previous);
+  assert.deepEqual(h.state.removed, ['failed-edit.png']);
+  assert.equal(h.state.events, 0);
+});
+
+test('multipart room create and edit reject image permission before parsing', async () => {
+  const h = harness();
+  h.state.deniedPermission = 'room_image_manage';
+  const create = await h.invoke('POST', '/api/admin/room', {
+    headers: { 'content-type': 'multipart/form-data; boundary=test' },
+    body: { name: 'ممنوعة' },
+    file: { filename: 'denied-create.png', mimetype: 'image/png' }
+  });
+  const edit = await h.invoke('PATCH', '/api/admin/room/:id', {
+    params: { id: 'custom' },
+    headers: { 'content-type': 'multipart/form-data; boundary=test' },
+    body: { name: 'ممنوعة' },
+    file: { filename: 'denied-edit.png', mimetype: 'image/png' }
+  });
+  assert.equal(create.status, 403);
+  assert.equal(edit.status, 403);
+  assert.equal(h.state.uploadParses, 0);
+  assert.deepEqual(h.state.removed, []);
+  assert.equal(h.state.saves, 0);
 });
 
 test('room deletion protects built-ins and rolls back moderation metadata', async () => {
