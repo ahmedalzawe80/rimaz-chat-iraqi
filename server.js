@@ -62,6 +62,7 @@ const { registerRankPermissionRoutes } = require('./lib/admin/rank-permission-ro
 const { registerSiteSettingsRoutes } = require('./lib/admin/site-settings-routes');
 const { registerClientAccessRoutes } = require('./lib/admin/client-access-routes');
 const { getAdminAuditActionLabel } = require('./lib/admin/audit-action-label');
+const { prependAdminAuditLog } = require('./lib/admin/audit-log-store');
 const { registerLoginHistoryRoutes } = require('./lib/admin/login-history-routes');
 const { projectLatestMemberActivity } = require('./lib/admin/member-activity-policy');
 const { getLikeThresholds } = require('./lib/like-thresholds');
@@ -1488,20 +1489,19 @@ function requireAdmin(req,res,next){
     const acceptedPermissions=Array.isArray(permission)?permission:[permission];
     if(!acceptedPermissions.some(key=>hasPermission(req.user,key)))return res.status(403).json({error:'ما عندك صلاحية لهذا القسم أو الإجراء'});
     const write=['POST','PUT','PATCH','DELETE'].includes(req.method);
-    const auditBefore=db.adminAuditLogs;
-    const auditBeforeLength=Array.isArray(auditBefore)?auditBefore.length:-1;
-    const auditBeforeFirst=Array.isArray(auditBefore)?auditBefore[0]?.id:undefined;
     if(write)res.on('finish',()=>{
       if(res.statusCode<200||res.statusCode>=300)return;
+      // The clear endpoint writes its own durable marker inside its transaction.
+      if(req.method==='DELETE'&&req.path==='/api/admin/audit-logs')return;
       withChatPersistenceTransaction(async()=>{
-        if(db.adminAuditLogs!==auditBefore||(Array.isArray(db.adminAuditLogs)&&(db.adminAuditLogs.length!==auditBeforeLength||db.adminAuditLogs[0]?.id!==auditBeforeFirst)))return;
         const previous=db.adminAuditLogs;
         const body=req.body&&typeof req.body==='object'?req.body:{};
         const target=String(body.name||body.target||body.member||'').slice(0,40);
         const secondMember=String(body.secondMember||body.member2||'').slice(0,40);
         const room=String(body.room||body.roomId||'').slice(0,40);
         const action=getAdminAuditActionLabel({method:req.method,path:req.path,body});
-        db.adminAuditLogs=[{id:Date.now().toString(36)+Math.random().toString(36).slice(2,7),at:Date.now(),actor:String(req.user?.name||'إدارة').slice(0,32),method:req.method,path:String(req.path||'').slice(0,120),status:res.statusCode,ip:anonymizeIpAddress(requestClientIp(req)),target,secondMember,room,action,details:[target&&('العضو: '+target),secondMember&&('العضو الثاني: '+secondMember),room&&('الغرفة: '+room),action&&('التفصيل: '+action)].filter(Boolean).join(' · ')},...(Array.isArray(previous)?previous:[])].slice(0,500);
+        const entry={id:Date.now().toString(36)+Math.random().toString(36).slice(2,7),at:Date.now(),actor:String(req.user?.name||'إدارة').slice(0,32),method:req.method,path:String(req.path||'').slice(0,120),status:res.statusCode,ip:anonymizeIpAddress(requestClientIp(req)),target,secondMember,room,action,details:[target&&('العضو: '+target),secondMember&&('العضو الثاني: '+secondMember),room&&('الغرفة: '+room),action&&('التفصيل: '+action)].filter(Boolean).join(' · ')};
+        db.adminAuditLogs=prependAdminAuditLog(previous,entry);
         try{await saveAsync();}
         catch(error){if(previous===undefined)delete db.adminAuditLogs;else db.adminAuditLogs=previous;console.error('Admin audit log save failed:',error.message);}
       }).catch(error=>console.error('Admin audit log transaction failed:',error.message));
