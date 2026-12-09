@@ -178,3 +178,10 @@ test('room_access_restricted grants access to password-locked and full rooms but
   await likes.handlers.get('join')({ sid: 'sid-1', room: 'public' });
   assert.match(likes.events[0].payload.error, /تحتاج إلى 25 إعجاب/);
 });
+
+test('cached fullAdmin flag alone cannot bypass room password without the live permission', async () => {
+  const stale = fixture({ user: { name: 'FormerAdmin', role: 'admin', fullAdmin: true, likes: 0 } });
+  await stale.handlers.get('join')({ sid: 'sid-1', room: 'locked', password: 'wrong' });
+  assert.match(stale.events[0].payload.error, /الباسورد/);
+  assert.equal(stale.socketUsers.has('sid-1'), false);
+});
