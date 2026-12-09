@@ -1013,7 +1013,7 @@ try {
     ['admin like resets restore the previous count when saving fails',reset.includes('catch(error){target.likes=previous')],
     ['sending and deleting gifts restore the prior gift/VIP state when saving fails',gift.includes('previousGifts=p.gifts')&&gift.includes("logger.error('Admin gift send save failed:'")&&giftDelete.includes('catch(error){p.gifts=previousGifts')&&giftDelete.includes('withChatPersistenceTransaction(async()=>')&&giftDelete.includes('await saveAsync()')],
     ['wall stop/restart/clear/delete serialize durable commits and restore previous state on failure',wall.includes('withChatPersistenceTransaction(async()=>')&&wall.includes('await saveAsync()')&&wall.includes('db.wallEnabled=previous')&&wall.includes('db.wall=previous')&&wall.includes('تعذر حفظ حالة الحائط')],
-    ['member profile settings validate before mutation and restore the profile on save failure',profile.includes('constuser=req.user;constcurrent=profile(user.name);constupdates={}')&&profile.indexOf('constprevious={...current};Object.assign(current,updates)')>profile.indexOf('if(req.body.displayName!==undefined)')&&profile.includes('catch(error){for(constkeyofObject.keys(current))deletecurrent[key];Object.assign(current,previous)')]
+    ['member profile settings validate before mutation and restore the profile on save failure',profile.includes('constuser=req.user;constcurrent=profile(user.name);constupdates={}')&&profile.indexOf('constprevious={...current};if(updates.displayName!==undefined)recordNicknameChange(current,current.displayName||cleanName(user.name),updates.displayName);Object.assign(current,updates)')>profile.indexOf('if(req.body.displayName!==undefined)')&&profile.includes('catch(error){for(constkeyofObject.keys(current))deletecurrent[key];Object.assign(current,previous)')]
   ];
   for(const [label,ok] of checks)ok?pass(label):fail(label);
 } catch(error) { fail('likes gifts profile and wall transaction checks',error.message); }
@@ -2154,7 +2154,7 @@ try {
   }
   if (!permissionHtml.includes('عدم توافق نسخة الواجهة والسيرفر')) throw new Error('client compatibility preflight missing');
   const permissionRoutes = fs.readFileSync(path.join(root, 'lib/admin/rank-permission-routes.js'), 'utf8');
-  if (!(permissionServer + permissionRoutes).includes('permissionSchemaVersion:16') || !(permissionServer + permissionRoutes).includes('permissionKeys:ALL_PERMISSION_KEYS')) throw new Error('server permission schema metadata missing');
+  if (!(permissionServer + permissionRoutes).includes('permissionSchemaVersion:17') || !(permissionServer + permissionRoutes).includes('permissionKeys:ALL_PERMISSION_KEYS')) throw new Error('server permission schema metadata missing');
   if (!permissionHtml.includes("['الأدوات والإضافات الجديدة',['audit_view','audit_clear','stats_view','health_view','chat_filter_manage','member_status_manage','private_chat_override','presence_hidden_view','hidden_login','ghost_login']]")) throw new Error('custom rank editor missing new permission group');
   pass('v46.27 Arabic permission labels and client/server schema compatibility');
 } catch (error) { fail('v46.27 permission compatibility checks', error.message); }
@@ -2858,7 +2858,7 @@ const offerStart=callSource.indexOf("socket.on('call-offer'"), answerStart=callS
     ['call offer gates the caller only and does not inspect recipient likes', offerLine.includes('if (!canMedia(u))') && !offerLine.includes('canMedia(target[1])') && !offerLine.includes('500 إعجاب للطرفين')],
     ['call answer exempts the recipient and revalidates only the original caller', answerLine.includes('if (!canMedia(target[1]))') && !answerLine.includes('!canMedia(u)') && answerLine.includes('state.callee !== sid')],
     ['retired staff/media/mic bypass permissions are absent from catalog and UI', !source.includes("staff_notice:'") && !source.includes("staff_media:'") && !source.includes("voice_mic_override:'") && !client.includes("'staff_notice'") && !client.includes("'staff_media'") && !client.includes("'voice_mic_override'")],
-    ['permission schema version reflects the retired bypass capabilities', source.includes('permissionSchemaVersion:16') && client.includes('permissionSchemaVersion:compatibility.permissionSchemaVersion||16')],
+    ['permission schema version reflects the retired bypass capabilities', source.includes('permissionSchemaVersion:17') && client.includes('permissionSchemaVersion:compatibility.permissionSchemaVersion||17')],
     ['private text messages remain independent of likes restrictions', fs.readFileSync(path.join(root,'lib/chat/private-message-handler.js'),'utf8').includes("socket.on('private-message'") && !fs.readFileSync(path.join(root,'lib/chat/private-message-handler.js'),'utf8').includes('canMedia(')]
   ];
   for (const [label, ok] of checks) ok ? pass(label) : fail(label);
