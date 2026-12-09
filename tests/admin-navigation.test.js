@@ -113,7 +113,7 @@ test('managed backup snapshots use a dedicated rank permission and visible tab',
   }
 });
 
-test('rank permission catalogue version advances with dedicated nickname-history capability', () => {
+test('rank permission catalogue version advances with member-device membership capability', () => {
   const server = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
   const routes = fs.readFileSync(path.join(__dirname, '..', 'lib', 'admin', 'rank-permission-routes.js'), 'utf8');
   assert.match(server, /permissionSchemaVersion:17/);
@@ -688,7 +688,7 @@ test('site settings use a scoped vertical reference form while preserving origin
 });
 
 
-test('كشف النكات is a separate nickname-history action and never calls the IP viewer', () => {
+test('كشف النكات is a separate member-device membership action and never calls the IP viewer', () => {
   const primaryStart = html.indexOf('const primaryRows=[');
   const secondaryStart = html.indexOf('const secondaryRows=[', primaryStart);
   const renderStart = html.indexOf('const renderAction=', secondaryStart);
@@ -708,5 +708,8 @@ test('كشف النكات is a separate nickname-history action and never calls 
   const routes = fs.readFileSync(path.join(__dirname, '..', 'lib', 'admin', 'member-profile-routes.js'), 'utf8');
   assert.match(routes, /app\.get\('\/api\/admin\/member-nicknames\/:name'/);
   assert.match(routes, /hasPermission\(req\.user, 'member_nicknames_view'\)/);
-  assert.match(server, /memberNicknamesPermissionMigrationVersion/);
+  assert.match(server, /deviceMemberships/);
+  const recorder = fs.readFileSync(path.join(__dirname, '..', 'lib', 'auth', 'login-audit-recorder.js'), 'utf8');
+  assert.match(recorder, /createHash/);
+  assert.match(recorder, /MAX_TRACKED_DEVICE_IDS/);
 });
