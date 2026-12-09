@@ -709,6 +709,7 @@ test('member nickname reveal is a separate permission-gated action with browser-
   const panelPointsGate = "can('panel_access')?`<div class=" + '"memberClassicRow"><label>النقاط';
   assert.equal(html.includes(panelPointsGate), false);
   assert.ok(html.includes("hasClientPermission('member_points_manage')"));
+  assert.ok(html.includes('function hasClientPermission(p){if(!p)return false;if(me?.owner)return true;'));
   assert.ok(html.includes('async function showMemberNicknames(name)'));
   assert.ok(html.includes('function getRimazDeviceId()'));
   const authStart = html.indexOf('function getRimazDeviceId()');
