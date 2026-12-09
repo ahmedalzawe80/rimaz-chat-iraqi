@@ -709,3 +709,34 @@ Compared the current admin forms and handlers in `index.html` with the ad and su
 
 ### Current phase conclusion
 Advertising and subscription CRUD are not wholly missing: core create/assign/toggle/cancel/delete paths exist. The main proven parity issues are incomplete campaign editing and prompt-based subscription-plan editing; remaining video-specific differences must be evidenced from the exact visible controls, not guessed.
+
+
+## Ban and client-access policy — enforcement-level comparison (2026-12-09)
+
+Compared `member-action-routes.js`, `room-moderation-routes.js`, `client-access-routes.js`, `client-access-policy.js`, and the frontend moderation/client-access handlers. Inventory only; no runtime source changes.
+
+### Current ban behavior in the backend
+- **Room ban:** stored per room as `{name, until}` for 15 minutes. It removes matching active sessions from that room. Unban removes the account from that room's ban list.
+- **Global ban:** stored by normalized account name for 5 minutes. It also stores IP bans only for IPs observed among that account's currently connected sockets at the time of the action. It then removes the account from chat.
+- **Room kick / mute:** separate actions; room kick is immediate runtime removal, while mute persists a room-level member list. Room unmute and unban have separate endpoints.
+- **Rank/owner protection:** owner targets are protected from non-owner actions; higher-rank target checks are applied in the moderation flows.
+- **Audit:** these moderation routes do not show a reason field in the action payload or a per-ban operator/reason record in the stored ban shape.
+
+### Confirmed differences from the advanced ban controls shown in the reference
+1. There is no confirmed one-to-one backend support for a selectable ban duration: current global ban is fixed at 5 minutes and room ban fixed at 15 minutes.
+2. There is no persistent device identifier ban, country ban, or reason field in the inspected ban records.
+3. IP blocking is partial: global ban copies IPs only from sessions currently connected at ban time. It is not a durable IP-history lookup and does not discover offline account IPs.
+4. The moderation UI handler submits only `name`, `room`, and `action`; no device, IP, country, duration, or reason values are submitted by that control.
+5. The client-access panel is a separate feature: it allowlists browsers and operating systems based on User-Agent classification. It is not an IP/device/country ban system. The code itself warns User-Agent can be forged.
+6. VPN detection is explicitly shown as “غير مثبت”; no provider-backed VPN signal is configured. Do not treat browser/OS classification as VPN detection.
+7. Room moderation and global moderation have different scopes and durations. A room ban must not be described as a global account ban.
+
+### Security / semantics notes
+- User-Agent classification is a coarse compatibility gate, not a reliable device identity.
+- IP addresses observed at ban time may be shared by multiple users (carrier NAT, household networks) or change; IP enforcement needs careful scope, expiry and audit semantics before extending it.
+- A device ban requires a defined, privacy-respecting device signal and retention policy; do not invent fingerprinting or claim a browser User-Agent is a device ID.
+- Country restriction requires a trusted IP-geolocation source and an explicit policy for unknown locations. No such source is evidenced in the current implementation.
+- Any future ban form should submit structured fields and be enforced server-side, with exact scope and expiry stored transactionally and a reason/operator audit record. These are requirements for the later repair phase, not implementation assumptions.
+
+### Inventory verdict
+Advanced ban parity is **not present**. Current code supports fixed-duration room/global bans and a separate browser/OS allowlist. Device, country, custom duration and reason are unimplemented or unverified.
