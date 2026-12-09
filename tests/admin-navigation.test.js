@@ -730,3 +730,15 @@ test('member profile has one room-mute action and does not fake wall mute with t
   assert.equal((primary.match(/\['mute_room'/g) || []).length, 1);
   assert.doesNotMatch(primary, /إسكات ح/);
 });
+
+
+test('rank permissions screen includes the reference rank metadata editor and saves it through the existing protected route', () => {
+  assert.match(html, /id="permissionRankMetadata"/);
+  assert.match(html, /label>الترتيب<input id="rankLevel-/);
+  assert.match(html, /label>اسم المجموعة<input id="rankName-/);
+  assert.match(html, /label>الأيقونة<input id="rankIcon-/);
+  assert.match(html, /saveRankDefinition\('rankpermissions'\)/);
+  assert.match(html, /async function saveRankDefinition\(id,returnTab='roles'\)/);
+  assert.match(html, /await adminTab\(returnTab\)/);
+  assert.match(html, /\(me\?\.owner\|\|me\?\.role==='owner'\)&&selectedRankDefinition/);
+});
