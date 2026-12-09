@@ -841,3 +841,8 @@ Comparable Sahr0/TigerHost pages list «اسكات» and «اسكات الحائ
 ## Follow-up — member-card banner action (2026-12-09)
 
 The uploaded video shows a «البنر» action on the member card. The external permissions page at https://www.iraq6.com/subs.html lists «إعطاء بنر للأعضاء» separately from rank-banner management. Rimaz's existing chat_banners_manage control manages rank banners, while personal_banner manages the signed-in account's own banner; neither is a verified implementation of assigning a banner to a target member. The target-banner source, picker/upload flow, authorization scope, and removal behavior remain unverified, so the member-card «البنر» action stays recorded as missing rather than being wired to the wrong banner manager.
+
+
+## Follow-up — rank metadata moved into the reference permissions surface (2026-12-09)
+
+The video frame around 00:50 shows the selected rank's order, group name and icon directly above its permission controls. PR #37 already supported editing those three metadata fields in the separate rank-management screen, but the «الصلاحيات» screen did not expose them alongside the permission matrix. The rank-permissions screen now includes the same three owner-only fields and saves through the existing protected `/api/admin/ranks/:id` route; after saving it returns to the permissions screen. No rank IDs are deleted or recreated, preserving existing assignments and rank-protection behavior. Numeric quotas (expulsions, announcements, maximum fixed rooms, and gifts) remain a separate data-model/enforcement gap and were not represented as inert inputs.
