@@ -130,7 +130,7 @@ test('public and admin room creation validate limits and emit only after save', 
   });
   assert.equal(lockedRoom.status, 200);
   assert.equal(lockedRoom.body.room.passwordHash, undefined);
-  assert.equal(h.db.rooms[3].passwordHash, 'hash:room-secret');
+  assert.equal(h.db.rooms.find(room => room.name === 'محميّة').passwordHash, 'hash:room-secret');
   assert.equal(h.state.events, 3);
 });
 
