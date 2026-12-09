@@ -25,7 +25,7 @@ function harness(overrides = {}) {
     effectivePermissionsForUser: () => new Set(state.ownPermissions),
     RANK_PERMISSION_PROFILES: ['admin-full', 'crown-gold'],
     rankDefinition,
-    PERMISSION_CATALOG: { kick_room: {}, ban_room: {}, room_access_restricted: 'الدخول إلى الغرف الممتلئة والمغلقة', member_nicknames_view: 'كشف الحسابات المرتبطة بنفس معرّف المتصفح', member_points_manage: 'تعديل نقاط الأعضاء' },
+    PERMISSION_CATALOG: { kick_room: {}, ban_room: {}, room_access_restricted: 'الدخول إلى الغرف الممتلئة والمغلقة', member_nicknames_view: 'كشف النكات', member_points_manage: 'تعديل نقاط الأعضاء' },
     DEFAULT_RANK_PERMISSIONS: { 'admin-full': ['kick_room'] },
     ALL_PERMISSION_KEYS: ['kick_room', 'ban_room', 'room_access_restricted', 'member_nicknames_view', 'member_points_manage'],
     db,
@@ -253,7 +253,7 @@ test('restricted full and locked room access is part of the permission catalog',
   const result = await h.invoke('GET', '/api/admin/permissions', { user: { owner: true } });
   assert.ok(result.body.permissionKeys.includes('room_access_restricted'));
   assert.equal(result.body.catalog.room_access_restricted, 'الدخول إلى الغرف الممتلئة والمغلقة');
-  assert.equal(result.body.permissionSchemaVersion, 19);
+  assert.equal(result.body.permissionSchemaVersion, 20);
   assert.ok(result.body.permissionKeys.includes('nickname_change'));
   assert.equal(result.body.catalog.nickname_change, 'تغيير النك');
   assert.equal(result.body.catalog.profile_edit, 'تغيير النكات');
@@ -276,7 +276,7 @@ test('nickname reveal permission uses the reference label', async () => {
   const result = await h.invoke('GET', '/api/admin/permissions', { user: { owner: true } });
   assert.ok(result.body.permissionKeys.includes('member_nicknames_view'));
   assert.equal(result.body.catalog.member_nicknames_view, 'كشف النكات');
-  assert.equal(result.body.permissionSchemaVersion, 19);
+  assert.equal(result.body.permissionSchemaVersion, 20);
 });
 
 test('member points editing is independently assignable and is not coupled to panel access', async () => {
