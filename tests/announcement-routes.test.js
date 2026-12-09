@@ -169,7 +169,7 @@ test('announcement quota rejection is returned as HTTP 429 and is never schedule
   const error = new Error('Daily announcement quota exceeded');
   error.code = 'RANK_QUOTA_EXCEEDED';
   error.quota = { limit: 5, used: 5 };
-  const h = setup({ publishAnnouncement: async (_item, options) => { assert.equal(options.actor.name, 'admin'); throw error; } });
+  const h = setup({ publishAnnouncement: async (item, options) => { assert.equal(item._rankQuotaActor.name, 'admin'); assert.deepEqual(options, { register: true }); throw error; } });
   const result = await h.call('POST', '/api/admin/broadcast', { body: { text: 'إعلان جديد' } });
   assert.equal(result.statusCode, 429);
   assert.equal(result.body.limit, 5);
