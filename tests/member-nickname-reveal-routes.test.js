@@ -47,7 +47,7 @@ const hashA = 'a'.repeat(64);
 const hashB = 'b'.repeat(64);
 
 test('reveals only successful accounts that share the same browser identity', async () => {
-  const h = fixture();
+  const h = fixture({ higher: ['ranked'] });
   h.db.loginHistory = [
     { name: 'target', type: 'member', status: 'success', mode: 'normal', at: 300, deviceKeyHash: hashA },
     { name: 'linked', type: 'member', status: 'success', mode: 'normal', at: 200, deviceKeyHash: hashA },
