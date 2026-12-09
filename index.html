@@ -2304,6 +2304,9 @@ async function adminTab(t){try{if(!canAccessAdminTab(t)){toast('هذا القس�
  if(me?.owner||hasClientPermission('member_status_manage'))memberActions.push('<button type="button" onclick="adminTab(\'statuses\')">حالات الأعضاء</button>');
  if(me?.owner||hasClientPermission('virtual_accounts_manage'))memberActions.push('<button type="button" onclick="adminTab(\'virtualaccounts\')">الوهمي الناطق</button>');
  if(memberActions.length)maintenanceCards.push('<div class="adminCard"><h3>👥 الأعضاء والحسابات</h3><div class="adminGrid">'+memberActions.join('')+'</div></div>');
+ const bannerActions=[];
+ if(me?.owner||hasClientPermission('chat_banners_manage'))bannerActions.push('<button type="button" onclick="adminTab(\'chatbanners\')">إضافة بنر</button>');
+ if(bannerActions.length)maintenanceCards.push('<div class="adminCard"><div class="adminGrid">'+bannerActions.join('')+'</div></div>');
  const siteActions=[];
  const healthShortcut=(me?.owner||hasClientPermission('health_view'))?`<button onclick="adminTab('health')">🩺 صحة الخادم</button>`:'';
  if(healthShortcut)siteActions.push(healthShortcut);
@@ -2312,7 +2315,6 @@ async function adminTab(t){try{if(!canAccessAdminTab(t)){toast('هذا القس�
 
  if(me?.owner||hasClientPermission('site_admin')||hasClientPermission('backup_manage'))siteActions.push(`<button type="button" onclick="adminTab('backups')">${(me?.owner||hasClientPermission('site_admin'))?'النسخ الاحتياطي والاستعادة':'النسخ المحفوظة'}</button>`);
  else if(hasClientPermission('site_identity_manage'))siteActions.push('<button type="button" onclick="adminTab(\'site\')">هوية الموقع وبنر الدخول</button>');
- if(me?.owner||hasClientPermission('chat_banners_manage'))siteActions.push('<button type="button" onclick="adminTab(\'chatbanners\')">بنرات الدردشة</button>');
  if(me?.owner||hasClientPermission('avatar_delete')||hasClientPermission('member_ip'))siteActions.push('<button type="button" onclick="adminTab(\'membertools\')">أدوات الأعضاء</button>');
  if(me?.owner||hasClientPermission('control_center_manage'))siteActions.push(`<button type="button" onclick="adminTab('controlcenter')">مركز التحكم بوحدات الدردشة</button>`);
  if(siteActions.length)maintenanceCards.push('<div class="adminCard"><h3>⚙️ إعدادات الموقع والاتصال</h3><div class="adminGrid">'+siteActions.join('')+'</div></div>');
