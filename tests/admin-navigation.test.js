@@ -964,9 +964,9 @@ test('shortcut editor labels the primary action according to add or edit mode', 
 test('chat filter editor exposes the persisted enable switch and monitored-term audit log', () => {
   assert.ok(html.includes('id="chatFilterEnabled"'));
   assert.ok(html.includes("f.enabled===true?'checked':''"));
-  assert.match(html, /async function saveAdminFilterEnabled\\(\\)/);
-  assert.match(html, /body:JSON\\.stringify\\(next\\)/);
-  assert.match(html, /async function clearAdminFilterMonitorLog\\(\\)/);
+  assert.ok(html.includes('async function saveAdminFilterEnabled(){'));
+  assert.ok(html.includes('body:JSON.stringify(next)'));
+  assert.ok(html.includes('async function clearAdminFilterMonitorLog(){'));
   assert.ok(html.includes('/api/admin/chat-filter/monitor-log'));
   assert.ok(html.includes('Array.isArray(f.monitorLog)?f.monitorLog:[]'));
   assert.ok(html.includes('سجل الكلمات المراقبة'));
