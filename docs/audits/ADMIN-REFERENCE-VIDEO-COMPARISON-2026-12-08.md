@@ -320,3 +320,10 @@ The reference site settings screen shows the daily-message interval as 5 minutes
 ## Follow-up — database rows and backup restore controls (frames 00:78–00:80)
 
 The reference maintenance area shows a database table with ID, database/date and state/action columns; each row has delete and add/restore controls. Rimaz's managed snapshot list previously used cards and only offered restore of the latest snapshot. It now renders an ID/database/state table and allows each saved snapshot to be downloaded, deleted, or individually previewed for restore. Restore remains a two-step operation: inspect the snapshot, then type the exact confirmation phrase before the database is replaced. No restore or deletion was executed during this work.
+
+## External terminology research — 2026-12-09
+
+- A separate Arabic chat-membership guide uses the label «كشف النكات» and describes it as «معرفة عدد عضويات العضو والجهاز» ([Shfaq membership guide](https://www.shfaq.net/subscriptions)). This supports interpreting the feature as revealing/counting memberships associated with a member/device, not as joke content or simply displaying a nickname-history list.
+- That source does not document the exact identifier, correlation method, retention period, or the maintenance log's event schema. Rimaz does not currently maintain a verified device identity. An IP address or User-Agent alone is not a reliable device identity, so they must not be silently combined into a device fingerprint or used to infer that multiple accounts belong to one person.
+- Accordingly, «مسح سجل كشف النكات» remains unimplemented until the actual data source and privacy/retention rules are established. If the feature is later approved, its audit log should be separately permission-gated and clearable without deleting unrelated login or moderation history.
+- Searches for the exact labels «تثبيت الحائط» and «تثبيت العضويات» did not locate authoritative documentation describing their behavior or scope. They remain distinct from room pinning and are not mapped to existing actions by guesswork.
