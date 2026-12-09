@@ -285,7 +285,7 @@ test('audit-log clearing has its own permission and preserves a durable audit ma
   assert.match(server, /db\.adminAuditLogs=\[entry\]/);
   assert.match(server, /action:'مسح سجل العمليات'/);
   assert.match(server, /Admin audit clear save failed/);
-  assert.match(permissions, /permissionSchemaVersion:18/);
+  assert.match(permissions, /permissionSchemaVersion:19/);
   assert.match(html, /hasClientPermission\('audit_clear'\)/);
   assert.match(html, /clearAdminAuditLogs\(\)/);
   assert.match(html, /سيبقى أثر واحد يثبت تنفيذ عملية المسح/);
