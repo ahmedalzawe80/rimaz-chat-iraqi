@@ -2,7 +2,7 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { createLoginAuditRecorder } = require('../lib/auth/login-audit-recorder');
+const { createLoginAuditRecorder, hashDeviceIdentifier } = require('../lib/auth/login-audit-recorder');
 
 function fixture({ history, failSave = false, ip = '203.0.113.47', agent = 'test-agent' } = {}) {
   const database = { users: { member: { created: 1000 } }, profiles: { member: { displayName: 'member-decoration' } } };
@@ -131,4 +131,27 @@ test('removes newly created history when persistence fails without prior history
 
 test('requires the collaborators needed for durable audit recording', () => {
   assert.throws(() => createLoginAuditRecorder(), /login audit dependencies/);
+});
+
+test('stores only a SHA-256 hash of a valid browser identity on successful login events', async () => {
+  const deviceId = '123e4567-e89b-42d3-a456-426614174000';
+  const state = fixture();
+  state.req.body = { deviceId };
+  await state.service.recordLoginEvent(state.req, 'member', 'member', 'normal');
+  const stored = state.database.loginHistory[0].deviceKeyHash;
+  assert.equal(stored, hashDeviceIdentifier(deviceId));
+  assert.match(stored, /^[a-f0-9]{64}$/);
+  assert.equal(JSON.stringify(state.database.loginHistory).includes(deviceId), false);
+  assert.equal(hashDeviceIdentifier('not-a-device-id'), '');
+});
+
+test('does not add a browser identity hash when the client identifier is malformed or absent', async () => {
+  const malformed = fixture();
+  malformed.req.body = { deviceId: 'client-fingerprint-raw' };
+  await malformed.service.recordLoginEvent(malformed.req, 'member', 'member', 'normal');
+  assert.equal(Object.hasOwn(malformed.database.loginHistory[0], 'deviceKeyHash'), false);
+
+  const absent = fixture();
+  await absent.service.recordLoginEvent(absent.req, 'member', 'member', 'normal');
+  assert.equal(Object.hasOwn(absent.database.loginHistory[0], 'deviceKeyHash'), false);
 });
