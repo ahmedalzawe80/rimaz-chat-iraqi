@@ -61,6 +61,7 @@ const { createDailyMessageScheduler } = require('./lib/chat/daily-message-schedu
 const { registerRankPermissionRoutes } = require('./lib/admin/rank-permission-routes');
 const { registerSiteSettingsRoutes } = require('./lib/admin/site-settings-routes');
 const { registerClientAccessRoutes } = require('./lib/admin/client-access-routes');
+const { getAdminAuditActionLabel } = require('./lib/admin/audit-action-label');
 const { registerLoginHistoryRoutes } = require('./lib/admin/login-history-routes');
 const { projectLatestMemberActivity } = require('./lib/admin/member-activity-policy');
 const { getLikeThresholds } = require('./lib/like-thresholds');
@@ -1499,7 +1500,7 @@ function requireAdmin(req,res,next){
         const target=String(body.name||body.target||body.member||'').slice(0,40);
         const secondMember=String(body.secondMember||body.member2||'').slice(0,40);
         const room=String(body.room||body.roomId||'').slice(0,40);
-        const action=String(body.action||body.operation||body.rank||body.planId||body.title||'').slice(0,80);
+        const action=getAdminAuditActionLabel({method:req.method,path:req.path,body});
         db.adminAuditLogs=[{id:Date.now().toString(36)+Math.random().toString(36).slice(2,7),at:Date.now(),actor:String(req.user?.name||'إدارة').slice(0,32),method:req.method,path:String(req.path||'').slice(0,120),status:res.statusCode,ip:anonymizeIpAddress(requestClientIp(req)),target,secondMember,room,action,details:[target&&('العضو: '+target),secondMember&&('العضو الثاني: '+secondMember),room&&('الغرفة: '+room),action&&('التفصيل: '+action)].filter(Boolean).join(' · ')},...(Array.isArray(previous)?previous:[])].slice(0,500);
         try{await saveAsync();}
         catch(error){if(previous===undefined)delete db.adminAuditLogs;else db.adminAuditLogs=previous;console.error('Admin audit log save failed:',error.message);}
