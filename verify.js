@@ -1361,17 +1361,15 @@ try {
   pass('subscription cancellation updates only the selected array record, even if corrupt duplicate IDs exist');
 } catch(error) { fail('subscription cancellation exact-record selection',error.message); }
 
-// VIP entitlement resolution combines manual grants with every valid VIP subscription.
+// VIP membership is a separate gift entitlement; subscription records never grant it.
 try {
   const source=(fs.readFileSync(server,'utf8')+'\n'+memberDecorationRoutesSource+'\n'+chatToolsRoutesSource + '\n' + memberProfileRoutesSource);
-  const start=source.indexOf('let vipSubscriptionIndexSource=null;');
+  const start=source.indexOf('function vipActive(name){');
   const end=source.indexOf('\nfunction defaultStatus',start);
   assert.ok(start>=0&&end>start,'vipActive helper must be present');
-  let now=1000,keyNameCalls=0;
+  let now=1000;
   const context={
     Date:{now:()=>now},
-    keyName:value=>{keyNameCalls++;return String(value||'').trim().toLowerCase();},
-    db:{subscriptions:[]},
     profile:name=>context.profiles[String(name).toLowerCase()]||{},
     profiles:{alice:{}}
   };
@@ -1379,48 +1377,17 @@ try {
   vm.runInContext(source.slice(start,end)+';globalThis.run=vipActive;',context);
   const run=()=>context.run('ALICE');
   assert.equal(run(),false);
+  context.profiles.alice.vipUntil=2000;
+  assert.equal(run(),false,'legacy expiry fields are normalized by startup migration, not interpreted as subscriptions');
+  context.profiles.alice.vipSubscriptionId='old-sub';
+  assert.equal(run(),false,'subscription linkage alone never grants VIP');
+  context.profiles.alice.rank='super-red';
+  context.profiles.alice.rankSubscriptionId='rank-sub';
   context.profiles.alice.vipManualUntil=2000;
-  assert.equal(run(),true,'manual VIP grant remains active');
-  context.profiles.alice.vipManualUntil=500;
-  assert.equal(run(),false,'expired manual grant is inactive');
-  context.profiles.alice.vipUntil=1800;
-  delete context.profiles.alice.vipSubscriptionId;
-  assert.equal(run(),true,'legacy manual VIP without a subscription link remains compatible');
-  context.profiles.alice.vipSubscriptionId='legacy-sub';
-  context.db.subscriptions=[
-    {id:'legacy-sub',name:'Alice',status:'active',expiresAt:1800},
-    {id:'other-sub',name:' alice ',status:'active',expiresAt:2200,grantsVip:true},
-    {id:'expired-sub',name:'Alice',status:'active',expiresAt:900,grantsVip:true},
-    {id:'cancelled-sub',name:'Alice',status:'cancelled',expiresAt:2500,grantsVip:true}
-  ];
-  assert.equal(run(),true,'another active VIP subscription preserves entitlement');
-  context.db.subscriptions=[{id:'legacy-sub',name:'Alice',status:'active',expiresAt:1800,grantsVip:false}];
-  assert.equal(run(),false,'an explicitly non-VIP linked subscription never grants VIP');
-  context.db.subscriptions=[{id:'legacy-sub',name:'Alice',status:'active',expiresAt:1800}];
-  assert.equal(run(),true,'legacy linked subscriptions without grantsVip remain compatible');
-  context.db.subscriptions=context.db.subscriptions.filter(x=>x.id!=='other-sub'&&x.id!=='legacy-sub');
-  assert.equal(run(),false,'a stale linked subscription does not grant VIP');
-  context.db.subscriptions=[
-    {id:'missing-expiry',name:'Alice',status:'active',grantsVip:true},
-    {id:'invalid-expiry',name:'Alice',status:'active',expiresAt:'not-a-date',grantsVip:true},
-    {id:'infinite-expiry',name:'Alice',status:'active',expiresAt:'Infinity',grantsVip:true}
-  ];
-  assert.equal(run(),false,'missing, malformed, and non-finite expiry values never grant VIP');
-  assert.equal(context.profiles.alice.vipSubscriptionId,'legacy-sub','read-only VIP resolution does not mutate profile data');
-  const bulkSubscriptions=Array.from({length:300},(_,index)=>({id:'bulk-'+index,name:'member-'+index,status:'active',expiresAt:5000,grantsVip:true}));
-  bulkSubscriptions.push({id:'alice-bulk',name:'Alice',status:'active',expiresAt:1800,grantsVip:true});
-  context.db.subscriptions=bulkSubscriptions;
-  const callsBeforeBulk=keyNameCalls;
-  for(let i=0;i<8;i++)assert.equal(run(),true);
-  const bulkIndexCost=keyNameCalls-callsBeforeBulk===bulkSubscriptions.length+8;
-  now=2000;
-  assert.equal(run(),false,'cached subscription candidates still expire against the current clock');
-  context.db.subscriptions=[{id:'replacement',name:'Alice',status:'active',expiresAt:3000,grantsVip:true}];
-  now=2000;
-  const replacementWorks=run()===true;
-  const replacementIndexCost=keyNameCalls-callsBeforeBulk===bulkSubscriptions.length+8+1+2;
-  assert.ok(bulkIndexCost&&replacementWorks&&replacementIndexCost,'subscription scan should happen once per array generation, with expiry checked on every lookup');
-  pass('VIP resolution preserves manual grants, indexes active subscriptions once per database generation, refreshes on replacement, checks live expiry, and never mutates profile data');
+  assert.equal(run(),true,'independent VIP gift can coexist with a super-rank subscription');
+  now=3000;
+  assert.equal(run(),false,'manual VIP gift expiry is checked on every lookup');
+  pass('VIP resolution uses only the independent gift expiry; rank subscriptions cannot grant VIP');
 } catch(error) { fail('VIP entitlement resolution',error.message); }
 
 // Private chat read cursors and hide lists must be durable, bounded, and rollback-safe.
@@ -2721,7 +2688,7 @@ try {
   ['v46.76.0 one-time migration adds new permissions only to previously full-permission admin rank/accounts',src.includes('adminFeaturePermissionMigrationVersion')&&src.includes('previous.every(key=>(adminFull.permissions||[]).includes(key))')&&src.includes('previous.every(key=>permissions.includes(key))')],
   ['v46.76.0 subscription endpoints require subscriptions_manage',src.includes("subscriptions_manage:'إدارة خطط")&&fs.readFileSync(path.join(root,'lib/admin/subscription-routes.js'),'utf8').includes("app.get('/api/admin/subscriptions'")&&fs.readFileSync(path.join(root,'lib/admin/subscription-routes.js'),'utf8').includes("app.post('/api/admin/subscriptions/assign'")&&fs.readFileSync(path.join(root,'lib/admin/subscription-routes.js'),'utf8').includes("app.post('/api/admin/subscriptions/cancel'")],
   ['subscription renewal extends from the later of now or current expiry',fs.readFileSync(path.join(root,'lib/admin/subscription-routes.js'),'utf8').includes('start = Math.max(now, Number(sub.expiresAt) || now)')],
-  ['subscription plan VIP expiry is linked to the subscription and removed on cancellation',fs.readFileSync(path.join(root,'lib/admin/subscription-routes.js'),'utf8').includes('memberProfile.vipSubscriptionId = sub.id')&&fs.readFileSync(path.join(root,'lib/admin/subscription-routes.js'),'utf8').includes('memberProfile.vipSubscriptionId === sub.id')],
+   ['subscription plans grant and revoke the linked super rank without touching VIP gifts',fs.readFileSync(path.join(root,'lib/admin/subscription-routes.js'),'utf8').includes('memberProfile.rankSubscriptionId = sub.id')&&fs.readFileSync(path.join(root,'lib/admin/subscription-routes.js'),'utf8').includes("String(memberProfile.rankSubscriptionId || '') === String(sub.id || '')")&&!fs.readFileSync(path.join(root,'lib/admin/subscription-routes.js'),'utf8').includes('vipSubscriptionId')&&!fs.readFileSync(path.join(root,'lib/admin/subscription-routes.js'),'utf8').includes('grantsVip')],
   ['ad campaign management validates image and URL and supports scheduling',fs.readFileSync(path.join(root,'lib/admin/ad-campaign-routes.js'),'utf8').includes("app.post('/api/admin/ads'")&&fs.readFileSync(path.join(root,'lib/admin/ad-campaign-routes.js'),'utf8').includes('endsAt <= startsAt')&&fs.readFileSync(path.join(root,'lib/admin/ad-campaign-routes.js'),'utf8').includes("app.get('/api/public/ads'")],
   ['control center has independent permission-gated read/write routes',fs.readFileSync(path.join(root,'lib/admin/control-center-routes.js'),'utf8').includes("app.get('/api/admin/control-center'")&&fs.readFileSync(path.join(root,'lib/admin/control-center-routes.js'),'utf8').includes("app.put('/api/admin/control-center'")&&fs.readFileSync(path.join(root,'lib/admin/control-center-routes.js'),'utf8').includes("hasPermission(user, 'control_center_manage')")],
   ['new administration capabilities appear in rank permission editor',html.includes("'ads_manage'")&&html.includes("'subscriptions_manage'")&&html.includes("'control_center_manage'")],
