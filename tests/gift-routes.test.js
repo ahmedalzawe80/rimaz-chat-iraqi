@@ -187,3 +187,49 @@ test('gift catalog upload rechecks permission when its persistence transaction i
   assert.deepEqual(removed, ['queued-revoked-gift.gif']);
   assert.equal(fileReads, 1);
 });
+
+
+test('gift grant rejects permission revoked while waiting for the persistence transaction', async () => {
+  const routes = [];
+  let permissionChecks = 0, saves = 0, emitted = 0;
+  const db = {
+    profiles: {}, users: { member: { name: 'member' } }, guests: {},
+    giftCatalog: [{ id: 'gift-1', name: 'هدية', icon: '🎁' }], vipGiftCatalog: []
+  };
+  const noop = () => {};
+  const app = { post(path, ...handlers) { routes.push({ path, handlers }); } };
+  registerGiftRoutes(app, {
+    requireAdmin: noop, requireAuth: noop, siteModuleEnabled: () => true,
+    hasPermission: (_user, permission) => permission === 'gifts' && ++permissionChecks === 1,
+    accountKey: value => String(value || '').toLowerCase(),
+    denyHigherRankTarget: () => false, cleanName: value => String(value || ''),
+    getUser: () => db.users.member, getGuest: () => null,
+    isOwnerName: () => false, isOwner: () => false, keyName: value => String(value || '').toLowerCase(),
+    db, crypto: { randomBytes: () => Buffer.alloc(8), randomUUID: () => 'gift-id' },
+    denyBadgeForRank: () => false,
+    withChatPersistenceTransaction: async callback => callback(),
+    profile(name) { return db.profiles[name] ||= {}; },
+    saveAsync: async () => { saves++; },
+    emitToUser: noop, displayName: String, roleOf: () => 'member',
+    io: { emit: () => { emitted++; } }, emitState: noop,
+    uploadSmallImage: { single: () => noop }, validateUploadedContent: () => noop,
+    fs: { promises: { readFile: async () => gif(2) } },
+    path: { join: (...parts) => parts.join('/') }, UP_DIR: '/tmp',
+    removeUploadedFile: noop, removePublicUploadIfUnreferenced: noop
+  });
+  const route = routes.find(item => item.path === '/api/admin/gift');
+  const result = { statusCode: 200, body: null };
+  const res = {
+    status(code) { result.statusCode = code; return this; },
+    json(body) { result.body = body; return this; }
+  };
+  await route.handlers.at(-1)({
+    user: { name: 'admin' },
+    body: { name: 'member', gift: 'هدية', giftId: 'gift-1', category: 'gift' }
+  }, res);
+  assert.equal(result.statusCode, 403);
+  assert.equal(permissionChecks, 2);
+  assert.deepEqual(db.profiles, {});
+  assert.equal(saves, 0);
+  assert.equal(emitted, 0);
+});
