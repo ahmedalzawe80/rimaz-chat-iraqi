@@ -712,6 +712,9 @@ test('member profile admin form exposes the bounded status editor through the ex
 
 test('member profile admin tools match the reference form and open only on demand', () => {
   assert.ok(html.includes('id="rimazRefToolsToggle"'));
+  assert.ok(html.includes('>أدوات إدارية</button>'));
+  assert.ok(html.includes('class="rimazRefToolsTitle"'));
+  assert.ok(html.includes('>أدوات أخرى</div>'));
   assert.ok(html.includes('onclick="toggleMemberAdminTools()"'));
   assert.ok(html.includes('id="rimazRefForms" style="display:none"'));
   assert.ok(html.includes('label for="classicRankChoice">المجموعة</label>'));
