@@ -452,7 +452,7 @@ test('login history matches the reference status/member/decoration/IP table with
 });
 
 test('rank editor exposes owner-only rank order, name and icon fields', () => {
-  assert.ok(html.includes('async function saveRankDefinition(id){'));
+  assert.ok(html.includes("async function saveRankDefinition(id,returnTab='roles')"));
   assert.ok(html.includes("api('/api/admin/ranks/'+encodeURIComponent(id)"));
   assert.ok(html.includes('id="rankLevel-${esc(r.id)}"'));
   assert.ok(html.includes('id="rankName-${esc(r.id)}"'));
