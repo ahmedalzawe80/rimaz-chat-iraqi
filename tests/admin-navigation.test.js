@@ -912,6 +912,15 @@ test('reference Extensions page consolidates existing rank art, gift catalogs an
   assert.ok(section.indexOf('await adminRankArtManager()') >= 0);
   assert.ok(section.indexOf('await adminGiftCatalogManager(d)') >= 0);
   assert.ok(section.indexOf('adminSmileys(d)') >= 0);
+  const rankStart = html.indexOf('async function adminRankArtManager()');
+  const rankEnd = html.indexOf('async function uploadRankArtwork()', rankStart);
+  const rankPanel = html.slice(rankStart, rankEnd);
+  assert.ok(rankStart >= 0 && rankEnd > rankStart);
+  assert.match(rankPanel, /rankArtAdminGrid/);
+  assert.match(rankPanel, /rankArtAdminTile/);
+  assert.match(rankPanel, /rankArtFile/);
+  assert.match(rankPanel, /deleteRankArtwork\(/);
+  assert.match(rankPanel, /uploadRankArtwork\(/);
   assert.match(html, /id="rankArtworkManager"/);
   assert.match(html, /id="giftCatalogManager"/);
   assert.match(html, /id="smileyEditor"/);
