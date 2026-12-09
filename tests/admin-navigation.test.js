@@ -530,15 +530,15 @@ test('virtual-account editor matches reference status, room, color, country and 
 
 
 test('shortcut editor and saved list match the reference shortcut/decoration/delete table', () => {
-  assert.ok(html.includes('placeholder="الاختصار"'));
-  assert.ok(html.includes('placeholder="الزخرفة"'));
+  assert.ok(html.includes('placeholder="الاختصار \\\\ س1"'));
+  assert.ok(html.includes('placeholder="الزخرفة \\\\ السلام عليكم"'));
   assert.ok(html.includes('<th>الاختصار</th><th>الزخرفة</th><th>حذف</th>'));
   assert.ok(html.includes("deleteChatTool('shortcut'"));
 });
 
 
 test('filter page matches the reference three add actions and classification/word/delete table', () => {
-  assert.ok(html.includes('placeholder="اكتب الكلمة أو العبارة"'));
+  assert.ok(html.includes('placeholder="اضافة كلمة لموقع"'));
   assert.ok(html.includes("adminFilterAdd(\\'allowed\\')"));
   assert.ok(html.includes("adminFilterAdd(\\'blocked\\')"));
   assert.ok(html.includes("adminFilterAdd(\\'monitored\\')"));
