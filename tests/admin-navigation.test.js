@@ -737,6 +737,11 @@ test('rank permissions screen includes the reference rank metadata editor and sa
   assert.match(html, /label>الترتيب<input id="rankLevel-/);
   assert.match(html, /label>اسم المجموعة<input id="rankName-/);
   assert.match(html, /label>الأيقونة<input id="rankIcon-/);
+  assert.match(html, /label>الطرد اليومي<input id="rankQuotaKick-/);
+  assert.match(html, /label>الإعلانات اليومية<input id="rankQuotaAnnouncements-/);
+  assert.match(html, /label>أقصى حد للغرف الثابتة<input id="rankQuotaFixedRooms-/);
+  assert.match(html, /label>الهدايا اليومية<input id="rankQuotaGifts-/);
+  assert.match(html, /giftsDaily:Number\(document\.getElementById\('rankQuotaGifts-'/);
   const metadataStart = html.indexOf('id="permissionRankMetadata"');
   assert.ok(metadataStart >= 0);
   const metadataMarkup = html.slice(metadataStart, metadataStart + 1400);
