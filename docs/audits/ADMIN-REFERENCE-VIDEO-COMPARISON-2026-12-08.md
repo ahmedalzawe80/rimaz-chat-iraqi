@@ -76,7 +76,7 @@ Rimaz already has server-enforced settings for all nine corresponding threshold 
 | حذف سجل الدخول | Present as a separately permission-checked maintenance action; the «السجل» page itself now follows the reference table/search/pagination layout |
 | حذف سجل الحالات | Present through the existing `audit_clear` operation-log clear action; it preserves one durable marker proving the clear occurred |
 | حذف الفلتر | Implemented on this branch: disables the filter and clears allowed/blocked/monitored lists while preserving the monitor audit log; permission-checked, transactional, and rollback-safe |
-| كشف النكات (إجراء بطاقة العضو) | Missing. The comparable member-card panel exposes name, type, status, rank, match reason, source, IP, fingerprint, and device. The reference clip shows the button but does not open it; the matching algorithm, evidence sources, authorization, and privacy model remain unverified. Do not substitute IP-only matching or collect a browser/device fingerprint by guesswork. |
+| كشف النكات (إجراء بطاقة العضو) | The reference shows the member-card action but does not open it. PR37 now adds a separate `member_nicknames_view` capability and a click-through panel derived from successful login events that share a random browser-scoped UUID. The raw UUID is never stored; only its SHA-256 hash is retained. The result lists accounts that used the same browser profile, not proof of one physical device or person. Higher-ranked and owner accounts remain protected; hidden/ghost sessions are withheld from ordinary staff. | Implemented with an explicit browser-scoped limitation; undocumented legacy fingerprint/source fields are not claimed |
 | مسح سجل كشف الأسماء (إجراء الصيانة) | Missing; the target records, deletion scope, retention rules, and audit behavior are not demonstrated clearly enough to implement safely |
 | حذف ملفات الخاص | Not implemented; global private-media purge remains deliberately deferred |
 | حذف الحائط | Present: wall clear/delete-user actions with owner-post protection |
@@ -102,7 +102,7 @@ The numeric per-rank quotas remain unimplemented. Visible examples include «ا�
 1. VPN: the reference itself displays «غير مثبت». A browser cannot reliably prove VPN use; a real server-side detection source and false-positive policy would be needed before implementing a blocking switch.
 2. Browser and OS allowlists: identify the exact supported browser/OS values and decide how unknown or spoofed user-agent strings behave. Enforcement must be server-side; hiding a UI alone is not sufficient.
 3. Device/IP/country table: the video shows these columns/inputs but does not prove whether rows are bans, allowlist entries, device registrations, or temporary restrictions. Do not implement until the operation and expiry semantics are confirmed.
-4. «كشف النكات» / name-detection log: prior research found similar chat tools that correlate account/nickname signals, but Rimaz does not collect device fingerprints. Do not add tracking or identity correlation based on a guessed interpretation.
+4. «كشف النكات»: comparable sites describe account/device membership counts. PR37 implements a privacy-limited browser-profile correlation using a random localStorage UUID, hashed on the server. It does not fingerprint hardware, use IP/User-Agent as identity, or prove accounts belong to one person. The separate maintenance action «مسح سجل كشف النكات» remains unimplemented because no distinct event-log schema was demonstrated.
 5. «تثبيت الحائط» and «تثبيت العضويات»: do not reuse `room_pin`; room pinning is a different feature.
 6. «عدد مرات التكرار»: the current admin setting controls repeated public-room messages only; private messages keep a separate fixed threshold. The reference's exact trigger and public/private scope are not demonstrated, so do not claim full behavioral parity.
 7. «حذف ملفات الخاص» and «إعادة تشغيل الدردشة»: remain deferred because they are destructive or operationally disruptive and need explicit policy/approval.
@@ -119,7 +119,7 @@ The numeric per-rank quotas remain unimplemented. Visible examples include «ا�
 ## Not done in this branch
 
 - No production deployment, process restart, database mutation or destructive cleanup.
-- No VPN/device/IP/OS restriction feature was guessed into existence.
+- No VPN detector or device/IP/country ban registry was guessed into existence; the separate nickname-reveal capability uses a transparent browser-scoped token and is not a ban identity signal.
 - No rank quota values or site threshold defaults were changed.
 - No global private-file purge, chat-process restart, wall/member pin or name-correlation feature was added.
 - The «السجل» table is confirmed from frame 00:41; remaining work is data/retention verification and full visual testing.
@@ -324,9 +324,9 @@ The reference maintenance area shows a database table with ID, database/date and
 
 ## External terminology research — 2026-12-09
 
-- The Iraq3 permissions page lists «كشف النكات» separately from «تغيير نكات الأعضاء والزوار». A comparable member-card panel exposes match-reason, source, IP, fingerprint, and device columns. These sources support an account-correlation interpretation, but neither documents the matching key or algorithm.
-- That source does not document the exact identifier, correlation method, retention period, or the maintenance log's event schema. Rimaz does not currently maintain a verified device identity. An IP address or User-Agent alone is not a reliable device identity, so they must not be silently combined into a device fingerprint or used to infer that multiple accounts belong to one person.
-- Accordingly, «مسح سجل كشف النكات» remains unimplemented until the actual data source and privacy/retention rules are established. If the feature is later approved, its audit log should be separately permission-gated and clearable without deleting unrelated login or moderation history.
+- The Iraq3 permissions page lists «كشف النكات» separately from «تغيير نكات الأعضاء والزوار». A comparable member-card panel exposes match-reason, source, IP, fingerprint, and device columns. These sources support an account-correlation interpretation, but neither documents the matching key or algorithm. PR37 implements a deliberately narrower browser-scoped token model rather than copying undocumented fingerprint fields.
+- That source does not document the exact identifier, correlation method, retention period, or the maintenance log's event schema. PR37 now uses a random browser-scoped UUID stored locally and SHA-256 hashed server-side. It is a same-browser-profile hint, not a verified physical-device identity. IP and User-Agent are not used for account matching.
+- The member-card reveal is implemented from the bounded login-history collection (maximum 1000 events). A separate «مسح سجل كشف النكات» event log and clear action remain unimplemented; they must not delete login or moderation history.
 - Searches for the exact labels «تثبيت الحائط» and «تثبيت العضويات» did not locate authoritative documentation describing their behavior or scope. They remain distinct from room pinning and are not mapped to existing actions by guesswork.
 
 
@@ -356,7 +356,7 @@ The reference maintenance screen at approximately 01:18 shows a direct «إضا�
 
 External comparison was performed against public Arabic chat membership/feature pages. These sources are useful corroboration for terminology, not proof that the reference video uses an identical implementation:
 
-- «كشف النكات»: the Iraq3 permissions page lists it separately from nickname editing; the iraq2.net panel exposes match-reason, source, IP, fingerprint, and device fields. This suggests account correlation rather than a simple nickname editor, but does not establish the matching key, signal weighting, retention, or authorization. Do not correlate users by IP/User-Agent alone or invent a device fingerprint; keep the feature unimplemented until a click-through reference or documented contract is available.
+- «كشف النكات»: the Iraq3 permissions page lists it separately from nickname editing; the iraq2.net panel exposes match-reason, source, IP, fingerprint, and device fields. This suggests account correlation rather than a simple nickname editor, but does not establish the matching key, signal weighting, retention, or authorization. PR37 implements a separate permission-gated browser-token correlation; it deliberately does not infer device identity from IP/User-Agent or copy undocumented fingerprint fields.
 - Numeric rank limits: a separate Arabic chat subscription table lists daily quotas for expulsions, gifts, bans and announcements, plus «عدد تثبيت الغرف» with numeric values (https://chat6.iraq7.net/sub/index.htm). This supports the general pattern that numeric rank fields in these systems can represent action quotas and a maximum number of pinned rooms. It does not prove the reference's reset window or unit for «الطرد»، «الإعلانات»، «الهدايا»، nor the precise semantics of «أقصى حد للغرف الثابتة». Therefore retain these as semantic candidates only; implement quotas only after matching each field to an explicit action counter and reset policy.
 - «تثبيت الغرف»: the same comparison table uses «عدد تثبيت الغرف», supporting a count limit on pinned rooms in that separate platform. This is not the same as «تثبيت الحائط» or «تثبيت العضويات» in the reference maintenance panel.
 - «تثبيت الحائط» and «تثبيت العضويات»: searches did not find an authoritative explanation of these exact maintenance controls. Similar chat sites expose room pinning and wall posts, but that does not establish whether these controls pin one post, pin a member in a list, pin a subscription, or apply globally. Keep them unmapped; do not reuse room-pin behavior.
@@ -542,7 +542,7 @@ The following are **confirmed route families**, not yet marked complete: virtual
 ### Explicit unresolved items
 - Four numeric permission quotas seen in the reference still lack confirmed end-to-end runtime enforcement.
 - Advanced ban fields (device, IP, country, duration, reason) still lack a proven one-to-one mapping to persistent ban records and enforcement.
-- «كشف النكات» has no confirmed matching member-action route in the current admin route inventory.
+- «كشف النكات» now has a permission-gated member action and `/api/admin/member-nicknames/:name` route; it uses a browser-scoped random token and does not claim physical-device identity.
 - «ترقية مراقب» has no confirmed independent matching action in the member-card route inventory.
 - The reference clip alone does not define exact semantics for ambiguous/destructive maintenance actions; do not infer them.
 
