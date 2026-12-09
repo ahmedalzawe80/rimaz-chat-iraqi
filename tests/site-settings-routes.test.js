@@ -77,6 +77,7 @@ test('public site settings retain defaults and no-store cache policy', async () 
   assert.equal(result.headers['Cache-Control'], 'no-store');
   assert.equal(result.body.siteName, 'ريماز');
   assert.equal(result.body.allowRegistration, true);
+  assert.deepEqual(result.body.likeThresholds, { profile: 100, privateChat: 2000, avatar: 10, roomMic: 5000, notice: 7000, privateMedia: 90000, roomMessage: 8, wallPost: 10, wallMedia: 500 });
   assert.deepEqual(result.body.modules, { wall: true, privateChat: true });
 });
 
