@@ -525,3 +525,17 @@ test('site add-ons include the default room image asset and room cards use it as
   const routes = fs.readFileSync(path.join(__dirname, '..', 'lib', 'admin', 'site-settings-routes.js'), 'utf8');
   assert.ok(routes.includes("defaultRoomImage: 'defaultRoomImageUrl'"));
 });
+
+
+test('site settings like-threshold labels and fallback values match reference frames 00:60-00:61', () => {
+  assert.ok(html.includes('عدد اللايكات لتعديل الاسم والحالة'));
+  assert.ok(html.includes('عدد اللايكات للمحادثات الخاصة'));
+  assert.ok(html.includes('عدد اللايكات للمايك'));
+  assert.ok(html.includes('عدد اللايكات للتنبيهات'));
+  assert.ok(html.includes('عدد اللايكات لإرسال صور وفيديو خاص'));
+  assert.ok(html.includes('s.likeThresholds?.profile??100'));
+  assert.ok(html.includes('s.likeThresholds?.privateChat??2000'));
+  assert.ok(html.includes('s.likeThresholds?.roomMic??5000'));
+  assert.ok(html.includes('s.likeThresholds?.notice??7000'));
+  assert.ok(html.includes('s.likeThresholds?.privateMedia??90000'));
+});
