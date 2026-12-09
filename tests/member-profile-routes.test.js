@@ -380,4 +380,8 @@ test('member points require a dedicated permission and panel_access alone cannot
   assert.equal(saved.status, 200);
   assert.equal(allowed.db.users.alice.points, 20);
   assert.equal(allowed.events[0][0], 'member-stats-changed');
+  const likesDenied = await allowed.invoke('PATCH', '/api/admin/member-stats/:name', {
+    params: { name: 'alice' }, body: { field: 'likes', value: 99 }
+  });
+  assert.equal(likesDenied.status, 403);
 });
