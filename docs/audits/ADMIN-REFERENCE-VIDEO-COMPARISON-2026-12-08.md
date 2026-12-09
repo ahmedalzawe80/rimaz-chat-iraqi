@@ -790,3 +790,13 @@ Still recorded as visual/control-surface gaps for the next presentation pass:
 - The reference permissions page includes rank metadata and numeric quota inputs alongside its permission toggles. Current UI is a granular permission matrix; the rank metadata/quota surface is not yet visually represented.
 - The reference member page is blank in the captured frame around 00:43, so no extra member controls are inferred from this video.
 - The room list and subscription table structure are present; their remaining column widths, row density, and narrow-screen horizontal scrolling still need a dedicated visual check.
+
+
+### Follow-up — table scrolling and virtual-account form (2026-12-09)
+
+Compared with the supplied frames around 00:44 and 00:52–00:56:
+- Admin data tables now use a bounded horizontal scroll area on narrow mobile panes with touch scrolling. This matches the reference's horizontally clipped columns and visible horizontal scrollbar without forcing every column to compress into unreadable widths.
+- The virtual speaking-account creation form now stacks the name and status fields vertically, presents a circular neutral avatar placeholder beside the existing image-file picker, and stacks room, color, country, and IP fields. Existing input IDs and save/upload handlers are preserved.
+- The virtual-account table remains horizontally scrollable and keeps all existing columns and row actions.
+
+No new account fields, API calls, permissions, or persistence behavior were introduced in this presentation pass. The avatar is a visual placeholder only; the existing file input remains the actual upload control.
