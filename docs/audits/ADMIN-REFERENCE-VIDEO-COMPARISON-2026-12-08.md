@@ -267,3 +267,8 @@ Implemented the visible table behavior:
 - Existing records without the new fields remain readable. Added recorder and route tests for decoration and IP projection.
 
 Privacy trade-off: the reference visibly displays complete IP addresses, so this implementation stores a separate exact clientIp alongside the previously anonymized ip. This is restricted to site administrators and should be treated as personal data with access and retention controls.
+
+
+## Follow-up — subscription history table (frame 00:54)
+
+The reference subscription screen visibly contains columns for subscription, member, decoration, duration and remaining days. Rimaz now projects these values from each subscription and the member profile, persists the granted duration on assignment, and renders the corresponding table with the existing cancel action. Existing records without a stored duration fall back to the linked plan duration or the start/expiry interval. Added route and UI regression tests.
