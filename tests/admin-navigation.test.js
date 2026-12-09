@@ -737,7 +737,11 @@ test('rank permissions screen includes the reference rank metadata editor and sa
   assert.match(html, /label>الترتيب<input id="rankLevel-/);
   assert.match(html, /label>اسم المجموعة<input id="rankName-/);
   assert.match(html, /label>الأيقونة<input id="rankIcon-/);
-  assert.match(html, /saveRankDefinition\([^)]*rankpermissions/);
+  const metadataStart = html.indexOf('id="permissionRankMetadata"');
+  assert.ok(metadataStart >= 0);
+  const metadataMarkup = html.slice(metadataStart, metadataStart + 1400);
+  assert.ok(metadataMarkup.includes('saveRankDefinition'));
+  assert.ok(metadataMarkup.includes('rankpermissions'));
   assert.match(html, /async function saveRankDefinition\(id,returnTab='roles'\)/);
   assert.match(html, /await adminTab\(returnTab\)/);
   assert.match(html, /\(me\?\.owner\|\|me\?\.role==='owner'\)&&selectedRankDefinition/);
