@@ -341,7 +341,7 @@ if(!Array.isArray(db.chatShortcuts)) db.chatShortcuts=[]; if(!Array.isArray(db.c
 // Ensure the agreed administration room exists on older saved databases.
 if(!Array.isArray(db.rooms)) db.rooms=[];
 if(!db.rooms.some(r=>r.id==='admin-room')) db.rooms.push({id:'admin-room',name:'غرفة الإدارة',desc:'غرفة الإدارة ..',kind:'private',capacity:100,mics:0,owner:'admin',theme:'black'});
-for(const r of db.rooms){delete r.micLikesRequired;if(!['black','red'].includes(r.theme))r.theme=(r.id==='public'||r.id==='admin-room')?'black':'red';if(!/^#[0-9a-fA-F]{6}$/.test(String(r.nameColor||'')))r.nameColor=r.theme==='black'?'#111111':'#c91624';const likesRequired=Number(r.likesRequired);r.likesRequired=Number.isSafeInteger(likesRequired)&&likesRequired>=0&&likesRequired<=1000000?likesRequired:0;}
+for(const r of db.rooms){delete r.micLikesRequired;if(!['black','red'].includes(r.theme))r.theme=(r.id==='public'||r.id==='admin-room')?'black':'red';if(!/^#[0-9a-fA-F]{6}$/.test(String(r.nameColor||'')))r.nameColor=r.theme==='black'?'#111111':'#c91624';if(typeof r.micEnabled!=='boolean')r.micEnabled=r.kind==='voice';const likesRequired=Number(r.likesRequired);r.likesRequired=Number.isSafeInteger(likesRequired)&&likesRequired>=0&&likesRequired<=1000000?likesRequired:0;}
 if(!Array.isArray(db.welcomeMessages) || db.welcomeMessages.length===0) db.welcomeMessages=defaults().welcomeMessages;
 // Migrate the earlier placeholder/default greeting set to the agreed editable pair,
 // while preserving any genuinely customized messages.
