@@ -529,6 +529,7 @@ test('site add-ons include the default room image asset and room cards use it as
 
 test('site settings like-threshold labels and fallback values match reference frames 00:60-00:61', () => {
   assert.ok(html.includes('عدد اللايكات لتعديل الاسم والحالة'));
+  assert.ok(html.includes('عدد اللايكات لتغيير الصورة الشخصية'));
   assert.ok(html.includes('عدد اللايكات للمحادثات الخاصة'));
   assert.ok(html.includes('عدد اللايكات للمايك'));
   assert.ok(html.includes('عدد اللايكات للتنبيهات'));
