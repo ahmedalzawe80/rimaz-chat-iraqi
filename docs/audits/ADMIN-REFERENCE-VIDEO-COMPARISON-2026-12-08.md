@@ -1008,3 +1008,48 @@ Reopened the original recording and inspected the member card at approximately 0
 A full-width «أدوات إدارية» control follows the three rows.
 
 PR #37 was updated to match that order. The ignore action is no longer duplicated in the ordinary profile-action row for staff; ordinary non-staff profiles retain their existing ignore button. The additional wall-delete, unban/unmute, reset-likes, VIP, color, private-chat/notification preferences, IP, account-lock and reconnect actions remain available inside the collapsed administrative tools panel. Their existing permission checks and handlers are retained. No endpoint, permission contract, moderation semantics or stored data was changed.
+
+
+## Full MP4 reinspection — extensions, maintenance and member-card boundaries (2026-12-10)
+
+The supplied recording was inspected directly at the visible section transitions and action screens. These are source observations, not inferred behavior:
+
+### Extensions screen (approximately 01:04–01:18)
+- The recording shows a single vertically scrolling Extensions screen with separate icon groups (rank/super icons and gift icons), followed by «الابتسامات».
+- The smiley group is displayed as a compact two-column grid. Each visible item has an image, a numeric input, and a red delete control. A plus control appears beside each group heading.
+- The recording does not show what happens after pressing a plus control, changing a numeric value, or deleting an item. Therefore the numeric field's exact semantic meaning and save timing remain unconfirmed.
+- Current PR #37 renders the rank-art and gift catalog managers on separate sub-tabs/navigation actions and renders the smiley editor with additional name/shortcut/order/save controls and an integrity-check card. This is not yet a one-to-one visual match to the single-page reference. Do not remove those additional editing capabilities; consolidate/reorder only after preserving each current handler and identifying the numeric field's actual persisted meaning.
+
+### Maintenance screen (approximately 01:18–01:24)
+The reference visibly lists these distinct controls in order:
+1. حذف سجل الدخول
+2. حذف سجل الحالات
+3. حذف الفلتر
+4. مسح سجل كشف الأسماء
+5. حذف ملفات الخاص
+6. حذف الحائط
+7. إعادة تشغيل الدردشة
+8. تثبيت الحائط
+9. تثبيت العضويات
+10. إعادة الاتصال
+11. إضافة بنر
+12. إنشاء نسخة احتياطية
+13. استعادة آخر نسخة احتياطية
+14. عدد مرات التكرار with an adjacent numeric input and «تعديل»
+15. رابط الإذاعة with an adjacent URL input and link action
+16. قواعد البيانات with an ID/database/state table and per-row delete/add controls.
+
+Current PR #37 has existing controls for login-history deletion, filter rules and monitor log, nickname-reveal log, wall-post deletion, banner management, backup/restore, repeat-count setting, radio/site settings, and read-only database health. It does **not** establish equivalent contracts for state-history deletion, private-file purge, chat restart, wall pinning, membership pinning, global reconnect, or the reference database-row add/delete actions. The admin audit log is not assumed to be the reference state log; member-specific reconnect is not assumed to be global reconnect. These remain missing/unmapped rather than being represented by guessed destructive actions.
+
+### Member card / profile settings boundary (approximately 01:26–01:34)
+- The member card at approximately 01:26 confirms the four visible rows documented above and the full-width «أدوات إدارية» button.
+- The recording does not open «أدوات إدارية». Its expanded contents and field behavior therefore remain unverified.
+- The panel visible around 01:28–01:32 is the account's own «الإعدادات» screen (decoration/profile tabs, name/status/colors, save, font size, avatar controls, private-chat/notification toggles, announcement, room management, password change, control panel and logout). It is not evidence of the hidden member-specific «أدوات أخرى» panel.
+- Accordingly, the current member-specific «أدوات أخرى» fields remain a partial implementation whose exact order/semantics are not certified by this recording.
+
+### PR #37 implementation and validation
+- Member-card action rows were reordered to match the visible video. Existing extra actions were retained inside the collapsed administrative tools panel; the ordinary member profile keeps its ignore action, while staff sees it in the reference action grid without duplication.
+- Added a regression test for the exact row order and retained secondary handlers.
+- Latest PR head: `66da3d1a604996378f17e8f705c1ca1d171eb865`.
+- Node.js verification: success. Validate Rimaz Project: success, including dependency-tree verification, production dependency audit, JavaScript syntax, regression tests, Docker build, and HTTP/Socket.IO smoke test.
+- `index.html` and `public/index.html` are byte-identical. PR remains open and Draft; no merge, production deployment, or production-data change occurred.
