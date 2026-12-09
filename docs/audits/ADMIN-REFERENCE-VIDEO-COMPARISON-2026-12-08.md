@@ -438,3 +438,33 @@ The current index.html maintenance pane groups the controls into cards (anti-spa
 - «إعادة تشغيل الدردشة» must not be implemented as a shell command or process-kill endpoint. If the reference means a UI refresh/reconnect, identify that exact behavior first.
 - Pinning wall posts and pinning online members require separate data models and user-visible behavior; they must not share room pinning code by assumption.
 - Keep the reference order and left/right geometry as explicit acceptance criteria for the final phone-width visual review.
+
+
+
+## Direct video re-check — rank permission editor (approx. 46–50 seconds)
+
+The original recording was sampled again at the permission editor rather than relying on the earlier text-only notes. The visible controls, in vertical order, are:
+
+- Rank selector at the top (sample account shown as `[9999] chatmaster`), followed by rank order, group/rank name, and icon fields.
+- A numeric field beside «الطرد» (sample value 1000).
+- Independent checkboxes for «حذف الحائط»، «التنبيهات»، «تغيير النك»، «تغيير النكات»، and «الباند».
+- A numeric field beside «الإعلانات» (sample value 1000).
+- Independent checkboxes for «فتح الخاص»، «نقل من الغرفة»، «إدارة الغرف»، and «إنشاء الغرف».
+- A numeric field beside «أقصى حد للغرف الثابتة» (sample value 1000).
+- Independent checkboxes for «إدارة العضويات»، «إسكات العضو»، «تعديل لايكات العضو»، «الفلاتر»، «الاشتراكات»، «الاختصارات»، «رسائل الدردشة»، «فلتر المراقبة»، and «تعديل الصلاحيات».
+- A numeric field beside «الهدايا» (sample value 1000).
+- Independent checkboxes for «كشف النكات»، «لوحة التحكم»، «الغرف الممتلئة والمغلقة»، «حذف صورة العضو»، and «حذف الرسائل العامة».
+- A final save button appears below the permission list.
+
+The numeric values 1000 are what the recording displays in that sample; they are not proven defaults or universal limits. The recording does not reveal whether each numeric field is a daily quota, lifetime quota, per-room quota, or a maximum concurrent resource count. Do not persist 1000 as a new default or enforce an assumed reset period.
+
+### Confirmed implementation gap in the current branch
+
+- The current `GET /api/admin/permissions` response exposes only rank permission key arrays plus the catalog/defaults. The `PUT` route validates and persists only `permissions: string[]`; there is no rank quota object or validation for the three visible numeric fields.
+- The current browser editor (`adminRankPermissionEditor()`) renders grouped checkboxes only. It does not render the numeric inputs shown beside «الطرد»، «الإعلانات»، «أقصى حد للغرف الثابتة»، and «الهدايا», and therefore cannot save or enforce those values.
+- Several visible legacy labels have plausible existing capability counterparts (for example, public-message deletion maps to `messages_delete`, profile-photo deletion to `avatar_delete`, and room management to the room-management capabilities). That mapping does not provide the missing numeric quota semantics.
+- The repository has no verified quota counter/reset implementation for these rank-scoped controls. A UI-only numeric field would falsely imply enforcement; the correct implementation needs a documented unit, scope, reset rule, and an action-level server check for each quota.
+
+### External terminology clue (not target-system proof)
+
+A public Iraqi chat subscription/rules page describes announcement allowance as a daily quota and fixed-room creation as one persistent room for a subscription. This supports the possibility that the reference numeric fields represent usage/resource limits, but it does not prove that the target admin panel uses the same units or enforcement model. Keep the target's four numeric values unresolved until the reference interaction or its original server behavior is verified.
