@@ -881,10 +881,10 @@ test('ban page presents the existing browser and OS access controls before moder
   const access = section.indexOf('adminClientAccessPanel()');
   const moderation = section.indexOf('طرد وحظر من الدردشة بالكامل');
   assert.ok(access >= 0 && moderation > access);
-  assert.match(section, /siteGlobalMemberAction\\('global-kick'\\)/);
-  assert.match(section, /siteGlobalMemberAction\\('global-ban'\\)/);
-  assert.match(section, /modAction\\('ban'\\)/);
-  assert.match(section, /modAction\\('mute'\\)/);
+  assert.ok(section.includes("siteGlobalMemberAction('global-kick')"));
+  assert.ok(section.includes("siteGlobalMemberAction('global-ban')"));
+  assert.ok(section.includes("modAction('ban')"));
+  assert.ok(section.includes("modAction('mute')"));
   assert.match(section, /adminGlobalUnban/);
 });
 
@@ -899,5 +899,5 @@ test('room list is shown before the retained room creation form', () => {
   assert.match(section, /adminRoomsReferenceTable/);
   assert.match(section, /uploadRoomImage/);
   assert.match(section, /deleteRoomImage/);
-  assert.match(section, /createRoom\\(\\)/);
+  assert.ok(section.includes('createRoom()'));
 });
