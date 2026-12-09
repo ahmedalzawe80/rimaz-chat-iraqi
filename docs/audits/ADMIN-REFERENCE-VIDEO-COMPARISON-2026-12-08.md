@@ -668,3 +668,44 @@ Compared the gift administration UI, gift picker, smiley/shortcut management han
 - Verify the VIP catalog image upload field and file-size/format limits against the reference.
 - Verify whether the video shows per-item smiley icon replacement or only upload/add/delete/order/shortcut editing.
 - Verify that every UI delete button refreshes the active cached catalog and all client pickers, not only the admin list.
+
+
+## Ads and subscriptions — form-to-runtime comparison (2026-12-09)
+
+Compared the current admin forms and handlers in `index.html` with the ad and subscription route implementations. This is still the inventory phase; no application runtime source was changed.
+
+### Advertising campaigns
+**Current UI fields:** image (PNG/JPEG/WEBP/GIF), title (60 chars), destination URL (500 chars), start datetime, end datetime; existing campaign rows show image, title, enabled state and end date, with enable/disable and delete actions.
+
+**Backend behavior confirmed:**
+- Create requires `ads_manage`, validates title length (at least 2), HTTP(S) URL prefix, valid start/end ordering, and an image; default start is now and no end date is allowed.
+- Public delivery returns only enabled campaigns whose start has passed and end has not passed, capped at five items, with a 30-second public cache.
+- Enable/disable and delete are separately permission-gated; delete removes the uploaded image only if it is no longer referenced.
+- Campaign creation and mutation are persisted transactionally and audited.
+
+**Confirmed gaps / risks:**
+1. UI does not expose an initial enabled/disabled checkbox, although the create API supports `enabled`; new campaigns default enabled.
+2. Existing campaign UI does not expose editing title, URL, image, start/end dates. The PATCH route supports enabled and title only; there is no complete edit workflow for the other fields.
+3. UI accepts GIF as an image format; route validates image content. Need compare the exact reference banner/ad image requirements (static vs animated, dimensions/aspect ratio) before deciding whether that is a mismatch.
+4. Start/end datetime inputs convert local values to ISO UTC before submission; public delivery compares timestamps. This is a valid normalization path, but timezone display and boundary behavior should be tested.
+5. Campaign rows display end date but not start date, URL, impressions or clicks even though some are stored. Do not infer that the video requires those fields unless visible there.
+
+### Subscription plans and member records
+**Current UI fields:** plan name, duration in days, price/short label, description, VIP-grant toggle; assign form has target account, plan and optional duration override. Member rows show plan, account, decoration, duration, remaining days and cancel action.
+
+**Backend behavior confirmed:**
+- Plan create/update validates name and duration 1–3650 days; persists description, price label, enabled and grantsVip.
+- Assignment checks target exists and is not owner, plan exists and is enabled, and duration is in range. Existing active subscription can be extended; records preserve history.
+- API derives remaining days from expiry, returns duration and decoration, sorts newest updates first, and reports duplicate overlapping active subscriptions.
+- Cancellation selects the exact subscription ID and rejects ambiguous account-only cancellation when multiple active subscriptions exist.
+- Plan deletion leaves historical subscription records intact.
+
+**Confirmed UI/backend mismatch:**
+1. Plan edit uses four sequential browser prompts (name, duration, price, description), not an in-panel structured editor. The UI handler also passes `grantsVip` captured from the row, so there is no way to change that toggle during edit.
+2. The list does not expose start date, expiry date, or explicit plan status beyond active/expired/cancelled; it shows remaining days only. The source video’s visible subscription columns should be matched exactly before adding fields.
+3. The “price” is a display label only. The UI explicitly states there is no online payment gateway; do not interpret it as billing or payment processing.
+4. The current UI has no explicit per-member decoration edit action in the subscription table; decoration is derived from the member display name.
+5. API response includes plan and subscription information, but exact decoration and duration semantics should be tested for legacy records lacking planId/durationDays.
+
+### Current phase conclusion
+Advertising and subscription CRUD are not wholly missing: core create/assign/toggle/cancel/delete paths exist. The main proven parity issues are incomplete campaign editing and prompt-based subscription-plan editing; remaining video-specific differences must be evidenced from the exact visible controls, not guessed.
