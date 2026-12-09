@@ -66,6 +66,7 @@ const { getAdminAuditActionLabel } = require('./lib/admin/audit-action-label');
 const { prependAdminAuditLog } = require('./lib/admin/audit-log-store');
 const { registerLoginHistoryRoutes } = require('./lib/admin/login-history-routes');
 const { registerMemberNicknameRevealRoutes } = require('./lib/admin/member-nickname-reveal-routes');
+const { permissionForAdminPath } = require('./lib/admin/permission-route-map');
 const { projectLatestMemberActivity } = require('./lib/admin/member-activity-policy');
 const { getLikeThresholds } = require('./lib/like-thresholds');
 const { registerWallRoutes } = require('./lib/chat/wall-routes');
@@ -1482,64 +1483,10 @@ if(Number(db.memberPointsPermissionMigrationVersion||0)<1){
 }
 
 function requirePermission(permission){return (req,res,next)=>requireAuth(req,res,()=>hasPermission(req.user,permission)?next():res.status(403).json({error:'ما عندك صلاحية لهذا الإجراء'}));}
-function permissionForAdminPath(req){
- const p=req.path;
- if(p==='/api/admin/data')return ALL_PERMISSION_KEYS;
- if(p==='/api/admin/audit-logs')return req.method==='DELETE'?'audit_clear':'audit_view';
- if(p.startsWith('/api/admin/subscriptions'))return 'subscriptions_manage';
- if(p.startsWith('/api/admin/ads'))return 'ads_manage';
- if(p.startsWith('/api/admin/control-center'))return 'control_center_manage';
- if(p==='/api/admin/chat-filter'||p==='/api/admin/chat-filter/monitor-log')return 'chat_filter_manage';
- if(p==='/api/admin/profile/status')return 'member_status_manage';
- if(p==='/api/admin/chat-tools/smiley-upload')return 'smileys_manage';
- if(p==='/api/admin/chat-tools')return req.method==='GET'?'shortcuts_manage':['shortcuts_manage','smileys_manage'];
- if(p==='/api/admin/data')return ALL_PERMISSION_KEYS;
- if(p==='/api/admin/rank')return 'rank_assign';
- if(p==='/api/admin/permissions')return 'permission_manage';
- if(p.startsWith('/api/admin/member-nicknames/'))return 'member_nicknames_view';
- if(p.startsWith('/api/admin/member-ip/'))return 'member_ip';
- if(p.startsWith('/api/admin/member-account/'))return 'member_account_lock';
- if(p.startsWith('/api/admin/member-password/'))return 'member_password_reset';
- if(p.startsWith('/api/admin/member-reconnect/'))return 'member_reconnect';
- if(p==='/api/admin/reset-likes')return 'reset_likes'; if(p==='/api/admin/unban')return 'ban_room'; if(p==='/api/admin/unmute')return 'mute_room';
- if(p==='/api/admin/kick')return 'kick_room'; if(p==='/api/admin/mute')return 'mute_room'; if(p==='/api/admin/ban')return 'ban_room';
- if(p==='/api/admin/member-action')return ({'global-kick':'global_kick','global-ban':'global_ban',kick:'kick_room',ban:'ban_room',mute:'mute_room','grant-like':'grant_likes','reset-likes':'reset_likes','grant-vip':'vip',gift:'gifts'})[String(req.body?.action||'')]||'panel_access';
- if(p.startsWith('/api/admin/member-stats/'))return req.body?.field==='likes'?'grant_likes':(req.body?.field==='points'?'member_points_manage':'panel_access');
- if(p==='/api/admin/grant-like')return 'grant_likes';
- if(p==='/api/admin/broadcast')return 'announcement_post'; if(p.startsWith('/api/admin/announcement/'))return 'announcement_delete';
- if(p.startsWith('/api/admin/message/'))return 'messages_delete';
- if(p==='/api/admin/move-member')return 'room_move';
- if(p.startsWith('/api/admin/wall/control')){const a=String(req.body?.action||'');return a==='stop'?'wall_stop':a==='restart'?'wall_restart':a==='clear'?'wall_clear':a==='delete-user'?'wall_delete_user':'wall_stop';}
- if(p.startsWith('/api/admin/room')){if(p==='/api/admin/room'&&req.method==='POST')return 'room_create';if(/\/pin$/.test(p))return 'room_pin';if(/\/lock$/.test(p))return 'room_lock';if(/\/image(?:\/delete)?$/.test(p))return 'room_image_manage';if(req.method==='DELETE'&&/^\/api\/admin\/room\/[^/]+$/.test(p))return 'room_delete';if(req.method==='PATCH')return 'room_edit';return 'room_edit';}
- if(p.startsWith('/api/admin/profile/'))return 'profile_edit';
- if(p.startsWith('/api/admin/avatar/'))return 'avatar_delete';
- if(p==='/api/admin/welcome-messages')return 'welcome_manage';
- if(p==='/api/admin/gift-vip'||p.startsWith('/api/admin/vip/'))return 'vip';
- if(p==='/api/admin/gift')return 'gifts';
- if(p==='/api/admin/gifts/catalog')return 'gift_catalog_manage';
- if(p==='/api/admin/gift/delete')return 'gifts';
- if(p.startsWith('/api/admin/gifts/catalog/'))return 'gift_catalog_manage';
- if(p==='/api/admin/rank-art')return ['rank_art_manage','member_decoration_manage'];
- if(p.startsWith('/api/admin/rank-art/'))return 'rank_art_manage';
- if(p==='/api/admin/ranks')return ['rank_assign','rank_art_manage','member_decoration_manage'];
- if(p.startsWith('/api/admin/chat-banners'))return 'chat_banners_manage';
- if(p==='/api/admin/member-decoration')return 'member_decoration_manage';
- if(p.startsWith('/api/admin/bots'))return 'bots_manage';
- if(p.startsWith('/api/admin/virtual-accounts'))return 'virtual_accounts_manage';
- if(p.startsWith('/api/admin/account-permissions/'))return 'permission_manage';
- if(p.startsWith('/api/admin/site-assets/'))return 'site_identity_manage';
- if(p==='/api/admin/site-settings'||p==='/api/admin/login-history'||p==='/api/admin/client-access')return 'site_admin';
- if(p==='/api/admin/health'||p==='/api/admin/media-integrity')return ['health_view','site_admin'];
- if(p==='/api/admin/backup/snapshots'||p.startsWith('/api/admin/backup/snapshots/'))return 'backup_manage';
- if(p.startsWith('/api/admin/backup/'))return 'site_admin';
- if(p.startsWith('/api/admin/restore/full/'))return 'site_admin';
- if(p.startsWith('/api/admin/restore/database/'))return 'site_admin';
- if(p==='/api/admin/grant-like')return 'grant_likes';
- return 'panel_access';
-}
 function requireAdmin(req,res,next){
   requireAuth(req,res,()=>{
-    const permission=permissionForAdminPath(req);
+    const permission=permissionForAdminPath(req,ALL_PERMISSION_KEYS);
+    if(!permission)return res.status(403).json({error:'هذا المسار الإداري غير مصنف بصلاحية'});
     const acceptedPermissions=Array.isArray(permission)?permission:[permission];
     if(!acceptedPermissions.some(key=>hasPermission(req.user,key)))return res.status(403).json({error:'ما عندك صلاحية لهذا القسم أو الإجراء'});
     const write=['POST','PUT','PATCH','DELETE'].includes(req.method);
