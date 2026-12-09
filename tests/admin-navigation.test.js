@@ -927,6 +927,26 @@ test('reference Extensions page consolidates existing rank art, gift catalogs an
   assert.match(html, /id="rankArtworkManager"/);
   assert.match(html, /id="giftCatalogManager"/);
   assert.match(html, /id="smileyEditor"/);
+
+  const smileyStart = html.indexOf('function adminSmileys(d){');
+  const smileyEnd = html.indexOf('async function runSmileyIntegrityCheck()', smileyStart);
+  const smileyPanel = html.slice(smileyStart, smileyEnd);
+  assert.ok(smileyStart >= 0 && smileyEnd > smileyStart);
+  assert.match(smileyPanel, /smileyReferenceGrid/);
+  assert.match(smileyPanel, /smileyReferenceTile/);
+  assert.match(smileyPanel, /type="number"/);
+  assert.match(smileyPanel, /saveSmileyOrder\(/);
+  assert.match(smileyPanel, /deleteChatTool\('smiley'/);
+  assert.match(smileyPanel, /smileyReferenceAddPanel/);
+  assert.match(smileyPanel, /smileyReferenceAdvanced/);
+  assert.match(html, /async function saveSmileyOrder\(/);
+  assert.match(html, /#smileyAdminGrid \.smileyReferenceTile/);
+  const accessStart = html.indexOf('async function adminClientAccessPanel()');
+  const accessEnd = html.indexOf('\n}', accessStart);
+  const accessPanel = html.slice(accessStart, accessEnd);
+  assert.ok(accessStart >= 0 && accessEnd > accessStart);
+  assert.ok(accessPanel.indexOf('حظر VPN') < accessPanel.indexOf('المتصفحات'));
+  assert.ok(accessPanel.indexOf('المتصفحات') < accessPanel.indexOf('أنظمة التشغيل'));
   const giftTab = html.slice(html.indexOf("else if(t==='gifts'){"), html.indexOf("else if(t===", html.indexOf("else if(t==='gifts'){")+10));
   assert.match(giftTab, /adminGiftCatalogManager\(d\)/);
   for (const handler of ['uploadGiftIconToCatalog()', 'deleteCatalogGift(', 'uploadGiftToCatalog()', 'grantSelectedVip()', 'revokeSelectedVip()', 'uploadVipGiftToCatalog()']) {
