@@ -16,6 +16,8 @@ test('member, message, wall, likes and permission operations use readable status
   assert.equal(getAdminAuditActionLabel({ method: 'DELETE', path: '/api/admin/message/message-1' }), 'مسح رسالة عامة');
   assert.equal(getAdminAuditActionLabel({ method: 'DELETE', path: '/api/admin/wall/post-1' }), 'حذف منشور');
   assert.equal(getAdminAuditActionLabel({ method: 'PUT', path: '/api/admin/rank-permissions', body: {} }), 'تعديل صلاحية');
+  assert.equal(getAdminAuditActionLabel({ method: 'PUT', path: '/api/admin/permissions', body: { rank: 'member' } }), 'تعديل صلاحية');
+  assert.equal(getAdminAuditActionLabel({ method: 'PUT', path: '/api/admin/ranks/rank-1', body: {} }), 'تعديل صلاحية');
 });
 
 test('unmapped operations retain a bounded explicit action before falling back to method and path', () => {
