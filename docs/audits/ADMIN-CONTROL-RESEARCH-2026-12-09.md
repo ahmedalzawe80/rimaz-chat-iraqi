@@ -142,3 +142,8 @@ The middleware now appends each completed successful write to the latest audit c
 Added unit tests for successive concurrent-writer commits, newest-first ordering, the 500-entry retention bound, and recovery from invalid prior data.
 
 Commits: `e35774b` (middleware), `0780b5c` (store helper), `7f9c861` (tests).
+
+
+## Numeric rank quotas — external comparison, not source-code proof (2026-12-09)
+
+The reference frame around 00:50 shows numeric fields labelled «الطرد», «الإعلانات», «أقصى حد للغرف الثابتة», and «الهدايا». A public subscription/permissions comparison at https://chat6.iraq7.net/sub/index.htm explicitly describes daily counts for chat expulsions, room expulsions, gift sends, bans, and announcements across subscription levels. This supports interpreting at least expulsions, gifts, and announcements as daily quotas in a comparable Arabic chat platform, but it does not prove the exact `sahr.gq` implementation or the counter key/reset policy. The fixed-room field is a concurrent maximum, not a daily counter. Before implementation, define whether quota usage is per acting account or per rank, use the Baghdad calendar day consistently, reserve/commit counters atomically with the underlying action, and cover rollback on failed persistence. Do not expose editable numeric fields until the server enforces them.
