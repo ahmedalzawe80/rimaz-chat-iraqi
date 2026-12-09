@@ -1306,21 +1306,23 @@ async function openMemberProfile(name){
   try{
    const d=await api('/api/admin/data');window.adminCachedData=d;syncRankDefinitions(d);window.adminCachedUsers=[...(d.users||[]),...(d.guests||[])];
    const can=perm=>hasClientPermission(perm);
-   // Exact requested RTL layout: row 2 is delete photo / discover nicks / delete wall messages.
-   // Row 3 is ban / kick / kick from room. VIP, color, and ignore share the next row.
+   // Match the recorded card rows in RTL order (right-to-left in the source):
+   // row 2: delete photo / reveal nicknames / send gift;
+   // row 3: kick / kick from room / banner; row 4: ban / mute / ignore.
+   // Additional actions remain available inside the collapsed administrative tools.
    const primaryRows=[
-    ['mute_room','إسكات 🔇',`modUser('mute',${jsq(name)})`],
-    ['gifts','إرسال هدية 💎',`sendGift(${jsq(name)})`],
-    ['avatar_delete','حذف صورة 🖼️',`adminDeleteAvatar(${jsq(name)})`],
+    ['avatar_delete','حذف الصورة 🖼️',`adminDeleteAvatar(${jsq(name)})`],
     ['member_nicknames_view','كشف النكات 🔎',`showMemberNicknames(${jsq(name)})`],
-    
-    ['wall_delete_user','حذف رسائل الحائط 🧱',`adminDeleteWallUser(${jsq(name)})`],
+    ['gifts','إرسال هدية 💎',`sendGift(${jsq(name)})`],
+    ['global_kick','طرده 🚪',`modUser('global-kick',${jsq(name)})`],
+    ['kick_room','طرد من الغرفة 🚪',`modUser('kick',${jsq(name)})`],
     ['rank_assign','البنر 🎖️',`openMemberProfileAdminReference(${jsq(name)})`],
     ['global_ban','باند 🚫',`modUser('global-ban',${jsq(name)})`],
-    ['global_kick','طرد 🚪',`modUser('global-kick',${jsq(name)})`],
-    ['kick_room','طرد من الغرفة 🚪',`modUser('kick',${jsq(name)})`]
+    ['mute_room','إسكات 🔇',`modUser('mute',${jsq(name)})`],
+    ['ignore_action','تجاهل ⛔',`ignoreUser(${jsq(name)})`]
    ];
    const secondaryRows=[
+    ['wall_delete_user','حذف رسائل الحائط 🧱',`adminDeleteWallUser(${jsq(name)})`],
     ['ban_room','رفع الحظر ↩',`modUser('unban',${jsq(name)})`],
     ['mute_room','رفع الكتم 🔊',`modUser('unmute',${jsq(name)})`],
     ['reset_likes','تصفير اللايكات 🧹',`resetLikes(${jsq(name)})`],
@@ -1350,9 +1352,9 @@ async function openMemberProfile(name){
     .map(r=>{const id=String(r.id);const label=(Number(r.level)>0?'['+Number(r.level)+'] ':'')+String(r.name||r.label||id);return `<option value="${esc(id)}" ${id===currentAssignedRank?'selected':''}>${esc(label)}</option>`}).join('');
    inlineAdmin=`<div class="memberProfileAdminInline" style="grid-column:1/-1;display:block;background:#fff;direction:rtl;border-top:0">
     <div class="rimazRefActionGrid">${mainHtml}</div>
-    <div class="rimazRefActionGrid rimazRefSecondaryGrid">${secondaryHtml}</div>
     <button type="button" id="rimazRefToolsToggle" aria-expanded="false" onclick="toggleMemberAdminTools()" style="width:100%;margin:8px 0;background:#b51d26;color:#fff;border:1px solid #8d1118;border-radius:5px;padding:8px;font-weight:900">أدوات إدارية</button>
     <div class="rimazRefForms" id="rimazRefForms" style="display:none"><div class="rimazRefToolsTitle" style="margin:-2px -2px 8px;background:#a9161d;color:#fff;text-align:center;padding:8px;font-weight:900">أدوات أخرى</div>
+     ${secondaryHtml?'<div class="rimazRefActionGrid rimazRefSecondaryGrid">'+secondaryHtml+'</div>':''}
      ${can('profile_edit')?`<div class="rimazRefFormRow"><label for="classicDecorName">الزخرفة</label><input id="classicDecorName" value="${esc(displayFor(uAdmin)||name)}" aria-label="زخرفة الاسم"><button type="button" onclick="saveClassicMemberName(${jsq(name)})">تغيير</button></div>`:''}
      ${can('grant_likes')?`<div class="rimazRefFormRow"><label for="classicLikeAmount">♥ اللايكات</label><input id="classicLikeAmount" type="number" min="0" max="1000000" value="${Number(uAdmin.likes)||0}" aria-label="عدد اللايكات"><button type="button" onclick="saveClassicMemberStats(${jsq(name)},'likes')">✔ حفظ</button></div>`:''}
      ${can('member_status_manage')?`<div class="rimazRefFormRow"><label for="classicMemberStatus">الحالة</label><input id="classicMemberStatus" maxlength="100" value="${esc(uAdmin.profile?.status||uAdmin.status||(uAdmin.type==='guest'?'(غير مسجل)':'(عضو جديد)'))}" placeholder="اكتب حالة العضو"><button type="button" onclick="saveClassicMemberStatus(${jsq(name)})">✔ حفظ</button></div>`:''}
@@ -1365,7 +1367,7 @@ async function openMemberProfile(name){
    </div>`;
   }catch(e){toast('تعذر تحميل صلاحيات الإدارة: '+e.message)}
  }
- layer(`<div class="profileOverlay"><div class="profileTop">${personalBannerIdentity(p,dn,`<span class="profileTopRank">${memberBadge(u)}</span>`,true,'profileIdentity')}<button type="button" class="close" onclick="closeLayer()" aria-label="إغلاق">×</button></div><img class="profilePhoto" src="${esc(avatarFor(p))}" onerror="this.style.display='none'"><div class="profileInfo"><div style="font-size:12px;color:#777"><span class="statusDot ${u.online?(p.privateOpen===false?'statusClosed':'statusOpen'):'statusOffline'}"></span>${esc(u.online?(p.status||(u.type==='guest'?'(غير مسجل)':'(عضو جديد)')):'غير متصل')}</div>${u.vip?'<div style="margin-top:4px">👑 VIP</div>':''}</div><div class="profileGrid"><div class="memberProfileMetaRow" style="grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:4px;padding:2px 8px;direction:ltr;box-sizing:border-box"><span class="memberProfileCountry" title="دولة المستخدم" style="display:inline-flex;align-items:center;gap:4px;min-width:0;font-size:12px;font-weight:900;color:#111;white-space:nowrap">${countryFlag(u.countryCode||p.countryCode||p.country||'')} <span>${esc(countryName(u.countryCode||p.countryCode||p.country||''))}</span></span>${u.room?`<button type="button" class="memberProfileRoomBadge" title="اضغط للانتقال مباشرة إلى الغرفة" aria-label="الانتقال إلى غرفة ${esc(profileRoom?.name||u.room)}" onclick="openMemberRoom(${jsq(u.room)})"><span class="memberProfileRoomBadgeText">${esc(profileRoom?.name||'غرفة غير معروفة')}</span><img class="memberProfileRoomBadgeImage" src="${esc(profileRoom?.image||avatarFor({}))}" alt="" onerror="this.onerror=null;this.src='${esc(avatarFor({}))}'"></button>`:`<span class="memberProfileRoomBadge memberProfileRoomUnavailable"><span class="memberProfileRoomBadgeText">غير موجود في غرفة</span></span>`}</div><button type="button" class="memberProfileLikeButton" onclick="sendLike('${esc(name)}')"><span class="memberProfileHeart">♥</span><span class="memberProfileLikeCount">${Number(u.likes)||0}</span></button><button type="button" onclick="notifyUser('${esc(name)}')">✉ تنبيه</button><button type="button" onclick="openPrivate('${esc(name)}')"><span style="display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.15;white-space:normal">💬 محادثة<br>خاصة</span></button><button type="button" class="ignore" onclick="ignoreUser('${esc(name)}')">⛔ تجاهل</button>${me.staff&&key(name)!==key(me.name)?inlineAdmin:''}</div></div>`,'memberProfile')
+ layer(`<div class="profileOverlay"><div class="profileTop">${personalBannerIdentity(p,dn,`<span class="profileTopRank">${memberBadge(u)}</span>`,true,'profileIdentity')}<button type="button" class="close" onclick="closeLayer()" aria-label="إغلاق">×</button></div><img class="profilePhoto" src="${esc(avatarFor(p))}" onerror="this.style.display='none'"><div class="profileInfo"><div style="font-size:12px;color:#777"><span class="statusDot ${u.online?(p.privateOpen===false?'statusClosed':'statusOpen'):'statusOffline'}"></span>${esc(u.online?(p.status||(u.type==='guest'?'(غير مسجل)':'(عضو جديد)')):'غير متصل')}</div>${u.vip?'<div style="margin-top:4px">👑 VIP</div>':''}</div><div class="profileGrid"><div class="memberProfileMetaRow" style="grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:4px;padding:2px 8px;direction:ltr;box-sizing:border-box"><span class="memberProfileCountry" title="دولة المستخدم" style="display:inline-flex;align-items:center;gap:4px;min-width:0;font-size:12px;font-weight:900;color:#111;white-space:nowrap">${countryFlag(u.countryCode||p.countryCode||p.country||'')} <span>${esc(countryName(u.countryCode||p.countryCode||p.country||''))}</span></span>${u.room?`<button type="button" class="memberProfileRoomBadge" title="اضغط للانتقال مباشرة إلى الغرفة" aria-label="الانتقال إلى غرفة ${esc(profileRoom?.name||u.room)}" onclick="openMemberRoom(${jsq(u.room)})"><span class="memberProfileRoomBadgeText">${esc(profileRoom?.name||'غرفة غير معروفة')}</span><img class="memberProfileRoomBadgeImage" src="${esc(profileRoom?.image||avatarFor({}))}" alt="" onerror="this.onerror=null;this.src='${esc(avatarFor({}))}'"></button>`:`<span class="memberProfileRoomBadge memberProfileRoomUnavailable"><span class="memberProfileRoomBadgeText">غير موجود في غرفة</span></span>`}</div><button type="button" class="memberProfileLikeButton" onclick="sendLike('${esc(name)}')"><span class="memberProfileHeart">♥</span><span class="memberProfileLikeCount">${Number(u.likes)||0}</span></button><button type="button" onclick="notifyUser('${esc(name)}')">✉ تنبيه</button><button type="button" onclick="openPrivate('${esc(name)}')"><span style="display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.15;white-space:normal">💬 محادثة<br>خاصة</span></button>${me?.staff&&key(name)!==key(me.name)?'':`<button type="button" class="ignore" onclick="ignoreUser('${esc(name)}')">⛔ تجاهل</button>`}${me.staff&&key(name)!==key(me.name)?inlineAdmin:''}</div></div>`,'memberProfile')
 }
 
 async function openMembers(){const a=await api('/api/members');layer(`<div class="overlay membersOverlay"><div class="overlayHead membersHead"><span>المتواجدين</span><button class="close" onclick="closeLayer()">×</button></div><div class="overlayBody"><div style="padding:5px"><input id="memberSearch" dir="ltr" style="width:100%;height:38px;border:1px solid #aaa;padding:5px;text-align:left" placeholder="... البحث" oninput="filterMembers()"></div><div id="memberList">${memberRows(a)}</div></div></div>`,'members')}
