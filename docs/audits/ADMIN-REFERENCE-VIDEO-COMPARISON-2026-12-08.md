@@ -349,3 +349,15 @@ The reference maintenance screen at approximately 01:18 shows a direct «إضا�
 - Removed the duplicate «بنرات الدردشة» shortcut from the separate site-actions group.
 - Kept the owner/rank permission checks and the underlying upload/delete routes unchanged.
 - Added a regression test for the label, destination tab and permission gate.
+
+
+## Follow-up — external terminology research for unclear controls (2026-12-09)
+
+External comparison was performed against public Arabic chat membership/feature pages. These sources are useful corroboration for terminology, not proof that the reference video uses an identical implementation:
+
+- «كشف النكات»: Shfaq's membership guide explicitly glosses this as «معرفة عدد عضويات العضو والجهاز» (https://shfaq.com/subscriptions). Iraq6's permissions table also lists «كشف النكات» as a distinct membership privilege (https://www.iraq6.com/subs.html). This corroborates the feature meaning as revealing/counting memberships associated with a member/device. It does not establish the reference's matching key, device identity method, retention or log format. Do not correlate users by IP/User-Agent alone or invent a device fingerprint; leave the actual identity mechanism unresolved until a trustworthy, disclosed device identifier is specified.
+- Numeric rank limits: a separate Arabic chat subscription table lists daily quotas for expulsions, gifts, bans and announcements, plus «عدد تثبيت الغرف» with numeric values (https://chat6.iraq7.net/sub/index.htm). This supports the general pattern that numeric rank fields in these systems can represent action quotas and a maximum number of pinned rooms. It does not prove the reference's reset window or unit for «الطرد»، «الإعلانات»، «الهدايا»، nor the precise semantics of «أقصى حد للغرف الثابتة». Therefore retain these as semantic candidates only; implement quotas only after matching each field to an explicit action counter and reset policy.
+- «تثبيت الغرف»: the same comparison table uses «عدد تثبيت الغرف», supporting a count limit on pinned rooms in that separate platform. This is not the same as «تثبيت الحائط» or «تثبيت العضويات» in the reference maintenance panel.
+- «تثبيت الحائط» and «تثبيت العضويات»: searches did not find an authoritative explanation of these exact maintenance controls. Similar chat sites expose room pinning and wall posts, but that does not establish whether these controls pin one post, pin a member in a list, pin a subscription, or apply globally. Keep them unmapped; do not reuse room-pin behavior.
+
+Implementation boundary: external sources clarify terminology and likely patterns only. The supplied video remains authoritative for the target UI, and the repository's server-side behavior must be based on verified semantics rather than copying assumptions from another chat platform.
