@@ -25,9 +25,9 @@ function harness(overrides = {}) {
     effectivePermissionsForUser: () => new Set(state.ownPermissions),
     RANK_PERMISSION_PROFILES: ['admin-full', 'crown-gold'],
     rankDefinition,
-    PERMISSION_CATALOG: { kick_room: {}, ban_room: {}, room_access_restricted: 'الدخول إلى الغرف الممتلئة والمغلقة', nickname_change: 'تغيير النك', profile_edit: 'تغيير النكات', member_nicknames_view: 'كشف النكات', member_points_manage: 'تعديل نقاط الأعضاء' },
+    PERMISSION_CATALOG: { kick_room: {}, ban_room: {}, room_access_restricted: 'الدخول إلى الغرف الممتلئة والمغلقة', nickname_change: 'تغيير النك', profile_edit: 'تغيير النكات', member_nicknames_view: 'كشف النكات', member_points_manage: 'تعديل نقاط الأعضاء', member_nicknames_log_clear: 'مسح سجل كشف الأسماء' },
     DEFAULT_RANK_PERMISSIONS: { 'admin-full': ['kick_room'] },
-    ALL_PERMISSION_KEYS: ['kick_room', 'ban_room', 'room_access_restricted', 'nickname_change', 'profile_edit', 'member_nicknames_view', 'member_points_manage'],
+    ALL_PERMISSION_KEYS: ['kick_room', 'ban_room', 'room_access_restricted', 'nickname_change', 'profile_edit', 'member_nicknames_view', 'member_points_manage', 'member_nicknames_log_clear'],
     db,
     getUser: name => users[name] || null,
     profile: () => ({ rank: 'admin-full' }),
@@ -253,7 +253,7 @@ test('restricted full and locked room access is part of the permission catalog',
   const result = await h.invoke('GET', '/api/admin/permissions', { user: { owner: true } });
   assert.ok(result.body.permissionKeys.includes('room_access_restricted'));
   assert.equal(result.body.catalog.room_access_restricted, 'الدخول إلى الغرف الممتلئة والمغلقة');
-  assert.equal(result.body.permissionSchemaVersion, 20);
+  assert.equal(result.body.permissionSchemaVersion, 21);
   assert.ok(result.body.permissionKeys.includes('nickname_change'));
   assert.equal(result.body.catalog.nickname_change, 'تغيير النك');
   assert.equal(result.body.catalog.profile_edit, 'تغيير النكات');
@@ -288,4 +288,15 @@ test('member points editing is independently assignable and is not coupled to pa
   assert.equal(result.statusCode, 200);
   assert.deepEqual(result.body.permissions, ['kick_room', 'member_points_manage']);
   assert.deepEqual(h.db.rankDefinitions[0].permissions, ['kick_room', 'member_points_manage']);
+});
+
+test('nickname reveal log clear permission is independently assignable', async () => {
+  const h = harness();
+  const result = await h.invoke('PUT', '/api/admin/permissions', {
+    user: { owner: true },
+    body: { rank: 'admin-full', permissions: ['kick_room', 'member_nicknames_log_clear'] }
+  });
+  assert.equal(result.statusCode, 200);
+  assert.deepEqual(result.body.permissions, ['kick_room', 'member_nicknames_log_clear']);
+  assert.deepEqual(h.db.rankDefinitions[0].permissions, ['kick_room', 'member_nicknames_log_clear']);
 });
