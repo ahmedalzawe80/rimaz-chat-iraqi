@@ -554,3 +554,14 @@ test('database snapshot list matches reference ID/database/state table and each 
   assert.ok(html.includes("phrase!=='استعادة ريماز'"));
   assert.ok(html.includes('confirmLatestManagedSnapshotRestore()'));
 });
+
+test('admin layout starts directly with the left navigation and right content like the reference video', () => {
+  const adminCss = html.slice(html.indexOf('.overlay.admin{'), html.indexOf('.adminCard{', html.indexOf('.overlay.admin{')));
+  assert.match(adminCss, /grid-template-rows:minmax\(0,1fr\)!important/);
+  assert.doesNotMatch(adminCss, /grid-template-rows:34px/);
+  assert.match(adminCss, /\.admin>\.tabs\{grid-column:1!important;grid-row:1!important;/);
+  assert.match(adminCss, /\.admin>\.adminPanel\{grid-column:2!important;grid-row:1!important;/);
+  const open = html.slice(html.indexOf('async function openAdmin()'), html.indexOf('function adminAuditRows'));
+  assert.match(open, /<div class="overlay admin"><div class="tabs">/);
+  assert.doesNotMatch(open, /<div class="overlay admin">\$\{head\(/);
+});
