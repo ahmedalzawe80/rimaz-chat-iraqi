@@ -300,3 +300,8 @@ The «إضافات» screen shows separate upload controls for the default user 
 ## Follow-up — rank permission quota evidence (frames 00:47–00:48)
 
 A zoomed review distinguishes the «الطرد» numeric input from the separate «الباند» checkbox. The other numeric inputs are «الإعلانات»، «أقصى حد للغرف الثابتة»، and «الهدايا». The video shows example values of 1000 but does not reveal the unit, reset interval, cumulative/per-day semantics, or enforcement rules. Searches for these exact legacy labels did not surface authoritative documentation for this panel. These fields remain unimplemented rather than saving decorative numbers that the server does not enforce.
+
+
+## Follow-up — operation status labels in «الحالات» (2026-12-09)
+
+Frame 00:42 shows human-readable operation labels such as «تعديل غرفة»، «إنشاء غرفة»، «حذف غرفة»، «توثيق عضوية»، «حذف منشور»، «تعديل إعجابات»، «مسح رسالة عامة» and «تعديل صلاحية». The audit middleware previously fell back to raw HTTP method/path for operations whose request body had no explicit action. Added a centralized route/action-to-label mapper so the «الحالة» column records these readable operation names while preserving the separate member, second-member, room and IP fields. Added tests for room, member, message, wall, likes and rank-permission actions.
