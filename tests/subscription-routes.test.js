@@ -263,6 +263,8 @@ test('plan creation requires a valid super-rank and never stores a VIP grant swi
   assert.equal(missing.statusCode, 400);
   const invalid = await call('POST', '/api/admin/subscriptions/plans', { user, body: { name: 'Bad rank', rankId: 'vip', days: 30 } });
   assert.equal(invalid.statusCode, 400);
+  const adminRole = await call('POST', '/api/admin/subscriptions/plans', { user, body: { name: 'Admin role', rankId: 'admin-full', days: 30 } });
+  assert.equal(adminRole.statusCode, 400, 'administrative roles are never subscription products');
   const valid = await call('POST', '/api/admin/subscriptions/plans', { user, body: { name: 'Super month', rankId: 'super-red', days: 30, grantsVip: true } });
   assert.equal(valid.statusCode, 200);
   assert.equal(valid.body.plan.rankId, 'super-red');
