@@ -14,7 +14,7 @@ function harness(overrides = {}) {
   const routes = new Map();
   const state = { allowed: true, revokeOnTransaction: false, saves: 0, transactions: 0, events: [], logs: [], removedFiles: [], removedUploads: [] };
   const db = {
-    siteSettings: { siteName: 'ريماز', dailyMessageIntervalMinutes: 45, wallPostIntervalMinutes: 0, modules: { wall: true, privateChat: true }, logoUrl: '/uploads/logo.png', loginBannerUrl: '/uploads/banner.png', defaultAvatarUrl: '/uploads/avatar.png', metaTitle: 'عنوان قديم', metaDescription: 'وصف قديم', metaKeywords: 'كلمات قديمة' },
+    siteSettings: { siteName: 'ريماز', dailyMessageIntervalMinutes: 45, wallPostIntervalMinutes: 0, modules: { wall: true, privateChat: true }, logoUrl: '/uploads/logo.png', loginBannerUrl: '/uploads/banner.png', defaultAvatarUrl: '/uploads/avatar.png', defaultRoomImageUrl: '/uploads/room-default.png', metaTitle: 'عنوان قديم', metaDescription: 'وصف قديم', metaKeywords: 'كلمات قديمة' },
     adminAuditLogs: [{ id: 'old-audit' }]
   };
   const app = {
@@ -86,6 +86,7 @@ test('public settings expose only the configured site identity asset URLs and ba
   assert.equal(result.body.logoUrl, '/uploads/logo.png');
   assert.equal(result.body.loginBannerUrl, '/uploads/banner.png');
   assert.equal(result.body.defaultAvatarUrl, '/uploads/avatar.png');
+  assert.equal(result.body.defaultRoomImageUrl, '/uploads/room-default.png');
   assert.equal(result.body.loginBannerEnabled, true);
   assert.equal(result.body.metaTitle, 'عنوان قديم');
   assert.equal(result.body.metaDescription, 'وصف قديم');
@@ -262,6 +263,18 @@ test('site identity asset upload persists only allowlisted site-level assets and
   assert.equal(h.db.siteSettings.logoUrl, '/uploads/logo-1.png');
   assert.equal(h.state.events.at(-1)[0], 'site-settings-changed');
   assert.equal(h.state.events.at(-1)[1].logoUrl, '/uploads/logo-1.png');
+});
+
+test('default room image is an allowlisted site asset and is exposed to room clients', async () => {
+  const h = harness();
+  const uploaded = await h.invoke('POST', '/api/admin/site-assets/:asset', {
+    user: { name: 'manager' }, params: { asset: 'defaultRoomImage' },
+    file: { filename: 'room-default.png', mimetype: 'image/png' }
+  });
+  assert.equal(uploaded.statusCode, 200);
+  assert.equal(uploaded.body.url, '/uploads/room-default.png');
+  assert.equal(h.db.siteSettings.defaultRoomImageUrl, '/uploads/room-default.png');
+  assert.equal((await h.invoke('GET', '/api/public/settings')).body.defaultRoomImageUrl, '/uploads/room-default.png');
 });
 
 test('site identity asset upload removes the staged file and rolls back on persistence failure', async () => {
