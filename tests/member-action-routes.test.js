@@ -234,3 +234,45 @@ test('member-card room kick rolls back its quota when persistence fails', async 
   assert.equal(used, 0);
   assert.equal(removed, 0);
 });
+
+
+test('member-action VIP grant and catalog gift coexist with a super rank and preserve each other', async () => {
+  const routes = [];
+  const now = Date.now();
+  const db = {
+    globalBans: {}, globalIpBans: {}, roomBans: {}, roomMutes: {},
+    profiles: { Alice: { rank: 'super-red', rankUntil: now + 30 * 86400000, gifts: [{ id: 'old-gift' }] } },
+    users: { Alice: { name: 'Alice', role: 'member' } }, guests: {},
+    giftCatalog: [{ id: 'gift-1', name: 'هدية', icon: '🎁' }], vipGiftCatalog: []
+  };
+  const noop = () => {};
+  registerMemberActionRoutes({ post(path, ...handlers) { routes.push({ path, handlers }); } }, {
+    requireAdmin: noop, accountKey: value => String(value || ''), keyName: value => String(value || ''),
+    hasPermission: () => true, getUser: name => db.users[name] || null, getGuest: () => null,
+    isOwnerName: () => false, isOwner: () => false, notifyOwnerProtectedAttempt: noop,
+    denyHigherRankTarget: () => false, emitToUser: noop, removeFromChat: noop,
+    withChatPersistenceTransaction: async fn => fn(), db,
+    io: { sockets: { sockets: new Map() }, emit: noop }, socketUsers: new Map(),
+    socketClientIp: () => '', saveAsync: async () => true,
+    profile(name) { return db.profiles[name] ||= {}; }, level: () => 1, notify: async () => {},
+    displayName: value => value, roleOf: () => 'member', emitState: noop,
+    crypto: require('node:crypto'), cleanName: value => String(value || ''),
+    socketBySession: () => null, removeSessionFromRoomRuntime: noop
+  });
+  const route = routes[0];
+  const result = { statusCode: 200, body: null };
+  const res = { status(code) { result.statusCode = code; return this; }, json(body) { result.body = body; return this; } };
+  await route.handlers.at(-1)({ user: { name: 'admin' }, body: { name: 'Alice', action: 'grant-vip' } }, res);
+  assert.equal(result.statusCode, 200);
+  assert.equal(db.profiles.Alice.rank, 'super-red');
+  assert.deepEqual(db.profiles.Alice.gifts, [{ id: 'old-gift' }]);
+  const vipUntil = db.profiles.Alice.vipManualUntil;
+  assert.ok(vipUntil > now);
+
+  result.statusCode = 200; result.body = null;
+  await route.handlers.at(-1)({ user: { name: 'admin' }, body: { name: 'Alice', action: 'gift', giftId: 'gift-1' } }, res);
+  assert.equal(result.statusCode, 200);
+  assert.equal(db.profiles.Alice.rank, 'super-red');
+  assert.equal(db.profiles.Alice.vipManualUntil, vipUntil);
+  assert.deepEqual(db.profiles.Alice.gifts, [{ id: 'gift-id', gift: 'هدية', giftIcon: '🎁', giftId: 'gift-1', giftImage: '', category: 'gift', from: 'admin', at: db.profiles.Alice.gifts[0].at }]);
+});
