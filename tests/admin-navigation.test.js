@@ -469,3 +469,15 @@ test('maintenance panel exposes a validated anti-spam repeat setting backed by b
   const server = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
   assert.match(server, /repeatLimit:Number\.isSafeInteger\(repeatLimit\).*repeatLimit:3/);
 });
+
+
+test('subscription history matches the reference member, decoration, duration and remaining-days columns', () => {
+  assert.ok(html.includes('<th>الاشتراك</th><th>العضو</th><th>الزخرفة</th><th>المدة</th><th>الأيام المتبقية</th><th>الإجراء</th>'));
+  assert.ok(html.includes('Number(x.durationDays)||0'));
+  assert.ok(html.includes('Number(x.remainingDays)||0'));
+  assert.ok(html.includes('x.decoration||x.name'));
+  const routes = fs.readFileSync(path.join(__dirname, '..', 'lib', 'admin', 'subscription-routes.js'), 'utf8');
+  assert.ok(routes.includes('remainingDays: item.status'));
+  assert.ok(routes.includes('durationDays,'));
+  assert.ok(routes.includes('decoration: String(db.profiles?.[item.name]?.displayName'));
+});
