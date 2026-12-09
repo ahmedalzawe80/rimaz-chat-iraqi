@@ -25,9 +25,9 @@ function harness(overrides = {}) {
     effectivePermissionsForUser: () => new Set(state.ownPermissions),
     RANK_PERMISSION_PROFILES: ['admin-full', 'crown-gold'],
     rankDefinition,
-    PERMISSION_CATALOG: { kick_room: {}, ban_room: {}, room_access_restricted: 'الدخول إلى الغرف الممتلئة والمغلقة', member_nicknames_view: 'كشف الحسابات المرتبطة بنفس معرّف المتصفح' },
+    PERMISSION_CATALOG: { kick_room: {}, ban_room: {}, room_access_restricted: 'الدخول إلى الغرف الممتلئة والمغلقة', member_nicknames_view: 'كشف الحسابات المرتبطة بنفس معرّف المتصفح', member_points_manage: 'تعديل نقاط الأعضاء' },
     DEFAULT_RANK_PERMISSIONS: { 'admin-full': ['kick_room'] },
-    ALL_PERMISSION_KEYS: ['kick_room', 'ban_room', 'room_access_restricted', 'member_nicknames_view'],
+    ALL_PERMISSION_KEYS: ['kick_room', 'ban_room', 'room_access_restricted', 'member_nicknames_view', 'member_points_manage'],
     db,
     getUser: name => users[name] || null,
     profile: () => ({ rank: 'admin-full' }),
@@ -277,4 +277,15 @@ test('nickname reveal permission uses the reference label', async () => {
   assert.ok(result.body.permissionKeys.includes('member_nicknames_view'));
   assert.equal(result.body.catalog.member_nicknames_view, 'كشف النكات');
   assert.equal(result.body.permissionSchemaVersion, 19);
+});
+
+test('member points editing is independently assignable and is not coupled to panel access', async () => {
+  const h = harness();
+  const result = await h.invoke('PUT', '/api/admin/permissions', {
+    user: { owner: true },
+    body: { rank: 'admin-full', permissions: ['kick_room', 'member_points_manage'] }
+  });
+  assert.equal(result.statusCode, 200);
+  assert.deepEqual(result.body.permissions, ['kick_room', 'member_points_manage']);
+  assert.deepEqual(h.db.rankDefinitions[0].permissions, ['kick_room', 'member_points_manage']);
 });
