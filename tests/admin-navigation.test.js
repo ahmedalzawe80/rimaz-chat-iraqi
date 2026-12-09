@@ -908,11 +908,10 @@ test('reference Extensions page consolidates existing rank art, gift catalogs an
   const end = html.indexOf("else if(t==='rooms')", start);
   const section = html.slice(start, end);
   assert.ok(start >= 0 && end > start);
-  const rankArt = section.indexOf('await adminRankArtManager()');
-  const gifts = section.indexOf('await adminGiftCatalogManager(d)');
-  const smileys = section.indexOf('adminSmileys(d)');
-  const maintenance = section.indexOf('maintenanceNavigation');
-  assert.ok(rankArt >= 0 && gifts > rankArt && smileys > gifts && maintenance > smileys);
+  assert.match(section, /b\\.innerHTML=addonNavigation\\+rankArtPanel\\+giftCatalogPanel\\+smileySection\\+maintenanceNavigation/);
+  assert.ok(section.indexOf('await adminRankArtManager()') >= 0);
+  assert.ok(section.indexOf('await adminGiftCatalogManager(d)') >= 0);
+  assert.ok(section.indexOf('adminSmileys(d)') >= 0);
   assert.match(html, /id="rankArtworkManager"/);
   assert.match(html, /id="giftCatalogManager"/);
   assert.match(html, /id="smileyEditor"/);
