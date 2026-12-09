@@ -76,7 +76,8 @@ Rimaz already has server-enforced settings for all nine corresponding threshold 
 | حذف سجل الدخول | Present as a separately permission-checked maintenance action; the «السجل» page itself now follows the reference table/search/pagination layout |
 | حذف سجل الحالات | Present through the existing `audit_clear` operation-log clear action; it preserves one durable marker proving the clear occurred |
 | حذف الفلتر | Implemented on this branch: disables the filter and clears allowed/blocked/monitored lists while preserving the monitor audit log; permission-checked, transactional, and rollback-safe |
-| مسح سجل كشف الأسماء / «كشف النكات» | Not implemented; exact matching/correlation semantics remain unverified |
+| كشف النكات (إجراء بطاقة العضو) | Missing. The comparable member-card panel exposes name, type, status, rank, match reason, source, IP, fingerprint, and device. The reference clip shows the button but does not open it; the matching algorithm, evidence sources, authorization, and privacy model remain unverified. Do not substitute IP-only matching or collect a browser/device fingerprint by guesswork. |
+| مسح سجل كشف الأسماء (إجراء الصيانة) | Missing; the target records, deletion scope, retention rules, and audit behavior are not demonstrated clearly enough to implement safely |
 | حذف ملفات الخاص | Not implemented; global private-media purge remains deliberately deferred |
 | حذف الحائط | Present: wall clear/delete-user actions with owner-post protection |
 | إعادة تشغيل الدردشة | Not implemented; production process restart/redeploy is deliberately not exposed as an in-chat admin button |
@@ -816,3 +817,10 @@ Compared with the reference frames around 00:46 and 00:58:
 - VPN remains explicitly “غير مثبت”; no unsupported detection or enforcement was added.
 - Site settings now have a dedicated scoped vertical-form container. Existing setting IDs, values, event handlers, API payload, and persistence behavior are unchanged. The narrow field stack and blue subsection headings are scoped to this settings form to avoid global label/table side effects.
 - These changes are presentation-only; no device/IP/country ban records or guessed retention/expiry semantics were introduced.
+
+
+## Member-card «كشف النكات» — implementation boundary (2026-12-09)
+
+The uploaded reference video shows the «كشف النكات» action on a member card, but does not activate it or show its result. The public comparison page at https://iraq2.net/ exposes a table with the columns: name, type, status, rank, match reason, source, IP, fingerprint, and device. This confirms that the feature is an account-correlation panel, not a display-name-change history and not the existing IP viewer.
+
+The matching algorithm, signal weighting, source provenance, owner/staff visibility rules, and retention/deletion semantics are not exposed by the page. Therefore PR #37 deliberately does not add device fingerprinting, raw-IP correlation, or a fabricated matching result. The existing IP inspection remains a separate «عرض IP» action. «كشف النكات» stays recorded as a missing control until a click-through reference or documented matching contract is available.
