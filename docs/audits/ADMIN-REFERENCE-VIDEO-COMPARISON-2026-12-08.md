@@ -327,3 +327,14 @@ The reference maintenance area shows a database table with ID, database/date and
 - That source does not document the exact identifier, correlation method, retention period, or the maintenance log's event schema. Rimaz does not currently maintain a verified device identity. An IP address or User-Agent alone is not a reliable device identity, so they must not be silently combined into a device fingerprint or used to infer that multiple accounts belong to one person.
 - Accordingly, «مسح سجل كشف النكات» remains unimplemented until the actual data source and privacy/retention rules are established. If the feature is later approved, its audit log should be separately permission-gated and clearable without deleting unrelated login or moderation history.
 - Searches for the exact labels «تثبيت الحائط» and «تثبيت العضويات» did not locate authoritative documentation describing their behavior or scope. They remain distinct from room pinning and are not mapped to existing actions by guesswork.
+
+
+## Follow-up — remove the extra admin title row to match the reference (2026-12-09)
+
+A direct frame review at approximately 00:38 and 01:18 confirms that the reference admin surface begins immediately with the vertical left navigation and the right-hand section content. There is no separate admin title bar consuming a row above those two columns.
+
+- Removed the extra title/header element from the admin panel markup.
+- Changed the admin grid to a single content row: navigation in column 1 and section content in column 2, both starting at the top edge of the panel.
+- Preserved the full-width viewport, the reference-proportioned left navigation column, and left-to-right content flow.
+- Kept the root and public HTML copies synchronized.
+- Added a regression test asserting that no header row is reintroduced.
