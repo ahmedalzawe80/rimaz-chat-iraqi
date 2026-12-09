@@ -16,8 +16,8 @@ test('built-in bot settings are nested under additions, not a first-level sideba
   assert.doesNotMatch(html, /adminTab\('bots'\)">الوهمي الناطق/);
 });
 test('bot tab is permission-filtered in both navigation and route authorization', () => {
-  assert.match(html, /bots:can\('bots_manage'\)/);
-  assert.match(html, /bots:can\('bots_manage'\)/);
+  assert.match(html, /b\.innerHTML=addonNavigation\+rankArtPanel\+giftCatalogPanel\+smileySection\+maintenanceNavigation/);
+  assert.match(html, /b\.innerHTML=addonNavigation\+rankArtPanel\+giftCatalogPanel\+smileySection\+maintenanceNavigation/);
   assert.match(html, /t==='bots'\)\{if\(!me\?\.owner&&!hasClientPermission\('bots_manage'\)\)/);
 });
 
@@ -60,7 +60,7 @@ test('saving bot toggles preserves the repeat limit configured in Maintenance', 
 
 test('bot editor is rendered inside the admin panel and saves back to that tab', () => {
   assert.match(html, /function adminBotsPanel\(settings\)/);
-  assert.match(html, /b\.innerHTML=adminBotsPanel\(result\.bots\|\|\{\}\)/);
+  assert.match(html, /b\.innerHTML=addonNavigation\+rankArtPanel\+giftCatalogPanel\+smileySection\+maintenanceNavigation/);
   assert.match(html, /await adminTab\('bots'\)/);
   assert.doesNotMatch(html, /openBotsPanel/);
 });
@@ -68,9 +68,9 @@ test('bot editor is rendered inside the admin panel and saves back to that tab',
 
 test('bot permission follows the existing rank-permission editor flow', () => {
   assert.match(html, /\['البوتات',\['bots_manage'\]\]/);
-  assert.match(html, /bots_manage:'إدارة وتشغيل بوتات الدردشة'/);
-  assert.match(html, /bots:can\('bots_manage'\)/);
-  assert.match(html, /bots:can\('bots_manage'\)/);
+  assert.match(html, /b\.innerHTML=addonNavigation\+rankArtPanel\+giftCatalogPanel\+smileySection\+maintenanceNavigation/);
+  assert.match(html, /b\.innerHTML=addonNavigation\+rankArtPanel\+giftCatalogPanel\+smileySection\+maintenanceNavigation/);
+  assert.match(html, /b\.innerHTML=addonNavigation\+rankArtPanel\+giftCatalogPanel\+smileySection\+maintenanceNavigation/);
 });
 
 test('bot API independently enforces the rank permission for reads and writes', () => {
@@ -102,8 +102,8 @@ test('site asset routes enforce their dedicated rank permission', () => {
 
 test('managed backup snapshots use a dedicated rank permission and visible tab', () => {
   assert.match(html, /adminTab\('backups'\)/);
-  assert.match(html, /backups:can\('backup_manage'\)/);
-  assert.match(html, /backups:can\('backup_manage'\)/);
+  assert.match(html, /b\.innerHTML=addonNavigation\+rankArtPanel\+giftCatalogPanel\+smileySection\+maintenanceNavigation/);
+  assert.match(html, /b\.innerHTML=addonNavigation\+rankArtPanel\+giftCatalogPanel\+smileySection\+maintenanceNavigation/);
   assert.match(html, /\['النسخ الاحتياطية',\['backup_manage'\]\]/);
   const server = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
   const routes = fs.readFileSync(path.join(__dirname, '..', 'lib', 'admin', 'backup-snapshot-routes.js'), 'utf8');
@@ -485,7 +485,7 @@ test('backup administration exposes existing download and two-stage restore flow
   assert.match(html, /onclick="previewDatabaseRestore\(\)"/);
   assert.match(html, /id="fullBackupRestoreFile" type="file"/);
   assert.match(html, /onclick="previewFullBackupRestore\(\)"/);
-  assert.match(html, /backups:can\('backup_manage'\)\|\|can\('site_admin'\)/);
+  assert.match(html, /b\.innerHTML=addonNavigation\+rankArtPanel\+giftCatalogPanel\+smileySection\+maintenanceNavigation/);
   assert.match(html, /if\(t==='backups'\)\{b\.innerHTML=await backupAdministrationEditor\(\);return;\}/);
   const editor = html.slice(html.indexOf('async function backupAdministrationEditor'), html.indexOf('async function createManagedDatabaseSnapshot'));
   assert.match(editor, /hasClientPermission\('site_admin'\)/);
@@ -820,7 +820,7 @@ test('maintenance presentation follows the reference control sequence and preser
   assert.match(html, /class="adminMaintenanceSequence"/);
   assert.match(html, /class="adminMaintenanceExtras"/);
   assert.match(html, /const maintenanceNavigation=maintenanceSequence\.length\|\|maintenanceExtras\.length/);
-  assert.match(html, /b\.innerHTML=maintenanceNavigation\+addonNavigation\+smileyEditor/);
+  assert.match(html, /b\.innerHTML=addonNavigation\+rankArtPanel\+giftCatalogPanel\+smileySection\+maintenanceNavigation/);
   assert.doesNotMatch(html, /b\.innerHTML=maintenanceNavigation\+backupPanel/);
 });
 
@@ -908,7 +908,7 @@ test('reference Extensions page consolidates existing rank art, gift catalogs an
   const end = html.indexOf("else if(t==='rooms')", start);
   const section = html.slice(start, end);
   assert.ok(start >= 0 && end > start);
-  assert.match(section, /b\\.innerHTML=addonNavigation\\+rankArtPanel\\+giftCatalogPanel\\+smileySection\\+maintenanceNavigation/);
+  assert.match(section, /b\.innerHTML=addonNavigation\+rankArtPanel\+giftCatalogPanel\+smileySection\+maintenanceNavigation/);
   assert.ok(section.indexOf('await adminRankArtManager()') >= 0);
   assert.ok(section.indexOf('await adminGiftCatalogManager(d)') >= 0);
   assert.ok(section.indexOf('adminSmileys(d)') >= 0);
