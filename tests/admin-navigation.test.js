@@ -718,3 +718,12 @@ test('member profile admin tools match the reference form and open only on deman
   assert.ok(html.includes('function toggleMemberAdminTools()'));
   assert.ok(html.includes('>[${esc(r.id)}] ${esc(r.name)}</option>'));
 });
+
+
+test('member profile has one room-mute action and does not fake wall mute with the same handler', () => {
+  const primaryStart = html.indexOf('const primaryRows=[');
+  const secondaryStart = html.indexOf('const secondaryRows=[', primaryStart);
+  const primary = html.slice(primaryStart, secondaryStart);
+  assert.equal((primary.match(/\['mute_room'/g) || []).length, 1);
+  assert.doesNotMatch(primary, /إسكات ح/);
+});
