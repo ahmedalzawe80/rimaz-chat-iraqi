@@ -93,3 +93,20 @@ test('does not migrate a subscription explicitly marked as non-VIP into a VIP gi
   assert.equal(db.profiles.Alice.vipUntil, undefined);
   assert.equal(db.subscriptions[0].status, 'legacy-unmapped');
 });
+
+
+test('merges duplicate active legacy VIP subscriptions into one profile using the latest expiry', () => {
+  const shortExpiry = Date.now() + 2 * 86400000;
+  const longExpiry = Date.now() + 9 * 86400000;
+  const db = {
+    profiles: {},
+    subscriptionPlans: [],
+    subscriptions: [
+      { id: 'old-a', name: 'Alice', status: 'active', expiresAt: shortExpiry, grantsVip: true },
+      { id: 'old-b', name: ' alice ', status: 'active', expiresAt: longExpiry, grantsVip: true }
+    ]
+  };
+  migrateSubscriptionRankModel(db);
+  assert.equal(Object.keys(db.profiles).length, 1);
+  assert.equal(db.profiles.Alice.vipManualUntil, longExpiry);
+});
