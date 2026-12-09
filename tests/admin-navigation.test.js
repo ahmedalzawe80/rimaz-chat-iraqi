@@ -493,3 +493,11 @@ test('virtual-account editor matches reference status, room, color, country and 
   assert.ok(policy.includes('net.isIP(ip)'));
   assert.ok(policy.includes('statusText'));
 });
+
+
+test('shortcut editor and saved list match the reference shortcut/decoration/delete table', () => {
+  assert.ok(html.includes('placeholder="الاختصار"'));
+  assert.ok(html.includes('placeholder="الزخرفة"'));
+  assert.ok(html.includes('<th>الاختصار</th><th>الزخرفة</th><th>حذف</th>'));
+  assert.ok(html.includes("deleteChatTool('shortcut'"));
+});
