@@ -2404,14 +2404,27 @@ async function adminTab(t){try{if(!canAccessAdminTab(t)){toast('هذا القس�
  if(me?.owner||hasClientPermission('control_center_manage'))siteActions.push(`<button type="button" onclick="adminTab('controlcenter')">مركز التحكم بوحدات الدردشة</button>`);
  if(siteActions.length)maintenanceCards.push('<div class="adminCard"><h3>⚙️ إعدادات الموقع والاتصال</h3><div class="adminGrid">'+siteActions.join('')+'</div></div>');
  const backupPanel=(me?.owner||hasClientPermission('backup_manage'))?await backupSnapshotsEditor():'';
- const maintenanceNavigation=maintenanceCards.length?'<div class="adminCard"><h3>إدارة وصيانة الموقع</h3><p>أدوات الصيانة الموثقة في مكان واحد. الأزرار تستخدم الوظائف الأصلية وصلاحيات الخادم، ولا تنشئ مسارات API مكررة.</p></div>'+maintenanceCards.join(''):'';
+ const takeMaintenanceCard=marker=>{const index=maintenanceCards.findIndex(card=>card.includes(marker));return index<0?'':maintenanceCards.splice(index,1)[0];};
+ const loginCard=takeMaintenanceCard('سجل الدخول');
+ const filterCard=takeMaintenanceCard('فلتر الكلمات وسجل المراقبة');
+ const nicknameCard=takeMaintenanceCard('سجل كشف الأسماء');
+ const wallCard=takeMaintenanceCard('🧱 الحائط');
+ const memberCard=takeMaintenanceCard('الأعضاء والحسابات');
+ const bannerCard=takeMaintenanceCard('إضافة بنر');
+ const repeatCard=takeMaintenanceCard('عدد مرات تكرار الرسالة');
+ const siteCard=takeMaintenanceCard('إعدادات الموقع والاتصال');
+ const databaseCard=takeMaintenanceCard('database_state');
+ const auditCard=takeMaintenanceCard('سجل العمليات');
+ const maintenanceSequence=[loginCard,filterCard,nicknameCard,wallCard,memberCard,bannerCard,backupPanel,repeatCard,siteCard,databaseCard].filter(Boolean);
+ const maintenanceExtras=[auditCard,...maintenanceCards].filter(Boolean);
+ const maintenanceNavigation=maintenanceSequence.length||maintenanceExtras.length?'<style>.adminMaintenanceSequence{display:flex;flex-direction:column;gap:0;background:#fff}.adminMaintenanceSequence>.adminCard{margin:0!important;padding:7px 5px!important;border:0!important;border-bottom:1px solid #aaa!important;border-radius:0!important;box-shadow:none!important;background:#fff!important}.adminMaintenanceSequence>.adminCard>h3,.adminMaintenanceExtras>.adminCard>h3{margin:0 0 6px!important;padding:4px 7px!important;background:#5d91e8!important;color:#fff!important;font-size:13px!important}.adminMaintenanceSequence>.adminCard>p{margin:3px 0!important;font-size:11px!important}.adminMaintenanceSequence .adminGrid{display:flex!important;flex-direction:column!important;gap:4px!important}.adminMaintenanceSequence button{width:100%!important;min-height:32px!important;border-radius:2px!important}.adminMaintenanceExtras{margin-top:12px;padding-top:8px;border-top:2px solid #5d91e8}</style><div class="adminMaintenanceSequence"><div class="adminCard"><h3>إدارة وصيانة الموقع</h3></div>'+maintenanceSequence.join('')+(maintenanceExtras.length?'<div class="adminMaintenanceExtras"><div class="adminCard"><h3>أدوات إدارية إضافية</h3><p>وظائف إضافية موجودة في ريماز، محفوظة دون حذف أو تغيير ربطها.</p></div>'+maintenanceExtras.join('')+'</div>':'')+'</div>':'';
  const addonButtons=[];
  if(me?.owner||hasClientPermission('bots_manage'))addonButtons.push(`<button type="button" onclick="adminTab('bots')">إدارة البوتات</button>`);
  if(me?.owner||hasClientPermission('rank_assign')||hasClientPermission('rank_art_manage')||hasClientPermission('member_decoration_manage'))addonButtons.push('<button type="button" onclick="adminTab(\'roles\')">زخارف الرتب والأعضاء</button>');
  if(me?.owner||hasClientPermission('gift_catalog_manage')||hasClientPermission('gifts')||hasClientPermission('vip'))addonButtons.push('<button type="button" onclick="adminTab(\'gifts\')">أيقونات الهدايا والهدايا الممنوحة</button>');
  const addonNavigation=addonButtons.length?'<div class="adminCard"><h3>إضافات الموقع</h3><div class="adminGrid">'+addonButtons.join('')+'</div></div>':'';
  const smileyEditor=(me?.owner||hasClientPermission('smileys_manage'))?adminSmileys(d):'';
- b.innerHTML=maintenanceNavigation+backupPanel+addonNavigation+smileyEditor||'<div class="adminCard">لا توجد إضافات متاحة حسب صلاحيات حسابك.</div>';if(me?.owner||hasClientPermission('bots_manage'))loadAntiSpamRepeatLimit();
+ b.innerHTML=maintenanceNavigation+addonNavigation+smileyEditor||'<div class="adminCard">لا توجد إضافات متاحة حسب صلاحيات حسابك.</div>';if(me?.owner||hasClientPermission('bots_manage'))loadAntiSpamRepeatLimit();
 }else if(t==='rooms')b.innerHTML=`<style>
 .adminRoomsReferenceTable{width:100%;border-collapse:collapse;table-layout:fixed;background:#fff;color:#222;font-size:13px}
 .adminRoomsReferenceTable th{background:#5d91e8;color:#fff;border:1px solid #263b5a;padding:8px 4px;text-align:center;font-weight:800}
