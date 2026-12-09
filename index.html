@@ -2461,7 +2461,7 @@ async function adminTab(t){try{if(!canAccessAdminTab(t)){toast('هذا القس�
  if(rankArtPanel)addonLinks.push('<button type="button" onclick="document.getElementById(\'rankArtworkManager\')?.scrollIntoView({behavior:\'smooth\',block:\'start\'})">زخارف الرتب والأعضاء</button>');
  if(giftCatalogPanel)addonLinks.push('<button type="button" onclick="document.getElementById(\'giftCatalogManager\')?.scrollIntoView({behavior:\'smooth\',block:\'start\'})">أيقونات الهدايا والهدايا الممنوحة</button>');
  if(smileyEditor)addonLinks.push('<button type="button" onclick="document.getElementById(\'smileyEditor\')?.scrollIntoView({behavior:\'smooth\',block:\'start\'})">الابتسامات</button>');
- if(me?.owner||hasClientPermission('bots_manage'))addonLinks.push('<button type="button" onclick="adminTab(\\'bots\\')">إدارة البوتات</button>');
+ if(me?.owner||hasClientPermission('bots_manage'))addonLinks.push('<button type="button" onclick="adminTab(\'bots\')">إدارة البوتات</button>');
  const addonNavigation=addonLinks.length?'<div class="adminCard"><h3>أقسام الإضافات</h3><div class="adminGrid">'+addonLinks.join('')+'</div></div>':'';
  const smileySection=smileyEditor?'<div id="smileyEditor">'+smileyEditor+'</div>':'';
  b.innerHTML=addonNavigation+rankArtPanel+giftCatalogPanel+smileySection+maintenanceNavigation||'<div class="adminCard">لا توجد إضافات متاحة حسب صلاحيات حسابك.</div>';
