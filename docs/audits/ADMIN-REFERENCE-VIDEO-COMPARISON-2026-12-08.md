@@ -997,3 +997,14 @@ Continued the visual pass using the recorded reference observations already pres
 - **الغرف:** moved the existing «الغرف الحالية» three-column table ahead of the «إنشاء غرفة» form, matching the reference's table-first presentation. Room creation remains available after the table with all existing fields and permission checks. Per-room image change/delete and the existing lock/edit/pin/delete controls remain intact.
 
 Added regression tests to assert both section orders and the continued presence of the existing handlers. No route, permission contract, database schema, room data, deployment, or production state was changed.
+
+
+## Member-card visual parity — direct MP4 reinspection (2026-12-10)
+
+Reopened the original recording and inspected the member card at approximately 01:26. The visible layout has the profile actions (private conversation, notification, likes) above a three-column administrative grid. The grid order, read right-to-left, is:
+- Row 2: delete photo, reveal nicknames, send gift.
+- Row 3: kick, kick from room, banner.
+- Row 4: ban, mute, ignore.
+A full-width «أدوات إدارية» control follows the three rows.
+
+PR #37 was updated to match that order. The ignore action is no longer duplicated in the ordinary profile-action row for staff; ordinary non-staff profiles retain their existing ignore button. The additional wall-delete, unban/unmute, reset-likes, VIP, color, private-chat/notification preferences, IP, account-lock and reconnect actions remain available inside the collapsed administrative tools panel. Their existing permission checks and handlers are retained. No endpoint, permission contract, moderation semantics or stored data was changed.
