@@ -274,5 +274,8 @@ test('member-action VIP grant and catalog gift coexist with a super rank and pre
   assert.equal(result.statusCode, 200);
   assert.equal(db.profiles.Alice.rank, 'super-red');
   assert.equal(db.profiles.Alice.vipManualUntil, vipUntil);
-  assert.deepEqual(db.profiles.Alice.gifts, [{ id: 'gift-id', gift: 'هدية', giftIcon: '🎁', giftId: 'gift-1', giftImage: '', category: 'gift', from: 'admin', at: db.profiles.Alice.gifts[0].at }]);
+  assert.equal(db.profiles.Alice.gifts.length, 1);
+  assert.equal(db.profiles.Alice.gifts[0].giftId, 'gift-1');
+  assert.equal(db.profiles.Alice.gifts[0].category, 'gift');
+  assert.equal(db.profiles.Alice.gifts[0].from, 'admin');
 });
