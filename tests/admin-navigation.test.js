@@ -706,6 +706,7 @@ test('member nickname reveal is a separate permission-gated action with browser-
   assert.ok(html.includes("['كشف النكات',['member_nicknames_view']]"));
   assert.ok(html.includes("['إدارة نقاط الأعضاء',['member_points_manage']]"));
   assert.ok(html.includes("can('member_points_manage')"));
+  assert.equal(html.includes("can('panel_access')?`<div class=\\\"memberClassicRow\\\"><label>النقاط"), false);
   assert.ok(html.includes("hasClientPermission('member_points_manage')"));
   assert.ok(html.includes('async function showMemberNicknames(name)'));
   assert.ok(html.includes('function getRimazDeviceId()'));
