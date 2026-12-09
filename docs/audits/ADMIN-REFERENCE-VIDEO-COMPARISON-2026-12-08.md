@@ -617,11 +617,11 @@ Compared the full `t==='site'` frontend template, `saveSiteSettings()`, public s
 - Five built-in module toggles: wall, private chat, voice rooms, video calls, gifts. The separate control center uses the same module key set; these are built-in feature switches, not an external plugin loader.
 - Health diagnostics and database/full backup download/restore tools are visible in the same site tab but are separate workflows.
 
-### Confirmed site-identity asset parity gap
+### Site-identity parity and persistence findings (corrected in PR #37 follow-up)
 - Backend asset route supports four asset keys: `logo`, `loginBanner`, `defaultAvatar`, and `defaultRoomImage`.
-- The current site UI visibly renders upload/delete controls for only three: logo, login banner, and default member avatar. There is no `defaultRoomImage` file input/preview/control in the inspected site identity card, although the backend accepts that asset and the frontend upload helper contains a preview mapping for it.
-- `deleteSiteAsset()` preview mapping also omits `defaultRoomImage`; if called for that key, server deletion can succeed while the current preview is not cleared.
-- **Persistence-loss risk:** `PUT /api/admin/site-settings` reconstructs `db.siteSettings` into a new object but does not carry forward `defaultRoomImageUrl`. Therefore saving unrelated site settings can drop an already-configured default room image from persisted settings. The public settings endpoint does expose `defaultRoomImageUrl`, so this is a confirmed cross-layer omission.
+- The embedded identity card inside the general «إدارة الموقع» form shows three assets (logo, login banner, default member avatar). The separate «هوية الموقع» (`siteidentity`) view does expose the fourth `defaultRoomImage` file input, preview, upload, and delete controls. Therefore the asset is not wholly missing from the UI; its management is split across two views.
+- `deleteSiteAsset()` originally omitted `defaultRoomImage` from its preview map. This was corrected in PR #37 by adding `siteDefaultRoomImagePreview`, so deleting the asset clears its visible preview as well.
+- **Persistence-loss defect (fixed in PR #37):** `PUT /api/admin/site-settings` originally reconstructed `db.siteSettings` without carrying forward `defaultRoomImageUrl`, so an unrelated settings save could silently remove the configured room image. The settings object now preserves the existing URL, includes it in the change event, and has regression coverage for database persistence and public settings. The public settings endpoint does expose `defaultRoomImageUrl`, so this is a confirmed cross-layer omission.
 - Public settings exposes `defaultRoomImageUrl`; current site UI does not offer the corresponding management control. Track this as a missing UI control plus a settings-preservation defect for the later repair phase.
 
 ### Permission split observed
@@ -740,3 +740,17 @@ Compared `member-action-routes.js`, `room-moderation-routes.js`, `client-access-
 
 ### Inventory verdict
 Advanced ban parity is **not present**. Current code supports fixed-duration room/global bans and a separate browser/OS allowlist. Device, country, custom duration and reason are unimplemented or unverified.
+
+
+## Follow-up — default room image preservation and deletion (2026-12-09)
+
+A focused review found that the dedicated «هوية الموقع» page already had a default-room-image upload/delete control, but the adjacent general settings PUT handler rebuilt the settings object without carrying that URL forward. This caused an unrelated settings save to drop the configured default room image. The delete handler also did not clear the matching preview element in the browser.
+
+Corrected in PR #37:
+- Preserve `defaultRoomImageUrl` when saving unrelated site settings; do not accept a client-supplied URL as a substitute for the validated asset-upload route.
+- Include the retained/current default room image URL in site-settings change events emitted by settings save, asset upload/delete, and banner-state updates.
+- Clear `siteDefaultRoomImagePreview` when the room image is deleted.
+- Add route regression tests for unrelated-save preservation, public settings exposure, broadcast payload, upload notification, and delete cleanup.
+- Keep `index.html` and `public/index.html` byte-identical.
+
+This is a confirmed data-preservation defect, not a new feature or a visual-only patch. No production data or uploaded files were changed.
