@@ -5,7 +5,7 @@ const assert = require('node:assert/strict');
 const { createLoginAuditRecorder } = require('../lib/auth/login-audit-recorder');
 
 function fixture({ history, failSave = false, ip = '203.0.113.47', agent = 'test-agent' } = {}) {
-  const database = { users: { member: { created: 1000 } } };
+  const database = { users: { member: { created: 1000 } }, profiles: { member: { displayName: 'member-decoration' } } };
   if (history !== undefined) database.loginHistory = history;
   const calls = { saves: 0, errors: [] };
   const service = createLoginAuditRecorder({
@@ -32,10 +32,12 @@ test('records a successful login with privacy-reduced IPv4 and bounded fields', 
     id: 'event-id',
     at: 123456,
     name: 'm'.repeat(32),
+    decoration: 'm'.repeat(32),
     type: 'member',
     mode: 'normal',
     status: 'success',
     ip: '203.0.113.0',
+    clientIp: '203.0.113.47',
     agent: 'a'.repeat(180)
   });
   assert.equal(state.database.loginHistory[1], old[0]);
@@ -49,10 +51,12 @@ test('records failed password attempts with privacy-reduced IP and no credential
     id: 'event-id',
     at: 123456,
     name: 'unknown-member',
+    decoration: 'unknown-member',
     type: 'member',
     mode: 'normal',
     status: 'failed',
     ip: '203.0.113.0',
+    clientIp: '203.0.113.47',
     agent: 'mobile-browser'
   });
   assert.equal(state.calls.saves, 1);
