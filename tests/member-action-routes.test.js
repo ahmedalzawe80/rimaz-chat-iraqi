@@ -29,7 +29,7 @@ test('member-card action route is registered once behind the audited admin middl
 });
 
 
-test('member action resolves its permission once before executing the authorized action', async () => {
+test('member action rechecks its permission inside the persistence transaction', async () => {
   const routes = [];
   const target = { name: 'member', likes: 0 };
   const permissionChecks = [];
@@ -60,5 +60,41 @@ test('member action resolves its permission once before executing the authorized
 
   assert.equal(result.statusCode, 200);
   assert.equal(target.likes, 2);
-  assert.deepEqual(permissionChecks, ['grant_likes']);
+  assert.deepEqual(permissionChecks, ['grant_likes', 'grant_likes']);
+});
+
+
+test('member action rejects permission revoked while queued and performs no mutation', async () => {
+  const routes = [];
+  const target = { name: 'member', likes: 7 };
+  let checks = 0, saves = 0, events = 0;
+  const app = { post(path, ...handlers) { routes.push({ path, handlers }); } };
+  const noop = () => {};
+  registerMemberActionRoutes(app, {
+    requireAdmin: noop, accountKey: String, keyName: value => String(value).toLowerCase(),
+    hasPermission: (_actor, permission) => permission === 'grant_likes' && ++checks === 1,
+    getUser: () => target, getGuest: () => null, isOwnerName: () => false, isOwner: () => false,
+    notifyOwnerProtectedAttempt: noop, denyHigherRankTarget: () => false,
+    emitToUser: noop, removeFromChat: noop, withChatPersistenceTransaction: async fn => fn(),
+    db: { globalBans: {}, globalIpBans: {}, roomBans: {}, roomMutes: {}, profiles: {} },
+    io: { sockets: { sockets: new Map() }, emit: () => { events++; } }, socketUsers: new Map(),
+    socketClientIp: () => '', saveAsync: async () => { saves++; }, profile: () => ({ notificationsOpen: false }),
+    level: () => 1, notify: async () => {}, displayName: String, roleOf: () => 'member',
+    emitState: noop, crypto: require('node:crypto'), cleanName: String,
+    denyBadgeForRank: () => false, socketBySession: () => null,
+    removeSessionFromRoomRuntime: noop
+  });
+  const result = { statusCode: 200, body: null };
+  const res = {
+    status(code) { result.statusCode = code; return this; },
+    json(body) { result.body = body; return this; }
+  };
+  await routes[0].handlers.at(-1)({
+    user: { name: 'admin' }, body: { name: 'member', action: 'grant-like', amount: 5 }
+  }, res);
+  assert.equal(result.statusCode, 403);
+  assert.equal(checks, 2);
+  assert.equal(target.likes, 7);
+  assert.equal(saves, 0);
+  assert.equal(events, 0);
 });
