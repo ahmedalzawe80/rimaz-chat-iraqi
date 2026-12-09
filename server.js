@@ -1291,7 +1291,7 @@ const PERMISSION_CATALOG = {
   messages_delete:'حذف الرسائل', announcement_post:'نشر الإعلانات', announcement_delete:'حذف الإعلانات',
   gifts:'إرسال الهدايا', vip:'منح VIP', nickname_change:'تغيير النك', profile_edit:'تغيير النكات',
   avatar_delete:'حذف الصور', grant_likes:'منح اللايكات',
-  rank_assign:'منح الشارات ومدتها', personal_banner:'إدارة البنر الشخصي — رفع وحذف بنر الحساب نفسه', chat_banners_manage:'إدارة بنرات الدردشة للرتب السبع', rank_art_manage:'إدارة مكتبة أشكال الرتب وربطها بالرتب', member_decoration_manage:'تخصيص وإزالة زخرفة عضو محدد', permission_manage:'تعديل صلاحيات الرتب', member_ip:'عرض IP', member_nicknames_view:'كشف النكات', member_account_lock:'قفل وفتح حساب العضو وإلغاء جلساته الحالية', member_password_reset:'تغيير كلمة مرور عضو مسجل وإلغاء جلساته الحالية', member_reconnect:'طلب إعادة اتصال عضو متصل', private_chat_manage:'إدارة فتح وإغلاق الخاص لعضو محدد', member_notifications_manage:'إدارة فتح وإغلاق التنبيهات لعضو محدد', site_identity_manage:'رفع واستبدال شعار الموقع وبنر الدخول والصورة الافتراضية',
+  rank_assign:'منح الشارات ومدتها', personal_banner:'إدارة البنر الشخصي — رفع وحذف بنر الحساب نفسه', chat_banners_manage:'إدارة بنرات الدردشة للرتب السبع', rank_art_manage:'إدارة مكتبة أشكال الرتب وربطها بالرتب', member_decoration_manage:'تخصيص وإزالة زخرفة عضو محدد', permission_manage:'تعديل صلاحيات الرتب', member_ip:'عرض IP', member_nicknames_view:'كشف النكات', member_points_manage:'تعديل نقاط الأعضاء', member_account_lock:'قفل وفتح حساب العضو وإلغاء جلساته الحالية', member_password_reset:'تغيير كلمة مرور عضو مسجل وإلغاء جلساته الحالية', member_reconnect:'طلب إعادة اتصال عضو متصل', private_chat_manage:'إدارة فتح وإغلاق الخاص لعضو محدد', member_notifications_manage:'إدارة فتح وإغلاق التنبيهات لعضو محدد', site_identity_manage:'رفع واستبدال شعار الموقع وبنر الدخول والصورة الافتراضية',
   reset_likes:'تصفير اللايكات', shortcuts_manage:'إدارة الاختصارات', smileys_manage:'إدارة السميلات', room_move:'نقل عضو بين الغرف', room_create:'إنشاء غرفة', room_edit:'تعديل بيانات الغرفة', room_delete:'حذف غرفة', room_lock:'تعيين أو إزالة كلمة مرور الغرفة', room_access_restricted:'الدخول إلى الغرف الممتلئة والمغلقة', room_image_manage:'إدارة صور الغرف', room_pin:'تثبيت الغرف وإلغاء تثبيتها', gift_catalog_manage:'إضافة وحذف هدايا الكتالوج', wall_stop:'إيقاف الحائط', wall_restart:'تشغيل الحائط', wall_clear:'حذف جميع منشورات الحائط', wall_delete_user:'حذف منشورات عضو محدد من الحائط', welcome_manage:'إدارة رسائل الترحيب',
   audit_view:'عرض سجل العمليات وتصديره', audit_clear:'مسح سجل العمليات مع الاحتفاظ بأثر المسح', stats_view:'عرض إحصائيات الموقع', chat_filter_manage:'إدارة فلتر الكلمات', member_status_manage:'إدارة حالات الأعضاء', private_chat_override:'تجاوز إغلاق المحادثات الخاصة', presence_hidden_view:'مشاهدة الأعضاء المخفيين', hidden_login:'الدخول المخفي', ghost_login:'دخول الشبح', bots_manage:'إدارة وتشغيل بوتات الدردشة', virtual_accounts_manage:'إدارة الحسابات الوهمية الناطقة', site_admin:'إدارة الموقع الكاملة (الإعدادات والسجلات والنسخ والاستعادة)', backup_manage:'إنشاء وعرض وتنزيل وحذف نسخ قاعدة البيانات المحفوظة', subscriptions_manage:'إدارة خطط واشتراكات الأعضاء وتجديدها وإلغاؤها', ads_manage:'إدارة الحملات الإعلانية والصور والروابط والمدد', control_center_manage:'التحكم بتشغيل وإيقاف وحدات الدردشة', audit_details_view:'عرض تفاصيل الأهداف والإجراءات في سجل العمليات', health_view:'مراقبة صحة الخادم واستهلاك الذاكرة'
 };
@@ -1470,6 +1470,17 @@ if(Number(db.memberNicknamesPermissionMigrationVersion||0)<1){
  try{save();}catch(error){console.error('Could not persist member-nickname permission migration:',error.message);}
 }
 
+// Keep member-point editing independent from panel access and like grants.
+if(Number(db.memberPointsPermissionMigrationVersion||0)<1){
+ const introduced=['member_points_manage'];
+ const previous=ALL_PERMISSION_KEYS.filter(key=>!introduced.includes(key)&&key!=='health_view');
+ const adminFull=rankDefinition('admin-full');
+ if(adminFull&&previous.every(key=>(adminFull.permissions||[]).includes(key)))adminFull.permissions=[...new Set([...(adminFull.permissions||[]),...introduced])];
+ for(const permissions of Object.values(db.accountPermissions||{}))if(Array.isArray(permissions)&&previous.every(key=>permissions.includes(key)))for(const key of introduced)if(!permissions.includes(key))permissions.push(key);
+ db.memberPointsPermissionMigrationVersion=1;
+ try{save();}catch(error){console.error('Could not persist member-points permission migration:',error.message);}
+}
+
 function requirePermission(permission){return (req,res,next)=>requireAuth(req,res,()=>hasPermission(req.user,permission)?next():res.status(403).json({error:'ما عندك صلاحية لهذا الإجراء'}));}
 function permissionForAdminPath(req){
  const p=req.path;
@@ -1493,7 +1504,7 @@ function permissionForAdminPath(req){
  if(p==='/api/admin/reset-likes')return 'reset_likes'; if(p==='/api/admin/unban')return 'ban_room'; if(p==='/api/admin/unmute')return 'mute_room';
  if(p==='/api/admin/kick')return 'kick_room'; if(p==='/api/admin/mute')return 'mute_room'; if(p==='/api/admin/ban')return 'ban_room';
  if(p==='/api/admin/member-action')return ({'global-kick':'global_kick','global-ban':'global_ban',kick:'kick_room',ban:'ban_room',mute:'mute_room','grant-like':'grant_likes','reset-likes':'reset_likes','grant-vip':'vip',gift:'gifts'})[String(req.body?.action||'')]||'panel_access';
- if(p.startsWith('/api/admin/member-stats/'))return req.body?.field==='likes'?'grant_likes':(req.body?.field==='points'?'panel_access':'panel_access');
+ if(p.startsWith('/api/admin/member-stats/'))return req.body?.field==='likes'?'grant_likes':(req.body?.field==='points'?'member_points_manage':'panel_access');
  if(p==='/api/admin/grant-like')return 'grant_likes';
  if(p==='/api/admin/broadcast')return 'announcement_post'; if(p.startsWith('/api/admin/announcement/'))return 'announcement_delete';
  if(p.startsWith('/api/admin/message/'))return 'messages_delete';
@@ -2218,7 +2229,7 @@ function normalizedBotSettings(value={}){const b=value&&typeof value==='object'?
 registerBotRoutes(app, { requireAdmin, isOwner, hasPermission, db, normalizedBotSettings, withChatPersistenceTransaction, saveAsync, io, logger: console });
 registerVirtualAccountRoutes(app, { requireAdmin, isOwner, hasPermission, db, crypto, withChatPersistenceTransaction, saveAsync, addMessage, blockedChatTerm, recordMonitoredChatTerms, uploadImage, validateUploadedContent, removeUploadedFile, removePublicUploadIfUnreferenced, io, logger: console });
  // Rank definitions are editable independently from chat UI, buttons and colors.
-app.get('/api/admin/ranks' ,requireAdmin,(req,res)=>{const canAssign=isOwner(req.user)||hasPermission(req.user,'rank_assign');const canArt=canManageRankArt(req.user);if(!canAssign&&!canArt)return res.status(403).json({error:'ما عندك صلاحية عرض الرتب أو أشكالها'});const ranks=(db.rankDefinitions||[]).filter(r=>RANK_PERMISSION_PROFILES.includes(r.id)).slice().sort((a,b)=>Number(b.level)-Number(a.level)).map(r=>{const item={...r};if(!canAssign)delete item.permissions;return item;});res.json({appVersion:require('./package.json').version||'unknown',permissionSchemaVersion:19,permissionKeys:canAssign?ALL_PERMISSION_KEYS:[],ranks,catalog:canAssign?PERMISSION_CATALOG:{}});});
+app.get('/api/admin/ranks' ,requireAdmin,(req,res)=>{const canAssign=isOwner(req.user)||hasPermission(req.user,'rank_assign');const canArt=canManageRankArt(req.user);if(!canAssign&&!canArt)return res.status(403).json({error:'ما عندك صلاحية عرض الرتب أو أشكالها'});const ranks=(db.rankDefinitions||[]).filter(r=>RANK_PERMISSION_PROFILES.includes(r.id)).slice().sort((a,b)=>Number(b.level)-Number(a.level)).map(r=>{const item={...r};if(!canAssign)delete item.permissions;return item;});res.json({appVersion:require('./package.json').version||'unknown',permissionSchemaVersion:20,permissionKeys:canAssign?ALL_PERMISSION_KEYS:[],ranks,catalog:canAssign?PERMISSION_CATALOG:{}});});
 // Rank definitions are fixed: only the seven built-in ranks can be assigned or permission-edited.
 registerRankPermissionRoutes(app, { requireAdmin, isOwner, hasPermission, effectivePermissionsForUser, emitState, RANK_PERMISSION_PROFILES, rankDefinition, PERMISSION_CATALOG, DEFAULT_RANK_PERMISSIONS, ALL_PERMISSION_KEYS, db, getUser, profile, keyName, accountKey, isOwnerName, withChatPersistenceTransaction, saveAsync, io, logger: console });
 registerWelcomeMessageRoutes(app, { requireAdmin, hasPermission, db, crypto, withChatPersistenceTransaction, saveAsync, logger: console });
@@ -2603,7 +2614,7 @@ app.get('/api/admin/data',requireAdmin,(req,res)=>{
  // Always shape the response by the caller's exact permissions. panel_access
  // opens the panel only; it never grants access to every dataset or button.
  const can=p=>hasPermission(req.user,p);
- const needsTargets=['kick_room','ban_room','mute_room','global_kick','global_ban','grant_likes','reset_likes','vip','gifts','rank_assign','permission_manage','profile_edit','avatar_delete','personal_banner','member_ip','member_nicknames_view','member_account_lock','member_password_reset','member_reconnect','member_status_manage','member_decoration_manage','member_notifications_manage','private_chat_manage','room_move','wall_delete_user'].some(can);
+ const needsTargets=['kick_room','ban_room','mute_room','global_kick','global_ban','grant_likes','reset_likes','vip','gifts','rank_assign','permission_manage','profile_edit','avatar_delete','personal_banner','member_ip','member_nicknames_view','member_points_manage','member_account_lock','member_password_reset','member_reconnect','member_status_manage','member_decoration_manage','member_notifications_manage','private_chat_manage','room_move','wall_delete_user'].some(can);
  if(!can('virtual_accounts_manage'))payload.virtualAccounts=[];
  if(!can('users_view')){
    if(!needsTargets){payload.users=[];payload.guests=[];}
