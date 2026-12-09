@@ -305,3 +305,8 @@ A zoomed review distinguishes the «الطرد» numeric input from the separate
 ## Follow-up — operation status labels in «الحالات» (2026-12-09)
 
 Frame 00:42 shows human-readable operation labels such as «تعديل غرفة»، «إنشاء غرفة»، «حذف غرفة»، «توثيق عضوية»، «حذف منشور»، «تعديل إعجابات»، «مسح رسالة عامة» and «تعديل صلاحية». The audit middleware previously fell back to raw HTTP method/path for operations whose request body had no explicit action. Added a centralized route/action-to-label mapper so the «الحالة» column records these readable operation names while preserving the separate member, second-member, room and IP fields. Added tests for room, member, message, wall, likes and rank-permission actions.
+
+
+## Follow-up — site like-threshold defaults (frames 00:60–00:61)
+
+The reference «إدارة الموقع» screen shows these configured thresholds: profile edits 100, private chats 2000, avatar 10, room microphone 5000, notices 7000, private media 90000, room messages 8, wall posts 10, and wall media 500 likes. Rimaz already enforced these threshold categories server-side, but several fallback defaults differed. Updated only the fallback values for settings that are absent; explicitly saved site values are preserved. The thresholds continue to be checked at the server action points, not only displayed in the admin form.
