@@ -134,3 +134,14 @@ test('daily message titles are normalized and retained as admin metadata', async
   assert.equal(result.statusCode, 200);
   assert.deepEqual(h.db.dailyMessages, [{ id: 'd1', title: 'عنوان يومي', text: 'نص', enabled: true }]);
 });
+
+
+test('daily message interval falls back to the five-minute value shown in the reference settings', async () => {
+  const h = harness();
+  delete h.db.siteSettings.dailyMessageIntervalMinutes;
+  const result = await h.invoke('GET');
+  assert.equal(result.body.dailyMessageIntervalMinutes, 5);
+  const saved = await h.invoke('PUT', { body: { messages: [], dailyMessages: [{ text: 'daily' }] } });
+  assert.equal(saved.statusCode, 200);
+  assert.equal(h.db.siteSettings.dailyMessageIntervalMinutes, 5);
+});
