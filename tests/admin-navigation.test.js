@@ -481,3 +481,15 @@ test('subscription history matches the reference member, decoration, duration an
   assert.ok(routes.includes('durationDays,'));
   assert.ok(routes.includes('decoration: String(db.profiles?.[item.name]?.displayName'));
 });
+
+
+test('virtual-account editor matches reference status, room, color, country and IP fields', () => {
+  assert.ok(html.includes('id="virtualStatusText" maxlength="100" placeholder="الحالة"'));
+  assert.ok(html.includes('id="virtualIp" maxlength="45" placeholder="IP (اختياري)"'));
+  assert.ok(html.includes('<th>الآي بي</th><th>الغرفة</th><th>الدولة</th><th>الرتبة</th><th>الاسم</th><th>الصورة</th>'));
+  assert.ok(html.includes('statusText:document.getElementById(\'virtualStatusText\')?.value'));
+  assert.ok(html.includes('ip:document.getElementById(\'virtualIp\')?.value'));
+  const policy = fs.readFileSync(path.join(__dirname, '..', 'lib', 'admin', 'virtual-account-policy.js'), 'utf8');
+  assert.ok(policy.includes('net.isIP(ip)'));
+  assert.ok(policy.includes('statusText'));
+});
