@@ -224,3 +224,26 @@ test('account permission updates reject malformed permission collections without
     assert.equal(h.state.events.length, 0);
   }
 });
+
+test('rank numeric quotas are validated and persisted with the rank definition', async () => {
+  const h = harness();
+  const quotas = { kickDaily: 25, announcementsDaily: 10, fixedRooms: 2, giftsDaily: 5 };
+  const saved = await h.invoke('PUT', '/api/admin/ranks/:id', { user: { owner: true }, params: { id: 'admin-full' }, body: { name: 'مدير', level: 900, icon: '👑', quotas } });
+  assert.equal(saved.statusCode, 200);
+  assert.deepEqual(saved.body.rank.quotas, quotas);
+  assert.deepEqual(h.db.rankDefinitions[0].quotas, quotas);
+  for (const invalid of [{ ...quotas, kickDaily: -1 }, { ...quotas, announcementsDaily: 1.5 }, { ...quotas, fixedRooms: 1000000 }, { kickDaily: 1, announcementsDaily: 1, giftsDaily: 1 }]) {
+    const result = await h.invoke('PUT', '/api/admin/ranks/:id', { user: { owner: true }, params: { id: 'admin-full' }, body: { name: 'مدير', level: 900, icon: '👑', quotas: invalid } });
+    assert.equal(result.statusCode, 400);
+  }
+  assert.equal(h.state.saves, 1);
+});
+
+test('failed quota update restores the previous quota configuration', async () => {
+  const h = harness();
+  h.db.rankDefinitions[0].quotas = { kickDaily: 1000, announcementsDaily: 1000, fixedRooms: 1000, giftsDaily: 1000 };
+  h.state.failSave = true;
+  const result = await h.invoke('PUT', '/api/admin/ranks/:id', { user: { owner: true }, params: { id: 'admin-full' }, body: { name: 'مدير جديد', level: 999, icon: '★', quotas: { kickDaily: 1, announcementsDaily: 2, fixedRooms: 3, giftsDaily: 4 } } });
+  assert.equal(result.statusCode, 500);
+  assert.deepEqual(h.db.rankDefinitions[0].quotas, { kickDaily: 1000, announcementsDaily: 1000, fixedRooms: 1000, giftsDaily: 1000 });
+});
