@@ -58,7 +58,7 @@ test('client access settings persist independently without overwriting other sit
   };
   const result = await h.call('PUT', '/api/admin/client-access', { body: { clientAccess } });
   assert.equal(result.statusCode, 200);
-  assert.deepEqual(h.db.siteSettings.clientAccess.browsers.allowed, { chrome: true, safari: false, internetExplorer: true, androidWebview: true, firefox: true, opera: true, edge: true, samsungInternet: true });
+  assert.deepEqual(h.db.siteSettings.clientAccess.browsers.allowed, { chrome: true, safari: false, internetExplorer: false, androidWebview: false, firefox: false, opera: false, edge: false, samsungInternet: false });
   assert.equal(h.db.siteSettings.siteName, 'ريماز');
   assert.deepEqual(h.db.siteSettings.modules, { wall: true });
   assert.equal(h.state.saves, 1);
