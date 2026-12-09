@@ -603,9 +603,11 @@ function roomHistoryWithAnnouncements(roomId,viewer,createdAt=0){
   });
   return currentItems.sort((a,b)=>Number(a.at||0)-Number(b.at||0)).slice(-200);
 }
-async function publishAnnouncement(item,{register=false}={}){
+async function publishAnnouncement(item,{register=false,actor=null}={}){
   if(!item||!item.id)return [];
   return withChatPersistenceTransaction(async()=>{
+    const quota=actor?consumeDailyRankQuota(actor,'announcementsDaily'):null;
+    if(quota&&!quota.ok){const error=new Error('Daily announcement quota exceeded');error.code='RANK_QUOTA_EXCEEDED';error.quota=quota;throw error;}
     const at=Date.now();
     const previousAnnouncements=db.announcements;
     const previousMessages=db.messages;
@@ -621,6 +623,7 @@ async function publishAnnouncement(item,{register=false}={}){
     db.messages=nextMessages.slice(-1000);
     try{await saveAsync();}
     catch(error){
+      quota?.rollback?.();
       if(register){if(previousAnnouncements===undefined)delete db.announcements;else db.announcements=previousAnnouncements;}
       if(previousMessages===undefined)delete db.messages;else db.messages=previousMessages;
       if(hadLastPublishedAt)item.lastPublishedAt=previousLastPublishedAt;else delete item.lastPublishedAt;
