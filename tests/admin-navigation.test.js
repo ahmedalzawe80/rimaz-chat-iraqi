@@ -623,6 +623,25 @@ test('admin overlay escapes the centered chat layer and spans the mobile viewpor
 });
 
 
+test('virtual speaking-account form follows the reference stacked fields and circular image control', () => {
+  const start = html.indexOf('function adminVirtualAccountsPanel');
+  const end = html.indexOf('async function saveVirtualAccount', start);
+  const panel = html.slice(start, end);
+  assert.ok(start >= 0 && end > start);
+  assert.match(panel, /class="virtualAccountForm"/);
+  assert.match(panel, /id="virtualName"/);
+  assert.match(panel, /id="virtualStatusText"/);
+  assert.match(panel, /class="virtualAccountAvatar"/);
+  assert.match(panel, /class="virtualAccountImageButton"/);
+  assert.match(panel, /id="virtualImageFile"/);
+  assert.match(panel, /id="virtualRoom"/);
+  assert.match(panel, /id="virtualColor"/);
+  assert.match(panel, /id="virtualCountry"/);
+  assert.match(panel, /id="virtualIp"/);
+  assert.match(html, /\.virtualAccountForm\{display:grid;grid-template-columns:minmax\(0,1fr\)/);
+  assert.match(html, /\.virtualAccountAvatar\{position:relative;width:104px;height:104px/);
+});
+
 test('admin tables remain horizontally scrollable on narrow mobile content panes', () => {
   assert.match(html, /\.admin>\.adminPanel \.adminCard table\{[^}]*overflow-x:auto/);
   assert.match(html, /\.admin>\.adminPanel \.adminCard table\{[^}]*-webkit-overflow-scrolling:touch/);
