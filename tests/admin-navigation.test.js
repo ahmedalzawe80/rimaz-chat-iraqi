@@ -583,7 +583,7 @@ test('admin layout starts directly with the left navigation and right content li
 });
 
 test('admin reference tables share readable bordered headers, cell spacing, and alternating rows', () => {
-  assert.match(html, /\.admin>\.adminPanel \.adminCard table\{width:100%;border-collapse:collapse/);
+  assert.match(html, /\.admin>\.adminPanel \.adminCard table\{display:block;width:100%;max-width:100%;overflow-x:auto;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch;border-collapse:collapse/);
   assert.match(html, /\.admin>\.adminPanel \.adminCard table th,\.admin>\.adminPanel \.adminCard table td\{border:1px solid/);
   assert.match(html, /table tbody tr:nth-child\(even\)\{background:#f4f6f8\}/);
 });
@@ -620,4 +620,11 @@ test('admin overlay escapes the centered chat layer and spans the mobile viewpor
   assert.match(html, /#layer>\.overlay\.admin\{[\s\S]*?inset:0 0 39px 0!important;/);
   assert.match(html, /#layer>\.overlay\.admin\{[\s\S]*?width:100vw!important;/);
   assert.match(html, /#layer>\.overlay\.admin\{[\s\S]*?max-width:100vw!important;/);
+});
+
+
+test('admin tables remain horizontally scrollable on narrow mobile content panes', () => {
+  assert.match(html, /\.admin>\.adminPanel \.adminCard table\{[^}]*overflow-x:auto/);
+  assert.match(html, /\.admin>\.adminPanel \.adminCard table\{[^}]*-webkit-overflow-scrolling:touch/);
+  assert.match(html, /\.admin>\.adminPanel \.adminCard table th,\.admin>\.adminPanel \.adminCard table td\{border:1px solid/);
 });
