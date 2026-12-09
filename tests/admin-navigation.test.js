@@ -138,6 +138,10 @@ test('admin navigation is a left vertical sidebar with the selected section on t
   assert.match(html, /\.admin>\.tabs\{[^}]*background:#fff!important;border-right:1px solid #8c969e!important/);
   assert.match(html, /\.admin \.tabs button\{[^}]*min-height:46px!important[^}]*padding:10px 18px!important[^}]*font-size:14px!important/);
   assert.match(html, /\.admin \.tabs button:last-child\{[^}]*background:#080808!important;color:#fff!important/);
+  assert.match(html, /\.admin>\.adminPanel \.adminCard h3,.admin>\.adminPanel \.adminCard h4\{[^}]*background:#356f96;color:#fff/);
+  assert.match(html, /\.admin>\.adminPanel \.adminCard button:not\(\.plain\)\{[^}]*background:linear-gradient\(#61b8d3,#238eaf\)/);
+  assert.match(html, /\.admin>\.adminPanel \.adminCard button\.red\{[^}]*background:linear-gradient\(#e36a6a,#b52c2c\)/);
+
   assert.match(html, /\.admin>\.adminPanel\{grid-column:2!important;grid-row:1!important/);
   assert.match(html, /\.admin \.tabs button\{[^}]*text-align:left!important;direction:ltr!important/);
   assert.match(html, /\.admin>\.adminPanel\{[^}]*direction:ltr!important/);
