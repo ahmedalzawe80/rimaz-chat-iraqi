@@ -743,6 +743,6 @@ test('rank permissions screen includes the reference rank metadata editor and sa
   assert.ok(metadataMarkup.includes('saveRankDefinition'));
   assert.ok(metadataMarkup.includes('rankpermissions'));
   assert.match(html, /async function saveRankDefinition\(id,returnTab='roles'\)/);
-  assert.match(html, /await adminTab\(returnTab\)/);
+  assert.match(html, /window\.adminCacheValid=false;\s*await adminTab\(returnTab\)/);
   assert.match(html, /\(me\?\.owner\|\|me\?\.role==='owner'\)&&selectedRankDefinition/);
 });
