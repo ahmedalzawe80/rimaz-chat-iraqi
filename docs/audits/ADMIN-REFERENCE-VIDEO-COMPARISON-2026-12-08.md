@@ -980,3 +980,10 @@ This is a visual-layout change only; it does not alter the permission catalogue,
 Reopened the supplied video around 00:54–00:55. The visible subscriptions page opens directly on the subscription table, with columns for subscription, member, decoration, duration, and remaining days (the rightmost column is clipped and remains unconfirmed).
 
 PR #37 now renders the existing subscription table first, followed by the existing plan-management and grant/renew forms. All actions, diagnostics, fields, API calls, and authorization checks are retained; only the order of the existing sections changed. A regression test asserts the table precedes the plan and grant forms and preserves the five readable reference columns.
+
+
+## Implementation update — messages editor and single interval setting (2026-12-10)
+
+Reopened the supplied video around 00:56. The visible message editor contains the title field, message field, separate green welcome-message and red daily-message add buttons, and the three-column table (classification, title, message). No daily interval field is visible in this screen.
+
+PR #37 now removes the duplicate daily-interval control from the Messages screen. The interval remains editable in Site settings, which is already the canonical persisted value (db.siteSettings.dailyMessageIntervalMinutes). Saving welcome/daily message records now omits that interval field; the existing route preserves the stored setting when the field is omitted. This also prevents a stale Messages screen from overwriting a newer Site settings value. All message add/edit/delete/toggle/save behavior and the server-side interval validation remain intact. Added regression assertions for the reference composer, table, and single interval setting.
