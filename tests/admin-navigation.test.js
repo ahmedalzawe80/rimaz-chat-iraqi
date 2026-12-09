@@ -112,12 +112,12 @@ test('managed backup snapshots use a dedicated rank permission and visible tab',
   }
 });
 
-test('rank permission catalogue version advances with new virtual-account capability', () => {
+test('rank permission catalogue version advances with browser-linked nickname reveal', () => {
   const server = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
   const routes = fs.readFileSync(path.join(__dirname, '..', 'lib', 'admin', 'rank-permission-routes.js'), 'utf8');
-  assert.match(server, /permissionSchemaVersion:18/);
-  assert.match(routes, /permissionSchemaVersion:18/);
-  assert.match(server, /backup_manage:'إنشاء وعرض وتنزيل وحذف نسخ قاعدة البيانات المحفوظة'/);
+  assert.match(server, /permissionSchemaVersion:19/);
+  assert.match(routes, /permissionSchemaVersion:19/);
+  assert.match(server, /member_nicknames_view:'كشف الحسابات المرتبطة بنفس معرّف المتصفح'/);
 });
 
 test('admin sidebar visibility and section entry share one permission policy', () => {
@@ -688,16 +688,22 @@ test('site settings use a scoped vertical reference form while preserving origin
 });
 
 
-test('member IP inspection is labelled separately and is never presented as كشف النكات', () => {
+test('member nickname reveal is a separate permission-gated action with browser-scoped identity', () => {
   const primaryStart = html.indexOf('const primaryRows=[');
   const secondaryStart = html.indexOf('const secondaryRows=[', primaryStart);
-  const renderStart = html.indexOf('const renderAction=', secondaryStart);
   const primary = html.slice(primaryStart, secondaryStart);
-  const secondary = html.slice(secondaryStart, renderStart);
-  assert.doesNotMatch(primary, /member_ip.*كشف نكات|كشف نكات.*showMemberIp/);
-  assert.ok(secondary.includes("['member_ip','عرض IP 🔎'"));
-  assert.ok(secondary.includes('showMemberIp('));
-  assert.ok(!html.includes('showMemberNicknames'));
+  assert.ok(primary.includes("['member_nicknames_view','كشف النكات 🔎'"));
+  assert.ok(primary.includes('showMemberNicknames('));
+  assert.ok(html.includes("['كشف النكات',['member_nicknames_view']]"));
+  assert.ok(html.includes('async function showMemberNicknames(name)'));
+  assert.ok(html.includes('function getRimazDeviceId()'));
+  assert.ok(html.includes('deviceId:getRimazDeviceId()'));
+  assert.ok(html.includes('معرّفاً عشوائياً لهذا المتصفح'));
+  const server = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
+  assert.ok(server.includes('registerMemberNicknameRevealRoutes'));
+  const routes = fs.readFileSync(path.join(__dirname, '..', 'lib', 'admin', 'member-nickname-reveal-routes.js'), 'utf8');
+  assert.ok(routes.includes("hasPermission(actor, 'member_nicknames_view')"));
+  assert.ok(routes.includes('denyHigherRankTarget(actor, targetName, res)'));
   const publicHtml = fs.readFileSync(path.join(__dirname, '..', 'public', 'index.html'), 'utf8');
   assert.equal(publicHtml, html);
 });
