@@ -116,13 +116,15 @@ test('managed backup snapshots use a dedicated rank permission and visible tab',
 test('rank permission catalogue version advances with nickname reveal and member points', () => {
   const server = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
   const routes = fs.readFileSync(path.join(__dirname, '..', 'lib', 'admin', 'rank-permission-routes.js'), 'utf8');
-  assert.match(server, /permissionSchemaVersion:20/);
-  assert.match(routes, /permissionSchemaVersion:20/);
+  assert.match(server, /permissionSchemaVersion:21/);
+  assert.match(routes, /permissionSchemaVersion:21/);
   assert.match(server, /member_nicknames_view:'كشف النكات'/);
   assert.match(server, /member_points_manage:'تعديل نقاط الأعضاء'/);
+  assert.match(server, /member_nicknames_log_clear:'مسح سجل كشف الأسماء'/);
   assert.match(server, /memberPointsPermissionMigrationVersion=1/);
   const permissionMap = fs.readFileSync(path.join(__dirname, '..', 'lib', 'admin', 'permission-route-map.js'), 'utf8');
   assert.match(permissionMap, /req\.body\?\.field==='points'\?'member_points_manage'/);
+  assert.match(permissionMap, /member-nickname-reveal-log'&&req\.method==='DELETE'\)return 'member_nicknames_log_clear'/);
 });
 
 test('admin sidebar visibility and section entry share one permission policy', () => {
@@ -292,7 +294,7 @@ test('audit-log clearing has its own permission and preserves a durable audit ma
   assert.match(server, /db\.adminAuditLogs=\[entry\]/);
   assert.match(server, /action:'مسح سجل العمليات'/);
   assert.match(server, /Admin audit clear save failed/);
-  assert.match(permissions, /permissionSchemaVersion:20/);
+  assert.match(permissions, /permissionSchemaVersion:21/);
   assert.match(html, /hasClientPermission\('audit_clear'\)/);
   assert.match(html, /clearAdminAuditLogs\(\)/);
   assert.match(html, /سيبقى أثر واحد يثبت تنفيذ عملية المسح/);
@@ -709,6 +711,9 @@ test('member nickname reveal is a separate permission-gated action with browser-
   assert.ok(secondary.includes('showMemberIp('));
   assert.ok(html.includes("['كشف النكات',['member_nicknames_view']]"));
   assert.ok(html.includes("['إدارة نقاط الأعضاء',['member_points_manage']]"));
+  assert.ok(html.includes("['مسح سجل كشف الأسماء',['member_nicknames_log_clear']]"));
+  assert.ok(html.includes('clearMemberNicknameRevealLog()'));
+  assert.ok(html.includes("api('/api/admin/member-nickname-reveal-log',{method:'DELETE'})"));
   assert.ok(html.includes("can('member_points_manage')"));
   const panelPointsGate = "can('panel_access')?`<div class=" + '"memberClassicRow"><label>النقاط';
   assert.equal(html.includes(panelPointsGate), false);
