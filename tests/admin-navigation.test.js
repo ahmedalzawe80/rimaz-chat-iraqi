@@ -122,6 +122,7 @@ test('rank permission catalogue version advances with nickname reveal and member
   assert.match(server, /member_points_manage:'تعديل نقاط الأعضاء'/);
   assert.match(server, /member_nicknames_log_clear:'مسح سجل كشف الأسماء'/);
   assert.match(server, /memberPointsPermissionMigrationVersion=1/);
+  assert.match(server, /memberNicknameLogClearPermissionMigrationVersion=1/);
   const permissionMap = fs.readFileSync(path.join(__dirname, '..', 'lib', 'admin', 'permission-route-map.js'), 'utf8');
   assert.match(permissionMap, /req\.body\?\.field==='points'\?'member_points_manage'/);
   assert.match(permissionMap, /member-nickname-reveal-log'&&req\.method==='DELETE'\)return 'member_nicknames_log_clear'/);
