@@ -790,3 +790,14 @@ test('member profile wall deletion is gated by wall_delete_user, never panel_acc
   assert.equal((html.match(/\['panel_access',[^\]]{0,260}adminDeleteWallUser/g)||[]).length, 0);
   assert.ok(html.includes("['wall_delete_user'"));
 });
+
+test('admin route permission mapping fails closed for unclassified endpoints', () => {
+  const server = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
+  const map = fs.readFileSync(path.join(__dirname, '..', 'lib', 'admin', 'permission-route-map.js'), 'utf8');
+  assert.ok(server.includes('permissionForAdminPath(req,ALL_PERMISSION_KEYS)'));
+  assert.ok(server.includes("if(!permission)return res.status(403).json({error:'هذا المسار الإداري غير مصنف بصلاحية'});"));
+  assert.ok(map.includes("if (path === '/api/admin/ranks')"));
+  assert.ok(map.includes("if (path === '/api/admin/smiley-integrity')"));
+  assert.ok(map.includes("if (path.startsWith('/api/admin/member-preferences/'))"));
+  assert.ok(map.includes('return null;'));
+});
