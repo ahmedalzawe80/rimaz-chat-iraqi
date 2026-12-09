@@ -13,6 +13,7 @@ test('room actions use the human-readable status labels shown in the reference c
 test('member, message, wall, likes and permission operations use readable status labels', () => {
   assert.equal(getAdminAuditActionLabel({ method: 'POST', path: '/api/admin/member-action', body: { action: 'grant-vip' } }), 'توثيق عضوية');
   assert.equal(getAdminAuditActionLabel({ method: 'POST', path: '/api/admin/member-action', body: { action: 'grant-like' } }), 'تعديل إعجابات');
+  assert.equal(getAdminAuditActionLabel({ method: 'POST', path: '/api/admin/member-action', body: { action: 'reset-likes' } }), 'تعديل إعجابات');
   assert.equal(getAdminAuditActionLabel({ method: 'DELETE', path: '/api/admin/message/message-1' }), 'مسح رسالة عامة');
   assert.equal(getAdminAuditActionLabel({ method: 'DELETE', path: '/api/admin/wall/post-1' }), 'حذف منشور');
   assert.equal(getAdminAuditActionLabel({ method: 'PUT', path: '/api/admin/rank-permissions', body: {} }), 'تعديل صلاحية');
