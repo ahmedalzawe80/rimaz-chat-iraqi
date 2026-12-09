@@ -913,9 +913,9 @@ test('reference Extensions page consolidates existing rank art, gift catalogs an
   const smileys = section.indexOf('adminSmileys(d)');
   const maintenance = section.indexOf('maintenanceNavigation');
   assert.ok(rankArt >= 0 && gifts > rankArt && smileys > gifts && maintenance > smileys);
-  assert.match(section, /id=\\'rankArtworkManager\\'/);
-  assert.match(section, /id=\\'giftCatalogManager\\'/);
-  assert.match(section, /id=\\'smileyEditor\\'/);
+  assert.match(html, /id="rankArtworkManager"/);
+  assert.match(html, /id="giftCatalogManager"/);
+  assert.match(html, /id="smileyEditor"/);
   const giftTab = html.slice(html.indexOf("else if(t==='gifts'){"), html.indexOf("else if(t===", html.indexOf("else if(t==='gifts'){")+10));
   assert.match(giftTab, /adminGiftCatalogManager\(d\)/);
   for (const handler of ['uploadGiftIconToCatalog()', 'deleteCatalogGift(', 'uploadGiftToCatalog()', 'grantSelectedVip()', 'revokeSelectedVip()', 'uploadVipGiftToCatalog()']) {
