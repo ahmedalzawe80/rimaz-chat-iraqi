@@ -363,3 +363,21 @@ test('member reconnect reports offline targets without mutating their sessions',
   assert.equal(h.sessions.has('alice-session'), true);
   assert.deepEqual(h.socketEvents, []);
 });
+
+test('member points require a dedicated permission and panel_access alone cannot change them', async () => {
+  const panelOnly = harness({ permissions: ['panel_access'] });
+  const denied = await panelOnly.invoke('PATCH', '/api/admin/member-stats/:name', {
+    params: { name: 'alice' }, body: { field: 'points', value: 20 }
+  });
+  assert.equal(denied.status, 403);
+  assert.equal(panelOnly.db.users.alice.points, 3);
+  assert.equal(panelOnly.state.saves, 0);
+
+  const allowed = harness({ permissions: ['member_points_manage'] });
+  const saved = await allowed.invoke('PATCH', '/api/admin/member-stats/:name', {
+    params: { name: 'alice' }, body: { field: 'points', value: 20 }
+  });
+  assert.equal(saved.status, 200);
+  assert.equal(allowed.db.users.alice.points, 20);
+  assert.equal(allowed.events[0][0], 'member-stats-changed');
+});
