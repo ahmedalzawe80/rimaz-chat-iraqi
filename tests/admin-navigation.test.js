@@ -107,17 +107,16 @@ test('managed backup snapshots use a dedicated rank permission and visible tab',
   const server = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
   const routes = fs.readFileSync(path.join(__dirname, '..', 'lib', 'admin', 'backup-snapshot-routes.js'), 'utf8');
   assert.match(server, /backup_manage:'إنشاء وعرض وتنزيل وحذف نسخ قاعدة البيانات المحفوظة'/);
-  assert.match(server, /member_nicknames_view:'كشف عضويات العضو والجهاز \(النكات\)'/);
   for (const method of ['get','post','delete']) {
     assert.ok(routes.includes("app." + method + "('/api/admin/backup/snapshots"));
   }
 });
 
-test('rank permission catalogue version advances with member-device membership capability', () => {
+test('rank permission catalogue version advances with new virtual-account capability', () => {
   const server = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
   const routes = fs.readFileSync(path.join(__dirname, '..', 'lib', 'admin', 'rank-permission-routes.js'), 'utf8');
-  assert.match(server, /permissionSchemaVersion:17/);
-  assert.match(routes, /permissionSchemaVersion:17/);
+  assert.match(server, /permissionSchemaVersion:16/);
+  assert.match(routes, /permissionSchemaVersion:16/);
   assert.match(server, /backup_manage:'إنشاء وعرض وتنزيل وحذف نسخ قاعدة البيانات المحفوظة'/);
 });
 
@@ -286,7 +285,7 @@ test('audit-log clearing has its own permission and preserves a durable audit ma
   assert.match(server, /db\.adminAuditLogs=\[entry\]/);
   assert.match(server, /action:'مسح سجل العمليات'/);
   assert.match(server, /Admin audit clear save failed/);
-  assert.match(permissions, /permissionSchemaVersion:17/);
+  assert.match(permissions, /permissionSchemaVersion:16/);
   assert.match(html, /hasClientPermission\('audit_clear'\)/);
   assert.match(html, /clearAdminAuditLogs\(\)/);
   assert.match(html, /سيبقى أثر واحد يثبت تنفيذ عملية المسح/);
@@ -688,28 +687,16 @@ test('site settings use a scoped vertical reference form while preserving origin
 });
 
 
-test('كشف النكات is a separate member-device membership action and never calls the IP viewer', () => {
+test('member IP inspection is labelled separately and is never presented as كشف النكات', () => {
   const primaryStart = html.indexOf('const primaryRows=[');
   const secondaryStart = html.indexOf('const secondaryRows=[', primaryStart);
   const renderStart = html.indexOf('const renderAction=', secondaryStart);
   const primary = html.slice(primaryStart, secondaryStart);
   const secondary = html.slice(secondaryStart, renderStart);
-  assert.ok(primary.includes("['member_nicknames_view','كشف النكات 🔎'"));
-  assert.ok(primary.includes('showMemberNicknames('));
-  assert.ok(!primary.includes('showMemberIp('));
+  assert.doesNotMatch(primary, /member_ip.*كشف نكات|كشف نكات.*showMemberIp/);
   assert.ok(secondary.includes("['member_ip','عرض IP 🔎'"));
   assert.ok(secondary.includes('showMemberIp('));
-  assert.ok(html.includes("async function showMemberNicknames(n)"));
-  assert.ok(html.includes('data.membershipsCount'));
-  assert.ok(html.includes('data.devicesCount'));
-  assert.ok(html.includes('getRimazDeviceId()'));
-  assert.ok(html.includes('x-rimaz-device-id'));
-  const server = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
-  const routes = fs.readFileSync(path.join(__dirname, '..', 'lib', 'admin', 'member-profile-routes.js'), 'utf8');
-  assert.match(routes, /app\.get\('\/api\/admin\/member-nicknames\/:name'/);
-  assert.match(routes, /hasPermission\(req\.user, 'member_nicknames_view'\)/);
-  assert.match(server, /deviceMemberships/);
-  const recorder = fs.readFileSync(path.join(__dirname, '..', 'lib', 'auth', 'login-audit-recorder.js'), 'utf8');
-  assert.match(recorder, /createHash/);
-  assert.match(recorder, /MAX_TRACKED_DEVICE_IDS/);
+  assert.ok(!html.includes('showMemberNicknames'));
+  const publicHtml = fs.readFileSync(path.join(__dirname, '..', 'public', 'index.html'), 'utf8');
+  assert.equal(publicHtml, html);
 });
