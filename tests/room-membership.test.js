@@ -27,7 +27,7 @@ function fixture(options = {}) {
   registerRoomMembershipHandlers(socket, {
     isCurrentSessionSocket: so => !options.stale && so.data.sid === 'sid-1',
     sessionUser: sid => sid === 'sid-1' ? user : null,
-    getRoom: room => rooms.get(room), siteModuleEnabled: () => options.voiceEnabled !== false,
+    getRoom: room => rooms.get(room), hasPermission: (_user, permission) => (options.permissions || []).includes(permission), siteModuleEnabled: () => options.voiceEnabled !== false,
     comparePassword: (password, hash) => password === 'secret' && hash === 'hash',
     globalBanned: () => !!options.globallyBanned, socketClientIp: () => '127.0.0.1',
     roomBanned: () => !!options.roomBanned, socketUsers,
@@ -161,4 +161,20 @@ test('stale sockets cannot leave a live session room', async () => {
   await s.handlers.get('leave-room')({ room: 'public' });
   assert.equal(s.socketUsers.get('sid-1').room, 'public');
   assert.deepEqual(s.roomSockets.get('public'), new Set(['sid-1']));
+});
+
+test('room_access_restricted grants access to password-locked and full rooms but not bans or like gates', async () => {
+  const locked = fixture({ permissions: ['room_access_restricted'] });
+  await locked.handlers.get('join')({ sid: 'sid-1', room: 'locked', password: 'wrong' });
+  assert.equal(locked.socketUsers.get('sid-1').room, 'locked');
+  const full = fixture({ capacity: 1, permissions: ['room_access_restricted'], socketUsers: [['other', { name: 'Bob', room: 'public' }]] });
+  await full.handlers.get('join')({ sid: 'sid-1', room: 'public' });
+  assert.equal(full.socketUsers.get('sid-1').room, 'public');
+  const banned = fixture({ permissions: ['room_access_restricted'], globallyBanned: true });
+  await banned.handlers.get('join')({ sid: 'sid-1', room: 'locked' });
+  assert.match(banned.events[0].payload.error, /محظور/);
+  assert.equal(banned.socketUsers.has('sid-1'), false);
+  const likes = fixture({ permissions: ['room_access_restricted'], likesRequired: 25, user: { name: 'Alice', role: 'member', likes: 0 } });
+  await likes.handlers.get('join')({ sid: 'sid-1', room: 'public' });
+  assert.match(likes.events[0].payload.error, /تحتاج إلى 25 إعجاب/);
 });
