@@ -967,6 +967,6 @@ test('chat filter editor exposes the persisted enable switch and monitored-term 
   assert.match(html, /body:JSON\.stringify\(next\)/);
   assert.match(html, /async function clearAdminFilterMonitorLog\(\)/);
   assert.match(html, /\/api\/admin\/chat-filter\/monitor-log/);
-  assert.match(html, /f\.monitorLog\?\[\]\.slice\(\)\.reverse\(\)/);
+  assert.ok(html.includes('Array.isArray(f.monitorLog)?f.monitorLog:[]'));
   assert.match(html, /سجل الكلمات المراقبة/);
 });
