@@ -240,3 +240,10 @@ Likewise, the legacy «إدارة العضويات» checkbox appears broader th
 The earlier numeric-limit decision above is superseded on PR #37. The rank editor now exposes and persists all four reference numeric controls. `kickDaily` applies to chat-wide expulsion (`global-kick`), `announcementsDaily` applies to each admin broadcast publication, `giftsDaily` applies to both gift endpoints, and `fixedRooms` caps concurrently pinned rooms attributed to the acting account. Daily counters use the Asia/Baghdad calendar day and are persisted atomically with each action; failed writes restore the previous counter and action state. Legacy ranks without explicit quotas are initialized to the sample value 1000; valid existing configured values are retained. This is a documented interpretation cross-checked against public Arabic chat subscription pages, not a claim to have inspected the private backend of `sahr.gq`.
 
 The site-settings fallback thresholds now match the reference frames (100, 2000, 10, 5000, 7000, 90000, 8, 10, 500 in the displayed feature order); explicitly configured database values are preserved. The programmer-only arbitrary JavaScript field remains intentionally unsupported for stored-XSS safety. «كشف النكات» and device/country identity restrictions remain unimplemented until the exact data revealed and reliable identifiers are established.
+
+
+## Follow-up — restricted room access and «كشف النكات» (2026-12-09)
+
+The «الغرف الممتلئة والمغلقة» permission is now implemented as `room_access_restricted`, which bypasses room password and capacity checks only. It does not bypass bans, voice-module shutdown, or room like thresholds. Permission schema is version 17.
+
+External chat membership descriptions clarify «كشف النكات» as revealing how many memberships/accounts are associated with a member and device (https://www.shfaq.net/subscriptions). Rimaz has no stable device identifier or device/account linkage model; do not add hidden browser fingerprinting or IP correlation. This remains pending an explicit privacy and product decision.
