@@ -122,6 +122,7 @@ test('public and admin room creation validate limits and emit only after save', 
   assert.equal(adminRoom.body.room.kind, 'private');
   assert.equal(adminRoom.body.room.welcomeMessage, 'أهلاً {name}');
   assert.equal(adminRoom.body.room.theme, 'red');
+  assert.equal(adminRoom.body.room.nameColor, '#c91624');
   assert.equal(adminRoom.body.room.likesRequired, 25);
   assert.equal(adminRoom.body.room.passwordHash, undefined);
   const lockedRoom = await h.invoke('POST', '/api/admin/room', {
@@ -307,6 +308,17 @@ test('admin room mutations require their exact capability before persistence', a
   assert.equal(h.state.events, 0);
   assert.equal(h.state.uploadParses, 0);
   assert.equal(h.db.rooms.length, 3);
+});
+
+test('room name color accepts safe hex values and rejects invalid values without partial updates', async () => {
+  const h = harness();
+  const changed = await h.invoke('PATCH', '/api/admin/room/:id', { params: { id: 'custom' }, body: { nameColor: '#1234aB' } });
+  assert.equal(changed.status, 200);
+  assert.equal(h.db.rooms[2].nameColor, '#1234aB');
+  const invalid = await h.invoke('PATCH', '/api/admin/room/:id', { params: { id: 'custom' }, body: { nameColor: 'url(javascript:alert(1))', desc: 'يجب ألا يتغير' } });
+  assert.equal(invalid.status, 400);
+  assert.equal(h.db.rooms[2].nameColor, '#1234aB');
+  assert.equal(h.db.rooms[2].desc, undefined);
 });
 
 test('room color accepts only supported themes and rolls back on failed saves', async () => {
