@@ -2186,6 +2186,7 @@ async function saveRankDefinition(id,returnTab='roles'){
  try{
   await api('/api/admin/ranks/'+encodeURIComponent(id),{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({name,level,icon})});
   toast('تم حفظ اسم الرتبة وترتيبها وأيقونتها');
+  window.adminCacheValid=false;
   await adminTab(returnTab);
  }catch(e){toast(e.message)}
 }
