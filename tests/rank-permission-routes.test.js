@@ -192,3 +192,35 @@ test('failed account permission persistence restores the original map and emits 
   assert.equal(h.state.events.length, 0);
   assert.equal(h.state.logs.length, 1);
 });
+
+
+test('rank permission updates reject malformed permission collections without clearing saved access', async () => {
+  for (const permissions of [undefined, null, 'kick_room', { kick_room: true }]) {
+    const h = harness();
+    const original = [...h.db.rankDefinitions[0].permissions];
+    const body = { rank: 'admin-full' };
+    if (permissions !== undefined) body.permissions = permissions;
+    const result = await h.invoke('PUT', '/api/admin/permissions', { user: { owner: true }, body });
+    assert.equal(result.statusCode, 400);
+    assert.deepEqual(h.db.rankDefinitions[0].permissions, original);
+    assert.equal(h.state.saves, 0);
+    assert.equal(h.state.events.length, 0);
+  }
+});
+
+test('account permission updates reject malformed permission collections without replacing overrides', async () => {
+  for (const permissions of [undefined, null, 'kick_room', { kick_room: true }]) {
+    const h = harness();
+    h.db.accountPermissions.member = ['ban_room'];
+    const original = [...h.db.accountPermissions.member];
+    const body = {};
+    if (permissions !== undefined) body.permissions = permissions;
+    const result = await h.invoke('PUT', '/api/admin/account-permissions/:name', {
+      user: { owner: true }, params: { name: 'member' }, body
+    });
+    assert.equal(result.statusCode, 400);
+    assert.deepEqual(h.db.accountPermissions.member, original);
+    assert.equal(h.state.saves, 0);
+    assert.equal(h.state.events.length, 0);
+  }
+});
