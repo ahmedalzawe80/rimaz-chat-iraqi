@@ -88,7 +88,8 @@ test('site identity controls are reached through one Manage Site navigation item
   assert.match(html, /if\(t==='site'&&!me\?\.owner&&!hasClientPermission\('site_admin'\)\)t='siteidentity'/);
   const server = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
   assert.match(server, /site_identity_manage:'رفع واستبدال شعار الموقع وبنر الدخول والصورة الافتراضية'/);
-  assert.match(server, /p\.startsWith\('\/api\/admin\/site-assets\/'\)\)return 'site_identity_manage'/);
+  const permissionMap = fs.readFileSync(path.join(__dirname, '..', 'lib', 'admin', 'permission-route-map.js'), 'utf8');
+  assert.match(permissionMap, /p\.startsWith\('\/api\/admin\/site-assets\/'\)\)return 'site_identity_manage'/);
 });
 
 test('site asset routes enforce their dedicated rank permission', () => {
@@ -120,7 +121,8 @@ test('rank permission catalogue version advances with nickname reveal and member
   assert.match(server, /member_nicknames_view:'كشف النكات'/);
   assert.match(server, /member_points_manage:'تعديل نقاط الأعضاء'/);
   assert.match(server, /memberPointsPermissionMigrationVersion=1/);
-  assert.match(server, /req\.body\?\.field==='points'\?'member_points_manage'/);
+  const permissionMap = fs.readFileSync(path.join(__dirname, '..', 'lib', 'admin', 'permission-route-map.js'), 'utf8');
+  assert.match(permissionMap, /req\.body\?\.field==='points'\?'member_points_manage'/);
 });
 
 test('admin sidebar visibility and section entry share one permission policy', () => {
@@ -214,7 +216,8 @@ test('virtual-account manager is separate from command bots and uses its own cap
   const server = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
   const routes = fs.readFileSync(path.join(__dirname, '..', 'lib', 'admin', 'virtual-account-routes.js'), 'utf8');
   assert.ok(server.includes("virtual_accounts_manage:'إدارة الحسابات الوهمية الناطقة'"));
-  assert.ok(server.includes("p.startsWith('/api/admin/virtual-accounts'))return 'virtual_accounts_manage'"));
+  const permissionMap = fs.readFileSync(path.join(__dirname, '..', 'lib', 'admin', 'permission-route-map.js'), 'utf8');
+  assert.ok(permissionMap.includes("p.startsWith('/api/admin/virtual-accounts'))return 'virtual_accounts_manage'"));
   assert.ok(routes.includes("hasPermission(user, 'virtual_accounts_manage')"));
   assert.ok(routes.includes("app.post('/api/admin/virtual-accounts'"));
   assert.ok(routes.includes("app.patch('/api/admin/virtual-accounts/:id'"));
@@ -222,16 +225,16 @@ test('virtual-account manager is separate from command bots and uses its own cap
 });
 
 test('managed snapshot routes pass the central admin gate with backup_manage instead of site_admin', () => {
-  const server = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
-  const snapshotRule = server.indexOf("if(p==='/api/admin/backup/snapshots'||p.startsWith('/api/admin/backup/snapshots/'))return 'backup_manage';");
-  const legacyBackupRule = server.indexOf("if(p.startsWith('/api/admin/backup/'))return 'site_admin';");
+  const permissionMap = fs.readFileSync(path.join(__dirname, '..', 'lib', 'admin', 'permission-route-map.js'), 'utf8');
+  const snapshotRule = permissionMap.indexOf("if(p==='/api/admin/backup/snapshots'||p.startsWith('/api/admin/backup/snapshots/'))return 'backup_manage';");
+  const legacyBackupRule = permissionMap.indexOf("if(p.startsWith('/api/admin/backup/'))return 'site_admin';");
   assert.ok(snapshotRule >= 0 && legacyBackupRule > snapshotRule);
 });
 
 test('full archive restore endpoints pass the central admin gate with site_admin', () => {
-  const server = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
-  const fullRestoreRule = server.indexOf("if(p.startsWith('/api/admin/restore/full/'))return 'site_admin';");
-  const databaseRestoreRule = server.indexOf("if(p.startsWith('/api/admin/restore/database/'))return 'site_admin';");
+  const permissionMap = fs.readFileSync(path.join(__dirname, '..', 'lib', 'admin', 'permission-route-map.js'), 'utf8');
+  const fullRestoreRule = permissionMap.indexOf("if(p.startsWith('/api/admin/restore/full/'))return 'site_admin';");
+  const databaseRestoreRule = permissionMap.indexOf("if(p.startsWith('/api/admin/restore/database/'))return 'site_admin';");
   assert.ok(fullRestoreRule >= 0 && databaseRestoreRule > fullRestoreRule);
 });
 
@@ -283,7 +286,8 @@ test('audit-log clearing has its own permission and preserves a durable audit ma
   const server = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
   const permissions = fs.readFileSync(path.join(__dirname, '..', 'lib', 'admin', 'rank-permission-routes.js'), 'utf8');
   assert.match(server, /audit_clear:'مسح سجل العمليات مع الاحتفاظ بأثر المسح'/);
-  assert.match(server, /if\(p==='\/api\/admin\/audit-logs'\)return req\.method==='DELETE'\?'audit_clear':'audit_view';/);
+  const permissionMap = fs.readFileSync(path.join(__dirname, '..', 'lib', 'admin', 'permission-route-map.js'), 'utf8');
+  assert.match(permissionMap, /if\(p==='\/api\/admin\/audit-logs'\)return req\.method==='DELETE'\?'audit_clear':'audit_view';/);
   assert.match(server, /app\.delete\('\/api\/admin\/audit-logs',requireAdmin/);
   assert.match(server, /db\.adminAuditLogs=\[entry\]/);
   assert.match(server, /action:'مسح سجل العمليات'/);
@@ -720,7 +724,8 @@ test('member nickname reveal is a separate permission-gated action with browser-
   assert.ok(html.includes('معرّفاً عشوائياً لهذا المتصفح'));
   const server = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
   assert.ok(server.includes('registerMemberNicknameRevealRoutes'));
-  assert.ok(server.includes("if(p.startsWith('/api/admin/member-nicknames/'))return 'member_nicknames_view';"));
+  const permissionMap = fs.readFileSync(path.join(__dirname, '..', 'lib', 'admin', 'permission-route-map.js'), 'utf8');
+  assert.ok(permissionMap.includes("if(p.startsWith('/api/admin/member-nicknames/'))return 'member_nicknames_view';"));
   assert.ok(server.includes('db.memberNicknamesPermissionMigrationVersion=1'));
   const targetPermissions = server.match(/const needsTargets=\[([^\]]+)\]/)?.[1] || '';
   assert.match(targetPermissions, /member_nicknames_view/);
@@ -796,8 +801,8 @@ test('admin route permission mapping fails closed for unclassified endpoints', (
   const map = fs.readFileSync(path.join(__dirname, '..', 'lib', 'admin', 'permission-route-map.js'), 'utf8');
   assert.ok(server.includes('permissionForAdminPath(req,ALL_PERMISSION_KEYS)'));
   assert.ok(server.includes("if(!permission)return res.status(403).json({error:'هذا المسار الإداري غير مصنف بصلاحية'});"));
-  assert.ok(map.includes("if (path === '/api/admin/ranks')"));
-  assert.ok(map.includes("if (path === '/api/admin/smiley-integrity')"));
-  assert.ok(map.includes("if (path.startsWith('/api/admin/member-preferences/'))"));
+  assert.ok(map.includes("if(p==='/api/admin/ranks')"));
+  assert.ok(map.includes("if(p==='/api/admin/smiley-integrity')"));
+  assert.ok(map.includes("if(p.startsWith('/api/admin/member-preferences/'))"));
   assert.ok(map.includes('return null;'));
 });
