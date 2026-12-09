@@ -800,3 +800,10 @@ Compared with the supplied frames around 00:44 and 00:52–00:56:
 - The virtual-account table remains horizontally scrollable and keeps all existing columns and row actions.
 
 No new account fields, API calls, permissions, or persistence behavior were introduced in this presentation pass. The avatar is a visual placeholder only; the existing file input remains the actual upload control.
+
+
+### Follow-up — rank permission presentation (2026-12-09)
+
+The reference frame around 00:48 shows rank permissions as compact blue text labels with native checkboxes, grouped in a narrow vertically scrolling form. The current editor's permission keys and checkboxes are retained, but each permission label and group heading now uses the reference blue treatment and tighter spacing.
+
+The reference also displays numeric quotas (for example, advertisements, maximum fixed rooms, and gifts). The current rank-permission API/catalog does not expose matching quota fields in the editor. These are recorded as an unresolved functional/data-model gap and have not been fabricated as decorative inputs. They require a separate source/API investigation after the visual-only pass.
