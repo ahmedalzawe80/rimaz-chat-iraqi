@@ -277,3 +277,8 @@ The reference subscription screen visibly contains columns for subscription, mem
 ## Follow-up — «الوهمي الناطق» form and table (frame 00:44)
 
 A zoomed review of the reference frame confirms the form fields: bot name, free-text status, image, room, color, country, and optional IP; the table columns are IP, room, country, rank, name, and image. Rimaz now stores a separate public status text (without changing the internal availability state), accepts an optional syntactically valid IP as admin-only metadata, and renders the corresponding table. The IP metadata is not exposed in public member/presence payloads. Existing virtual-account behavior for enable/disable and manual speech is preserved.
+
+
+## Follow-up — shortcuts table (frame 00:53)
+
+The reference shortcuts page shows two inputs («الاختصار» and «الزخرفة»), an add action, and a three-column list («الاختصار»، «الزخرفة»، «حذف»). Rimaz now uses those labels and renders the saved shortcuts in the corresponding table; its existing edit action remains available as an additional convenience.
