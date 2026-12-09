@@ -309,7 +309,7 @@ Frame 00:42 shows human-readable operation labels such as «تعديل غرفة�
 
 ## Follow-up — site like-threshold defaults (frames 00:60–00:61)
 
-The reference «إدارة الموقع» screen shows these configured thresholds: profile edits 100, private chats 2000, avatar 10, room microphone 5000, notices 7000, private media 90000, room messages 8, wall posts 10, and wall media 500 likes. Rimaz already enforced these threshold categories server-side, but several fallback defaults differed. Updated only the fallback values for settings that are absent; explicitly saved site values are preserved. The thresholds continue to be checked at the server action points, not only displayed in the admin form.
+The reference «إدارة الموقع» screen shows these configured thresholds: profile edits 100, private chats 2000, avatar 10, room microphone 5000, notices 7000, private media 90000, room messages 8, wall posts 10, and wall media 500 likes. Rimaz already enforced these threshold categories server-side, but its fallback defaults differed. The video values are configured values on the reference site, not proof of universal defaults. I kept Rimaz's existing fallback values to avoid silently locking ordinary users out of private chats and other features; the admin controls retain the exact reference labels and allow these values to be entered and saved deliberately. The thresholds continue to be checked at the server action points, not only displayed in the admin form.
 
 
 ## Follow-up — daily message interval (frame 00:58)
