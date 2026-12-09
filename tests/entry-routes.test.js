@@ -42,8 +42,8 @@ function createHarness(overrides = {}) {
   };
   registerEntryRoutes(app, dependencies);
 
-  async function invoke(path, body = {}) {
-    const req = { body, headers: {}, socket: { remoteAddress: '203.0.113.7' } };
+  async function invoke(path, body = {}, headers = {}) {
+    const req = { body, headers, socket: { remoteAddress: '203.0.113.7' } };
     const result = { statusCode: 200, headers: {}, body: null };
     const res = {
       setHeader(name, value) { result.headers[name] = value; return this; },
@@ -309,4 +309,49 @@ test('administratively locked accounts cannot use normal or privileged login', a
   assert.match(privileged.body.error, /موقوف/);
   assert.equal(h.state.sessionCalls.length, 0);
   assert.equal(h.state.events.length, 0);
+});
+
+
+test('browser and OS allowlists are enforced server-side for guest entry', async () => {
+  const h = createHarness();
+  h.dependencies.db.siteSettings.clientAccess = {
+    browsers: { allowAll: false, allowed: { chrome: true } },
+    operatingSystems: { allowAll: true, allowed: {} }
+  };
+  const safari = await h.invoke('/api/guest', { name: 'visitor-safari' }, {
+    'user-agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 13_0) Version/17.0 Safari/605.1.15'
+  });
+  assert.equal(safari.statusCode, 403);
+  assert.equal(Object.hasOwn(h.dependencies.db.guests, 'visitor-safari'), false);
+  const chrome = await h.invoke('/api/guest', { name: 'visitor-chrome' }, {
+    'user-agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/120.0 Safari/537.36'
+  });
+  assert.equal(chrome.statusCode, 200);
+});
+
+test('browser and OS allowlists are enforced after credentials are verified but before member session creation', async () => {
+  const h = createHarness();
+  h.dependencies.db.siteSettings.clientAccess = {
+    browsers: { allowAll: false, allowed: { chrome: true } },
+    operatingSystems: { allowAll: false, allowed: { windows: true } }
+  };
+  const result = await h.invoke('/api/login', { name: 'member', password: 'correct' }, {
+    'user-agent': 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) Version/17.0 Mobile/15E148 Safari/604.1'
+  });
+  assert.equal(result.statusCode, 403);
+  assert.equal(h.state.sessionCalls.length, 0);
+});
+
+test('owner bootstrap and authenticated owner login remain available under client restrictions', async () => {
+  const bootstrap = createHarness({
+    env: { OWNER_NAME: 'owner', OWNER_BOOTSTRAP_PASSWORD: 'a-secure-bootstrap-token-123456' }
+  });
+  bootstrap.dependencies.db.siteSettings.clientAccess = {
+    browsers: { allowAll: false, allowed: {} },
+    operatingSystems: { allowAll: false, allowed: {} }
+  };
+  const created = await bootstrap.invoke('/api/register', {
+    name: 'owner', password: 'long-enough-password', bootstrapToken: 'a-secure-bootstrap-token-123456'
+  }, { 'user-agent': 'unknown-agent' });
+  assert.equal(created.statusCode, 200);
 });
