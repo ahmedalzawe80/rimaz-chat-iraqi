@@ -142,3 +142,20 @@ test('failed daily chat-kick quota persistence rolls back and does not remove th
   assert.equal(rollbacks, 1);
   assert.equal(removals, 0);
 });
+test('member-card gift quota rejection does not leave a newly-created profile', async () => {
+  const routes = []; const db = { globalBans: {}, globalIpBans: {}, roomBans: {}, roomMutes: {}, profiles: {}, giftCatalog: [{ id: 'gift-1', name: 'هدية', icon: '🎁' }], vipGiftCatalog: {} };
+  const app = { post(path, ...handlers) { routes.push({ path, handlers }); } }; const noop = () => {};
+  registerMemberActionRoutes(app, {
+    requireAdmin: noop, accountKey: value => String(value || '').toLowerCase(), keyName: value => String(value || '').toLowerCase(), hasPermission: () => true,
+    getUser: () => ({ name: 'member', role: 'member' }), getGuest: () => null, isOwnerName: () => false, isOwner: () => false,
+    notifyOwnerProtectedAttempt: noop, denyHigherRankTarget: () => false, emitToUser: noop, removeFromChat: noop, withChatPersistenceTransaction: async fn => fn(),
+    db, io: { sockets: { sockets: new Map() }, emit: noop }, socketUsers: new Map(), socketClientIp: () => '', saveAsync: async () => {},
+    profile(name) { return db.profiles[name] ||= {}; }, level: () => 1, notify: async () => {}, displayName: String, roleOf: () => 'member', emitState: noop,
+    crypto: require('node:crypto'), cleanName: String, denyBadgeForRank: () => false, socketBySession: () => null, removeSessionFromRoomRuntime: noop,
+    consumeDailyRankQuota: () => ({ ok: false, quotaExceeded: true, limit: 1, used: 1 })
+  });
+  const result = { statusCode: 200, body: null }; const res = { status(code) { result.statusCode = code; return this; }, json(body) { result.body = body; return this; } };
+  await routes[0].handlers.at(-1)({ user: { name: 'admin' }, body: { name: 'member', action: 'gift', giftId: 'gift-1' } }, res);
+  assert.equal(result.statusCode, 429);
+  assert.equal(Object.hasOwn(db.profiles, 'member'), false);
+});
