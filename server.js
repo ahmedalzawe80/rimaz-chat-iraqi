@@ -603,10 +603,11 @@ function roomHistoryWithAnnouncements(roomId,viewer,createdAt=0){
   });
   return currentItems.sort((a,b)=>Number(a.at||0)-Number(b.at||0)).slice(-200);
 }
-async function publishAnnouncement(item,{register=false,actor=null}={}){
+async function publishAnnouncement(item,{register=false}={}){
   if(!item||!item.id)return [];
   return withChatPersistenceTransaction(async()=>{
-    const quota=actor?consumeDailyRankQuota(actor,'announcementsDaily'):null;
+    const quotaActor=item._rankQuotaActor||null;if(Object.prototype.hasOwnProperty.call(item,'_rankQuotaActor'))delete item._rankQuotaActor;
+    const quota=quotaActor?consumeDailyRankQuota(quotaActor,'announcementsDaily'):null;
     if(quota&&!quota.ok){const error=new Error('Daily announcement quota exceeded');error.code='RANK_QUOTA_EXCEEDED';error.quota=quota;throw error;}
     const at=Date.now();
     const previousAnnouncements=db.announcements;
