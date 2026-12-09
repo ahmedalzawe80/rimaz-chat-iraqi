@@ -485,7 +485,7 @@ try {
 
 // Full backup browser download must use a one-use ticket and native navigation, not a buffered Blob.
 try {
-  const serverText = (fs.readFileSync(server, 'utf8') + '\n' + memberDecorationRoutesSource + '\n' + chatToolsRoutesSource + '\n' + memberProfileRoutesSource);
+  const serverText = (fs.readFileSync(server, 'utf8') + '\n' + fs.readFileSync(path.join(root, 'lib/admin/permission-route-map.js'), 'utf8') + '\n' + memberDecorationRoutesSource + '\n' + chatToolsRoutesSource + '\n' + memberProfileRoutesSource);
   const wallRoutes = fs.readFileSync(path.join(root, 'lib/chat/wall-routes.js'), 'utf8');
   const htmlText = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
   const start = htmlText.indexOf('async function downloadFullBackup(){');
@@ -1138,14 +1138,15 @@ try{
 
 // Central admin route permissions and audit history must remain fail-closed and rollback-safe.
 try {
-  const source=(fs.readFileSync(server,'utf8')+'\n'+memberDecorationRoutesSource+'\n'+chatToolsRoutesSource + '\n' + memberProfileRoutesSource);
+  const permissionRouteMapSource=fs.readFileSync(path.join(root,'lib/admin/permission-route-map.js'),'utf8');
+  const source=(fs.readFileSync(server,'utf8')+'\n'+permissionRouteMapSource+'\n'+memberDecorationRoutesSource+'\n'+chatToolsRoutesSource + '\n' + memberProfileRoutesSource);
   const permissionRoutes=fs.readFileSync(path.join(root,'lib/admin/rank-permission-routes.js'),'utf8');
   const subscriptionRoutes=fs.readFileSync(path.join(root,'lib/admin/subscription-routes.js'),'utf8');
   const adRoutes=fs.readFileSync(path.join(root,'lib/admin/ad-campaign-routes.js'),'utf8');
   const controlCenterRoutes=fs.readFileSync(path.join(root,'lib/admin/control-center-routes.js'),'utf8');
   const roomModeration=fs.readFileSync(path.join(root,'lib/admin/room-moderation-routes.js'),'utf8');
   const roomModerationCompact=roomModeration.replace(/\s+/g,'');
-  const mapping=source.match(/function permissionForAdminPath\(req\)\{[\s\S]*?\n\}/)?.[0]||'';
+  const mapping=source.match(/function permissionForAdminPath\(req,ALL_PERMISSION_KEYS=\[\]\)\{[\s\S]*?\n\}/)?.[0]||'';
   const guard=source.match(/function requireAdmin\(req,res,next\)\{[\s\S]*?\n\}/)?.[0]||'';
   const checks=[
     ['admin route permission map separates message deletion, announcement deletion, profile, avatar, and room operations',mapping.includes("if(p.startsWith('/api/admin/message/'))return 'messages_delete'")&&mapping.includes("if(p.startsWith('/api/admin/announcement/'))return 'announcement_delete'")&&mapping.includes("if(p.startsWith('/api/admin/profile/'))return 'profile_edit'")&&mapping.includes("if(p.startsWith('/api/admin/avatar/'))return 'avatar_delete'")&&mapping.includes("return 'room_delete'")&&mapping.includes("return 'room_lock'")],
@@ -2036,13 +2037,14 @@ try {
 // v46.26 granular rank-permission regression checks
 try {
   const permissionServer = fs.readFileSync(path.join(root, 'server.js'), 'utf8');
+  const permissionMap = fs.readFileSync(path.join(root, 'lib/admin/permission-route-map.js'), 'utf8');
   const permissionHtml = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
   for (const key of ['audit_view','stats_view','chat_filter_manage','member_status_manage']) {
     if (!permissionServer.includes(key) || !permissionHtml.includes(key)) throw new Error(`missing ${key}`);
   }
-  if (!permissionServer.includes("if(p==='/api/admin/audit-logs')return req.method==='DELETE'?'audit_clear':'audit_view'")) throw new Error('audit read/clear endpoints are not independently permission-gated');
-  if (!permissionServer.includes("if(p==='/api/admin/chat-filter'||p==='/api/admin/chat-filter/monitor-log')return 'chat_filter_manage'")) throw new Error('filter settings and monitor-log endpoints are not permission-gated');
-  if (!permissionServer.includes("if(p==='/api/admin/profile/status')return 'member_status_manage'")) throw new Error('status endpoint is not permission-gated');
+  if (!permissionMap.includes("if(p==='/api/admin/audit-logs')return req.method==='DELETE'?'audit_clear':'audit_view'")) throw new Error('audit read/clear endpoints are not independently permission-gated');
+  if (!permissionMap.includes("if(p==='/api/admin/chat-filter'||p==='/api/admin/chat-filter/monitor-log')return 'chat_filter_manage'")) throw new Error('filter settings and monitor-log endpoints are not permission-gated');
+  if (!permissionMap.includes("if(p==='/api/admin/profile/status')return 'member_status_manage'")) throw new Error('status endpoint is not permission-gated');
   if (permissionServer.includes('إدارة الصلاحيات مخصصة لرتبة ADMIN الكاملة')) throw new Error('rank permission assignment remains locked');
   pass('v46.26 granular permissions are present in rank editor and server routes');
 } catch (error) { fail('v46.26 granular permission checks', error.message); }
