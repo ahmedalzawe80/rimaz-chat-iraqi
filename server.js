@@ -1396,7 +1396,7 @@ for(const [name,permissions] of Object.entries(db.accountPermissions||{}))if(Arr
 // Legacy banner_upload maps only to personal_banner; full-access admins also receive chat_banners_manage.
 if(Number(db.bannerPermissionsSplitMigrationVersion||0)<1){
  const introduced=['personal_banner','chat_banners_manage'];
- const previous=ALL_PERMISSION_KEYS.filter(key=>!introduced.includes(key));
+ const previous=ALL_PERMISSION_KEYS.filter(key=>!introduced.includes(key)&&key!=='room_access_restricted');
  const adminFull=rankDefinition('admin-full');
  if(adminFull&&previous.every(key=>(adminFull.permissions||[]).includes(key)))adminFull.permissions=[...new Set([...(adminFull.permissions||[]),'personal_banner','chat_banners_manage'])];
  for(const permissions of Object.values(db.accountPermissions||{}))if(Array.isArray(permissions)&&previous.every(key=>permissions.includes(key)))for(const key of introduced)if(!permissions.includes(key))permissions.push(key);
@@ -1407,7 +1407,7 @@ if(Number(db.bannerPermissionsSplitMigrationVersion||0)<1){
 // Only accounts/ranks that already held every prior capability receive the new ones; limited custom overrides stay limited.
 if(Number(db.adminFeaturePermissionMigrationVersion||0)<1){
  const introduced=['subscriptions_manage','ads_manage','control_center_manage'];
- const previous=ALL_PERMISSION_KEYS.filter(key=>!introduced.includes(key));
+ const previous=ALL_PERMISSION_KEYS.filter(key=>!introduced.includes(key)&&key!=='room_access_restricted');
  const adminFull=rankDefinition('admin-full');
  if(adminFull&&previous.every(key=>(adminFull.permissions||[]).includes(key)))adminFull.permissions=[...new Set([...(adminFull.permissions||[]),...introduced])];
  for(const permissions of Object.values(db.accountPermissions||{}))if(Array.isArray(permissions)&&previous.every(key=>permissions.includes(key)))for(const key of introduced)if(!permissions.includes(key))permissions.push(key);
@@ -1417,7 +1417,7 @@ if(Number(db.adminFeaturePermissionMigrationVersion||0)<1){
 // Health monitoring is an explicit opt-in capability, even for full-admin ranks.
 // Remove the automatic grant made by the first health permission migration.
 if(Number(db.healthViewPermissionMigrationVersion||0)<2){
- const previous=ALL_PERMISSION_KEYS.filter(key=>key!=='health_view');
+ const previous=ALL_PERMISSION_KEYS.filter(key=>key!=='health_view'&&key!=='room_access_restricted');
  const adminFull=rankDefinition('admin-full');
  if(adminFull&&previous.every(key=>(adminFull.permissions||[]).includes(key)))adminFull.permissions=(adminFull.permissions||[]).filter(key=>key!=='health_view');
  for(const permissions of Object.values(db.accountPermissions||{}))if(Array.isArray(permissions)&&previous.every(key=>permissions.includes(key))){const index=permissions.indexOf('health_view');if(index!==-1)permissions.splice(index,1);}
@@ -1439,7 +1439,7 @@ if(Number(db.roomAccessPermissionMigrationVersion||0)<1){
 // Preserve the existing full-admin intent when the member account lock control is introduced.
 if(Number(db.memberAccountPermissionMigrationVersion||0)<3){
  const introduced=['member_account_lock','member_password_reset','member_reconnect'];
- const previous=ALL_PERMISSION_KEYS.filter(key=>!introduced.includes(key));
+ const previous=ALL_PERMISSION_KEYS.filter(key=>!introduced.includes(key)&&key!=='room_access_restricted');
  const adminFull=rankDefinition('admin-full');
  if(adminFull&&previous.every(key=>(adminFull.permissions||[]).includes(key)))adminFull.permissions=[...new Set([...(adminFull.permissions||[]),...introduced])];
  for(const permissions of Object.values(db.accountPermissions||{}))if(Array.isArray(permissions)&&previous.every(key=>permissions.includes(key)))for(const key of introduced)if(!permissions.includes(key))permissions.push(key);
