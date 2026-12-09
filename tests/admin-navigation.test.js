@@ -546,6 +546,7 @@ test('database snapshot list matches reference ID/database/state table and each 
   assert.ok(html.includes('<th>ID</th><th>database</th><th>state</th>'));
   assert.ok(html.includes("previewLatestManagedSnapshotRestore('+jsq(item.id)+')"));
   assert.ok(html.includes('const latest=snapshotId?snapshots.find(item=>String(item.id)===String(snapshotId)):snapshots[0]'));
+  assert.ok(html.includes('const canRestoreSnapshot=me?.owner||hasClientPermission(\'site_admin\')'));
   assert.ok(html.includes("phrase!=='استعادة ريماز'"));
   assert.ok(html.includes('confirmLatestManagedSnapshotRestore()'));
 });
