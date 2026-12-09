@@ -507,7 +507,8 @@ test('virtual-account editor matches reference status, room, color, country and 
   assert.ok(html.includes('id="virtualStatusText" maxlength="100" placeholder="الحالة"'));
   assert.ok(html.includes('id="virtualIp" maxlength="45" placeholder="IP (اختياري)"'));
   assert.ok(html.includes('<th>الصورة</th><th>الاسم</th><th>الرتبة</th><th>الدولة</th><th>الغرفة</th><th>الآي بي</th>'));
-  assert.ok(!html.includes('id="virtualRank"'));
+  assert.ok(html.includes('<select id="virtualRank" aria-label="الرتبة">'));
+  assert.ok(html.includes("rankId:document.getElementById('virtualRank')?.value||'none'"));
   assert.ok(html.includes('statusText:document.getElementById(\'virtualStatusText\')?.value'));
   assert.ok(html.includes('ip:document.getElementById(\'virtualIp\')?.value'));
   const policy = fs.readFileSync(path.join(__dirname, '..', 'lib', 'admin', 'virtual-account-policy.js'), 'utf8');
