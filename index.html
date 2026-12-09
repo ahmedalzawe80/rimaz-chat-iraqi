@@ -1680,14 +1680,14 @@ async function adminFilterAdd(kind){
  if(next[keyName].some(item=>String(item).toLocaleLowerCase('ar')===word.toLocaleLowerCase('ar')))return toast('الكلمة موجودة مسبقاً في هذا التصنيف');
  if(next[keyName].length>=200)return toast('وصلت إلى الحد الأعلى لهذا التصنيف');
  next[keyName].push(word);
- try{const result=await api('/api/admin/chat-filter',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(next)});window.adminFilterState=result.chatFilter||next;toast('تمت إضافة الكلمة');await adminTab('filter')}catch(error){toast(error.message||'تعذر إضافة الكلمة')}
+ try{const result=await api('/api/admin/chat-filter',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(next)});window.adminFilterState=result.chatFilter||next;window.adminCachedData=window.adminCachedData||{};window.adminCachedData.chatFilter=window.adminFilterState;toast('تمت إضافة الكلمة');await adminTab('filter')}catch(error){toast(error.message||'تعذر إضافة الكلمة')}
 }
 async function adminFilterDelete(kind,word){
  const keys={allowed:'allowedWords',blocked:'blockedWords',monitored:'monitoredWords'},keyName=keys[kind];if(!keyName)return;
  const current=window.adminFilterState||{},next={enabled:current.enabled===true,allowedWords:[...(current.allowedWords||[])],blockedWords:[...(current.blockedWords||current.words||[])],monitoredWords:[...(current.monitoredWords||[])]};
  next[keyName]=next[keyName].filter(item=>String(item)!==String(word));
  if(!next.allowedWords.length&&!next.blockedWords.length&&!next.monitoredWords.length)next.enabled=false;
- try{const result=await api('/api/admin/chat-filter',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(next)});window.adminFilterState=result.chatFilter||next;toast('تم حذف الكلمة');await adminTab('filter')}catch(error){toast(error.message||'تعذر حذف الكلمة')}
+ try{const result=await api('/api/admin/chat-filter',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(next)});window.adminFilterState=result.chatFilter||next;window.adminCachedData=window.adminCachedData||{};window.adminCachedData.chatFilter=window.adminFilterState;toast('تم حذف الكلمة');await adminTab('filter')}catch(error){toast(error.message||'تعذر حذف الكلمة')}
 }
 
 async function refreshAdminAudit(){try{const r=await api('/api/admin/audit-logs');window.adminCachedData=window.adminCachedData||{};window.adminCachedData.adminAuditLogs=Array.isArray(r.items)?r.items:[];window.adminAuditPage=0;filterAdminAudit();toast('تم تحديث سجل العمليات ('+window.adminCachedData.adminAuditLogs.length+')')}catch(e){toast(e.message)}}
