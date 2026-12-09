@@ -107,7 +107,7 @@ test('managed backup snapshots use a dedicated rank permission and visible tab',
   const server = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
   const routes = fs.readFileSync(path.join(__dirname, '..', 'lib', 'admin', 'backup-snapshot-routes.js'), 'utf8');
   assert.match(server, /backup_manage:'إنشاء وعرض وتنزيل وحذف نسخ قاعدة البيانات المحفوظة'/);
-  assert.match(server, /member_nicknames_view:'كشف الأسماء المستعارة \(النكات\)'/);
+  assert.match(server, /member_nicknames_view:'كشف عضويات العضو والجهاز \(النكات\)'/);
   for (const method of ['get','post','delete']) {
     assert.ok(routes.includes("app." + method + "('/api/admin/backup/snapshots"));
   }
@@ -700,6 +700,10 @@ test('كشف النكات is a separate nickname-history action and never calls 
   assert.ok(secondary.includes("['member_ip','عرض IP 🔎'"));
   assert.ok(secondary.includes('showMemberIp('));
   assert.ok(html.includes("async function showMemberNicknames(n)"));
+  assert.ok(html.includes('data.membershipsCount'));
+  assert.ok(html.includes('data.devicesCount'));
+  assert.ok(html.includes('getRimazDeviceId()'));
+  assert.ok(html.includes('x-rimaz-device-id'));
   const server = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
   const routes = fs.readFileSync(path.join(__dirname, '..', 'lib', 'admin', 'member-profile-routes.js'), 'utf8');
   assert.match(routes, /app\.get\('\/api\/admin\/member-nicknames\/:name'/);
