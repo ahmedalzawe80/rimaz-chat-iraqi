@@ -147,3 +147,19 @@ test('broadcast, announcement deletion and message deletion enforce separate per
   assert.equal(h.state.saves, 0);
   assert.deepEqual(h.events, []);
 });
+
+
+test('message deletion rejects permission revoked while waiting for persistence', async () => {
+  let checks = 0;
+  const h = setup({
+    hasPermission: (_user, permission) => permission === 'messages_delete' && ++checks === 1
+  });
+  const previous = h.db.messages;
+  const result = await h.call('DELETE', '/api/admin/message/:id', { params: { id: 'message-1' } });
+  assert.equal(result.statusCode, 403);
+  assert.equal(checks, 2);
+  assert.equal(h.db.messages, previous);
+  assert.equal(h.state.saves, 0);
+  assert.deepEqual(h.removedMedia, []);
+  assert.deepEqual(h.events, []);
+});
