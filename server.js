@@ -2601,7 +2601,7 @@ registerRoomAdministrationRoutes(app, {
 registerRoomModerationRoutes(app, {
   requireAdmin, hasPermission, db, keyName, denyHigherRankTarget, withChatPersistenceTransaction, saveAsync,
   isOwnerName, isOwner, getUser, getGuest, notifyOwnerProtectedAttempt, socketUsers,
-  socketBySession, removeSessionFromRoomRuntime, emitState, logger: console
+  socketBySession, removeSessionFromRoomRuntime, consumeDailyRankQuota, emitState, logger: console
 });
 
 registerAdminMemberProfileRoutes(app, {
