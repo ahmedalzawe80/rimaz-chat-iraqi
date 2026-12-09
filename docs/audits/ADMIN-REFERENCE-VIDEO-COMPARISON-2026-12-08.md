@@ -836,3 +836,8 @@ PR #37 now exposes a red «أدوات أخرى» toggle on the member card; the 
 ## Follow-up — wall mute is a separate control (2026-12-09)
 
 Comparable Sahr0/TigerHost pages list «اسكات» and «اسكات الحائط» as separate actions and expose a separate «مدة الإسكات» dialog. Rimaz's member-card source had two labels wired to the same room-mute handler (`modUser('mute')`), so the duplicate «إسكات ح» entry has been removed rather than pretending it mutes wall posts. A real wall-mute feature still needs the verified duration units/options, persistence/expiry behavior, and server-side enforcement on wall-post creation; it remains an explicit gap until those rules are confirmed.
+
+
+## Follow-up — member-card banner action (2026-12-09)
+
+The uploaded video shows a «البنر» action on the member card. The external permissions page at https://www.iraq6.com/subs.html lists «إعطاء بنر للأعضاء» separately from rank-banner management. Rimaz's existing chat_banners_manage control manages rank banners, while personal_banner manages the signed-in account's own banner; neither is a verified implementation of assigning a banner to a target member. The target-banner source, picker/upload flow, authorization scope, and removal behavior remain unverified, so the member-card «البنر» action stays recorded as missing rather than being wired to the wrong banner manager.
