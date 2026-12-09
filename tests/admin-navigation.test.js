@@ -901,3 +901,24 @@ test('room list is shown before the retained room creation form', () => {
   assert.match(section, /deleteRoomImage/);
   assert.ok(section.includes('createRoom()'));
 });
+
+test('reference Extensions page consolidates existing rank art, gift catalogs and smileys before maintenance', () => {
+  assert.match(html, /async function adminGiftCatalogManager\(d\)/);
+  const start = html.indexOf("else if(t==='smileys'){");
+  const end = html.indexOf("else if(t==='rooms')", start);
+  const section = html.slice(start, end);
+  assert.ok(start >= 0 && end > start);
+  const rankArt = section.indexOf('await adminRankArtManager()');
+  const gifts = section.indexOf('await adminGiftCatalogManager(d)');
+  const smileys = section.indexOf('adminSmileys(d)');
+  const maintenance = section.indexOf('maintenanceNavigation');
+  assert.ok(rankArt >= 0 && gifts > rankArt && smileys > gifts && maintenance > smileys);
+  assert.match(section, /id=\\'rankArtworkManager\\'/);
+  assert.match(section, /id=\\'giftCatalogManager\\'/);
+  assert.match(section, /id=\\'smileyEditor\\'/);
+  const giftTab = html.slice(html.indexOf("else if(t==='gifts'){"), html.indexOf("else if(t===", html.indexOf("else if(t==='gifts'){")+10));
+  assert.match(giftTab, /adminGiftCatalogManager\(d\)/);
+  for (const handler of ['uploadGiftIconToCatalog()', 'deleteCatalogGift(', 'uploadGiftToCatalog()', 'grantSelectedVip()', 'revokeSelectedVip()', 'uploadVipGiftToCatalog()']) {
+    assert.ok(html.includes(handler), 'missing retained gift handler: '+handler);
+  }
+});
