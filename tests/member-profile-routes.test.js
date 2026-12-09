@@ -27,6 +27,7 @@ function harness(options = {}) {
   for (const sid of socketUsers.keys()) sockets.set(sid, { connected: true, emit: (...args) => socketEvents.push([sid, ...args]), disconnect: force => socketEvents.push([sid, 'disconnect', force]) });
   const pass = (_req, _res, next) => next();
   const app = {
+    get(path, ...handlers) { routes.set('GET ' + path, handlers); },
     patch(path, ...handlers) { routes.set('PATCH ' + path, handlers); },
     delete(path, ...handlers) { routes.set('DELETE ' + path, handlers); },
     post(path, ...handlers) { routes.set('POST ' + path, handlers); }
@@ -66,6 +67,7 @@ function harness(options = {}) {
     const result = { status: 200, body: null };
     const res = {
       status(code) { result.status = code; return this; },
+      set() { return this; },
       json(value) { result.body = value; return this; }
     };
     await handlers[handlers.length - 1](req, res);
@@ -82,6 +84,7 @@ test('admin profile edits validate colors and broadcast only after durable commi
   });
   assert.equal(result.status, 200);
   assert.equal(h.db.profiles.alice.displayName, 'Alice new');
+  assert.deepEqual(h.db.profiles.alice.nicknameHistory.map(item => item.name), ['Alice old', 'Alice new']);
   assert.equal(h.events[0][0], 'profile-changed');
   assert.equal(h.events.length, 1);
   const invalid = await h.invoke('PATCH', '/api/admin/profile/:name', {
@@ -362,4 +365,21 @@ test('member reconnect reports offline targets without mutating their sessions',
   assert.equal(result.status, 409);
   assert.equal(h.sessions.has('alice-session'), true);
   assert.deepEqual(h.socketEvents, []);
+});
+
+
+test('nickname history endpoint is separately permission-gated and returns only recorded aliases', async () => {
+  const h = harness({ permissions: ['member_nicknames_view'] });
+  h.db.profiles.alice.nicknameHistory = [
+    { name: 'Alice old', recordedAt: 1000 },
+    { name: 'Alice newer', recordedAt: 2000 }
+  ];
+  const result = await h.invoke('GET', '/api/admin/member-nicknames/:name', { params: { name: 'Alice' } });
+  assert.equal(result.status, 200);
+  assert.equal(result.body.currentNickname, 'Alice old');
+  assert.deepEqual(result.body.history, h.db.profiles.alice.nicknameHistory);
+  assert.equal(Object.hasOwn(result.body, 'connections'), false);
+
+  const denied = harness({ permissions: [] });
+  assert.equal((await denied.invoke('GET', '/api/admin/member-nicknames/:name', { params: { name: 'Alice' } })).status, 403);
 });
