@@ -51,6 +51,12 @@ Frame-by-frame correction: frame 00:42 does open «الحالات» and shows it
 | إضافات | Site logo/banner/default user/room image controls, rank/member artwork, gift icons and smileys (01:02–01:16) | Site identity uploads, room image management, rank artwork, member decoration, gift catalog and smileys exist in their current permission-separated areas | Present, grouped differently |
 | أدوات الصيانة داخل إضافات | Login-history clear, status-log clear, filter clear, name-detection-log clear, private-file deletion, wall deletion, chat restart, wall/member pin, reconnect, banner, backup create/restore, repeat count, radio URL and database rows (01:18–01:20) | Some safe controls exist across the site/add-ons/member/backup areas; see detailed matrix below | Partial |
 
+## Follow-up — member status history data model (2026-12-09)
+
+The current implementation stores only the latest profile status and its last administrative update metadata (`profiles[name].status`, `statusUpdatedAt`, and `statusUpdatedBy`). The administrative status endpoint persists that snapshot transactionally and emits `profile-changed`, but it does not append a historical status event. Guest entry can also set the current status to `(غير مسجل)`; that is a profile-state transition, not a history record. The existing `adminAuditLogs` collection is a separate administrative-operation dataset, and its clear endpoint intentionally retains a marker for the clear operation. It must not be reused or relabelled as member status history.
+
+Accordingly, «حذف سجل الحالات» remains missing. A faithful implementation requires a dedicated, bounded status-history collection and explicit decisions about which transitions are recorded (admin edits only versus guest-entry/system transitions too), visible columns, retention/maximum size, viewer permissions, and whether clearing leaves a durable clear marker. Those details are not established by the currently inspected reference material; do not infer them or silently broaden the feature.
+
 ## Reference site-setting values visible in this recording
 
 These are the values displayed in the reference's current configuration, not proof that they are universal defaults:
