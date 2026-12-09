@@ -112,12 +112,15 @@ test('managed backup snapshots use a dedicated rank permission and visible tab',
   }
 });
 
-test('rank permission catalogue version advances with browser-linked nickname reveal', () => {
+test('rank permission catalogue version advances with nickname reveal and member points', () => {
   const server = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
   const routes = fs.readFileSync(path.join(__dirname, '..', 'lib', 'admin', 'rank-permission-routes.js'), 'utf8');
-  assert.match(server, /permissionSchemaVersion:19/);
-  assert.match(routes, /permissionSchemaVersion:19/);
+  assert.match(server, /permissionSchemaVersion:20/);
+  assert.match(routes, /permissionSchemaVersion:20/);
   assert.match(server, /member_nicknames_view:'كشف الحسابات المرتبطة بنفس معرّف المتصفح'/);
+  assert.match(server, /member_points_manage:'تعديل نقاط الأعضاء'/);
+  assert.match(server, /memberPointsPermissionMigrationVersion=1/);
+  assert.match(server, /req\.body\?\.field==='points'\?'member_points_manage'/);
 });
 
 test('admin sidebar visibility and section entry share one permission policy', () => {
@@ -285,7 +288,7 @@ test('audit-log clearing has its own permission and preserves a durable audit ma
   assert.match(server, /db\.adminAuditLogs=\[entry\]/);
   assert.match(server, /action:'مسح سجل العمليات'/);
   assert.match(server, /Admin audit clear save failed/);
-  assert.match(permissions, /permissionSchemaVersion:19/);
+  assert.match(permissions, /permissionSchemaVersion:20/);
   assert.match(html, /hasClientPermission\('audit_clear'\)/);
   assert.match(html, /clearAdminAuditLogs\(\)/);
   assert.match(html, /سيبقى أثر واحد يثبت تنفيذ عملية المسح/);
@@ -701,6 +704,9 @@ test('member nickname reveal is a separate permission-gated action with browser-
   assert.ok(secondary.includes("['member_ip','عرض IP 🔎'"));
   assert.ok(secondary.includes('showMemberIp('));
   assert.ok(html.includes("['كشف النكات',['member_nicknames_view']]"));
+  assert.ok(html.includes("['إدارة نقاط الأعضاء',['member_points_manage']]"));
+  assert.ok(html.includes("can('member_points_manage')"));
+  assert.ok(html.includes("hasClientPermission('member_points_manage')"));
   assert.ok(html.includes('async function showMemberNicknames(name)'));
   assert.ok(html.includes('function getRimazDeviceId()'));
   const authStart = html.indexOf('function getRimazDeviceId()');
@@ -715,6 +721,7 @@ test('member nickname reveal is a separate permission-gated action with browser-
   assert.ok(server.includes('db.memberNicknamesPermissionMigrationVersion=1'));
   const targetPermissions = server.match(/const needsTargets=\[([^\]]+)\]/)?.[1] || '';
   assert.match(targetPermissions, /member_nicknames_view/);
+  assert.match(targetPermissions, /member_points_manage/);
   assert.match(targetPermissions, /member_reconnect/);
   assert.match(targetPermissions, /member_account_lock/);
   const routes = fs.readFileSync(path.join(__dirname, '..', 'lib', 'admin', 'member-nickname-reveal-routes.js'), 'utf8');
