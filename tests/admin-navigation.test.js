@@ -511,6 +511,7 @@ test('filter page matches the reference three add actions and classification/wor
   assert.ok(html.includes('<th>التصنيف</th><th>الكلمة</th><th>حذف</th>'));
   assert.ok(html.includes('adminFilterDelete('));
   assert.ok(html.includes("api('/api/admin/chat-filter'"));
+  assert.ok(html.includes('window.adminCachedData.chatFilter=window.adminFilterState'));
 });
 
 
