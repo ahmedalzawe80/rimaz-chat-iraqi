@@ -565,3 +565,14 @@ test('admin layout starts directly with the left navigation and right content li
   assert.match(open, /<div class="overlay admin"><div class="tabs">/);
   assert.doesNotMatch(open, /<div class="overlay admin">\$\{head\(/);
 });
+
+test('maintenance exposes the reference Add Banner action through the existing rank-banner manager', () => {
+  const start = html.indexOf('const bannerActions=[];');
+  const end = html.indexOf('const siteActions=[];', start);
+  const actions = html.slice(start, end);
+  assert.ok(start >= 0 && end > start);
+  assert.match(actions, /hasClientPermission\('chat_banners_manage'\)/);
+  assert.match(actions, /adminTab\('chatbanners'\)/);
+  assert.match(actions, />إضافة بنر<\/button>/);
+  assert.match(html, /chatbanners:can\('chat_banners_manage'\)/);
+});
