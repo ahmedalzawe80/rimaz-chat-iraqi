@@ -25,9 +25,9 @@ function harness(overrides = {}) {
     effectivePermissionsForUser: () => new Set(state.ownPermissions),
     RANK_PERMISSION_PROFILES: ['admin-full', 'crown-gold'],
     rankDefinition,
-    PERMISSION_CATALOG: { kick_room: {}, ban_room: {}, room_access_restricted: 'الدخول إلى الغرف الممتلئة والمغلقة' },
+    PERMISSION_CATALOG: { kick_room: {}, ban_room: {}, room_access_restricted: 'الدخول إلى الغرف الممتلئة والمغلقة', member_nicknames_view: 'كشف الحسابات المرتبطة بنفس معرّف المتصفح' },
     DEFAULT_RANK_PERMISSIONS: { 'admin-full': ['kick_room'] },
-    ALL_PERMISSION_KEYS: ['kick_room', 'ban_room', 'room_access_restricted'],
+    ALL_PERMISSION_KEYS: ['kick_room', 'ban_room', 'room_access_restricted', 'member_nicknames_view'],
     db,
     getUser: name => users[name] || null,
     profile: () => ({ rank: 'admin-full' }),
@@ -257,4 +257,15 @@ test('restricted full and locked room access is part of the permission catalog',
   assert.ok(result.body.permissionKeys.includes('nickname_change'));
   assert.equal(result.body.catalog.nickname_change, 'تغيير النك');
   assert.equal(result.body.catalog.profile_edit, 'تغيير النكات');
+});
+
+test('browser-linked nickname reveal is independently assignable as a rank capability', async () => {
+  const h = harness();
+  const result = await h.invoke('PUT', '/api/admin/permissions', {
+    user: { owner: true },
+    body: { rank: 'admin-full', permissions: ['kick_room', 'member_nicknames_view'] }
+  });
+  assert.equal(result.statusCode, 200);
+  assert.deepEqual(result.body.permissions, ['kick_room', 'member_nicknames_view']);
+  assert.deepEqual(h.db.rankDefinitions[0].permissions, ['kick_room', 'member_nicknames_view']);
 });
