@@ -500,3 +500,47 @@ The create and edit dialogs both show a standalone checkbox labeled «تشغيل
 The admin create form now uses the standalone checkbox and keeps room access kind separate; enabling it stores `micEnabled: true` and provisions the existing five-seat default. The server-side join gate, microphone request handler, room voice-state runtime, and client room bar now recognize either a legacy `kind: 'voice'` room or an ordinary room with `micEnabled: true`. Existing legacy voice rooms are migrated to `micEnabled: true`; other existing rooms default off. The global `voiceRooms` site-module gate, microphone eligibility/seat checks, and WebRTC peer authorization remain in force.
 
 The edit screen now exposes the setting through the current edit action, but its prompt-based flow still does not match the reference's full edit dialog layout. The microphone toggle's behavior is implemented; the richer edit dialog and its image/save/delete arrangement remain a visual/interaction gap.
+
+
+## Full reference-video inventory pass — 2026-12-09
+
+Source inspected directly: `SVID_20261206_143509_1.mp4` (117.77 seconds). Sampled the full clip at two-second intervals in six overlapping contact sheets. This pass is inventory-only; no application source was changed.
+
+### Video navigation and visible sections
+The reference admin navigation shows: السجل، الحالات، الأعضاء، الوهمي الناطق، الحظر، الصلاحيات، فلتر، الغرف، الاختصارات، الاشتراكات، الرسائل، إدارة الموقع، إضافات، خروج. The clip also shows the admin side menu opened while chat remains visible, several modal forms, profile/member actions, audio/radio playback, and long settings/catalog pages. The source video is a mobile capture; it does not by itself prove desktop layout behavior.
+
+### Additional nested controls visible in the source
+- **الوهمي الناطق:** add/edit form includes username, password, room, status/role-like selection, profile image, color, and save/cancel; a separate color palette is shown. The clip demonstrates returning to the virtual-account list after form interaction.
+- **الصلاحيات:** rank editor includes rank name and icon selection, color selection, numeric quota/limit fields, many individual permission checkboxes, and rank ordering/list management. The numeric fields and their server-side enforcement must be audited independently; merely saving a rank record is not proof that the quotas affect runtime actions.
+- **فلتر:** multiple filter rule groups and controls are visible, including enable/disable and management actions. Current backend exposes update/delete of filter configuration and a separate monitor-log delete route; exact parity for each visible rule type still requires field-by-field UI/API comparison.
+- **الغرف:** list and room administration controls are visible alongside the main settings pages. Current backend has create, edit, delete, lock/unlock, image upload/delete, and pin/unpin endpoints. Presence of these routes does not prove every video control is wired to the matching route or that each permission is exposed in the UI.
+- **الاختصارات / السميلات / الهدايا:** the clip shows extensive icon/smiley catalogs with add/remove and ordering-style controls, plus image-based assets. Current backend has chat-tools read/update, smiley upload, gift assignment/deletion and catalog upload/delete. Exact parity of per-item fields, ordering, and the visible catalog interactions remains to be checked.
+- **الاشتراكات:** the clip shows a subscription/member list and forms for assigning/editing membership information. Current backend exposes plan list/create/delete and assignment/cancellation; duration, expiry, remaining time, decorations and member-level behavior need separate field and runtime verification.
+- **الرسائل:** the clip shows multiple message/configuration controls and editable text fields. Current backend exposes welcome-message read/update and announcement CRUD; each visible message type and its delivery schedule must be mapped separately.
+- **إدارة الموقع / الإضافات:** the clip shows a long settings form, numeric fields, checkboxes, image slots, banners, and catalog-like sections. Current backend has site settings/assets, ad campaigns, gifts, smileys, roles, banners, and control-center module settings. Do not treat the existence of these route families as proof that all reference fields or defaults are present.
+- **الصوت/رابط الإذاعة:** the clip visibly opens an audio player after using a site control. Existing site settings include radio-related configuration; verify URL validation, enable/disable behavior, and whether the exact player control is connected to that setting.
+
+### Server route inventory observed in current branch
+- Virtual accounts: `GET/PUT /api/admin/bots`.
+- Rooms: `POST /api/admin/room`, lock/unlock, image upload/delete, pin/unpin, `PATCH/DELETE /api/admin/room/:id`.
+- Room moderation: kick, mute/unmute, ban/unban.
+- Subscriptions: list, plan create/delete, assign, cancel.
+- Welcome messages: list and update.
+- Site: settings read/update and site asset upload/state/delete.
+- Gifts: assign/delete, gift catalog upload/delete, VIP grant/revoke.
+- Filter: update/delete configuration and delete monitor log.
+- Login history: list/delete.
+- Ads: list/create/update/delete and public read.
+- Backups: list/create/download/delete snapshots; full restore preview and confirm.
+- Chat tools: read shortcuts/smileys/gifts, upload smiley, update shortcuts and smileys.
+- Control center: read/update module settings.
+
+### Inventory-only status — not a final functional verdict
+The following are **confirmed route families**, not yet marked complete: virtual accounts, room management, room moderation, subscriptions, welcome messages, site settings/assets, gifts, filter, login history, ads, backups/restore, chat tools, control center. For each family, the remaining comparison is: map every source-video control to the exact frontend handler and endpoint; verify request fields and response handling; verify server permission and persistence; then exercise its success, failure, and boundary cases.
+
+### Explicit unresolved items
+- Four numeric permission quotas seen in the reference still lack confirmed end-to-end runtime enforcement.
+- Advanced ban fields (device, IP, country, duration, reason) still lack a proven one-to-one mapping to persistent ban records and enforcement.
+- «كشف النكات» has no confirmed matching member-action route in the current admin route inventory.
+- «ترقية مراقب» has no confirmed independent matching action in the member-card route inventory.
+- The reference clip alone does not define exact semantics for ambiguous/destructive maintenance actions; do not infer them.
