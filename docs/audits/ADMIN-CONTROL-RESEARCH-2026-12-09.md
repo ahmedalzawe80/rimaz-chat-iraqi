@@ -120,3 +120,14 @@ The handlers now reject a missing, null, string, or object-valued permission col
 Regression coverage verifies that malformed collections cannot erase an existing rank permission list or replace an existing account override, and that no persistence call or update event occurs on rejection. This follows OWASP Authorization guidance to validate permissions on every request, enforce authorization server-side, deny by default, and test authorization rules: https://cheatsheetseries.owasp.org/cheatsheets/Authorization_Cheat_Sheet.html.
 
 Commit: `ffd7e02` (route validation), followed by `d008b7e` (regression tests).
+
+
+## Production-container concurrency finding — homepage rendering memory (2026-12-09)
+
+The PR validation workflow passed dependency installation, vulnerability audit, JavaScript syntax checks, regression tests, production image build, and the authenticated HTTP/Socket.IO integration smoke test. Its final constrained-container concurrency phase failed: parallel homepage and media requests caused connections to reset while the app restarted inside the 128 MiB / 0.25 CPU container.
+
+The homepage handler was rereading the full, large `index.html`, rewriting SEO metadata, and allocating a fresh response string for every request. This work was repeated even when all visitors received identical SEO settings. The handler now caches a single rendered UTF-8 Buffer keyed by the SEO-relevant settings and serves that shared immutable buffer; a settings change invalidates and rebuilds the cached representation. This removes repeated full-file reads, transformations, and per-request copies while preserving dynamic SEO updates and no-store response headers.
+
+Regression coverage verifies one read/render across repeated requests, shared-buffer reuse, and cache invalidation when saved SEO settings change.
+
+Commits: `5ba175a` (implementation), `e1271b1` (tests).
