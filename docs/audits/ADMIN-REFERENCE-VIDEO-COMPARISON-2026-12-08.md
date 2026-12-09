@@ -1071,3 +1071,37 @@ Sources reviewed:
 - `https://tiger-host.com/` — current provider overview; general product context only.
 
 No application code or permission behavior was changed as a result of this supplementary research.
+
+
+## Source-contract verification pass — extensions and maintenance (2026-12-10)
+
+### Smileys: the numeric field has a real persisted meaning in Rimaz
+The current smiley editor's numeric field is explicitly `sortOrder`, not an arbitrary counter:
+- `GET /api/chat-tools` returns each smiley's `sortOrder`, using its array position as a legacy fallback, then sorts the returned list by that value.
+- `PUT /api/admin/chat-tools` validates each order as an integer from 1 to 10,000, persists it with the smiley record, and sorts the stored list.
+- The editor's two-column grid is already enforced in the stylesheet at both narrow and wide viewport breakpoints.
+- The per-item delete and save controls remain tied to the existing `smileys_manage` permission and API validation.
+
+This proves what the numeric field does in Rimaz. It does **not** prove that the unlabeled/partially visible numeric field in the reference video uses the same semantics. Keep the current explicit «الترتيب» label until a legible frame or interaction proves otherwise.
+
+### Gift and rank artwork: real features, but split across current navigation
+- The existing gift page already separates fixed gift icons from animated GIF gifts, with upload and delete controls, and separately manages VIP gift assets.
+- Fixed icons are represented by `assetType === 'icon'`; animated catalog items are rendered separately. Deletion and upload use the existing gift catalog routes and permissions.
+- Rank artwork is managed by `adminRankArtManager()`, with a separate `rank_art_manage` capability for library upload/delete and `member_decoration_manage` for member decoration.
+- The current Extensions tab does not render all these managers as one continuous screen. It renders the smiley editor and navigation controls leading to rank and gift management; rank management itself is a separate tab. This is a structural mismatch with the single vertically scrolling extensions screen observed in the recording.
+- Do not simply duplicate these panels in a second place: the next safe implementation step is to extract the existing rank-art and gift-icon/GIF renderers into shared panel functions, then compose them once in the Extensions view while keeping their current dedicated navigation entry points as links/anchors or aliases. Their mutation handlers, API endpoints, permission checks, and VIP controls must remain unchanged.
+
+### Maintenance: route behavior verified; several reference actions remain unmapped
+- Login-history deletion uses `DELETE /api/admin/login-history`, is limited to owner/site-admin, rechecks authorization inside the persistence transaction, and rolls back to the previous collection if saving fails.
+- «حذف الفلتر» uses `DELETE /api/admin/chat-filter`; it disables the filter and clears blocked, allowed, and monitored rule lists while deliberately retaining the monitor log. Clearing the monitor log is a separate endpoint and operation.
+- Wall controls currently implement stop, restart, clear, and delete-user. The wall restart is only a wall feature toggle, not a whole-chat/service restart.
+- The current database status panel is read-only; no database-row add/delete endpoint is established by the reviewed admin route inventory.
+- Private conversation records and media are separate concerns. The private-message hide flow removes a specific conversation and deletes media only after reference checking; it is not evidence for a global private-files purge.
+- No global chat restart, wall pinning, membership pinning, or global reconnect route was found in the reviewed admin route inventory. These remain intentionally unimplemented pending exact semantics and safe service contracts.
+
+### Latest validation checkpoint
+- PR #37 head at this checkpoint: `32f40100ed7cc28c03e6d4122534f213104e6d51`.
+- Node.js verification and Validate Rimaz Project both completed successfully on that exact head.
+- Validate included dependency-tree verification, production vulnerability audit, JavaScript syntax, regression tests, production container build, and HTTP/Socket.IO smoke test.
+- Root and public entry HTML files remain byte-identical.
+- PR #37 remains open and Draft. No merge, production deployment, or production data mutation occurred.
