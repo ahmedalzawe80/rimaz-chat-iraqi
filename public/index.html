@@ -2392,8 +2392,16 @@ async function adminDeleteWallUserSelected(){const n=document.getElementById('wa
 async function grantLike(n,a){n=String(n||'').trim();if(!n)return toast('اكتب اسم الحساب');try{const j=await api('/api/admin/grant-like',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:n,amount:Number(a)})});toast('تمت إضافة اللايكات: '+j.likes);adminTab('users')}catch(e){toast(e.message)}}
 async function resetLikes(n){n=String(n||'').trim();if(!n)return toast('اكتب اسم الحساب');if(!confirm('متأكد تريد تصفير لايكات '+n+'؟'))return;try{await api('/api/admin/reset-likes',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:n})});toast('تم تصفير اللايكات');adminTab('users')}catch(e){toast(e.message)}}
 function previewRoomImage(input){const file=input?.files?.[0],preview=document.getElementById('roomImagePreview'),label=document.getElementById('roomImageFileName');if(label)label.textContent=file?file.name:'ما مختار صورة بعد';if(!preview)return;if(!file){preview.style.display='none';preview.removeAttribute('src');return}if(!file.type.startsWith('image/')){toast('اختار ملف صورة فقط');input.value='';preview.style.display='none';return}preview.src=URL.createObjectURL(file);preview.style.display='block'}
-async function createRoom(){const name=document.getElementById('rn')?.value,desc=document.getElementById('rd')?.value,welcomeMessage=document.getElementById('rwelcome')?.value,password=document.getElementById('rpassword')?.value||'',nameColor=document.getElementById('rnameColor')?.value||'#000000',pinned=document.getElementById('rpin')?.checked===true,likesRequired=Number(document.getElementById('rlikes')?.value||0),capacity=document.getElementById('rc')?.value,kind='public',micEnabled=document.getElementById('rmicEnabled')?.checked===true,mics=5,file=document.getElementById('roomImageFile')?.files?.[0];try{const created=await api('/api/admin/room',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name,desc,welcomeMessage,password,nameColor,pinned,likesRequired,capacity,kind,micEnabled,mics})});if(file&&created.id){const fd=new FormData();fd.append('file',file);await api('/api/admin/room/'+encodeURIComponent(created.id)+'/image',{method:'POST',body:fd})}toast('تم إنشاء الغرفة'+(file?' وحفظ صورتها':'')+' بنجاح');adminTab('rooms')}catch(e){toast(e.message)}}
-async function setRoomPinned(id,name,pinned){const action=pinned?'POST':'DELETE';try{await api('/api/admin/room/'+encodeURIComponent(id)+'/pin',{method:action});toast(pinned?'تم تثبيت الغرفة في أعلى القائمة':'تم إلغاء تثبيت الغرفة');await adminTab('rooms')}catch(e){toast(e.message)}}
+async function createRoom(){
+ const payload={name:document.getElementById('rn')?.value,desc:document.getElementById('rd')?.value,welcomeMessage:document.getElementById('rwelcome')?.value,password:document.getElementById('rpassword')?.value||'',nameColor:document.getElementById('rnameColor')?.value||'#000000',pinned:document.getElementById('rpin')?.checked===true,likesRequired:Number(document.getElementById('rlikes')?.value||0),capacity:document.getElementById('rc')?.value,kind:'public',micEnabled:document.getElementById('rmicEnabled')?.checked===true,mics:5};
+ const file=document.getElementById('roomImageFile')?.files?.[0];
+ try{
+  if(file){const fd=new FormData();for(const [key,value] of Object.entries(payload))fd.append(key,String(value));fd.append('file',file);await api('/api/admin/room',{method:'POST',body:fd});}
+  else await api('/api/admin/room',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
+  toast('تم إنشاء الغرفة'+(file?' وحفظ صورتها':'')+' بنجاح');adminTab('rooms');
+ }catch(e){toast(e.message)}
+}
+async function setRoomPinned(async function setRoomPinned(id,name,pinned){const action=pinned?'POST':'DELETE';try{await api('/api/admin/room/'+encodeURIComponent(id)+'/pin',{method:action});toast(pinned?'تم تثبيت الغرفة في أعلى القائمة':'تم إلغاء تثبيت الغرفة');await adminTab('rooms')}catch(e){toast(e.message)}}
 async function setRoomLock(id,name){const password=prompt('اكتب باسورد غرفة '+name+' (لا يمكن تفعيل القفل بدونه):');if(password===null)return;if(!password.trim()){toast('لازم تكتب الباسورد قبل تفعيل القفل');return;}try{await api('/api/admin/room/'+encodeURIComponent(id)+'/lock',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({password})});toast('تم حفظ الباسورد وتفعيل قفل الغرفة');await adminTab('rooms')}catch(e){toast(e.message)}}
 async function removeRoomLock(id,name){if(!confirm('حذف قفل غرفة '+name+' وفتحها للجميع؟'))return;try{await api('/api/admin/room/'+encodeURIComponent(id)+'/lock',{method:'DELETE'});toast('تم حذف القفل وفتح الغرفة');await adminTab('rooms')}catch(e){toast(e.message)}}
 async function uploadRoomImage(id){const f=document.createElement('input');f.type='file';f.accept='image/*';f.onchange=async()=>{const file=f.files?.[0];if(!file)return;const fd=new FormData();fd.append('file',file);try{await api('/api/admin/room/'+encodeURIComponent(id)+'/image',{method:'POST',body:fd});toast('تم تحديث صورة الغرفة');adminTab('rooms')}catch(e){toast(e.message)}};f.click()}
@@ -2425,22 +2433,23 @@ async function editRoom(id,oldName,oldDesc,oldCapacity,oldKind,oldMics,oldWelcom
  const picker=document.getElementById('roomEditImage');picker?.addEventListener('change',()=>{const file=picker.files?.[0],preview=document.getElementById('roomEditImagePreview');if(!file)return;if(!file.type.startsWith('image/')){picker.value='';toast('اختار ملف صورة فقط');return;}preview.src=URL.createObjectURL(file);preview.style.display='block';});
 }
 async function saveRoomEdit(id,oldKind,oldMics){
- const name=document.getElementById('roomEditName')?.value.trim(),desc=document.getElementById('roomEditDesc')?.value||'',welcomeMessage=document.getElementById('roomEditWelcome')?.value||'',likesRaw=document.getElementById('roomEditLikes')?.value,capacityRaw=document.getElementById('roomEditCapacity')?.value,nameColor=document.getElementById('roomEditNameColor')?.value,micEnabled=document.getElementById('roomEditMic')?.checked===true,password=document.getElementById('roomEditPassword')?.value||'',file=document.getElementById('roomEditImage')?.files?.[0];
- if(!name||name.length<2)return toast('اسم الغرفة لازم يكون حرفين على الأقل');
- if(welcomeMessage.length>500)return toast('رسالة الترحيب لا تتجاوز 500 حرف');
- if(!/^\d+$/.test(String(likesRaw))||Number(likesRaw)>1000000)return toast('عدد اللايكات لازم يكون رقماً من 0 إلى 1000000');
- if(!/^\d+$/.test(String(capacityRaw))||Number(capacityRaw)<2||Number(capacityRaw)>200)return toast('سعة الغرفة لازم تكون بين 2 و200');
- if(password.length>128)return toast('كلمة مرور الغرفة لا تتجاوز 128 حرفاً');
- const kind=micEnabled?(oldKind==='voice'?'voice':oldKind):(oldKind==='voice'?'public':oldKind),mics=micEnabled?Math.max(1,Math.min(20,Number(oldMics)||5)):0;
- const saveButton=document.querySelector('#roomEditModal .roomEditSave');if(saveButton){saveButton.disabled=true;saveButton.textContent='جارٍ الحفظ…';}
- try{
-  await api('/api/admin/room/'+encodeURIComponent(id),{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({name,desc,welcomeMessage,nameColor,likesRequired:Number(likesRaw),capacity:Number(capacityRaw),kind,micEnabled,mics})});
-  if(file){const fd=new FormData();fd.append('file',file);await api('/api/admin/room/'+encodeURIComponent(id)+'/image',{method:'POST',body:fd});}
-  if(password.trim())await api('/api/admin/room/'+encodeURIComponent(id)+'/lock',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({password})});
-  toast('تم حفظ تعديلات الغرفة بنجاح');document.getElementById('roomEditModal')?.remove();await adminTab('rooms');
- }catch(e){toast('تعذر إكمال الحفظ: '+e.message);if(saveButton){saveButton.disabled=false;saveButton.textContent='إعادة المحاولة';}}
+  const name=document.getElementById('roomEditName')?.value.trim(),desc=document.getElementById('roomEditDesc')?.value||'',welcomeMessage=document.getElementById('roomEditWelcome')?.value||'',likesRaw=document.getElementById('roomEditLikes')?.value,capacityRaw=document.getElementById('roomEditCapacity')?.value,nameColor=document.getElementById('roomEditNameColor')?.value,micEnabled=document.getElementById('roomEditMic')?.checked===true,password=document.getElementById('roomEditPassword')?.value||'',file=document.getElementById('roomEditImage')?.files?.[0];
+  if(!name||name.length<2)return toast('اسم الغرفة لازم يكون حرفين على الأقل');
+  if(welcomeMessage.length>500)return toast('رسالة الترحيب لا تتجاوز 500 حرف');
+  if(!/^\\d+$/.test(String(likesRaw))||Number(likesRaw)>1000000)return toast('عدد اللايكات لازم يكون رقماً من 0 إلى 1000000');
+  if(!/^\\d+$/.test(String(capacityRaw))||Number(capacityRaw)<2||Number(capacityRaw)>200)return toast('سعة الغرفة لازم تكون بين 2 و200');
+  if(password.length>128)return toast('كلمة مرور الغرفة لا تتجاوز 128 حرفاً');
+  const kind=micEnabled?(oldKind==='voice'?'voice':oldKind):(oldKind==='voice'?'public':oldKind),mics=micEnabled?Math.max(1,Math.min(20,Number(oldMics)||5)):0;
+  const payload={name,desc,welcomeMessage,nameColor,likesRequired:Number(likesRaw),capacity:Number(capacityRaw),kind,micEnabled,mics};
+  if(password.trim())payload.password=password;
+  const saveButton=document.querySelector('#roomEditModal .roomEditSave');if(saveButton){saveButton.disabled=true;saveButton.textContent='جارٍ الحفظ…';}
+  try{
+   if(file){const fd=new FormData();for(const [key,value] of Object.entries(payload))fd.append(key,String(value));fd.append('file',file);await api('/api/admin/room/'+encodeURIComponent(id),{method:'PATCH',body:fd});}
+   else await api('/api/admin/room/'+encodeURIComponent(id),{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
+   toast('تم حفظ تعديلات الغرفة بنجاح');document.getElementById('roomEditModal')?.remove();await adminTab('rooms');
+  }catch(e){toast('تعذر حفظ تعديلات الغرفة: '+e.message);if(saveButton){saveButton.disabled=false;saveButton.textContent='إعادة المحاولة';}}
 }
-async function deleteRoomFromEditor(id){if(!confirm('تأكيد حذف الغرفة نهائياً؟'))return;try{await api('/api/admin/room/'+encodeURIComponent(id),{method:'DELETE'});document.getElementById('roomEditModal')?.remove();toast('تم حذف الغرفة');await adminTab('rooms')}catch(e){toast(e.message)}}
+async function deleteRoomFromEditor(async function deleteRoomFromEditor(id){if(!confirm('تأكيد حذف الغرفة نهائياً؟'))return;try{await api('/api/admin/room/'+encodeURIComponent(id),{method:'DELETE'});document.getElementById('roomEditModal')?.remove();toast('تم حذف الغرفة');await adminTab('rooms')}catch(e){toast(e.message)}}
 
 async function deleteRoom(id){if(!confirm('تأكيد حذف الغرفة؟'))return;try{await api('/api/admin/room/'+encodeURIComponent(id),{method:'DELETE'});toast('تم حذف الغرفة');adminTab('rooms')}catch(e){toast(e.message)}}
 async function modAction(action){const name=document.getElementById('modName')?.value,room=document.getElementById('modRoom')?.value||'public';if(!name)return toast('اكتب اسم المستخدم');const route=action==='unban'?'/api/admin/unban':action==='unmute'?'/api/admin/unmute':action==='kick'?'/api/admin/kick':action==='ban'?'/api/admin/ban':action==='mute'?'/api/admin/mute':'/api/admin/member-action';try{await api(route,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name,room,action})});toast('تم تنفيذ الإجراء وحفظه');adminTab('moderation')}catch(e){toast(e.message)}}
