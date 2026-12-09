@@ -236,3 +236,21 @@ The final part of the recording also shows in-chat profile/settings popovers (ap
 - Successful rank metadata changes broadcast rank/permission events and refresh connected chat state.
 - Added route tests for owner-only access, unknown-rank rejection, name/order/icon bounds, rollback and live-state refresh; added UI navigation assertions.
 - This does not add arbitrary rank IDs or the reference's numeric quotas; those remain explicit gaps until their data model and enforcement are established.
+
+
+## Follow-up — browser and operating-system access controls (2026-12-09)
+
+The full-resolution reference frame at approximately 00:46 shows two independent allowlists inside «الحظر»:
+- «السماح بدخول جميع المتصفحات» plus individual Chrome, Safari, Internet Explorer, Android webview, Firefox, Opera, Edge and Samsung Internet choices.
+- «السماح بدخول جميع أنظمة التشغيل» plus individual Windows, Android, Windows Phone, Linux, iOS and Mac choices.
+- The same frame shows a VPN control marked «غير مثبت», followed by a device/IP/country input and a table. The VPN detector and the meaning/expiry semantics of the device rows are not demonstrated.
+
+Implemented the two evidenced allowlists in Rimaz:
+- The moderation panel now loads and saves independent browser and operating-system selections.
+- The server applies the selections to member registration, normal login, privileged login, and guest entry. The owner bootstrap and authenticated owner login remain available to prevent an allowlist mistake from locking out the site owner.
+- Legacy databases with no saved allowlist retain the previous behavior (all browsers and operating systems allowed).
+- When «السماح بدخول جميع…» is disabled, only explicitly checked entries are accepted; unknown clients are rejected rather than silently treated as an allowed browser or OS.
+- The policy is saved independently within `siteSettings.clientAccess`, so changing it does not overwrite other site settings. Save failure restores the previous settings.
+- Added tests for browser/OS classification, default compatibility, fail-closed selections, authorization, rollback, and the actual entry routes.
+
+Important technical limitation: classification is based on the HTTP `User-Agent` string. MDN documents that user-agent parsing is unreliable and that clients can spoof it; therefore this feature reproduces the reference's access filter but is not a trustworthy device identity or a security boundary. See [MDN — Browser detection using the user agent string](https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/Browser_detection_using_the_user_agent) and [MDN — User-Agent reduction](https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/user-agent_reduction). The VPN control remains visibly «غير مثبت» and is not represented as working detection. The device/IP/country table remains unresolved pending proof of whether entries are bans, allowlist entries, device registrations or temporary restrictions.
