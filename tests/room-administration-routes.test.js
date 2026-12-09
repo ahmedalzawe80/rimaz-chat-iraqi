@@ -123,13 +123,20 @@ test('public and admin room creation validate limits and emit only after save', 
   assert.equal(adminRoom.body.room.welcomeMessage, 'أهلاً {name}');
   assert.equal(adminRoom.body.room.theme, 'red');
   assert.equal(adminRoom.body.room.likesRequired, 25);
-  assert.equal(h.state.events, 2);
+  assert.equal(adminRoom.body.room.passwordHash, undefined);
+  const lockedRoom = await h.invoke('POST', '/api/admin/room', {
+    body: { name: 'محميّة', password: 'room-secret' }
+  });
+  assert.equal(lockedRoom.status, 200);
+  assert.equal(lockedRoom.body.room.passwordHash, 'hash:room-secret');
+  assert.equal(h.state.events, 3);
 });
 
 test('room creation rejects short, duplicate, and over-limit names without persistence', async () => {
   const h = harness();
   assert.equal((await h.invoke('POST', '/api/admin/room', { body: { name: 'x' } })).status, 400);
   assert.equal((await h.invoke('POST', '/api/admin/room', { body: { name: 'العامة' } })).status, 409);
+  assert.equal((await h.invoke('POST', '/api/admin/room', { body: { name: 'كلمة طويلة', password: 'x'.repeat(129) } })).status, 400);
 
   h.db.rooms = Array.from({ length: 250 }, (_, index) => ({ id: String(index), name: 'r' + index }));
   assert.equal((await h.invoke('POST', '/api/admin/room', { body: { name: 'زيادة' } })).status, 400);
