@@ -574,3 +574,30 @@ This pass cross-checked the video contact sheets against the actual frontend eve
 - Compare all subscription member-row fields (start/end/remaining time, plan, decoration) with the API response and member display; do not assume the plan duration alone implements every field.
 - Map every site-settings input to a persisted property and its actual consumer in public/client code.
 - Match smiley/gift/rank artwork catalogs, ordering controls and per-item deletion to their stored IDs and upload routes.
+
+
+## Room editor field-by-field review — 2026-12-09
+
+Compared the visible room form/editor in the source contact sheets with `createRoom`, `editRoom`, `saveRoomEdit` and `lib/admin/room-administration-routes.js`.
+
+### Fields with a confirmed path
+- Room name: create/edit, cleaned and length-limited; duplicate names rejected.
+- Description: create/edit, capped at 160 characters.
+- Welcome message: create/edit, capped at 500 characters.
+- Room password: create stores a bcrypt hash; edit submits a separate lock request; unlock deletes the stored hash.
+- Name color: create/edit, strict six-digit hex validation.
+- Pin: create accepts a pinned flag subject to `room_pin`; separate pin/unpin routes exist.
+- Required likes: create/edit, integer range 0–1,000,000.
+- Capacity: create/edit, bounded 2–200.
+- Microphone enabled/count: create/edit, count bounded 1–20 when enabled.
+- Room image: upload/delete with image validation and cleanup of unreferenced prior uploads.
+- Room kind: backend supports public/private/voice on edit; create endpoint accepts public/private/voice.
+
+### Confirmed mismatches / risks to keep in the inventory
+1. **Room creation UI hardcodes `kind='public'` and `mics=5`.** The backend supports private and voice kinds, but the inspected create form does not expose a type selector or mic-count input. This is a frontend parity gap if the reference form offers those choices.
+2. **Room edit is a multi-request sequence, not one atomic save.** It PATCHes the room first, then may upload the image, then may set the password. If a later request fails, earlier changes remain committed although the UI reports that the overall save failed. This is a confirmed partial-success behavior to fix at root in the later repair phase.
+3. **Room edit does not expose the room theme field**, although the backend PATCH supports `theme` values `black` and `red`. The video contact sheets show color controls; exact meaning (name color vs room theme) must be matched before calling this a missing feature.
+4. The room create form includes a password and pinned flag, but the edit modal does not expose pin/unpin or theme; those controls are separate in the room list. This may be a layout difference rather than missing functionality.
+5. The lock/unlock routes require `room_lock`; pin/unpin requires `room_pin`; image changes require `room_image_manage`; edit and delete are separately permission-gated. This is stronger than relying on hidden UI controls alone.
+
+No code changes were made in this review.
