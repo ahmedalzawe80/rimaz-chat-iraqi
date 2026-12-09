@@ -1729,9 +1729,35 @@ async function saveAdminClientAccess(){
 
 function adminFilterEditor(filter){
  const f=filter||{},rows=[...(f.allowedWords||[]).map(word=>({kind:'allowed',label:'مسموحة',word})),...(f.blockedWords||f.words||[]).map(word=>({kind:'blocked',label:'ممنوعة',word})),...(f.monitoredWords||[]).map(word=>({kind:'monitored',label:'مراقبة',word}))];
- const body=rows.map(row=>'<tr><td>'+esc(row.label)+'</td><td>'+esc(row.word)+'</td><td><button type="button" class="red" onclick="adminFilterDelete(\''+row.kind+'\','+jsq(row.word)+')">حذف</button></td></tr>').join('');
+ const body=rows.map(row=>'<tr><td>'+esc(row.label)+'</td><td>'+esc(row.word)+'</td><td><button type="button" class="red" onclick="adminFilterDelete(\\''+row.kind+'\\','+jsq(row.word)+')">حذف</button></td></tr>').join('');
  const log=(Array.isArray(f.monitorLog)?f.monitorLog:[]).slice().reverse().map(item=>'<tr><td>'+esc(item.actor||'—')+'</td><td>'+esc(item.channel||'—')+'</td><td>'+esc(item.room||'—')+'</td><td>'+esc((item.terms||[]).join('، '))+'</td><td>'+esc(item.at?new Date(Number(item.at)).toLocaleString('ar-IQ'):'—')+'</td></tr>').join('');
- return '<div class="adminCard"><h3>فلتر الكلمات</h3><label class="adminUser"><input id="chatFilterEnabled" type="checkbox" '+(f.enabled===true?'checked':'')+'> تفعيل فلتر الكلمات على الرسائل الجديدة</label><button type="button" onclick="saveAdminFilterEnabled()">حفظ حالة الفلتر</button><p class="muted">الإيقاف يعطّل تطبيق قواعد الحظر والسماح والمراقبة دون حذف القوائم أو سجل المراقبة.</p><input id="chatFilterWord" maxlength="60" placeholder="اكتب الكلمة أو العبارة"><div class="adminGrid"><button type="button" style="background:#32964b;color:#fff" onclick="adminFilterAdd(\'allowed\')">إضافة إلى الكلمات المسموحة</button><button type="button" class="red" onclick="adminFilterAdd(\'blocked\')">إضافة إلى الكلمات الممنوعة</button><button type="button" style="background:#299cc9;color:#fff" onclick="adminFilterAdd(\'monitored\')">إضافة إلى الكلمات المراقبة</button></div></div><div class="adminCard"><h3>قواعد الفلتر المحفوظة</h3><div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;table-layout:fixed;background:#fff;color:#222;font-size:13px"><thead><tr><th>التصنيف</th><th>الكلمة</th><th>حذف</th></tr></thead><tbody>'+ (body||'<tr><td colspan="3">لا توجد كلمات محفوظة.</td></tr>')+'</tbody></table></div></div><div class="adminCard"><h3>سجل الكلمات المراقبة</h3><p class="muted">آخر 200 حالة مراقبة مسجلة على الخادم.</p><button type="button" class="red" '+(log?'':'disabled')+' onclick="clearAdminFilterMonitorLog()">مسح سجل المراقبة</button><div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;min-width:520px;background:#fff;color:#222;font-size:12px"><thead><tr><th>العضو</th><th>القناة</th><th>الغرفة</th><th>الكلمات</th><th>التاريخ</th></tr></thead><tbody>'+ (log||'<tr><td colspan="5">لا توجد حالات مراقبة محفوظة.</td></tr>')+'</tbody></table></div></div>';
+ return '<style>'+
+ '.adminFilterReferenceInput{width:100%;margin:0 0 7px!important}'+
+ '.adminFilterReferenceActions{display:grid;grid-template-columns:1fr;gap:5px;margin:0 0 9px}'+
+ '.adminFilterReferenceActions button{width:100%;min-height:34px}'+
+ '.adminFilterReferenceTable{width:100%;border-collapse:collapse;table-layout:fixed;background:#fff;color:#222;font-size:13px}'+
+ '.adminFilterReferenceTable th{background:#5d91e8;color:#fff;border:1px solid #263b5a;padding:7px 4px;text-align:center;font-weight:800}'+
+ '.adminFilterReferenceTable td{border:1px solid #777;padding:6px 4px;text-align:center;overflow-wrap:anywhere}'+
+ '.adminFilterReferenceTable th:nth-child(1){width:28%}.adminFilterReferenceTable th:nth-child(2){width:48%}.adminFilterReferenceTable th:nth-child(3){width:24%}'+
+ '.adminFilterExtra{margin-top:10px;border-top:1px solid #ccc;padding-top:7px}'+
+ '</style><div class="adminCard adminFilterReference">'+
+ '<input id="chatFilterWord" class="adminFilterReferenceInput" maxlength="60" placeholder="اضافة كلمة لموقع">'+
+ '<div class="adminFilterReferenceActions">'+
+ '<button type="button" style="background:#32964b;color:#fff" onclick="adminFilterAdd(\\'allowed\\')">✔ إضافة إلى الكلمات المسموحة</button>'+
+ '<button type="button" class="red" onclick="adminFilterAdd(\\'blocked\\')">✖ إضافة إلى الكلمات الممنوعة</button>'+
+ '<button type="button" style="background:#299cc9;color:#fff" onclick="adminFilterAdd(\\'monitored\\')">⚠ إضافة إلى الكلمات المراقبة</button>'+
+ '</div><h3>آخر الكلمات الممنوعة</h3><div style="overflow-x:auto"><table class="adminFilterReferenceTable"><thead><tr><th>التصنيف</th><th>الكلمة</th><th>حذف</th></tr></thead><tbody>'+
+ (body||'<tr><td colspan="3">لا توجد كلمات محفوظة.</td></tr>')+
+ '</tbody></table></div>'+
+ '<details class="adminFilterExtra"><summary>إعدادات الفلتر وسجل المراقبة</summary>'+
+ '<label class="adminUser"><input id="chatFilterEnabled" type="checkbox" '+(f.enabled===true?'checked':'')+'> تفعيل فلتر الكلمات على الرسائل الجديدة</label>'+
+ '<button type="button" onclick="saveAdminFilterEnabled()">حفظ حالة الفلتر</button>'+
+ '<p class="muted">الإيقاف يعطّل تطبيق قواعد الحظر والسماح والمراقبة دون حذف القوائم أو سجل المراقبة.</p>'+
+ '<h4>سجل الكلمات المراقبة</h4><p class="muted">آخر 200 حالة مراقبة مسجلة على الخادم.</p>'+
+ '<button type="button" class="red" '+(log?'':'disabled')+' onclick="clearAdminFilterMonitorLog()">مسح سجل المراقبة</button>'+
+ '<div style="overflow-x:auto"><table class="adminFilterReferenceTable"><thead><tr><th>العضو</th><th>القناة</th><th>الغرفة</th><th>الكلمات</th><th>التاريخ</th></tr></thead><tbody>'+
+ (log||'<tr><td colspan="5">لا توجد حالات مراقبة محفوظة.</td></tr>')+
+ '</tbody></table></div></details></div>';
 }
 async function saveAdminFilterEnabled(){
  const current=window.adminFilterState||{},next={...current,enabled:!!document.getElementById('chatFilterEnabled')?.checked,allowedWords:[...(current.allowedWords||[])],blockedWords:[...(current.blockedWords||current.words||[])],monitoredWords:[...(current.monitoredWords||[])]};
@@ -1959,7 +1985,18 @@ function likesRows(rows){return rows.map(u=>`<div class="adminUser"><div><b>${es
 function filterLikesTable(){const q=key(document.getElementById('likesSearch')?.value||''),all=[...(window.adminCachedData?.users||[]),...(window.adminCachedData?.guests||[])];const box=document.getElementById('likesRows');if(box)box.innerHTML=likesRows(all.filter(u=>key(u.name).includes(q)).sort((a,b)=>(Number(b.likes)||0)-(Number(a.likes)||0)))}
 function adminShortcuts(d){
  const list=Array.isArray(d.chatShortcuts)?d.chatShortcuts:[],editingId=String(window.editingShortcutId||''),editing=list.find(x=>String(x.id)===editingId);
- return `<div class="adminCard"><h3>${editing?'تعديل الاختصار':'إضافة اختصار'}</h3><div class="adminGrid shortcutEditorGrid"><input id="shortcutTitle" maxlength="50" value="${esc(editing?.title||'')}" placeholder="الاختصار"><textarea id="shortcutText" maxlength="500" rows="5" placeholder="الزخرفة">${esc(editing?.text||'')}</textarea><div class="shortcutEditorActions"><button type="button" onclick="saveShortcut()">${editing?'حفظ التعديل':'إضافة'}</button>${editing?'<button type="button" class="plain" onclick="cancelShortcutEdit()">إلغاء</button>':''}</div></div></div><div class="adminCard"><h3>الاختصارات</h3><div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;table-layout:fixed;background:#fff;color:#222;font-size:13px"><thead><tr><th>الاختصار</th><th>الزخرفة</th><th>حذف</th></tr></thead><tbody>${list.map(x=>`<tr><td>${esc(x.title)}</td><td>${esc(x.text)}</td><td><button type="button" onclick="editChatShortcut(${jsq(x.id)})">تعديل</button><button type="button" class="red" onclick="deleteChatTool('shortcut',${jsq(x.id)})">حذف</button></td></tr>`).join('')||'<tr><td colspan="3">لا توجد اختصارات بعد.</td></tr>'}</tbody></table></div></div>`;
+ return '<style>'+
+ '.shortcutReferenceEditor input,.shortcutReferenceEditor textarea{width:100%;margin:0 0 6px!important}'+
+ '.shortcutReferenceTable{width:100%;border-collapse:collapse;table-layout:fixed;background:#fff;color:#222;font-size:13px}'+
+ '.shortcutReferenceTable th{background:#5d91e8;color:#fff;border:1px solid #263b5a;padding:7px 4px;text-align:center;font-weight:800}'+
+ '.shortcutReferenceTable td{border:1px solid #777;padding:6px 4px;text-align:center;overflow-wrap:anywhere}'+
+ '</style><div class="adminCard shortcutReferenceEditor">'+
+ '<input id="shortcutTitle" maxlength="50" value="'+esc(editing?.title||'')+'" placeholder="الاختصار \\\\ س1">'+
+ '<textarea id="shortcutText" maxlength="500" rows="2" placeholder="الزخرفة \\\\ السلام عليكم">'+esc(editing?.text||'')+'</textarea>'+
+ '<div class="shortcutEditorActions"><button type="button" onclick="saveShortcut()">'+(editing?'حفظ التعديل':'✔ إضافة')+'</button>'+(editing?'<button type="button" class="plain" onclick="cancelShortcutEdit()">إلغاء</button>':'')+'</div>'+
+ '</div><div class="adminCard"><div style="overflow-x:auto"><table class="shortcutReferenceTable"><thead><tr><th>الاختصار</th><th>الزخرفة</th><th>حذف</th></tr></thead><tbody>'+
+ (list.map(x=>'<tr><td>'+esc(x.title)+'</td><td>'+esc(x.text)+'</td><td><button type="button" onclick="editChatShortcut('+jsq(x.id)+')">تعديل</button><button type="button" class="red" onclick="deleteChatTool(\\'shortcut\\','+jsq(x.id)+')">حذف</button></td></tr>').join('')||'<tr><td colspan="3">لا توجد اختصارات بعد.</td></tr>')+
+ '</tbody></table></div></div>';
 }
 function adminSmileys(d){
  const list=Array.isArray(d.customSmileys)?d.customSmileys:[];
