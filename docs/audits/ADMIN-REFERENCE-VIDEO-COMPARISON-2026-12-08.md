@@ -338,3 +338,14 @@ A direct frame review at approximately 00:38 and 01:18 confirms that the referen
 - Preserved the full-width viewport, the reference-proportioned left navigation column, and left-to-right content flow.
 - Kept the root and public HTML copies synchronized.
 - Added a regression test asserting that no header row is reintroduced.
+
+
+## Follow-up — maintenance «إضافة بنر» shortcut (2026-12-09)
+
+The reference maintenance screen at approximately 01:18 shows a direct «إضافة بنر» action. Rimaz already had the working rank/chat-banner manager at adminTab('chatbanners'), protected by chat_banners_manage, but maintenance only linked to it under a differently named site-actions shortcut.
+
+- Added the exact «إضافة بنر» label to the maintenance controls.
+- The shortcut opens the existing rank/chat-banner manager; it does not create a second upload path or bypass the existing permission.
+- Removed the duplicate «بنرات الدردشة» shortcut from the separate site-actions group.
+- Kept the owner/rank permission checks and the underlying upload/delete routes unchanged.
+- Added a regression test for the label, destination tab and permission gate.
