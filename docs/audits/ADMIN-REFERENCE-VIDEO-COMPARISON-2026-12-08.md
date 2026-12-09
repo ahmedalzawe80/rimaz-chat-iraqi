@@ -484,3 +484,10 @@ The route test now checks that a password-protected room is created with a store
 ### Additional room-form mismatch — color control
 
 The same creation dialog shows a multi-color swatch/palette with a blue selection. Rimaz currently offers only the two stored room themes `red` and `black`, and the room-list renderer maps those themes to fixed CSS colors. The recording does not conclusively show whether the chosen color controls the room tile background, room name, or another room decoration. This is a confirmed UI/model mismatch but its rendering target is unresolved; do not silently map the palette to the site's global theme colors or choose an arbitrary room-card property. Verify the color's effect in the room list/edit flow before adding a persisted custom-color field and renderer.
+
+
+### Direct visual re-check — room color swatch (00:13–00:18; edit dialog 00:27–00:29)
+
+The recording shows a native color-picker palette attached to the room color swatch. After selecting a saturated blue, the created room's name appears blue in the room list; the row background remains light. The edit-room dialog exposes the same swatch again. This supports treating the selected value as the room-name text color rather than changing the entire room tile background.
+
+Rimaz now stores a validated six-digit hex `nameColor` per room, exposes an HTML color input during creation, applies the color to the room title, and accepts validated color updates through the existing room-edit endpoint. Startup normalization preserves valid custom colors and assigns a safe fallback to older rooms. Invalid CSS values are rejected before any partial room mutation. The reference edit dialog is richer than Rimaz's current prompt-based edit flow; the color value can be changed there today, but the overall dialog layout still needs matching work.
