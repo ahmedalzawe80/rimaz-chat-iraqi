@@ -49,7 +49,7 @@ test('daily quota reservations roll back exactly when the enclosing durable writ
   reservation.rollback();
   assert.deepEqual(h.db.rankQuotaUsage, {});
   reservation.rollback();
-  assert.equal(h.db.rankQuotaUsage, undefined);
+  assert.deepEqual(h.db.rankQuotaUsage, {});
 });
 
 test('rank quota is bypassed for the owner and accounts without an active rank', () => {
