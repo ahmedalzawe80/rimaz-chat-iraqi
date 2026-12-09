@@ -133,10 +133,10 @@ test('admin sidebar visibility and section entry share one permission policy', (
 });
 
 test('admin room action declarations remain valid after editor refactors', () => {
-  assert.match(html, /async function setRoomPinned\\(id,name,pinned\\)/);
-  assert.match(html, /async function deleteRoomFromEditor\\(id\\)/);
-  assert.doesNotMatch(html, /async function setRoomPinned\\(async function/);
-  assert.doesNotMatch(html, /async function deleteRoomFromEditor\\(async function/);
+  assert.match(html, /async function setRoomPinned\(id,name,pinned\)/);
+  assert.match(html, /async function deleteRoomFromEditor\(id\)/);
+  assert.doesNotMatch(html, /async function setRoomPinned\(async function/);
+  assert.doesNotMatch(html, /async function deleteRoomFromEditor\(async function/);
 });
 
 test('admin navigation is a left vertical sidebar with the selected section on the right', () => {
