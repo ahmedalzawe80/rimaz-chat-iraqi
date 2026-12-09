@@ -26,7 +26,7 @@ The left navigation visible around 00:38–00:40 is:
 13. إضافات
 14. خروج
 
-The main content is on the right. The left navigation remains a distinct vertical column. The reference is a full-width admin surface, not a centered half-width modal. The recording opens «السجل» around 00:41 and shows its table. «الحالات» is visible in the navigation but its content page is not opened in the supplied sequence.
+The main content is on the right. The left navigation remains a distinct vertical column. The reference is a full-width admin surface, not a centered half-width modal. The recording opens «السجل» around 00:41 and «الحالات» around 00:42; both table pages are visible.
 
 ## Section-by-section evidence and comparison
 
@@ -73,7 +73,7 @@ Rimaz already has server-enforced settings for all nine corresponding threshold 
 
 | Visible reference control | Current Rimaz state |
 |---|---|
-| حذف سجل الدخول | Present: login-history refresh/export/clear with server-side authorization |
+| حذف سجل الدخول | Present as a separately permission-checked maintenance action; the «السجل» page itself now follows the reference table/search/pagination layout |
 | حذف سجل الحالات | Present through the existing `audit_clear` operation-log clear action; it preserves one durable marker proving the clear occurred |
 | حذف الفلتر | Implemented on this branch: disables the filter and clears allowed/blocked/monitored lists while preserving the monitor audit log; permission-checked, transactional, and rollback-safe |
 | مسح سجل كشف الأسماء / «كشف النكات» | Not implemented; exact matching/correlation semantics remain unverified |
@@ -110,7 +110,7 @@ The numeric per-rank quotas remain unimplemented. Visible examples include «ا�
 
 - Admin panel is now fixed to the full viewport width rather than inheriting the ordinary overlay's 66% width.
 - Section content enters from left to right, with a reduced-motion fallback.
-- The first-level «السجل» item now opens login history (provisional mapping; the reference recording does not open this item). The «الحالات» item now opens the admin operation/audit history shown in the reference; the member-profile status editor is available inside Member Tools instead. Login history was removed from the Site and Audit pages to avoid duplicate controls.
+- The first-level «السجل» item opens the login history table shown around 00:41. The «الحالات» item opens the admin operation/audit history shown around 00:42; the member-profile status editor remains inside Member Tools. Duplicate login-history surfaces were removed from the Site and Audit pages.
 - The legacy «الرسائل» navigation item now renders welcome/daily message management and preserves the separate recent-message deletion function when the account has that permission. The separate duplicate «رسائل الترحيب» sidebar item was removed; the underlying tab route remains compatible.
 - Root `index.html` and `public/index.html` are kept byte-identical.
 - Regression tests were added for the full-screen layout, left-to-right motion and combined Messages section.
@@ -121,7 +121,7 @@ The numeric per-rank quotas remain unimplemented. Visible examples include «ا�
 - No VPN/device/IP/OS restriction feature was guessed into existence.
 - No rank quota values or site threshold defaults were changed.
 - No global private-file purge, chat-process restart, wall/member pin or name-correlation feature was added.
-- The content of the reference's first «السجل» item still needs confirmation by opening it in a reference recording.
+- The «السجل» table is confirmed from frame 00:41; remaining work is data/retention verification and full visual testing.
 - Real-device visual verification and exact-head CI are still required before merge.
 
 
