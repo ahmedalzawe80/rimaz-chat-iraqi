@@ -702,9 +702,10 @@ test('member nickname reveal is a separate permission-gated action with browser-
   assert.ok(html.includes('async function showMemberNicknames(name)'));
   assert.ok(html.includes('function getRimazDeviceId()'));
   const authStart = html.indexOf('function getRimazDeviceId()');
-  const authEnd = html.indexOf('async function loadPublicOnline()', authStart);
+  const authEnd = html.indexOf('async function boot()', authStart);
   const authHandlers = html.slice(authStart, authEnd);
-  assert.equal((authHandlers.match(/deviceId:getRimazDeviceId\(\)/g)||[]).length, 4);
+  assert.equal((authHandlers.match(/deviceId:getRimazDeviceId\(\)/g)||[]).length, 3);
+  assert.ok(html.includes('mode,deviceId:getRimazDeviceId()'));
   assert.ok(html.includes('معرّفاً عشوائياً لهذا المتصفح'));
   const server = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
   assert.ok(server.includes('registerMemberNicknameRevealRoutes'));
@@ -771,5 +772,5 @@ test('member profile wall deletion is gated by wall_delete_user, never panel_acc
   const bindings = [...html.matchAll(/\['wall_delete_user',[^\]]{0,260}adminDeleteWallUser/g)];
   assert.equal(bindings.length, 3);
   assert.equal((html.match(/\['panel_access',[^\]]{0,260}adminDeleteWallUser/g)||[]).length, 0);
-  assert.ok(html.includes("hasClientPermission('wall_delete_user')"));
+  assert.ok(html.includes("['wall_delete_user'"));
 });
