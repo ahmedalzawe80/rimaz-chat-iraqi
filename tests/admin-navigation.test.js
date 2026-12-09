@@ -599,3 +599,10 @@ test('maintenance exposes the reference Add Banner action through the existing r
   assert.match(actions, />إضافة بنر<\/button>/);
   assert.match(html, /chatbanners:can\('chat_banners_manage'\)/);
 });
+
+test('admin overlay escapes the centered chat layer and spans the mobile viewport', () => {
+  assert.match(html, /#layer>\.overlay\.admin\{\s*position:fixed!important;/);
+  assert.match(html, /#layer>\.overlay\.admin\{[\s\S]*?inset:0 0 39px 0!important;/);
+  assert.match(html, /#layer>\.overlay\.admin\{[\s\S]*?width:100vw!important;/);
+  assert.match(html, /#layer>\.overlay\.admin\{[\s\S]*?max-width:100vw!important;/);
+});
