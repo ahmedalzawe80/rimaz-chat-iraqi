@@ -1011,7 +1011,7 @@ try {
     ['member likes serialize their rate-limit and count mutation before durable async commit',like.includes('withChatPersistenceTransaction(async()=>')&&like.includes('awaitsaveAsync()')&&like.includes('if(previousLastLike)db.lastLike[key]=previousLastLike')&&like.includes('if(result.error)returnres.status(500)')],
     ['admin like grants persist asynchronously and restore the previous count on failure',grant.includes('withChatPersistenceTransaction(async()=>')&&grant.includes('awaitsaveAsync()')&&grant.includes('target.likes=previous')],
     ['admin like resets restore the previous count when saving fails',reset.includes('catch(error){target.likes=previous')],
-    ['sending and deleting gifts restore the prior gift/VIP state when saving fails',gift.includes('previousGifts=p.gifts')&&gift.includes("logger.error('Admin gift send save failed:'")&&giftDelete.includes('catch(error){p.gifts=previousGifts')&&giftDelete.includes('withChatPersistenceTransaction(async()=>')&&giftDelete.includes('await saveAsync()')],
+    ['sending/deleting gifts preserve VIP membership and roll back only gift records on failed saves',gift.includes('previousGifts=p.gifts')&&!gift.includes('vipManualUntil')&&gift.includes("logger.error('Admin gift send save failed:'")&&giftDelete.includes('catch(error){p.gifts=previousGifts')&&giftDelete.includes('withChatPersistenceTransaction(async()=>')&&giftDelete.includes('await saveAsync()')],
     ['wall stop/restart/clear/delete serialize durable commits and restore previous state on failure',wall.includes('withChatPersistenceTransaction(async()=>')&&wall.includes('await saveAsync()')&&wall.includes('db.wallEnabled=previous')&&wall.includes('db.wall=previous')&&wall.includes('تعذر حفظ حالة الحائط')],
     ['member profile settings validate before mutation and restore the profile on save failure',profile.includes('constuser=req.user;constcurrent=profile(user.name);constupdates={}')&&profile.indexOf('constprevious={...current};Object.assign(current,updates)')>profile.indexOf('if(req.body.displayName!==undefined)')&&profile.includes('catch(error){for(constkeyofObject.keys(current))deletecurrent[key];Object.assign(current,previous)')]
   ];
@@ -1033,7 +1033,7 @@ try {
   const checks=[
     ['global ban restores both name/IP ban maps and notifies only after save',globalBan.includes('previousGlobalBans=db.globalBans,previousGlobalIpBans=db.globalIpBans')&&globalBan.includes('catch(error){if(previousGlobalBans===undefined)delete db.globalBans')&&globalBan.includes('withChatPersistenceTransaction(async()=>')&&globalBan.includes('await saveAsync()')&&globalBan.indexOf('await saveAsync()')<globalBan.indexOf("emitToUser(n,'admin-action-notice'")],
     ['member-card like and reset actions restore the old count after failed save',grant.includes('catch(error){target.likes=previous')&&reset.includes('catch(error){target.likes=previous')],
-    ['member-card VIP and gift actions use durable async transactions and restore prior VIP/gift fields on failure',vip.includes('withChatPersistenceTransaction(async()=>')&&vip.includes('await saveAsync()')&&vip.includes('hadGifts=Object.prototype.hasOwnProperty.call(p,\'gifts\')')&&vip.includes('catch(error){if(hadVipUntil)p.vipManualUntil=previousVipUntil')&&gift.includes('withChatPersistenceTransaction(async()=>')&&gift.includes('await saveAsync()')&&gift.includes('previousVipUntilField=p.vipUntil')&&gift.includes('catch(error){if(hadVipUntil)p.vipManualUntil=previousVipUntil')],
+    ['member-card VIP grants preserve existing gifts and catalogue gifts preserve independent VIP membership',vip.includes('withChatPersistenceTransaction(async()=>')&&vip.includes('await saveAsync()')&&vip.includes('p.vipManualUntil=until')&&!vip.includes('p.gifts=[]')&&vip.includes('catch(error){if(hadVipUntil)p.vipManualUntil=previousVipUntil')&&gift.includes('withChatPersistenceTransaction(async()=>')&&gift.includes('await saveAsync()')&&gift.includes('previousGifts=p.gifts')&&!gift.includes('delete p.vipManualUntil')&&gift.includes('catch(error){if(hadGifts)p.gifts=previousGifts')],
     ['member-card room ban/mute restore room lists and notify only after save',ban.includes('catch(error){if(hadRoom)db.roomBans[room]=previousRoom')&&ban.includes('withChatPersistenceTransaction(async()=>')&&ban.includes('await saveAsync()')&&ban.indexOf('await saveAsync()')<ban.indexOf("emitToUser(n,'admin-action-notice'")&&mute.includes('withChatPersistenceTransaction(async()=>')&&mute.includes('await saveAsync()')&&mute.includes('catch(error){if(hadRoom)db.roomMutes[room]=previousRoom')]
   ];
   for(const [label,ok] of checks)ok?pass(label):fail(label);
@@ -1815,21 +1815,21 @@ try {
   else fail('hiding a private conversation preserves media referenced outside retained private messages');
 } catch (error) { fail('private conversation media reference guard', error.message); }
 
-// Gift, VIP, and visual rank are mutually exclusive member distinctions.
+// VIP membership, catalogue gifts, and visual ranks are independent member distinctions.
 try {
   const source = (fs.readFileSync(server, 'utf8') + '\n' + memberDecorationRoutesSource + '\n' + chatToolsRoutesSource + '\n' + memberProfileRoutesSource);
   const giftStart=giftRoutesSource.indexOf("app.post('/api/admin/gift',"),giftEnd=giftRoutesSource.indexOf("app.post('/api/admin/gift/delete'",giftStart);const gift=giftStart>=0&&giftEnd>giftStart?giftRoutesSource.slice(giftStart,giftEnd):'';
   const vipStart=giftRoutesSource.indexOf("app.post('/api/admin/gift-vip',"),vipEnd=giftRoutesSource.indexOf("app.post('/api/admin/vip/:name/revoke'",vipStart);const vip=vipStart>=0&&vipEnd>vipStart?giftRoutesSource.slice(vipStart,vipEnd):'';
   const rank = source.match(/app\.post\('\/api\/admin\/rank',[\s\S]*?\n\}\);/);
   const css = fs.readFileSync(mainPath, 'utf8');
-  if (gift && gift.includes('denyBadgeForRank(n,nProfile,res)') && gift.includes('delete p.vipManualUntil') && gift.includes('p.gifts=[record]')) pass('new gift replaces the previous gift/VIP but never replaces an active rank');
-  else fail('new gift replaces the previous gift/VIP but never replaces an active rank');
-  if (vip && vip.includes('denyBadgeForRank(n,currentProfile,res)') && vip.includes('p.gifts=[]') && vip.includes('p.vipManualUntil=')) pass('VIP replaces a previous gift but never replaces an active rank');
-  else fail('VIP replaces a previous gift but never replaces an active rank');
+  if (gift && gift.includes('p.gifts=[record]') && !gift.includes('denyBadgeForRank') && !gift.includes('delete p.vipManualUntil')) pass('catalogue gifts preserve independent VIP membership and do not block active ranks');
+  else fail('catalogue gifts preserve independent VIP membership and do not block active ranks');
+  if (vip && vip.includes('p.vipManualUntil=') && !vip.includes('denyBadgeForRank') && !vip.includes('p.gifts=[]')) pass('VIP membership is granted independently and preserves both super rank and existing gifts');
+  else fail('VIP membership is granted independently and preserves both super rank and existing gifts');
   if (css.includes('Number(x?.profile?.vipManualUntil)>Date.now()') && css.includes('!x?.profile?.vipSubscriptionId&&Number(x?.profile?.vipUntil)>Date.now()')) pass('member VIP badge uses manual expiry and never treats a stale linked subscription expiry as manual VIP');
   else fail('member VIP badge uses manual expiry and never treats a stale linked subscription expiry as manual VIP');
-  if (rank && rank[0].includes('p.gifts=[]') && rank[0].includes('delete p.vipManualUntil')) pass('new visual rank replaces previous gift and VIP');
-  else fail('new visual rank replaces previous gift and VIP');
+  if (rank && rank[0].includes('delete p.rankSubscriptionId') && !rank[0].includes('p.gifts=[]') && !rank[0].includes('delete p.vipManualUntil')) pass('manual rank changes preserve independent VIP membership and received gifts');
+  else fail('manual rank changes preserve independent VIP membership and received gifts');
   if (css.includes('rimaz-identity-layout-canonical-v469314') && css.includes('function personalBannerIdentity') && css.includes('onlineIdentity') && css.includes('.memberNameLine') && css.includes('.memberSub')) pass('online-members panel uses one layout with name and status beside rank');
   else fail('online-members status/name/rank unified layout');
 } catch (error) { fail('badge exclusivity and online layout checks', error.message); }
@@ -1845,7 +1845,7 @@ try {
   const checks = [
     ['seven built-in ranks retain safe ascending default levels and saved levels drive hierarchy', expectedLevels.every(x => source.includes(x)) && source.includes('const definition=rankDefinition(rank),level=Number(definition?.level)') && source.includes('Number.isSafeInteger(savedLevel)')],
     ['only strictly higher ranked targets are protected', source.includes('targetLevel>actorLevel')],
-    ['legacy member-action VIP and gift handlers reject badge replacement on ranked accounts', memberActionRoutesSource.includes("if(action==='grant-vip')") && memberActionRoutesSource.includes("if(action==='gift')") && memberActionRoutesSource.includes('denyBadgeForRank(n,p,res)')],
+    ['legacy member-action VIP and gift handlers allow independent VIP/rank state', memberActionRoutesSource.includes("if(action==='grant-vip')") && memberActionRoutesSource.includes("if(action==='gift')") && !memberActionRoutesSource.includes('denyBadgeForRank') && !memberActionRoutesSource.includes('p.gifts=[]')],
     ['ordinary members/guests and the site owner are excluded from the new rank comparison', source.includes('if(!actor||isOwner(actor)||!targetName||isOwnerName(targetName))return false')],
     ['permission_manage does not bypass hierarchy for ordinary moderation or profile actions', !source.includes("if(hasPermission(actor,'permission_manage'))return false;")],
     ['delegated permission editing is the only explicit higher-rank exception and cannot grant permissions the actor lacks', !source.includes("if(hasPermission(actor,'permission_manage'))return false;") && permissionRoutes.includes("if(!isOwner(req.user)&&!hasPermission(req.user,'permission_manage'))") && permissionRoutes.includes('requested.some(p=>!own.has(p))')],
@@ -1855,7 +1855,7 @@ try {
     ['profile name/color edits and avatar deletion enforce hierarchy after owner-protection handling', memberProfileRoutesCompact.includes("app.patch('/api/admin/profile/:name',requireAdmin,async(req,res)=>{") && memberProfileRoutesCompact.includes("app.delete('/api/admin/avatar/:name',requireAdmin,async(req,res)=>{") && memberProfileRoutesCompact.includes('notifyOwnerProtectedAttempt(req.user,action)') && memberProfileRoutesCompact.includes('if(denyHigherRankTarget(req.user,name,res))return')],
     ['direct rank assignment enforces hierarchy and generic role route is retired', source.includes("app.post('/api/admin/rank'") && source.includes('if(denyHigherRankTarget(actor,n,res))return') && !source.includes("app.post('/api/admin/role'") && !source.includes('role_assign')],
     ['additional member edits and removals enforce hierarchy', memberProfileRoutesCompact.includes("app.patch('/api/admin/member-stats/:name',requireAdmin,async(req,res)=>{") && permissionRoutes.includes("app.put('/api/admin/account-permissions/:name'") && wallRoutes.includes("if(action==='clear'||action==='delete-user')") && roomModerationCompact.includes("app.post('/api/admin/unban'") && roomModerationCompact.includes('if(denyHigherRankTarget(req.user,name,res))return')],
-    ['rank badge cannot be replaced by gift or VIP', source.includes('function denyBadgeForRank(name,p,res)') && source.includes('if(!hasActiveVisualRank(p))return false') && source.includes('لا يمكن استبدالها بهدية أو VIP')],
+    ['VIP, gifts, and ranks have no mutual-exclusion guard', !source.includes('function denyBadgeForRank(name,p,res)') && !memberActionRoutesSource.includes('denyBadgeForRank') && !giftRoutesSource.includes('denyBadgeForRank')],
     ['member-action gifts replace rather than accumulate', memberActionRoutesSource.includes("if(action==='gift')") && memberActionRoutesSource.includes('p.gifts=[record]') && !memberActionRoutesSource.includes('p.gifts.unshift(record)')]
   ];
   for (const [label, ok] of checks) ok ? pass(label) : fail(label);
