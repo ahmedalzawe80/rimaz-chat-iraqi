@@ -60,6 +60,18 @@ test('virtual-account routes require the dedicated capability', async () => {
   assert.equal((await h.invoke('GET', '/api/admin/virtual-accounts', { user: { owner: true } })).statusCode, 200);
 });
 
+test('virtual-account policy stores reference status text and validates optional IP metadata', () => {
+  const rooms = [{ id: 'public' }];
+  const checked = validateVirtualAccountInput({
+    ...valid, statusText: 'متواجد في الغرفة', ip: '203.0.113.17'
+  }, { rooms });
+  assert.equal(checked.error, undefined);
+  assert.equal(checked.value.statusText, 'متواجد في الغرفة');
+  assert.equal(checked.value.ip, '203.0.113.17');
+  assert.match(validateVirtualAccountInput({ ...valid, ip: 'not-an-ip' }, { rooms }).error, /IP/);
+  assert.equal(validateVirtualAccountInput({ ...valid, ip: '' }, { rooms }).value.ip, '');
+});
+
 test('virtual accounts are created with stable identity and manual-only speech', async () => {
   const h = harness();
   const result = await h.invoke('POST', '/api/admin/virtual-accounts', { body: valid });
@@ -67,6 +79,8 @@ test('virtual accounts are created with stable identity and manual-only speech',
   assert.equal(result.body.account.id, 'virtual-id-1');
   assert.equal(result.body.account.speechMode, 'manual');
   assert.equal(result.body.account.enabled, true);
+  assert.equal(result.body.account.statusText, '');
+  assert.equal(result.body.account.ip, '');
   assert.equal(h.state.saves, 1);
   assert.equal(h.state.events[0][0], 'virtual-accounts-updated');
 });
@@ -153,7 +167,7 @@ test('normalization bounds records, drops invalid rows, and does not accept huma
   assert.equal(normalized.length, MAX_VIRTUAL_ACCOUNTS);
   assert.equal(normalized[0].speechMode, 'manual');
   assert.equal(Object.hasOwn(normalized[0], 'password'), false);
-  assert.equal(Object.hasOwn(normalized[0], 'ip'), false);
+  assert.equal(normalized[0].ip, '127.0.0.1');
 });
 
 test('manual speech is transparent, filtered, and rate-limited for enabled virtual accounts', async () => {
