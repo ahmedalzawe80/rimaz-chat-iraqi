@@ -291,3 +291,43 @@ test('gift catalog accepts a validated static PNG icon without applying animated
   assert.equal(result.body.gift.image, '/uploads/butterfly.png');
   assert.equal(db.giftCatalog.length, 1);
 });
+
+
+test('VIP gift grant coexists with an active super rank without replacing it', async () => {
+  const routes = [];
+  const now = Date.now();
+  const db = {
+    profiles: { Alice: { rank: 'super-red', rankUntil: now + 30 * 86400000, gifts: [{ id: 'kept-gift' }] } },
+    users: { Alice: { name: 'Alice' } }, guests: {}, giftCatalog: [], vipGiftCatalog: []
+  };
+  const noop = () => {};
+  const app = { post(path, ...handlers) { routes.push({ path, handlers }); } };
+  registerGiftRoutes(app, {
+    requireAdmin: noop, requireAuth: noop, siteModuleEnabled: () => true,
+    hasPermission: (_user, permission) => permission === 'vip',
+    accountKey: value => String(value || ''),
+    denyHigherRankTarget: () => false, cleanName: value => String(value || ''),
+    getUser: name => db.users[name] || null, getGuest: () => null,
+    isOwnerName: () => false, isOwner: () => false, keyName: value => String(value || ''),
+    db, crypto: { randomBytes: () => Buffer.alloc(8), randomUUID: () => 'vip-gift-id' },
+    withChatPersistenceTransaction: async callback => callback(),
+    profile(name) { return db.profiles[name] ||= {}; },
+    saveAsync: async () => true, emitToUser: noop, displayName: value => value,
+    roleOf: () => 'member', io: { emit: noop }, emitState: noop,
+    uploadSmallImage: { single: () => noop }, validateUploadedContent: () => noop,
+    fs: { promises: { readFile: async () => gif(1) } },
+    path: { join: (...parts) => parts.join('/') }, UP_DIR: '/tmp',
+    removeUploadedFile: noop, removePublicUploadIfUnreferenced: noop
+  });
+  const route = routes.find(item => item.path === '/api/admin/gift-vip');
+  const result = { statusCode: 200, body: null };
+  const res = { status(code) { result.statusCode = code; return this; }, json(body) { result.body = body; return this; } };
+  await route.handlers.at(-1)({
+    user: { name: 'admin' }, body: { name: 'Alice', durationDays: 14 }
+  }, res);
+  assert.equal(result.statusCode, 200);
+  assert.equal(db.profiles.Alice.rank, 'super-red');
+  assert.equal(db.profiles.Alice.rankUntil, now + 30 * 86400000);
+  assert.equal(db.profiles.Alice.vipManualUntil, result.body.vipUntil);
+  assert.deepEqual(db.profiles.Alice.gifts, []);
+});
