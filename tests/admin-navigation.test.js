@@ -566,6 +566,22 @@ test('admin layout starts directly with the left navigation and right content li
   assert.doesNotMatch(open, /<div class="overlay admin">\$\{head\(/);
 });
 
+test('maintenance database_state is a permission-gated read-only diagnostic using existing health data', () => {
+  const start = html.indexOf('const maintenanceCards=[];');
+  const end = html.indexOf("const auditActions=[];", start);
+  const maintenance = html.slice(start, end);
+  assert.ok(start >= 0 && end > start);
+  assert.match(maintenance, /hasClientPermission\('health_view'\)/);
+  assert.match(maintenance, /api\('\/api\/admin\/health'\)/);
+  assert.match(maintenance, /database_state — حالة قاعدة البيانات/);
+  assert.match(maintenance, /الحسابات المسجلة/);
+  assert.match(maintenance, /الزوار المعروفون/);
+  assert.match(maintenance, /حجم ملف قاعدة البيانات/);
+  assert.match(maintenance, /تشخيص للقراءة فقط/);
+  assert.match(maintenance, /adminTab\\\('health'\\\)/);
+  assert.doesNotMatch(maintenance, /method:'DELETE'|method:'POST'|method:'PUT'/);
+});
+
 test('maintenance exposes the reference Add Banner action through the existing rank-banner manager', () => {
   const start = html.indexOf('const bannerActions=[];');
   const end = html.indexOf('const siteActions=[];', start);
