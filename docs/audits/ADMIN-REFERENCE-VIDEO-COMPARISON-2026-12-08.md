@@ -282,3 +282,8 @@ A zoomed review of the reference frame confirms the form fields: bot name, free-
 ## Follow-up — shortcuts table (frame 00:53)
 
 The reference shortcuts page shows two inputs («الاختصار» and «الزخرفة»), an add action, and a three-column list («الاختصار»، «الزخرفة»، «حذف»). Rimaz now uses those labels and renders the saved shortcuts in the corresponding table; its existing edit action remains available as an additional convenience.
+
+
+## Follow-up — filter actions and table (frame 00:51)
+
+The reference «فلتر» page shows one word/phrase field, three distinct actions (add to allowed, forbidden, and monitored words), and a table with classification, word and delete columns. Rimaz now uses that interaction and writes through the existing transactional filter endpoint; each row deletes only from its own classification. Clearing the monitor log remains a separate maintenance action and does not remove the word lists.
