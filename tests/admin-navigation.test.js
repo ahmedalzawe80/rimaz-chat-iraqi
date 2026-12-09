@@ -708,3 +708,13 @@ test('member profile admin form exposes the bounded status editor through the ex
   assert.ok(html.includes('/api/admin/profile/status'));
   assert.ok(html.includes('maxlength="100"'));
 });
+
+
+test('member profile admin tools match the reference form and open only on demand', () => {
+  assert.ok(html.includes('id="rimazRefToolsToggle"'));
+  assert.ok(html.includes('onclick="toggleMemberAdminTools()"'));
+  assert.ok(html.includes('id="rimazRefForms" style="display:none"'));
+  assert.ok(html.includes('label for="classicRankChoice">المجموعة</label>'));
+  assert.ok(html.includes('function toggleMemberAdminTools()'));
+  assert.ok(html.includes('>[${esc(r.id)}] ${esc(r.name)}</option>'));
+});
