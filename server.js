@@ -1288,7 +1288,7 @@ registerPrivateMediaRoutes(app, {
 const PERMISSION_CATALOG = {
   panel_access:'فتح لوحة التحكم', users_view:'عرض الأعضاء', kick_room:'طرد من الغرفة', ban_room:'حظر من الغرفة', mute_room:'كتم العضو', global_kick:'طرد خارج الدردشة', global_ban:'حظر خارج الدردشة',
   messages_delete:'حذف الرسائل', announcement_post:'نشر الإعلانات', announcement_delete:'حذف الإعلانات',
-  gifts:'إرسال الهدايا', vip:'منح VIP', profile_edit:'تعديل ألوان الملف الشخصي',
+  gifts:'إرسال الهدايا', vip:'منح VIP', nickname_change:'تغيير النك الشخصي', profile_edit:'تغيير نكات الأعضاء وتعديل ألوان ملفاتهم',
   avatar_delete:'حذف الصور', grant_likes:'منح اللايكات',
   rank_assign:'منح الشارات ومدتها', personal_banner:'إدارة البنر الشخصي — رفع وحذف بنر الحساب نفسه', chat_banners_manage:'إدارة بنرات الدردشة للرتب السبع', rank_art_manage:'إدارة مكتبة أشكال الرتب وربطها بالرتب', member_decoration_manage:'تخصيص وإزالة زخرفة عضو محدد', permission_manage:'تعديل صلاحيات الرتب', member_ip:'عرض IP', member_account_lock:'قفل وفتح حساب العضو وإلغاء جلساته الحالية', member_password_reset:'تغيير كلمة مرور عضو مسجل وإلغاء جلساته الحالية', member_reconnect:'طلب إعادة اتصال عضو متصل', private_chat_manage:'إدارة فتح وإغلاق الخاص لعضو محدد', member_notifications_manage:'إدارة فتح وإغلاق التنبيهات لعضو محدد', site_identity_manage:'رفع واستبدال شعار الموقع وبنر الدخول والصورة الافتراضية',
   reset_likes:'تصفير اللايكات', shortcuts_manage:'إدارة الاختصارات', smileys_manage:'إدارة السميلات', room_move:'نقل عضو بين الغرف', room_create:'إنشاء غرفة', room_edit:'تعديل بيانات الغرفة', room_delete:'حذف غرفة', room_lock:'تعيين أو إزالة كلمة مرور الغرفة', room_access_restricted:'الدخول إلى الغرف الممتلئة والمغلقة', room_image_manage:'إدارة صور الغرف', room_pin:'تثبيت الغرف وإلغاء تثبيتها', gift_catalog_manage:'إضافة وحذف هدايا الكتالوج', wall_stop:'إيقاف الحائط', wall_restart:'تشغيل الحائط', wall_clear:'حذف جميع منشورات الحائط', wall_delete_user:'حذف منشورات عضو محدد من الحائط', welcome_manage:'إدارة رسائل الترحيب',
@@ -1396,7 +1396,7 @@ for(const [name,permissions] of Object.entries(db.accountPermissions||{}))if(Arr
 // Legacy banner_upload maps only to personal_banner; full-access admins also receive chat_banners_manage.
 if(Number(db.bannerPermissionsSplitMigrationVersion||0)<1){
  const introduced=['personal_banner','chat_banners_manage'];
- const previous=ALL_PERMISSION_KEYS.filter(key=>!introduced.includes(key)&&key!=='room_access_restricted');
+ const previous=ALL_PERMISSION_KEYS.filter(key=>!introduced.includes(key)&&key!=='room_access_restricted'&&key!=='nickname_change');
  const adminFull=rankDefinition('admin-full');
  if(adminFull&&previous.every(key=>(adminFull.permissions||[]).includes(key)))adminFull.permissions=[...new Set([...(adminFull.permissions||[]),'personal_banner','chat_banners_manage'])];
  for(const permissions of Object.values(db.accountPermissions||{}))if(Array.isArray(permissions)&&previous.every(key=>permissions.includes(key)))for(const key of introduced)if(!permissions.includes(key))permissions.push(key);
@@ -1407,7 +1407,7 @@ if(Number(db.bannerPermissionsSplitMigrationVersion||0)<1){
 // Only accounts/ranks that already held every prior capability receive the new ones; limited custom overrides stay limited.
 if(Number(db.adminFeaturePermissionMigrationVersion||0)<1){
  const introduced=['subscriptions_manage','ads_manage','control_center_manage'];
- const previous=ALL_PERMISSION_KEYS.filter(key=>!introduced.includes(key)&&key!=='room_access_restricted');
+ const previous=ALL_PERMISSION_KEYS.filter(key=>!introduced.includes(key)&&key!=='room_access_restricted'&&key!=='nickname_change');
  const adminFull=rankDefinition('admin-full');
  if(adminFull&&previous.every(key=>(adminFull.permissions||[]).includes(key)))adminFull.permissions=[...new Set([...(adminFull.permissions||[]),...introduced])];
  for(const permissions of Object.values(db.accountPermissions||{}))if(Array.isArray(permissions)&&previous.every(key=>permissions.includes(key)))for(const key of introduced)if(!permissions.includes(key))permissions.push(key);
@@ -1417,12 +1417,23 @@ if(Number(db.adminFeaturePermissionMigrationVersion||0)<1){
 // Health monitoring is an explicit opt-in capability, even for full-admin ranks.
 // Remove the automatic grant made by the first health permission migration.
 if(Number(db.healthViewPermissionMigrationVersion||0)<2){
- const previous=ALL_PERMISSION_KEYS.filter(key=>key!=='health_view'&&key!=='room_access_restricted');
+ const previous=ALL_PERMISSION_KEYS.filter(key=>key!=='health_view'&&key!=='room_access_restricted'&&key!=='nickname_change');
  const adminFull=rankDefinition('admin-full');
  if(adminFull&&previous.every(key=>(adminFull.permissions||[]).includes(key)))adminFull.permissions=(adminFull.permissions||[]).filter(key=>key!=='health_view');
  for(const permissions of Object.values(db.accountPermissions||{}))if(Array.isArray(permissions)&&previous.every(key=>permissions.includes(key))){const index=permissions.indexOf('health_view');if(index!==-1)permissions.splice(index,1);}
  db.healthViewPermissionMigrationVersion=2;
  try{save();}catch(error){console.error('Could not persist explicit health-view permission migration:',error.message);}
+}
+
+// Preserve full-admin intent when the self-nickname capability is introduced.
+if(Number(db.nicknamePermissionMigrationVersion||0)<1){
+ const introduced=['nickname_change','room_access_restricted'];
+ const previous=ALL_PERMISSION_KEYS.filter(key=>!introduced.includes(key)&&key!=='health_view');
+ const adminFull=rankDefinition('admin-full');
+ if(adminFull&&previous.every(key=>(adminFull.permissions||[]).includes(key)))adminFull.permissions=[...new Set([...(adminFull.permissions||[]),'nickname_change'])];
+ for(const permissions of Object.values(db.accountPermissions||{}))if(Array.isArray(permissions)&&previous.every(key=>permissions.includes(key))&&!permissions.includes('nickname_change'))permissions.push('nickname_change');
+ db.nicknamePermissionMigrationVersion=1;
+ try{save();}catch(error){console.error('Could not persist nickname permission migration:',error.message);}
 }
 
 // Preserve full-admin intent when the full/locked-room access capability is introduced.
@@ -1439,7 +1450,7 @@ if(Number(db.roomAccessPermissionMigrationVersion||0)<1){
 // Preserve the existing full-admin intent when the member account lock control is introduced.
 if(Number(db.memberAccountPermissionMigrationVersion||0)<3){
  const introduced=['member_account_lock','member_password_reset','member_reconnect'];
- const previous=ALL_PERMISSION_KEYS.filter(key=>!introduced.includes(key)&&key!=='room_access_restricted');
+ const previous=ALL_PERMISSION_KEYS.filter(key=>!introduced.includes(key)&&key!=='room_access_restricted'&&key!=='nickname_change');
  const adminFull=rankDefinition('admin-full');
  if(adminFull&&previous.every(key=>(adminFull.permissions||[]).includes(key)))adminFull.permissions=[...new Set([...(adminFull.permissions||[]),...introduced])];
  for(const permissions of Object.values(db.accountPermissions||{}))if(Array.isArray(permissions)&&previous.every(key=>permissions.includes(key)))for(const key of introduced)if(!permissions.includes(key))permissions.push(key);
