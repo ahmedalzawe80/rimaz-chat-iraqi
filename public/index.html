@@ -1332,8 +1332,8 @@ async function openMemberProfile(name){
    inlineAdmin=`<div class="memberProfileAdminInline" style="grid-column:1/-1;display:block;background:#fff;direction:rtl;border-top:0">
     <div class="rimazRefActionGrid">${mainHtml}</div>
     <div class="rimazRefActionGrid rimazRefSecondaryGrid">${secondaryHtml}</div>
-    <button type="button" id="rimazRefToolsToggle" aria-expanded="false" onclick="toggleMemberAdminTools()" style="width:100%;margin:8px 0;background:#b51d26;color:#fff;border:1px solid #8d1118;border-radius:5px;padding:8px;font-weight:900">أدوات أخرى</button>
-    <div class="rimazRefForms" id="rimazRefForms" style="display:none">
+    <button type="button" id="rimazRefToolsToggle" aria-expanded="false" onclick="toggleMemberAdminTools()" style="width:100%;margin:8px 0;background:#b51d26;color:#fff;border:1px solid #8d1118;border-radius:5px;padding:8px;font-weight:900">أدوات إدارية</button>
+    <div class="rimazRefForms" id="rimazRefForms" style="display:none"><div class="rimazRefToolsTitle" style="margin:-2px -2px 8px;background:#a9161d;color:#fff;text-align:center;padding:8px;font-weight:900">أدوات أخرى</div>
      ${can('profile_edit')?`<div class="rimazRefFormRow"><label for="classicDecorName">الزخرفة</label><input id="classicDecorName" value="${esc(displayFor(uAdmin)||name)}" aria-label="زخرفة الاسم"><button type="button" onclick="saveClassicMemberName(${jsq(name)})">تغيير</button></div>`:''}
      ${can('grant_likes')?`<div class="rimazRefFormRow"><label for="classicLikeAmount">♥ اللايكات</label><input id="classicLikeAmount" type="number" min="0" max="1000000" value="${Number(uAdmin.likes)||0}" aria-label="عدد اللايكات"><button type="button" onclick="saveClassicMemberStats(${jsq(name)},'likes')">✔ حفظ</button></div>`:''}
      ${can('member_status_manage')?`<div class="rimazRefFormRow"><label for="classicMemberStatus">الحالة</label><input id="classicMemberStatus" maxlength="100" value="${esc(uAdmin.profile?.status||uAdmin.status||(uAdmin.type==='guest'?'(غير مسجل)':'(عضو جديد)'))}" placeholder="اكتب حالة العضو"><button type="button" onclick="saveClassicMemberStatus(${jsq(name)})">✔ حفظ</button></div>`:''}
