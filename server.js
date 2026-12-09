@@ -2091,7 +2091,7 @@ registerMemberActionRoutes(app, {
   isOwnerName, isOwner, notifyOwnerProtectedAttempt, denyHigherRankTarget,
   emitToUser: emitMemberNotification, removeFromChat, withChatPersistenceTransaction, db, io,
   socketUsers, socketClientIp, saveAsync, profile, level, notify,
-  displayName, roleOf, emitState, crypto, cleanName, denyBadgeForRank,
+  displayName, roleOf, emitState, crypto, cleanName,
   socketBySession, removeSessionFromRoomRuntime, consumeDailyRankQuota, logger: console
 });
 registerAnnouncementRoutes(app, {
