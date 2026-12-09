@@ -134,8 +134,8 @@ test('admin sidebar visibility and section entry share one permission policy', (
 
 test('admin navigation is a left vertical sidebar with the selected section on the right', () => {
   assert.match(html, /\.overlay\.admin\{position:fixed!important;display:grid!important;grid-template-columns:minmax\(120px,min\(36%,220px\)\) minmax\(0,1fr\)/);
-  assert.match(html, /\.admin>\.tabs\{grid-column:1!important;grid-row:2!important;display:flex!important;flex-direction:column!important/);
-  assert.match(html, /\.admin>\.adminPanel\{grid-column:2!important;grid-row:2!important/);
+  assert.match(html, /\.admin>\.tabs\{grid-column:1!important;grid-row:1!important;display:flex!important;flex-direction:column!important/);
+  assert.match(html, /\.admin>\.adminPanel\{grid-column:2!important;grid-row:1!important/);
   assert.match(html, /\.admin \.tabs button\{[^}]*text-align:left!important;direction:ltr!important/);
   assert.match(html, /\.admin>\.adminPanel\{[^}]*direction:ltr!important/);
   assert.match(html, /\.admin>\.adminPanel \.adminGrid\{direction:ltr\}/);
@@ -572,7 +572,7 @@ test('maintenance exposes the reference Add Banner action through the existing r
   const actions = html.slice(start, end);
   assert.ok(start >= 0 && end > start);
   assert.match(actions, /hasClientPermission\('chat_banners_manage'\)/);
-  assert.match(actions, /adminTab\('chatbanners'\)/);
+  assert.ok(actions.includes("adminTab(\\'chatbanners\\')"));
   assert.match(actions, />إضافة بنر<\/button>/);
   assert.match(html, /chatbanners:can\('chat_banners_manage'\)/);
 });
