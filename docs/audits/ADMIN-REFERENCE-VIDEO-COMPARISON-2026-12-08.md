@@ -640,3 +640,31 @@ Compared the full `t==='site'` frontend template, `saveSiteSettings()`, public s
 - Whether the reference video shows a gift editor or only member gift assignment.
 - Exact banner/advertisement UI fields and whether image preview/edit is available after creation.
 - Every visible add-on section and its frontend route mapping; distinguish built-in modules from asset catalogs and feature toggles.
+
+
+## Gift and chat-tool catalog workflows — UI/API pass (2026-12-09)
+
+Compared the gift administration UI, gift picker, smiley/shortcut management handlers and their route implementations. Inventory only; no runtime source changes.
+
+### Gift catalog and member assignment
+- The admin gifts tab has a recipient selector, list of gifts already assigned to that recipient with removal actions, regular animated-GIF catalog, upload/name form, catalog delete action, and a separate VIP catalog.
+- Regular gift upload uses a GIF-only file picker; the backend upload route uses `uploadSmallImage`, validates uploaded image content and GIF frame structure, then stores a catalog item. The catalog deletion route removes the item and cleans an unreferenced uploaded image.
+- Sending a selected gift is a separate action from catalog management. The recipient and catalog item ID are sent to `POST /api/admin/gift`; the server requires the gift module to be enabled, the `gifts` permission, an existing target, and a catalog ID that exists in the selected regular/VIP catalog. It does not trust client-supplied art/image values as the authoritative catalog record.
+- Removing an assigned gift is separate from deleting a catalog entry. These two controls have different effects and must remain distinct.
+- VIP management is separate: grant duration is collected through a browser prompt (1–365 days) and confirmation; revoke is a separate action. VIP gift catalog upload/delete uses `gift_catalog_manage`, while granting/revoking membership uses `vip`.
+- Confirmed UI mismatch: VIP grant duration uses a browser prompt instead of a structured inline field/form. This is an interaction difference from a reference modal if the video shows an embedded form.
+- The regular and VIP catalog lists expose deletion but no visible reorder control in the inspected gift tab. Catalog order therefore follows stored array order; do not assume drag/drop or sort-order management exists.
+
+### Smiley catalog and shortcuts
+- `GET /api/chat-tools` returns shortcuts and smileys to authenticated users; gift catalogs are returned only when the gift module is enabled and the user has gift permission.
+- Smiley upload accepts GIF/PNG/JPEG/WEBP, requires a non-empty shortcut, rejects duplicate shortcuts, and assigns a monotonically increasing `sortOrder`.
+- The shared save route validates shortcut count (max 100), smiley count (max 450), required shortcut title/text, icon presence and numeric sort order (1–10000). It sorts smileys by `sortOrder`, and protects against accidental empty-catalog replacement unless explicit confirmation is sent.
+- Deleting a shortcut or smiley is implemented by saving a filtered collection. Uploaded smiley files are removed only when no longer referenced.
+- UI includes per-smiley shortcut and order inputs, plus delete actions; ordering is numeric rather than a demonstrated drag-and-drop interaction. The reference-video comparison must distinguish a displayed order number from any unverified drag gesture.
+- The route currently accepts a shortcut field on a smiley and the frontend resolves both shortcut titles and smiley shortcuts during message composition. The exact expansion/precedence behavior is a runtime feature, not merely an admin catalog display.
+
+### Remaining checks
+- Verify the source video’s exact gift fields (name, image, category, price/coins if shown) against stored catalog schemas. The admin regular-GIF upload UI shown in code collects only a name and GIF file; no price field is exposed there.
+- Verify the VIP catalog image upload field and file-size/format limits against the reference.
+- Verify whether the video shows per-item smiley icon replacement or only upload/add/delete/order/shortcut editing.
+- Verify that every UI delete button refreshes the active cached catalog and all client pickers, not only the admin list.
