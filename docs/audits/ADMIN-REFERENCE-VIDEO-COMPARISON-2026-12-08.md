@@ -910,3 +910,9 @@ The «تثبيت العضويات» reference control is also still missing. The
 
 The separate subscription table is real and already exposes member, decoration, duration and remaining-days data. That does not prove that the maintenance «تثبيت العضويات» control is a subscription pin operation.
 
+## Follow-up — bot execution and radio setting location (2026-12-09)
+
+The current branch has a real built-in bot subsystem, but it is not a one-click maintenance «تشغيل البوت» action. The admin bot panel saves independent enable/settings flags for welcome, anti-spam, games, statistics and authorized admin commands through `GET/PUT /api/admin/bots`. The command handler runs supported slash/bang commands when users send them in a room (help, dice, coin, random number, account/online/site statistics, and permission-gated room announcements). The anti-spam feature is also part of the chat message policy. There is no separate maintenance endpoint or UI handler that manually launches/restarts a bot process. Therefore the reference «تشغيل بوت» remains **unmapped**; do not label the existing settings-save action as a manual run operation.
+
+The radio URL is already a validated site setting, not a missing capability: `radioStationUrl` accepts only a valid HTTP(S) URL without embedded credentials, is saved transactionally under `siteSettings`, emitted to clients through `site-settings-changed`, and used by the in-chat audio player. Its admin editing location is currently «إدارة الموقع» rather than the maintenance quick field shown in the reference. This is a **placement/workflow mismatch**, not a missing radio backend. Do not add a second independent radio URL store; if visual parity requires a maintenance shortcut, it should edit the same canonical site setting.
+
