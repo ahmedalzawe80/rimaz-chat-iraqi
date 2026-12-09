@@ -30,6 +30,8 @@ The main content is on the right. The left navigation remains a distinct vertica
 
 ## Section-by-section evidence and comparison
 
+The supplied video does not show a separate «الإحصائيات» item in the first-level navigation; it must not be treated as a confirmed reference section.
+
 | Reference section | What is visible in the video | Current Rimaz implementation on this branch | Result |
 |---|---|---|---|
 | السجل | Search, «التالي», and a four-column table: الحالة، العضو، الزخرفة، الآي بي (00:41) | Login history now renders these columns, searches and paginates; new rows snapshot decoration and exact client IP | Matched visible table structure; data semantics and retention still need verification |
@@ -208,7 +210,6 @@ The supplied 117.77-second video was reopened and reviewed at one-second interva
 | الصلاحيات | Select rank; edit rank order, group/rank name and icon; checkbox permissions; numeric fields for ban, announcements, fixed-room maximum and gifts; save | Rank name/order/icon editing is now implemented for seven fixed rank IDs. Boolean permission toggles exist. Numeric quotas remain blocked pending exact semantics and server enforcement definitions |
 | فلتر | Word field; separate add-to-allowed, add-to-forbidden and add-to-monitored actions; table classification/word/delete | Allow/block/monitor lists exist. Deleting the filter is distinct from deleting only the monitor log |
 | الغرف | Room create/edit/delete, image preview/change/delete, lock/password set/remove, pin/unpin, capacity, type, welcome text and voice microphone settings | Existing room routes and controls are present; retain each action's individual permission and built-in room protections |
-| الإحصائيات | Statistics section in the left navigation | A visible navigation label is not enough to infer required charts, filters, date ranges or export actions; exact page content needs a clear reference interaction |
 | الاشتراكات | Subscription table with remaining days, duration, decoration/member and subscription type; assign/cancel plan controls are part of the current manager | Current plan/assign/cancel flows exist; verify remaining-days calculations and table columns against the reference interaction |
 | الرسائل | One title field and message body; separate add-to-welcome and add-to-daily actions; classification/title/message table | Combined composer and table are implemented; daily scheduler and recent-message deletion remain distinct functions |
 | إدارة الموقع | Domain selector; site name, page title, description, keywords, JavaScript field for developers; theme/content/button colors; daily-message interval and room-message likes threshold; wall likes/media likes/post interval; guest-entry and registration toggles; thresholds for name/status, avatar, microphone, private conversations, notifications and private media; extra settings; save | Server-validated site settings and nine like thresholds exist. The current deployment is single-domain, so the reference's domain selector has no equivalent yet. Arbitrary JavaScript execution is intentionally not added without a defined safe execution model |
