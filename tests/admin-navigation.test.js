@@ -256,7 +256,8 @@ test('add-ons provide a permission-filtered hub to existing maintenance sections
   const addOnsEnd = html.indexOf("else if(t==='rooms')", addOnsStart);
   const addOnsSection = html.slice(addOnsStart, addOnsEnd);
   assert.ok(addOnsStart >= 0 && addOnsEnd > addOnsStart);
-  assert.equal(addOnsSection.includes('/api/admin/'), false);
+  assert.equal((addOnsSection.match(/api\\('/g)||[]).length, 1, 'only the existing read-only health request belongs in the maintenance hub');
+  assert.ok(addOnsSection.includes("api('/api/admin/health')"));
 });
 
 
