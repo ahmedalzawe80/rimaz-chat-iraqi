@@ -936,7 +936,8 @@ test('reference Extensions page consolidates existing rank art, gift catalogs an
   assert.match(smileyPanel, /smileyReferenceTile/);
   assert.match(smileyPanel, /type="number"/);
   assert.match(smileyPanel, /saveSmileyOrder\(/);
-  assert.match(smileyPanel, /deleteChatTool\('smiley'/);
+  assert.match(smileyPanel, /smileyReferenceDelete/);
+  assert.match(smileyPanel, /deleteChatTool/);
   assert.match(smileyPanel, /smileyReferenceAddPanel/);
   assert.match(smileyPanel, /smileyReferenceAdvanced/);
   assert.match(html, /async function saveSmileyOrder\(/);
