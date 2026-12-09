@@ -64,7 +64,7 @@ function harness() {
       if (state.quotaExceeded) return { ok: false, limit: 1, used: state.quotaUsed };
       if (!state.quotaLimited) return { ok: true, unlimited: true, rollback() {} };
       state.quotaUsed++;
-      return { ok: true, unlimited: false, rollback() { state.quotaUsed--; } };
+      return { ok: true, unlimited: false, limit: 10, used: state.quotaUsed, rollback() { state.quotaUsed--; } };
     },
     emitState: () => { state.events++; },
     logger: { error: (...args) => state.logs.push(args) }
