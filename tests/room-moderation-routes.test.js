@@ -13,7 +13,11 @@ function harness() {
     ownerAttempts: [],
     logs: [],
     hierarchyDenied: false,
-    deniedPermission: ''
+    deniedPermission: '',
+    quotaCalls: 0,
+    quotaUsed: 0,
+    quotaLimited: false,
+    quotaExceeded: false
   };
   const db = {
     roomMutes: { public: ['Bob'] },
@@ -54,6 +58,14 @@ function harness() {
     socketUsers,
     socketBySession: sid => sid === 'sid-bob' ? socket : null,
     removeSessionFromRoomRuntime: (...args) => state.removed.push(args),
+    consumeDailyRankQuota: (_actor, field) => {
+      assert.equal(field, 'kickDaily');
+      state.quotaCalls++;
+      if (state.quotaExceeded) return { ok: false, limit: 1, used: state.quotaUsed };
+      if (!state.quotaLimited) return { ok: true, unlimited: true, rollback() {} };
+      state.quotaUsed++;
+      return { ok: true, unlimited: false, rollback() { state.quotaUsed--; } };
+    },
     emitState: () => { state.events++; },
     logger: { error: (...args) => state.logs.push(args) }
   });
@@ -167,4 +179,34 @@ test('room moderation endpoints enforce their matching granular permission', asy
   assert.equal(h.state.saves, 0);
   assert.equal(h.state.events, 0);
   assert.equal(h.socket.rooms.has('public'), true);
+});
+
+
+test('room kick enforces the rank daily quota before removing the room session', async () => {
+  const h = harness();
+  h.state.quotaLimited = true;
+  const first = await h.invoke('/api/admin/kick', { body: { name: 'Bob', room: 'public' } });
+  assert.equal(first.status, 200);
+  assert.equal(first.body.quota.used, 1);
+  assert.equal(h.state.quotaUsed, 1);
+  assert.equal(h.state.saves, 1);
+  assert.equal(h.socket.rooms.has('public'), false);
+
+  h.state.quotaExceeded = true;
+  const second = await h.invoke('/api/admin/kick', { body: { name: 'Bob', room: 'public' } });
+  assert.equal(second.status, 429);
+  assert.equal(h.state.quotaUsed, 1);
+  assert.equal(h.state.saves, 1);
+});
+
+test('room kick rolls back its quota and keeps the member connected when quota persistence fails', async () => {
+  const h = harness();
+  h.state.quotaLimited = true;
+  h.state.failSave = true;
+  const result = await h.invoke('/api/admin/kick', { body: { name: 'Bob', room: 'public' } });
+  assert.equal(result.status, 500);
+  assert.equal(h.state.quotaUsed, 0);
+  assert.equal(h.state.saves, 1);
+  assert.equal(h.socket.rooms.has('public'), true);
+  assert.deepEqual(h.state.removed, []);
 });
