@@ -1,0 +1,70 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { migrateSubscriptionRankModel } = require('../lib/admin/subscription-rank-migration');
+
+test('migrates active legacy VIP subscription into an independent VIP gift entitlement without losing history', () => {
+  const expiresAt = Date.now() + 10 * 86400000;
+  const db = {
+    profiles: {
+      Alice: {
+        vipSubscriptionId: 'old-sub', vipUntil: expiresAt,
+        gifts: [{ id: 'gift-1' }], rank: 'super-red'
+      }
+    },
+    subscriptionPlans: [{ id: 'old-plan', name: 'VIP شهر', days: 30, grantsVip: true, enabled: true }],
+    subscriptions: [{
+      id: 'old-sub', name: 'Alice', planId: 'old-plan', planName: 'VIP شهر',
+      status: 'active', expiresAt, grantsVip: true, history: [{ action: 'grant-or-renew' }]
+    }]
+  };
+  assert.equal(migrateSubscriptionRankModel(db), true);
+  assert.equal(db.subscriptionRankMigrationVersion, 1);
+  assert.equal(db.subscriptionPlans[0].enabled, false);
+  assert.equal(db.subscriptionPlans[0].legacyType, 'vip');
+  assert.equal(db.subscriptionPlans[0].grantsVip, undefined);
+  assert.equal(db.subscriptions[0].status, 'legacy-vip');
+  assert.equal(db.subscriptions[0].legacyStatus, 'active');
+  assert.equal(db.subscriptions[0].grantsVip, undefined);
+  assert.equal(db.profiles.Alice.vipManualUntil, expiresAt);
+  assert.equal(db.profiles.Alice.vipSubscriptionId, undefined);
+  assert.equal(db.profiles.Alice.vipUntil, undefined);
+  assert.deepEqual(db.profiles.Alice.gifts, [{ id: 'gift-1' }]);
+  assert.equal(db.profiles.Alice.rank, 'super-red');
+  assert.equal(db.subscriptions[0].history.length, 1);
+  assert.equal(migrateSubscriptionRankModel(db), false, 'migration is one-time and idempotent');
+});
+
+test('archives old non-VIP plans and subscriptions without deleting records or manual VIP gifts', () => {
+  const manualVipUntil = Date.now() + 20 * 86400000;
+  const db = {
+    profiles: { Alice: { vipManualUntil: manualVipUntil, gifts: [{ id: 'gift-2' }] } },
+    subscriptionPlans: [{ id: 'old-plan', name: 'Legacy', days: 7, enabled: true }],
+    subscriptions: [{ id: 'old-sub', name: 'Alice', planId: 'old-plan', status: 'active', expiresAt: Date.now() + 7 * 86400000, history: [] }]
+  };
+  migrateSubscriptionRankModel(db);
+  assert.equal(db.subscriptionPlans[0].enabled, false);
+  assert.equal(db.subscriptionPlans[0].legacyType, 'unmapped');
+  assert.equal(db.subscriptions[0].status, 'legacy-unmapped');
+  assert.equal(db.subscriptions.length, 1);
+  assert.equal(db.profiles.Alice.vipManualUntil, manualVipUntil);
+  assert.deepEqual(db.profiles.Alice.gifts, [{ id: 'gift-2' }]);
+});
+
+test('keeps valid rank subscriptions active while separating any legacy VIP entitlement', () => {
+  const expiresAt = Date.now() + 5 * 86400000;
+  const db = {
+    profiles: { Alice: { vipSubscriptionId: 'rank-sub', vipUntil: expiresAt } },
+    subscriptionPlans: [{ id: 'rank-plan', name: 'السوبر الأحمر', rankId: 'super-red', days: 30, grantsVip: true }],
+    subscriptions: [{ id: 'rank-sub', name: 'Alice', planId: 'rank-plan', rankId: 'super-red', status: 'active', expiresAt, grantsVip: true }]
+  };
+  migrateSubscriptionRankModel(db);
+  assert.equal(db.subscriptionPlans[0].enabled, true);
+  assert.equal(db.subscriptionPlans[0].rankId, 'super-red');
+  assert.equal(db.subscriptions[0].status, 'active');
+  assert.equal(db.subscriptions[0].rankId, 'super-red');
+  assert.equal(db.subscriptions[0].grantsVip, undefined);
+  assert.equal(db.profiles.Alice.vipManualUntil, expiresAt);
+  assert.equal(db.profiles.Alice.vipSubscriptionId, undefined);
+});
