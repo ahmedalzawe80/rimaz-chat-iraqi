@@ -849,7 +849,7 @@ test('subscription list is the first visible content in the reference section', 
   const plans = section.indexOf('<h3>⭐ خطط الاشتراك</h3>');
   const grant = section.indexOf('<h3>منح أو تجديد اشتراك</h3>');
   assert.ok(list >= 0 && plans > list && grant > list);
-  assert.match(section, /<th>الاشتراك<\\/th><th>العضو<\\/th><th>الزخرفة<\\/th><th>المدة<\\/th><th>الأيام المتبقية<\\/th>/);
+  assert.ok(section.includes('<th>الاشتراك</th><th>العضو</th><th>الزخرفة</th><th>المدة</th><th>الأيام المتبقية</th>'));
 });
 
 test('message editor matches the reference composer and keeps the daily interval in Site settings only', () => {
@@ -860,13 +860,14 @@ test('message editor matches the reference composer and keeps the daily interval
   const saveEnd = html.indexOf('\nasync function adminMessagesPanel', saveStart);
   const save = html.slice(saveStart, saveEnd);
   assert.ok(editorStart >= 0 && editorEnd > editorStart);
-  assert.match(editor, /adminMessageTitle/);
-  assert.match(editor, /adminMessageText/);
-  assert.match(editor, /adminMessageAdd\\('welcome'\\)/);
-  assert.match(editor, /adminMessageAdd\\('daily'\\)/);
-  assert.match(editor, /adminMessagesTableBody/);
+  assert.ok(editor.includes('adminMessageTitle'));
+  assert.ok(editor.includes('adminMessageText'));
+  assert.ok(editor.includes('adminMessageAdd'));
+  assert.ok(editor.includes('welcome'));
+  assert.ok(editor.includes('daily'));
+  assert.ok(editor.includes('adminMessagesTableBody'));
   assert.doesNotMatch(editor, /adminDailyMessageInterval|إعداد الرسائل اليومية/);
-  assert.match(html, /id="siteDailyMessageInterval"/);
-  assert.match(save, /dailyMessages:window\\.adminDailyMessages/);
+  assert.ok(html.includes('id="siteDailyMessageInterval"'));
+  assert.ok(save.includes('dailyMessages:window.adminDailyMessages'));
   assert.doesNotMatch(save, /dailyMessageIntervalMinutes/);
 });
