@@ -68,3 +68,13 @@ test('keeps valid rank subscriptions active while separating any legacy VIP enti
   assert.equal(db.profiles.Alice.vipManualUntil, expiresAt);
   assert.equal(db.profiles.Alice.vipSubscriptionId, undefined);
 });
+
+
+test('converts an older standalone vipUntil field into the independent VIP gift expiry', () => {
+  const until = Date.now() + 3 * 86400000;
+  const db = { profiles: { Alice: { vipUntil: until } }, subscriptionPlans: [], subscriptions: [] };
+  migrateSubscriptionRankModel(db);
+  assert.equal(db.profiles.Alice.vipManualUntil, until);
+  assert.equal(db.profiles.Alice.vipUntil, undefined);
+  assert.equal(db.profiles.Alice.vipSubscriptionId, undefined);
+});
