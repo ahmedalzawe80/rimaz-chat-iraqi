@@ -700,3 +700,11 @@ test('member IP inspection is labelled separately and is never presented as كش
   const publicHtml = fs.readFileSync(path.join(__dirname, '..', 'public', 'index.html'), 'utf8');
   assert.equal(publicHtml, html);
 });
+
+
+test('member profile admin form exposes the bounded status editor through the existing protected route', () => {
+  assert.ok(html.includes('classicMemberStatus'));
+  assert.ok(html.includes('saveClassicMemberStatus'));
+  assert.ok(html.includes('/api/admin/profile/status'));
+  assert.ok(html.includes('maxlength="100"'));
+});
