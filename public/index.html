@@ -1314,6 +1314,7 @@ async function openMemberProfile(name){
     ['avatar_delete','حذف صورة 🖼️',`adminDeleteAvatar(${jsq(name)})`],
     
     ['wall_delete_user','حذف رسائل الحائط 🧱',`adminDeleteWallUser(${jsq(name)})`],
+    ['rank_assign','البنر 🎖️',`openMemberProfileAdminReference(${jsq(name)})`],
     ['global_ban','باند 🚫',`modUser('global-ban',${jsq(name)})`],
     ['global_kick','طرد 🚪',`modUser('global-kick',${jsq(name)})`],
     ['kick_room','طرد من الغرفة 🚪',`modUser('kick',${jsq(name)})`]
