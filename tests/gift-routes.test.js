@@ -260,3 +260,34 @@ test('gift grant rejects an exhausted daily rank quota before mutating or notify
   assert.equal(notifications, 0);
   assert.equal(stateEvents, 0);
 });
+test('gift catalog accepts a validated static PNG icon without applying animated-GIF frame rules', async () => {
+  const routes = [];
+  const db = { profiles: {}, users: {}, guests: {}, giftCatalog: [], vipGiftCatalog: [] };
+  const app = { post(path, ...handlers) { routes.push({ path, handlers }); } };
+  registerGiftRoutes(app, {
+    requireAdmin: () => {}, requireAuth: () => {}, siteModuleEnabled: () => true,
+    hasPermission: () => true, accountKey: String, denyHigherRankTarget: () => false,
+    cleanName: value => String(value || '').trim(), getUser: () => null, getGuest: () => null,
+    isOwnerName: () => false, isOwner: () => false, keyName: String, db,
+    crypto: { randomUUID: () => 'static-icon-id', randomBytes: () => Buffer.alloc(8) },
+    denyBadgeForRank: () => false, withChatPersistenceTransaction: async fn => fn(),
+    profile: () => ({}), saveAsync: async () => {}, emitToUser: () => {}, displayName: String,
+    roleOf: () => 'member', io: { emit: () => {} }, emitState: () => {},
+    uploadSmallImage: { single: () => () => {} }, validateUploadedContent: () => () => {},
+    fs: { promises: { readFile: async () => { throw new Error('static icons must not be parsed as GIF'); } } },
+    path: { join: (...parts) => parts.join('/') }, UP_DIR: '/uploads',
+    removeUploadedFile: () => {}, removePublicUploadIfUnreferenced: () => {}
+  });
+  const route = routes.find(item => item.path === '/api/admin/gifts/catalog/upload');
+  const result = { statusCode: 200, body: null };
+  const res = { status(code) { result.statusCode = code; return this; }, json(body) { result.body = body; return this; } };
+  await route.handlers.at(-1)({
+    user: { name: 'admin' }, body: { name: 'أيقونة فراشة', assetType: 'icon', category: 'gift' },
+    file: { filename: 'butterfly.png', mimetype: 'image/png' }
+  }, res);
+  assert.equal(result.statusCode, 200);
+  assert.equal(result.body.ok, true);
+  assert.equal(result.body.gift.assetType, 'icon');
+  assert.equal(result.body.gift.image, '/uploads/butterfly.png');
+  assert.equal(db.giftCatalog.length, 1);
+});
