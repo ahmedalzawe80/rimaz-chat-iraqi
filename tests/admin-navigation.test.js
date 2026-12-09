@@ -921,6 +921,9 @@ test('reference Extensions page consolidates existing rank art, gift catalogs an
   assert.match(rankPanel, /rankArtFile/);
   assert.match(rankPanel, /deleteRankArtwork\(/);
   assert.match(rankPanel, /uploadRankArtwork\(/);
+  assert.match(html, /window\.rankArtReturnTab='roles';const artworkPanel/);
+  assert.match(html, /window\.rankArtReturnTab='smileys';const rankArtPanel/);
+  assert.match(html, /adminTab\(window\.rankArtReturnTab\|\|'roles'\)/);
   assert.match(html, /id="rankArtworkManager"/);
   assert.match(html, /id="giftCatalogManager"/);
   assert.match(html, /id="smileyEditor"/);
