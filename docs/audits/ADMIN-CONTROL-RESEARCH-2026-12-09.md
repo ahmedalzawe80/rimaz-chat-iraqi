@@ -156,3 +156,13 @@ The prior decision to defer numeric quotas is superseded after inspecting the fu
 The reference's «إدارة الموقع» frames show these like thresholds: name/status 100; private chat 2000; avatar 10; microphone 5000; notifications 7000; private media 90000; room messages 8; wall posts 10; wall media 500. Rimaz's fallback defaults now match those values while preserving any explicit existing database configuration. Daily-message interval remains 5 minutes and wall-post interval remains 0 as shown.
 
 «كشف النكات» research points to nickname/name disclosure and, on some other chat sites, membership/device counts (https://www.iraqiachat.net/vip-membership.html; https://www.shfaq.net/vip.html). Rimaz currently has no confirmed historical nickname/device identity data model. Do not substitute IP matching or browser fingerprinting; exact disclosure fields, consent, retention, and rank hierarchy remain unresolved. «الغرف الممتلئة والمغلقة» needs a direct interaction to establish whether it means viewing all room states or a separate list/action. VPN blocking remains explicitly «غير مثبت» in the video and in Rimaz; no unsupported VPN detector was added.
+
+## Quota enforcement audit — room kick bypass closed (2026-12-09)
+
+A route-by-route audit found that the daily `kickDaily` quota was already consumed by the global-kick and some member-card actions, but two room-kick entry points could bypass it: `POST /api/admin/kick` and `action: "kick"` on `POST /api/admin/member-action`. Both now reserve the same per-account Baghdad-day quota inside the serialized chat-persistence transaction, durably save the reservation before disconnecting the target, recheck the delegated `kick_room` permission in the transaction, return HTTP 429 when exhausted, and roll the reservation back if persistence fails. The owner remains unlimited through the existing policy. The server now injects the same quota policy into the room-moderation route module.
+
+Regression tests cover both room-kick routes, quota exhaustion, and persistence rollback; the room moderation test also confirms the target remains connected when the quota write fails. This closes the bypass without changing the existing room removal behavior or permission catalog.
+
+The full validation workflow then exposed a separate integration-test setup defect: its guest peer had zero likes while the default private-chat threshold is 2,000. The smoke fixture now grants the peer 2,000 likes using the owner-authorized production member-action route. It does not lower or bypass the production threshold.
+
+Implementation commits: `bf71202` (room moderation), `ca085ba` (server dependency injection), `8141149` (member-card route), `e38ea5f` / `a563582` (regression tests), `182b14b` (integration fixture).
