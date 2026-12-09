@@ -159,3 +159,78 @@ test('member-card gift quota rejection does not leave a newly-created profile', 
   assert.equal(result.statusCode, 429);
   assert.equal(Object.hasOwn(db.profiles, 'member'), false);
 });
+
+test('member-card room kick enforces and durably consumes the daily rank quota', async () => {
+  const routes = [];
+  const target = { name: 'member' };
+  const roomUsers = new Map([['sid-member', { name: 'member', room: 'public' }]]);
+  const socket = { data: { user: { name: 'member', room: 'public' } }, rooms: new Set(['public']), events: [], leave(room) { this.rooms.delete(room); }, emit(event, payload) { this.events.push({ event, payload }); } };
+  let used = 0, saves = 0, removed = 0;
+  const app = { post(path, ...handlers) { routes.push({ path, handlers }); } };
+  const noop = () => {};
+  registerMemberActionRoutes(app, {
+    requireAdmin: noop, accountKey: value => String(value).toLowerCase(), keyName: value => String(value).toLowerCase(),
+    hasPermission: (_actor, permission) => permission === 'kick_room',
+    getUser: () => target, getGuest: () => null, isOwnerName: () => false, isOwner: () => false,
+    notifyOwnerProtectedAttempt: noop, denyHigherRankTarget: () => false,
+    emitToUser: noop, removeFromChat: noop, withChatPersistenceTransaction: async fn => fn(),
+    db: { globalBans: {}, globalIpBans: {}, roomBans: {}, roomMutes: {}, profiles: {} },
+    io: { sockets: { sockets: new Map() }, emit: noop }, socketUsers: roomUsers,
+    socketClientIp: () => '', saveAsync: async () => { saves++; }, profile: () => ({}),
+    level: () => 1, notify: async () => {}, displayName: String, roleOf: () => 'member',
+    emitState: noop, crypto: require('node:crypto'), cleanName: String,
+    denyBadgeForRank: () => false, socketBySession: () => socket,
+    removeSessionFromRoomRuntime: () => { removed++; },
+    consumeDailyRankQuota: (_actor, field) => {
+      assert.equal(field, 'kickDaily');
+      if (used >= 1) return { ok: false, limit: 1, used };
+      used++;
+      return { ok: true, unlimited: false, rollback() { used--; } };
+    }
+  });
+  const invoke = async () => {
+    const result = { statusCode: 200, body: null };
+    const res = { status(code) { result.statusCode = code; return this; }, json(body) { result.body = body; return this; } };
+    await routes[0].handlers.at(-1)({ user: { name: 'admin' }, body: { name: 'member', action: 'kick', room: 'public' } }, res);
+    return result;
+  };
+  const first = await invoke();
+  assert.equal(first.statusCode, 200);
+  assert.equal(used, 1);
+  assert.equal(saves, 1);
+  assert.equal(removed, 1);
+  const second = await invoke();
+  assert.equal(second.statusCode, 429);
+  assert.equal(used, 1);
+  assert.equal(removed, 1);
+});
+
+test('member-card room kick rolls back its quota when persistence fails', async () => {
+  const routes = [];
+  let used = 0, removed = 0;
+  const app = { post(path, ...handlers) { routes.push({ path, handlers }); } };
+  const noop = () => {};
+  const socketUsers = new Map([['sid-member', { name: 'member', room: 'public' }]]);
+  const socket = { data: { user: { name: 'member', room: 'public' } }, leave() {}, emit() {} };
+  registerMemberActionRoutes(app, {
+    requireAdmin: noop, accountKey: value => String(value).toLowerCase(), keyName: value => String(value).toLowerCase(),
+    hasPermission: (_actor, permission) => permission === 'kick_room',
+    getUser: () => ({ name: 'member' }), getGuest: () => null, isOwnerName: () => false, isOwner: () => false,
+    notifyOwnerProtectedAttempt: noop, denyHigherRankTarget: () => false,
+    emitToUser: noop, removeFromChat: noop, withChatPersistenceTransaction: async fn => fn(),
+    db: { globalBans: {}, globalIpBans: {}, roomBans: {}, roomMutes: {}, profiles: {} },
+    io: { sockets: { sockets: new Map() }, emit: noop }, socketUsers,
+    socketClientIp: () => '', saveAsync: async () => { throw new Error('disk unavailable'); }, profile: () => ({}),
+    level: () => 1, notify: async () => {}, displayName: String, roleOf: () => 'member',
+    emitState: noop, crypto: require('node:crypto'), cleanName: String,
+    denyBadgeForRank: () => false, socketBySession: () => socket,
+    removeSessionFromRoomRuntime: () => { removed++; },
+    consumeDailyRankQuota: () => ({ ok: true, unlimited: false, rollback() { used--; } })
+  });
+  const result = { statusCode: 200, body: null };
+  const res = { status(code) { result.statusCode = code; return this; }, json(body) { result.body = body; return this; } };
+  await routes[0].handlers.at(-1)({ user: { name: 'admin' }, body: { name: 'member', action: 'kick', room: 'public' } }, res);
+  assert.equal(result.statusCode, 500);
+  assert.equal(used, -1);
+  assert.equal(removed, 0);
+});
