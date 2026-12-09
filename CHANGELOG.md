@@ -902,3 +902,10 @@
 - Matched the missing-key site like-threshold defaults to the reference settings while preserving explicit stored values: profile 100, private chat 2000, avatar 10, room microphone 5000, notifications 7000, private media 90000, room messages 8, wall posts 10, and wall media 500.
 - Kept VPN detection marked «غير مثبت» and did not introduce browser fingerprinting, unsupported country blocking, or administrator-supplied executable JavaScript.
 - Added quota-policy and route regression coverage. The quota implementation passed Node.js verification and full Docker/HTTP/Socket.IO validation at commit `e103541f46049bb4c77822b9f23e336cb8058212`; the subsequent site-threshold default alignment requires its own exact-head CI run.
+
+
+## 2026-12-09 — Full and locked room access
+
+- Added the `room_access_restricted` rank permission matching «الغرف الممتلئة والمغلقة».
+- Authorized ranks may bypass only room password and capacity checks; bans, voice-module restrictions, and room like thresholds remain active.
+- Bumped permission schema to version 17 and added focused room-entry tests.
