@@ -78,3 +78,18 @@ test('converts an older standalone vipUntil field into the independent VIP gift 
   assert.equal(db.profiles.Alice.vipUntil, undefined);
   assert.equal(db.profiles.Alice.vipSubscriptionId, undefined);
 });
+
+
+test('does not migrate a subscription explicitly marked as non-VIP into a VIP gift', () => {
+  const expiresAt = Date.now() + 4 * 86400000;
+  const db = {
+    profiles: { Alice: { vipSubscriptionId: 'non-vip-sub', vipUntil: expiresAt } },
+    subscriptionPlans: [{ id: 'old-plan', name: 'Old plan', days: 30, grantsVip: false }],
+    subscriptions: [{ id: 'non-vip-sub', name: 'Alice', planId: 'old-plan', status: 'active', expiresAt, grantsVip: false }]
+  };
+  migrateSubscriptionRankModel(db);
+  assert.equal(db.profiles.Alice.vipManualUntil, undefined);
+  assert.equal(db.profiles.Alice.vipSubscriptionId, undefined);
+  assert.equal(db.profiles.Alice.vipUntil, undefined);
+  assert.equal(db.subscriptions[0].status, 'legacy-unmapped');
+});
