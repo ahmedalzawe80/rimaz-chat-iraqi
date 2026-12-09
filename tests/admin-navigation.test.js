@@ -504,7 +504,7 @@ test('maintenance panel exposes a validated anti-spam repeat setting backed by b
 
 
 test('subscription history matches the reference member, decoration, duration and remaining-days columns', () => {
-  assert.ok(html.includes('<th>الاشتراك</th><th>العضو</th><th>الزخرفة</th><th>المدة</th><th>الأيام المتبقية</th><th>الإجراء</th>'));
+  assert.ok(html.includes('<th>الخطة</th><th>الرتبة</th><th>العضو</th><th>الزخرفة</th><th>المدة</th><th>الأيام المتبقية</th><th>الإجراء</th>'));
   assert.ok(html.includes('Number(x.durationDays)||0'));
   assert.ok(html.includes('Number(x.remainingDays)||0'));
   assert.ok(html.includes('x.decoration||x.name'));
@@ -845,11 +845,11 @@ test('subscription list is the first visible content in the reference section', 
   const end = html.indexOf("else if(t==='ads')", start);
   const section = html.slice(start, end);
   assert.ok(start >= 0 && end > start);
-  const list = section.indexOf('<h3>سجل الاشتراكات</h3>');
-  const plans = section.indexOf('<h3>⭐ خطط الاشتراك</h3>');
-  const grant = section.indexOf('<h3>منح أو تجديد اشتراك</h3>');
+  const list = section.indexOf('<h3>سجل اشتراكات الرتب</h3>');
+  const plans = section.indexOf('<h3>⭐ خطط اشتراك الرتب</h3>');
+  const grant = section.indexOf('<h3>منح أو تجديد اشتراك رتبة</h3>');
   assert.ok(list >= 0 && plans > list && grant > list);
-  assert.ok(section.includes('<th>الاشتراك</th><th>العضو</th><th>الزخرفة</th><th>المدة</th><th>الأيام المتبقية</th>'));
+  assert.ok(section.includes('<th>الخطة</th><th>الرتبة</th><th>العضو</th><th>الزخرفة</th><th>المدة</th><th>الأيام المتبقية</th>'));
 });
 
 test('message editor matches the reference composer and keeps the daily interval in Site settings only', () => {
