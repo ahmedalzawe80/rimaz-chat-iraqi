@@ -567,6 +567,12 @@ test('admin layout starts directly with the left navigation and right content li
   assert.doesNotMatch(open, /<div class="overlay admin">\$\{head\(/);
 });
 
+test('admin reference tables share readable bordered headers, cell spacing, and alternating rows', () => {
+  assert.match(html, /\.admin>\.adminPanel \.adminCard table\{width:100%;border-collapse:collapse/);
+  assert.match(html, /\.admin>\.adminPanel \.adminCard table th,\.admin>\.adminPanel \.adminCard table td\{border:1px solid/);
+  assert.match(html, /table tbody tr:nth-child\(even\)\{background:#f4f6f8\}/);
+});
+
 test('maintenance database_state is a permission-gated read-only diagnostic using existing health data', () => {
   const start = html.indexOf('const maintenanceCards=[];');
   const end = html.indexOf("const auditActions=[];", start);
