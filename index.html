@@ -1729,7 +1729,7 @@ async function saveAdminClientAccess(){
 
 function adminFilterEditor(filter){
  const f=filter||{},rows=[...(f.allowedWords||[]).map(word=>({kind:'allowed',label:'مسموحة',word})),...(f.blockedWords||f.words||[]).map(word=>({kind:'blocked',label:'ممنوعة',word})),...(f.monitoredWords||[]).map(word=>({kind:'monitored',label:'مراقبة',word}))];
- const body=rows.map(row=>'<tr><td>'+esc(row.label)+'</td><td>'+esc(row.word)+'</td><td><button type="button" class="red" onclick="adminFilterDelete(\\''+row.kind+'\\','+jsq(row.word)+')">حذف</button></td></tr>').join('');
+ const body=rows.map(row=>'<tr><td>'+esc(row.label)+'</td><td>'+esc(row.word)+'</td><td><button type="button" class="red" onclick="adminFilterDelete(\''+row.kind+'\','+jsq(row.word)+')">حذف</button></td></tr>').join('');
  const log=(Array.isArray(f.monitorLog)?f.monitorLog:[]).slice().reverse().map(item=>'<tr><td>'+esc(item.actor||'—')+'</td><td>'+esc(item.channel||'—')+'</td><td>'+esc(item.room||'—')+'</td><td>'+esc((item.terms||[]).join('، '))+'</td><td>'+esc(item.at?new Date(Number(item.at)).toLocaleString('ar-IQ'):'—')+'</td></tr>').join('');
  return '<style>'+
  '.adminFilterReferenceInput{width:100%;margin:0 0 7px!important}'+
@@ -1743,9 +1743,9 @@ function adminFilterEditor(filter){
  '</style><div class="adminCard adminFilterReference">'+
  '<input id="chatFilterWord" class="adminFilterReferenceInput" maxlength="60" placeholder="اضافة كلمة لموقع">'+
  '<div class="adminFilterReferenceActions">'+
- '<button type="button" style="background:#32964b;color:#fff" onclick="adminFilterAdd(\\'allowed\\')">✔ إضافة إلى الكلمات المسموحة</button>'+
- '<button type="button" class="red" onclick="adminFilterAdd(\\'blocked\\')">✖ إضافة إلى الكلمات الممنوعة</button>'+
- '<button type="button" style="background:#299cc9;color:#fff" onclick="adminFilterAdd(\\'monitored\\')">⚠ إضافة إلى الكلمات المراقبة</button>'+
+ '<button type="button" style="background:#32964b;color:#fff" onclick="adminFilterAdd(\'allowed\')">✔ إضافة إلى الكلمات المسموحة</button>'+
+ '<button type="button" class="red" onclick="adminFilterAdd(\'blocked\')">✖ إضافة إلى الكلمات الممنوعة</button>'+
+ '<button type="button" style="background:#299cc9;color:#fff" onclick="adminFilterAdd(\'monitored\')">⚠ إضافة إلى الكلمات المراقبة</button>'+
  '</div><h3>آخر الكلمات الممنوعة</h3><div style="overflow-x:auto"><table class="adminFilterReferenceTable"><thead><tr><th>التصنيف</th><th>الكلمة</th><th>حذف</th></tr></thead><tbody>'+
  (body||'<tr><td colspan="3">لا توجد كلمات محفوظة.</td></tr>')+
  '</tbody></table></div>'+
@@ -1991,11 +1991,11 @@ function adminShortcuts(d){
  '.shortcutReferenceTable th{background:#5d91e8;color:#fff;border:1px solid #263b5a;padding:7px 4px;text-align:center;font-weight:800}'+
  '.shortcutReferenceTable td{border:1px solid #777;padding:6px 4px;text-align:center;overflow-wrap:anywhere}'+
  '</style><div class="adminCard shortcutReferenceEditor">'+
- '<input id="shortcutTitle" maxlength="50" value="'+esc(editing?.title||'')+'" placeholder="الاختصار \\\\ س1">'+
- '<textarea id="shortcutText" maxlength="500" rows="2" placeholder="الزخرفة \\\\ السلام عليكم">'+esc(editing?.text||'')+'</textarea>'+
+ '<input id="shortcutTitle" maxlength="50" value="'+esc(editing?.title||'')+'" placeholder="الاختصار \\ س1">'+
+ '<textarea id="shortcutText" maxlength="500" rows="2" placeholder="الزخرفة \\ السلام عليكم">'+esc(editing?.text||'')+'</textarea>'+
  '<div class="shortcutEditorActions"><button type="button" onclick="saveShortcut()">'+(editing?'حفظ التعديل':'✔ إضافة')+'</button>'+(editing?'<button type="button" class="plain" onclick="cancelShortcutEdit()">إلغاء</button>':'')+'</div>'+
  '</div><div class="adminCard"><div style="overflow-x:auto"><table class="shortcutReferenceTable"><thead><tr><th>الاختصار</th><th>الزخرفة</th><th>حذف</th></tr></thead><tbody>'+
- (list.map(x=>'<tr><td>'+esc(x.title)+'</td><td>'+esc(x.text)+'</td><td><button type="button" onclick="editChatShortcut('+jsq(x.id)+')">تعديل</button><button type="button" class="red" onclick="deleteChatTool(\\'shortcut\\','+jsq(x.id)+')">حذف</button></td></tr>').join('')||'<tr><td colspan="3">لا توجد اختصارات بعد.</td></tr>')+
+ (list.map(x=>'<tr><td>'+esc(x.title)+'</td><td>'+esc(x.text)+'</td><td><button type="button" onclick="editChatShortcut('+jsq(x.id)+')">تعديل</button><button type="button" class="red" onclick="deleteChatTool(\'shortcut\','+jsq(x.id)+')">حذف</button></td></tr>').join('')||'<tr><td colspan="3">لا توجد اختصارات بعد.</td></tr>')+
  '</tbody></table></div></div>';
 }
 function adminSmileys(d){
