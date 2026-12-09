@@ -839,3 +839,15 @@ test('rank permission editor follows the reference flat list and places numeric 
   assert.match(editor, /data-permission=/);
   assert.match(editor, /saveRankPermissions\(\)/);
 });
+
+test('subscription list is the first visible content in the reference section', () => {
+  const start = html.indexOf("else if(t==='subscriptions')");
+  const end = html.indexOf("else if(t==='ads')", start);
+  const section = html.slice(start, end);
+  assert.ok(start >= 0 && end > start);
+  const list = section.indexOf('<h3>سجل الاشتراكات</h3>');
+  const plans = section.indexOf('<h3>⭐ خطط الاشتراك</h3>');
+  const grant = section.indexOf('<h3>منح أو تجديد اشتراك</h3>');
+  assert.ok(list >= 0 && plans > list && grant > list);
+  assert.match(section, /<th>الاشتراك<\\/th><th>العضو<\\/th><th>الزخرفة<\\/th><th>المدة<\\/th><th>الأيام المتبقية<\\/th>/);
+});
