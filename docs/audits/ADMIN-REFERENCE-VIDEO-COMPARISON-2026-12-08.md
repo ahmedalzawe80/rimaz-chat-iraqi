@@ -361,3 +361,24 @@ External comparison was performed against public Arabic chat membership/feature 
 - «تثبيت الحائط» and «تثبيت العضويات»: searches did not find an authoritative explanation of these exact maintenance controls. Similar chat sites expose room pinning and wall posts, but that does not establish whether these controls pin one post, pin a member in a list, pin a subscription, or apply globally. Keep them unmapped; do not reuse room-pin behavior.
 
 Implementation boundary: external sources clarify terminology and likely patterns only. The supplied video remains authoritative for the target UI, and the repository's server-side behavior must be based on verified semantics rather than copying assumptions from another chat platform.
+
+
+## Follow-up — second external comparison of rank quotas and chat controls (2026-12-09)
+
+A second search pass found two additional public Arabic chat references. They are comparison material only; they are not the supplied reference application and do not prove identical backend semantics:
+
+- Ashkchat's public «اشتراكات السوبر» table lists separate subscription capabilities including الطرد، التنبيهات، الهدايا، تغيير النك، غرف مؤقتة، مسح الحائط، الباند، الإعلان، دخول مخفي، كشف النكات، سحب المايك، تثبيت الغرف، فتح الخاص، إدارة الغرف، لوحة التحكم، والصلاحيات (https://www.ashkchat.com/subs). This confirms these labels coexist as distinct privileges in a comparable Arabic chat product. It does not describe their internal execution or quota units.
+- Chat6/Iraq7's public subscription comparison explicitly labels «عدد الطرد من الدردشة في اليوم»، «عدد الطرد من الغرف في اليوم»، «عدد إرسال الهدايا في اليوم»، and «عدد تثبيت الغرف», with numeric examples (https://chat6.iraq7.net/sub/index.htm). This is strong evidence that at least some similar systems model expulsions and gifts as daily counters and room pinning as a maximum count. It still does not prove the target video's four numeric fields use the same reset period or units.
+- The same Chat6/Iraq7 table lists «كشف الاسماء (النكات)» separately from «دخول مخفي», «رؤية الايبي», and other privileges. This supports treating name-detection as its own capability, not conflating it with hidden login or IP viewing. It does not disclose its identifier/correlation method or retention model.
+- Search results from multiple Sahr0/TigerHost-branded chat pages show a repeated member action menu with «محادثه خاصه»، «تنبيه»، «ارسل هديه»، «كشف النكات»، «الصوره»، «البنر»، «طرد من الغرفه»، «ترقية مراقب»، «طرد»، «باند»، «باند مؤقت»، «اسكات»، «اسكات الحائط»، and «تجاهل» (examples: https://sahr0.com/iqaa-chat and https://sahr0.com/chat-mas). These corroborate the vocabulary and that the actions are distinct menu entries; search-indexed UI text does not reveal the effects or authorization rules.
+
+### Revised confidence for the four numeric rank fields
+
+| Field in the supplied video | What comparison sources support | What remains unknown |
+|---|---|---|
+| الطرد | Similar chat subscription tables have daily global-kick and room-kick counters | Whether the target field combines both scopes, and whether it resets daily |
+| الإعلانات | Comparable products expose announcement as a distinct permission | No reliable source found for a numeric announcement quota or its reset period |
+| أقصى حد للغرف الثابتة | Comparable products explicitly expose «عدد تثبيت الغرف» as a numeric count | Whether the target field counts rooms pinned by a rank member, by the whole rank, or globally |
+| الهدايا | Comparable products expose daily gift-send counts | Whether the target field is daily, per-member, per-rank, and which gift categories count |
+
+Implementation decision: do not persist or enforce these four values yet. The external comparisons narrow plausible meanings, but only the target's own action handlers and a verified unit/reset policy can determine correct server enforcement. In particular, a daily quota needs a stable actor/action counter and a well-defined reset window; a room-pin maximum needs a clearly defined ownership/scope rule. A UI-only numeric field would be misleading and is not an acceptable substitute.
