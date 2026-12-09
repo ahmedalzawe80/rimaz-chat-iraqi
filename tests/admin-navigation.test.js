@@ -695,6 +695,8 @@ test('member nickname reveal is a separate permission-gated action with browser-
   const secondaryEnd = html.indexOf('const renderAction=', secondaryStart);
   const secondary = html.slice(secondaryStart, secondaryEnd);
   assert.ok(primary.includes("['member_nicknames_view','كشف النكات 🔎'"));
+  assert.ok(primary.includes("['rank_assign','البنر 🎖️'"));
+  assert.ok(primary.includes('openMemberProfileAdminReference('));
   assert.ok(primary.includes('showMemberNicknames('));
   assert.ok(secondary.includes("['member_ip','عرض IP 🔎'"));
   assert.ok(secondary.includes('showMemberIp('));
