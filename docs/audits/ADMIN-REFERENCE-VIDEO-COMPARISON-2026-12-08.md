@@ -601,3 +601,42 @@ Compared the visible room form/editor in the source contact sheets with `createR
 5. The lock/unlock routes require `room_lock`; pin/unpin requires `room_pin`; image changes require `room_image_manage`; edit and delete are separately permission-gated. This is stronger than relying on hidden UI controls alone.
 
 No code changes were made in this review.
+
+
+## Site settings and built-in add-ons — field and persistence pass (2026-12-09)
+
+Compared the full `t==='site'` frontend template, `saveSiteSettings()`, public settings consumer, and `lib/admin/site-settings-routes.js`. Inventory only; no application source changes.
+
+### Site settings fields confirmed in the current UI and backend
+- Site identity: site name, tagline, notice, SEO title/description/keywords.
+- Theme: site background/theme color, content color, button color.
+- Registration and guest entry toggles.
+- Daily message interval and wall-post interval.
+- Radio station URL, validated as HTTP(S), max 2048 chars, with no embedded credentials. Public settings feed a chat audio player; audio is not autoplayed and requires member interaction.
+- Nine like thresholds: profile/name/status, private chat, avatar, room microphone, notices, private media, room messages, wall posts, wall media. Server validates integer values 0–1,000,000 and returns the settings to public consumers.
+- Five built-in module toggles: wall, private chat, voice rooms, video calls, gifts. The separate control center uses the same module key set; these are built-in feature switches, not an external plugin loader.
+- Health diagnostics and database/full backup download/restore tools are visible in the same site tab but are separate workflows.
+
+### Confirmed site-identity asset parity gap
+- Backend asset route supports four asset keys: `logo`, `loginBanner`, `defaultAvatar`, and `defaultRoomImage`.
+- The current site UI visibly renders upload/delete controls for only three: logo, login banner, and default member avatar. There is no `defaultRoomImage` file input/preview/control in the inspected site identity card, although the backend accepts that asset and the frontend upload helper contains a preview mapping for it.
+- `deleteSiteAsset()` preview mapping also omits `defaultRoomImage`; if called for that key, server deletion can succeed while the current preview is not cleared.
+- **Persistence-loss risk:** `PUT /api/admin/site-settings` reconstructs `db.siteSettings` into a new object but does not carry forward `defaultRoomImageUrl`. Therefore saving unrelated site settings can drop an already-configured default room image from persisted settings. The public settings endpoint does expose `defaultRoomImageUrl`, so this is a confirmed cross-layer omission.
+- Public settings exposes `defaultRoomImageUrl`; current site UI does not offer the corresponding management control. Track this as a missing UI control plus a settings-preservation defect for the later repair phase.
+
+### Permission split observed
+- General site settings require owner or `site_admin`.
+- Site identity asset upload/delete and banner enabled state require owner or `site_identity_manage`.
+- The UI hides identity controls for users lacking `site_identity_manage`, while still allowing the rest of the site settings to be shown to users with `site_admin`. This is an intentional distinct permission boundary in the current route code; compare with reference role design before consolidating permissions.
+
+### Other confirmed behavior and parity notes
+- The radio URL is stored in site settings and emitted through `site-settings-changed`; the public settings consumer updates the player source. This confirms an end-to-end setting/player connection, not a guarantee every arbitrary HTTP audio URL is stream-compatible.
+- Site settings save sends all nine like-threshold values and all five module flags. The server accepts partial threshold updates but reconstructs module flags from known keys only.
+- Site asset upload validates image content and MIME type, persists the new URL, and removes the prior upload only when no longer referenced. The route is not a generic external extension installer.
+- The site tab exposes both database-only JSON and full TAR.GZ backup/restore. The two restore workflows have different file formats and scope; they must not be treated as interchangeable.
+
+### Still to inspect in the next inventory pass
+- Gift catalog item fields and ordering/delete behavior, including separate regular and VIP catalogs.
+- Whether the reference video shows a gift editor or only member gift assignment.
+- Exact banner/advertisement UI fields and whether image preview/edit is available after creation.
+- Every visible add-on section and its frontend route mapping; distinguish built-in modules from asset catalogs and feature toggles.
