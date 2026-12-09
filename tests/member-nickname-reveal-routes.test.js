@@ -110,6 +110,7 @@ test('requires the dedicated reveal permission and reports when no browser ident
   assert.equal(result.body.accountCount, 0);
   assert.match(result.body.message, /لا توجد بيانات ارتباط/);
   assert.match(result.body.notice, /ليس بصمة مادية للجهاز/);
+  assert.match(result.body.notice, /قد يستخدم أكثر من شخص المتصفح نفسه/);
 });
 
 test('validates the target name and requires an existing member or guest', async () => {
