@@ -56,7 +56,7 @@ test('keeps valid rank subscriptions active while separating any legacy VIP enti
   const expiresAt = Date.now() + 5 * 86400000;
   const db = {
     profiles: { Alice: { vipSubscriptionId: 'rank-sub', vipUntil: expiresAt } },
-    subscriptionPlans: [{ id: 'rank-plan', name: 'السوبر الأحمر', rankId: 'super-red', days: 30, grantsVip: true }],
+    subscriptionPlans: [{ id: 'rank-plan', name: 'السوبر الأحمر', rankId: 'super-red', days: 30, enabled: true, grantsVip: true }],
     subscriptions: [{ id: 'rank-sub', name: 'Alice', planId: 'rank-plan', rankId: 'super-red', status: 'active', expiresAt, grantsVip: true }]
   };
   migrateSubscriptionRankModel(db);
