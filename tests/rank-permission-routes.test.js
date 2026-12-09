@@ -90,7 +90,9 @@ test('rank metadata rejects unknown ranks and invalid name, order or icon values
     [{ id: 'custom-rank' }, { name: 'رتبة', level: 100, icon: '★' }],
     [{ id: 'admin-full' }, { name: '', level: 100, icon: '★' }],
     [{ id: 'admin-full' }, { name: 'رتبة', level: 10000, icon: '★' }],
-    [{ id: 'admin-full' }, { name: 'رتبة', level: 100, icon: '★'.repeat(17) }]
+    [{ id: 'admin-full' }, { name: 'رتبة', level: 100, icon: '★'.repeat(17) }],
+    [{ id: 'admin-full' }, { name: 'رتبة\nمخفية', level: 100, icon: '★' }],
+    [{ id: 'admin-full' }, { name: 'رتبة', level: 100, icon: '★\u0000' }]
   ];
   for (const [params, body] of cases) {
     const result = await h.invoke('PUT', '/api/admin/ranks/:id', { user: owner, params, body });
