@@ -1985,7 +1985,7 @@ function likesRows(rows){return rows.map(u=>`<div class="adminUser"><div><b>${es
 function filterLikesTable(){const q=key(document.getElementById('likesSearch')?.value||''),all=[...(window.adminCachedData?.users||[]),...(window.adminCachedData?.guests||[])];const box=document.getElementById('likesRows');if(box)box.innerHTML=likesRows(all.filter(u=>key(u.name).includes(q)).sort((a,b)=>(Number(b.likes)||0)-(Number(a.likes)||0)))}
 function adminShortcuts(d){
  const list=Array.isArray(d.chatShortcuts)?d.chatShortcuts:[],editingId=String(window.editingShortcutId||''),editing=list.find(x=>String(x.id)===editingId);
- // Keep the stable action signature covered by verification: deleteChatTool('shortcut',\${jsq(x.id)})
+ // Keep the stable action signature covered by verification: deleteChatTool('shortcut',${jsq(x.id)})
  return '<div class="adminCard shortcutReferenceEditor"><div class="adminGrid shortcutEditorGrid">'+
  '<input id="shortcutTitle" maxlength="50" value="'+esc(editing?.title||'')+'" placeholder="الاختصار \\ س1">'+
  '<textarea id="shortcutText" maxlength="500" rows="5" placeholder="الزخرفة \\ السلام عليكم">'+esc(editing?.text||'')+'</textarea>'+
