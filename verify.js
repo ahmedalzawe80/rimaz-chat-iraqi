@@ -2858,7 +2858,7 @@ const offerStart=callSource.indexOf("socket.on('call-offer'"), answerStart=callS
     ['call offer gates the caller only and does not inspect recipient likes', offerLine.includes('if (!canMedia(u))') && !offerLine.includes('canMedia(target[1])') && !offerLine.includes('500 إعجاب للطرفين')],
     ['call answer exempts the recipient and revalidates only the original caller', answerLine.includes('if (!canMedia(target[1]))') && !answerLine.includes('!canMedia(u)') && answerLine.includes('state.callee !== sid')],
     ['retired staff/media/mic bypass permissions are absent from catalog and UI', !source.includes("staff_notice:'") && !source.includes("staff_media:'") && !source.includes("voice_mic_override:'") && !client.includes("'staff_notice'") && !client.includes("'staff_media'") && !client.includes("'voice_mic_override'")],
-    ['permission schema version reflects the retired bypass capabilities', source.includes('permissionSchemaVersion:19') && client.includes('permissionSchemaVersion:compatibility.permissionSchemaVersion||18')],
+    ['permission schema version reflects the retired bypass capabilities', source.includes('permissionSchemaVersion:19') && client.includes('permissionSchemaVersion:compatibility.permissionSchemaVersion||19')],
     ['private text messages remain independent of likes restrictions', fs.readFileSync(path.join(root,'lib/chat/private-message-handler.js'),'utf8').includes("socket.on('private-message'") && !fs.readFileSync(path.join(root,'lib/chat/private-message-handler.js'),'utf8').includes('canMedia(')]
   ];
   for (const [label, ok] of checks) ok ? pass(label) : fail(label);
