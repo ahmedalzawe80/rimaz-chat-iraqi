@@ -71,6 +71,7 @@ const { projectLatestMemberActivity } = require('./lib/admin/member-activity-pol
 const { getLikeThresholds } = require('./lib/like-thresholds');
 const { registerWallRoutes } = require('./lib/chat/wall-routes');
 const { registerSubscriptionRoutes } = require('./lib/admin/subscription-routes');
+const { migrateSubscriptionRankModel } = require('./lib/admin/subscription-rank-migration');
 const { registerAdCampaignRoutes } = require('./lib/admin/ad-campaign-routes');
 const { registerControlCenterRoutes } = require('./lib/admin/control-center-routes');
 const { registerRoomAdministrationRoutes } = require('./lib/admin/room-administration-routes');
@@ -285,6 +286,9 @@ if(!Array.isArray(db.loginHistory)) db.loginHistory=[];
 if(!Array.isArray(db.adCampaigns)) db.adCampaigns=[];
 if(!Array.isArray(db.subscriptionPlans)) db.subscriptionPlans=[];
 if(!Array.isArray(db.subscriptions)) db.subscriptions=[];
+if(migrateSubscriptionRankModel(db, Date.now(), keyName)){
+  try{save();}catch(error){console.error('FATAL: subscription/rank migration could not be persisted:',error.message);throw new Error('Subscription/rank migration could not be persisted; refusing to start with uncommitted state.');}
+}
 if(!db.siteSettings||typeof db.siteSettings!=='object') db.siteSettings={siteName:'دردشة ريماز عراقية',tagline:'دردشة ريماز العراقية - دردشة عراقية للتواصل والتعارف والغرف والمحادثات العامة والخاصة.',notice:'',allowRegistration:true,allowGuests:true,modules:{}};
 const DEFAULT_SITE_MODULES={wall:true,privateChat:true,voiceRooms:true,videoCalls:true,gifts:true};
 if(!db.siteSettings.modules||typeof db.siteSettings.modules!=='object')db.siteSettings.modules={};
@@ -1150,34 +1154,9 @@ function canSendRoomMessage(u){ return !!u&&(isFullPermissionAdmin(u)||userLikes
 function canCreateWallPost(u){ return !!u&&(isFullPermissionAdmin(u)||userLikes(u)>=getLikeThreshold('wallPost')); }
 function canUploadWallMedia(u){ return !!u&&(isFullPermissionAdmin(u)||userLikes(u)>=getLikeThreshold('wallMedia')); }
 function canRaiseRoomMic(u){ return !!u&&(isFullPermissionAdmin(u)||userLikes(u)>=getLikeThreshold('roomMic')); }
-let vipSubscriptionIndexSource=null;
-let vipSubscriptionIndex=new Map();
-function rebuildVipSubscriptionIndex(now=Date.now()){
-  const index=new Map();
-  for(const sub of Array.isArray(db.subscriptions)?db.subscriptions:[]){
-    const accountKey=keyName(sub?.name),expiresAt=Number(sub?.expiresAt);
-    if(!accountKey||sub?.status!=='active'||!Number.isFinite(expiresAt)||expiresAt<=now)continue;
-    let records=index.get(accountKey);
-    if(!records){records=[];index.set(accountKey,records);}
-    records.push(sub);
-  }
-  vipSubscriptionIndex=index;
-  vipSubscriptionIndexSource=db.subscriptions;
-}
-function hasActiveVipSubscription(name,p,now){
-  const subscriptions=Array.isArray(db.subscriptions)?db.subscriptions:[];
-  if(vipSubscriptionIndexSource!==subscriptions)rebuildVipSubscriptionIndex(now);
-  const records=vipSubscriptionIndex.get(keyName(name))||[];
-  return records.some(sub=>{
-    const expiresAt=Number(sub?.expiresAt);
-    if(sub?.status!=='active'||!Number.isFinite(expiresAt)||expiresAt<=now)return false;
-    return sub.grantsVip===true||(sub.grantsVip!==false&&String(p.vipSubscriptionId||'')===String(sub.id||''));
-  });
-}
 function vipActive(name){
-  const now=Date.now(),p=profile(name),manualUntil=Math.max(Number(p.vipManualUntil)||0,p.vipSubscriptionId?0:(Number(p.vipUntil)||0));
-  if(manualUntil>now)return true;
-  return hasActiveVipSubscription(name,p,now);
+  const p=profile(name);
+  return Number(p.vipManualUntil)>Date.now();
 }
 function defaultStatus(name){ return getGuest(name) ? '(غير مسجل)' : '(عضو جديد)'; }
 let deferredMaintenanceSaveTimer=null;
@@ -2145,7 +2124,7 @@ app.post('/api/admin/rank',requireAdmin,async(req,res)=>{
     const hadNotificationsRoot=Object.prototype.hasOwnProperty.call(db,'notifications'),hadMemberNotifications=Object.prototype.hasOwnProperty.call(db.notifications||{},n),previousNotifications=hadMemberNotifications?JSON.parse(JSON.stringify(db.notifications[n])):undefined;
     db.rankAudit=Array.isArray(db.rankAudit)?db.rankAudit.slice():[];
     const grantedAt=Date.now();delete p.rankPreviousRole;
-    if(definition){p.gifts=[];delete p.vipManualUntil;if(!p.vipSubscriptionId)delete p.vipUntil;}
+    delete p.rankSubscriptionId;
     p.rank=rank;p.rankGrantedBy=cleanName(actor.name);p.rankGrantedAt=grantedAt;p.rankGrantedName=definition?.name||'بدون رتبة إضافية';
     const until=(definition&&days>0)?grantedAt+days*86400000:null;
     db.rankAudit.unshift({id:crypto.randomUUID(),member:n,rank,rankName:definition?.name||'بدون رتبة إضافية',by:cleanName(actor.name),at:grantedAt,durationDays:days,until});
@@ -2313,6 +2292,8 @@ function subscriptionAudit(actor,action,target,details='',route='/api/admin/subs
 registerSubscriptionRoutes(app, {
   requireAdmin, requireAuth, isOwner, hasPermission, db, keyName, cleanName,
   getUser, isOwnerName, profile, withChatPersistenceTransaction, crypto,
+  rankDefinition, allPermissionKeys: ALL_PERMISSION_KEYS, higherRankTargetError,
+  io, emitMemberNotification, displayName, roleOf, isMemberNotificationsEnabled,
   saveAsync, subscriptionAudit, logger: console
 });
 
