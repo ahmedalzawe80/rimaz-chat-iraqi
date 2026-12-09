@@ -960,3 +960,13 @@ test('shortcut editor labels the primary action according to add or edit mode', 
   assert.match(html, /window\.editingShortcutId=String\(item\.id\);adminTab\('shortcuts'\)/);
   assert.match(html, /toast\(editingId\?'تم حفظ تعديل الاختصار':'تمت إضافة الاختصار'\)/);
 });
+
+test('chat filter editor exposes the persisted enable switch and monitored-term audit log', () => {
+  assert.match(html, /id="chatFilterEnabled" type="checkbox" \+\(f\.enabled===true\?'checked':''\)/);
+  assert.match(html, /async function saveAdminFilterEnabled\(\)/);
+  assert.match(html, /body:JSON\.stringify\(next\)/);
+  assert.match(html, /async function clearAdminFilterMonitorLog\(\)/);
+  assert.match(html, /\/api\/admin\/chat-filter\/monitor-log/);
+  assert.match(html, /f\.monitorLog\?\[\]\.slice\(\)\.reverse\(\)/);
+  assert.match(html, /سجل الكلمات المراقبة/);
+});
