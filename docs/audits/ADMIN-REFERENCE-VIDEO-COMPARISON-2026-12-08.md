@@ -491,3 +491,12 @@ The same creation dialog shows a multi-color swatch/palette with a blue selectio
 The recording shows a native color-picker palette attached to the room color swatch. After selecting a saturated blue, the created room's name appears blue in the room list; the row background remains light. The edit-room dialog exposes the same swatch again. This supports treating the selected value as the room-name text color rather than changing the entire room tile background.
 
 Rimaz now stores a validated six-digit hex `nameColor` per room, exposes an HTML color input during creation, applies the color to the room title, and accepts validated color updates through the existing room-edit endpoint. Startup normalization preserves valid custom colors and assigns a safe fallback to older rooms. Invalid CSS values are rejected before any partial room mutation. The reference edit dialog is richer than Rimaz's current prompt-based edit flow; the color value can be changed there today, but the overall dialog layout still needs matching work.
+
+
+### Direct video re-check — «تشغيل المايك» checkbox (00:17–00:18; edit dialog 00:27–00:29)
+
+The create and edit dialogs both show a standalone checkbox labeled «تشغيل المايك». It is separate from the room password and room capacity. Rimaz previously exposed a room-kind dropdown (public/private/voice) instead, which did not match this control.
+
+The admin create form now uses the standalone checkbox and keeps room access kind separate; enabling it stores `micEnabled: true` and provisions the existing five-seat default. The server-side join gate, microphone request handler, room voice-state runtime, and client room bar now recognize either a legacy `kind: 'voice'` room or an ordinary room with `micEnabled: true`. Existing legacy voice rooms are migrated to `micEnabled: true`; other existing rooms default off. The global `voiceRooms` site-module gate, microphone eligibility/seat checks, and WebRTC peer authorization remain in force.
+
+The edit screen now exposes the setting through the current edit action, but its prompt-based flow still does not match the reference's full edit dialog layout. The microphone toggle's behavior is implemented; the richer edit dialog and its image/save/delete arrangement remain a visual/interaction gap.
