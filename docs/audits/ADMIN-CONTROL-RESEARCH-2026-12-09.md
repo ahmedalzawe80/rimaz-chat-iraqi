@@ -131,3 +131,14 @@ The homepage handler was rereading the full, large `index.html`, rewriting SEO m
 Regression coverage verifies one read/render across repeated requests, shared-buffer reuse, and cache invalidation when saved SEO settings change.
 
 Commits: `5ba175a` (implementation), `e1271b1` (tests).
+
+
+## Admin audit concurrency correction (2026-12-09)
+
+A review of the successful-write audit middleware found a race: each request captured the audit array identity, length and first ID before completion. If another administrator's request committed an audit entry first, the later request saw the changed array and silently skipped its own event. This meant simultaneous admin actions could be missing from the «الحالات» table even though both actions succeeded.
+
+The middleware now appends each completed successful write to the latest audit collection from inside the existing serialized persistence transaction. It no longer rejects a valid event because another request wrote first. The dedicated DELETE `/api/admin/audit-logs` endpoint is excluded from generic logging because it already writes its own durable clear marker transactionally. Save failures still restore the previous collection.
+
+Added unit tests for successive concurrent-writer commits, newest-first ordering, the 500-entry retention bound, and recovery from invalid prior data.
+
+Commits: `e35774b` (middleware), `0780b5c` (store helper), `7f9c861` (tests).
