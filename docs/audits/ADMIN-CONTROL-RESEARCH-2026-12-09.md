@@ -1,0 +1,111 @@
+# Admin control research and implementation plan — 2026-12-09
+
+## Scope and evidence hierarchy
+
+This document supplements the frame-by-frame audit of `SVID_20261206_143509_1.mp4` in `ADMIN-REFERENCE-VIDEO-COMPARISON-2026-12-08.md`.
+
+Use evidence in this order:
+
+1. The supplied recording establishes visible labels, control order, layout, and any behavior actually demonstrated by a click.
+2. Rimaz source code establishes the current data model, API contract, authorization, persistence, and runtime behavior.
+3. Official security and platform documentation establishes safe implementation constraints.
+4. Comparable chat products are terminology clues only. They do not prove the reference system's quota units, reset periods, or backend semantics.
+
+A control is not complete merely because a button is visible. It is complete only when its permission, validation, server-side action, persistence, error path, and regression test are verified.
+
+## Research findings that affect implementation
+
+### 1. Rank permissions and administrative actions
+
+Use least privilege: each administrative role should receive only the actions required for its duties. Permissions should be checked at the server/API boundary, not only by hiding controls in the browser. Maintain individual accountability for administrative actions.
+
+Sources:
+- NIST, *Generally Accepted Principles and Practices for Securing Information Technology Systems*, logical access control and least privilege: https://tsapps.nist.gov/publication/get_pdf.cfm?pub_id=890092
+- Canadian Centre for Cyber Security, *Security considerations for your website*, application/business-logic and data-layer access control, role-to-function matrices, and testing: https://www.cyber.gc.ca/en/guidance/security-considerations-your-website-itsm60005
+- ENISA, *Technical implementation guidance on cybersecurity risk management measures*, access-right records and logs for grant/change/revoke events: https://www.enisa.europa.eu/sites/default/files/2025-06/ENISA_Technical_implementation_guidance_on_cybersecurity_risk_management_measures_version_1.0.pdf
+
+Implementation consequences:
+- Keep independent permissions for view, edit, clear, restore, and destructive actions.
+- Re-check authorization inside the server route and, where queued/transactional work exists, immediately before mutation.
+- Record actor, action, target, timestamp, and outcome for sensitive administrative changes.
+- Preserve an audit marker when clearing an audit history so the clear itself remains accountable.
+- Test both allowed and denied access, including permission revocation between request queueing and mutation.
+
+### 2. Browser, operating-system, and device identification
+
+The HTTP User-Agent is supplied by the client and can be changed. It is suitable for coarse compatibility classification and display, but it is not a trustworthy device identity or proof of a user's actual browser/OS. Browser fingerprinting can expose additional signals but creates privacy and accuracy risks and should not be introduced casually.
+
+Sources:
+- W3C, *Mitigating Browser Fingerprinting in Web Specifications*: https://www.w3.org/TR/fingerprinting-guidance/
+- RFC 9110, section 17.13, browser fingerprinting and User-Agent information: https://httpwg.org/specs/rfc9110.html#section-17.13
+- OWASP AppSensor Guide, user-agent changes as a possible signal rather than conclusive identity evidence: https://wiki.owasp.org/images/0/02/Owasp-appsensor-guide-v2.pdf
+
+Implementation consequences:
+- Keep browser/OS allowlists explicitly labelled as User-Agent classification, not device authentication.
+- Define behavior for unknown, missing, and malformed User-Agent values.
+- Do not create a permanent device-ban identity from User-Agent alone.
+- Do not collect high-entropy fingerprint attributes unless the owner approves a documented purpose, retention period, and privacy policy.
+- A device/IP/country restriction table needs an explicit record type, scope, expiry semantics, and matching rules before implementation.
+
+### 3. VPN and proxy detection
+
+A browser-only check cannot reliably prove VPN use. IP reputation and network-provider intelligence can identify known VPN, proxy, Tor, or datacenter addresses, but may miss residential/mobile proxies and can produce false positives. Some users legitimately use VPNs for privacy.
+
+Sources:
+- SEON documentation, VPN/proxy detection via IP intelligence and device fingerprinting, including limitations for residential/mobile proxies: https://docs.seon.io/knowledge-base/device-fingerprinting/residential-proxy-and-vpn-detection
+- IPQualityScore, proxy detection best practices and the effect of additional request context: https://www.ipqualityscore.com/documentation/proxy-detection-api/best-practices
+
+Implementation consequences:
+- The reference itself displays VPN as «غير مثبت»; do not turn this into a fake on/off detector.
+- If VPN intelligence is later approved, make it an optional server-side risk signal with provider attribution, lookup timestamp, confidence/result category, outage handling, and a review/false-positive policy.
+- Never hard-block solely because a heuristic says VPN; support an observe/warn/review mode before enforcement.
+- Do not commit API keys or provider credentials to the repository.
+
+### 4. Express/Node.js administrative endpoints
+
+Administrative endpoints must preserve secure authentication, authorization, input validation, and production-safe error handling. Do not weaken security controls to make a maintenance button easier to implement.
+
+Source:
+- Express/Node.js web server security spec and audit guidance: https://github.com/openai/skills/blob/main/skills/.curated/security-best-practices/references/javascript-express-web-server-security.md
+- MDN, Express deployment and production security considerations: https://developer.mozilla.org/en-US/docs/Learn_web_development/Extensions/Server-side/Express_Nodejs/deployment
+
+Implementation consequences:
+- No shell execution or process-kill endpoint for «إعادة تشغيل الدردشة».
+- Prefer existing, tested service operations over duplicate routes.
+- Use bounded inputs, explicit confirmation for destructive operations, transactional persistence/rollback where possible, and safe error messages.
+- Backup restore remains a preview-then-confirm operation; never auto-restore merely because a file was uploaded.
+
+## Per-control decision register
+
+| Video control | Research/code decision | Required evidence before implementation |
+|---|---|---|
+| حذف سجل الدخول | Existing login-history clear route; keep its independent authorization and confirmation | Test deletion scope, audit trail, and behavior after clearing |
+| حذف سجل الحالات | Do not alias to admin audit history or member profile status | Identify the exact stored status-history collection and retention semantics |
+| حذف الفلتر | Implemented in PR #37 as disabling the filter and clearing allow/block/monitor rule lists while retaining monitor log | Verify transaction rollback, permission denial, and subsequent filter behavior |
+| مسح سجل كشف الأسماء | Keep deferred | Identify what “كشف الأسماء/النكات” records and how it is generated; no guessed device correlation |
+| حذف ملفات الخاص | Keep deferred | Define whether it means expired orphan files, all private media, or selected records; prove reference-safe cleanup and recovery policy |
+| حذف الحائط | Existing wall clear is related but not automatically identical | Confirm owner-post handling and exact target scope from the reference interaction |
+| إعادة تشغيل الدردشة | Do not expose process restart through the chat UI | Confirm whether reference means browser refresh, socket reconnect, or a managed service restart |
+| تثبيت الحائط | Keep separate from room pinning | Define the pinned object, ordering, maximum count, permission, and unpin behavior |
+| تثبيت العضويات | Keep separate from wall and room pinning | Define which membership list, whether it persists, and how it affects ordering/display |
+| إعادة الاتصال | Existing member-specific reconnect is not proof of the reference's maintenance action | Confirm whether the reference action is global, selected-member, or client refresh |
+| إضافة بنر | Existing banner manager | Confirm banner target and scope; retain current permission and upload validation |
+| إنشاء نسخة احتياطية | Existing database/full backup flows | Verify inclusion/exclusion manifest, integrity, and download authorization |
+| استعادة آخر نسخة احتياطية | Existing preview/validation/explicit confirmation is safer than one-click restore | Verify managed snapshot selection and recovery rollback; no automatic restore |
+| عدد مرات التكرار | Existing server-enforced public-room repeat setting is only a partial mapping | Confirm whether reference applies to public chat, private chat, per-user, and exact time window |
+| رابط الإذاعة | Existing validated HTTP(S) site setting/player | Confirm whether “ربط” saves URL, tests stream reachability, or immediately starts playback |
+| قواعد البيانات / database_state | Do not invent a database mutation action | Determine whether the screen is a read-only status/count display or a control; define displayed counters and source |
+
+## Work order for PR #37
+
+1. Re-run and inspect all CI checks on the exact PR head after each code change.
+2. Finish safe, evidenced mismatches first: maintenance order/layout, visible database diagnostics if the video supports read-only values, and verified mapping of existing actions.
+3. For each action, add route-level tests for owner/admin permission, denied access, invalid input, persistence, and failure rollback.
+4. Implement ambiguous or destructive actions only after their data scope and semantics are established.
+5. Keep root `index.html` and `public/index.html` synchronized and assert byte equality.
+6. Verify the full-width panel and left-to-right content transition on an actual narrow mobile viewport before merge.
+7. Do not merge or deploy until the PR head checks pass and the visual acceptance review is complete.
+
+## Current status
+
+This is a research/decision document, not a claim that deferred controls have been implemented. The source video remains authoritative for appearance; Rimaz's code and tests remain authoritative for actual behavior. Any unresolved semantics must remain explicitly unresolved rather than being replaced with guessed behavior.
