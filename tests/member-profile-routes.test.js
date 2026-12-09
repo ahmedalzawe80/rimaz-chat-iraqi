@@ -84,7 +84,6 @@ test('admin profile edits validate colors and broadcast only after durable commi
   });
   assert.equal(result.status, 200);
   assert.equal(h.db.profiles.alice.displayName, 'Alice new');
-  assert.deepEqual(h.db.profiles.alice.nicknameHistory.map(item => item.name), ['Alice old', 'Alice new']);
   assert.equal(h.events[0][0], 'profile-changed');
   assert.equal(h.events.length, 1);
   const invalid = await h.invoke('PATCH', '/api/admin/profile/:name', {
@@ -370,14 +369,23 @@ test('member reconnect reports offline targets without mutating their sessions',
 
 test('nickname history endpoint is separately permission-gated and returns only recorded aliases', async () => {
   const h = harness({ permissions: ['member_nicknames_view'] });
-  h.db.profiles.alice.nicknameHistory = [
-    { name: 'Alice old', recordedAt: 1000 },
-    { name: 'Alice newer', recordedAt: 2000 }
-  ];
+  h.db.deviceMemberships = {
+    deviceA: { firstSeenAt: 1000, lastSeenAt: 3000, accounts: [
+      { key: 'alice', name: 'Alice', type: 'member', firstSeenAt: 1000, lastSeenAt: 3000 },
+      { key: 'bob', name: 'Bob', type: 'member', firstSeenAt: 1500, lastSeenAt: 2500 }
+    ] },
+    deviceB: { firstSeenAt: 4000, lastSeenAt: 5000, accounts: [
+      { key: 'alice', name: 'Alice', type: 'member', firstSeenAt: 4000, lastSeenAt: 5000 },
+      { key: 'charlie', name: 'Charlie', type: 'member', firstSeenAt: 4500, lastSeenAt: 5000 }
+    ] }
+  };
   const result = await h.invoke('GET', '/api/admin/member-nicknames/:name', { params: { name: 'Alice' } });
   assert.equal(result.status, 200);
-  assert.equal(result.body.currentNickname, 'Alice old');
-  assert.deepEqual(result.body.history, h.db.profiles.alice.nicknameHistory);
+  assert.equal(result.body.devicesCount, 2);
+  assert.equal(result.body.membershipsCount, 3);
+  assert.deepEqual(result.body.accounts.map(item => item.name), ['Alice', 'Bob', 'Charlie']);
+  assert.equal(result.body.accountsTruncated, false);
+  assert.equal(result.body.matchingScope, 'browser-installation-id');
   assert.equal(Object.hasOwn(result.body, 'connections'), false);
 
   const denied = harness({ permissions: [] });
