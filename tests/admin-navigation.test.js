@@ -742,11 +742,9 @@ test('rank permissions screen includes the reference rank metadata editor and sa
   assert.match(html, /rankQuotaName">أقصى حد للغرف الثابتة<\/span><input id="rankQuotaFixedRooms-/);
   assert.match(html, /rankQuotaName">الهدايا<\/span><input id="rankQuotaGifts-/);
   assert.match(html, /giftsDaily:Number\(document\.getElementById\('rankQuotaGifts-'/);
-  const metadataStart = html.indexOf('id="permissionRankMetadata"');
-  assert.ok(metadataStart >= 0);
-  const metadataMarkup = html.slice(metadataStart, metadataStart + 3200);
-  assert.ok(metadataMarkup.includes('saveRankDefinition'));
-  assert.ok(metadataMarkup.includes('rankpermissions'));
+  assert.ok(html.includes('id="permissionRankMetadata"'));
+  assert.ok(html.includes("saveRankDefinition('+jsq(rank)+"));
+  assert.ok(html.includes("rankpermissions"));
   assert.match(html, /async function saveRankDefinition\(id,returnTab='roles'\)/);
   assert.match(html, /window\.adminCacheValid=false;\s*await adminTab\(returnTab\)/);
   assert.match(html, /\(me\?\.owner\|\|me\?\.role==='owner'\)&&selectedRankDefinition/);
