@@ -382,3 +382,59 @@ A second search pass found two additional public Arabic chat references. They ar
 | الهدايا | Comparable products expose daily gift-send counts | Whether the target field is daily, per-member, per-rank, and which gift categories count |
 
 Implementation decision: do not persist or enforce these four values yet. The external comparisons narrow plausible meanings, but only the target's own action handlers and a verified unit/reset policy can determine correct server enforcement. In particular, a daily quota needs a stable actor/action counter and a well-defined reset window; a room-pin maximum needs a clearly defined ownership/scope rule. A UI-only numeric field would be misleading and is not an acceptable substitute.
+
+
+
+## Direct frame audit — «إضافات» maintenance screen (reference video, approx. 78 seconds)
+
+The supplied recording was re-opened and the frame at approximately 78 seconds inspected directly. The right-hand maintenance pane visibly contains these controls in this order:
+
+1. حذف سجل الدخول
+2. حذف سجل الحالات
+3. حذف الفلتر
+4. مسح سجل كشف الاسماء
+5. حذف ملفات الخاص
+6. حذف الحائط
+7. إعادة تشغيل الدردشة
+8. تثبيت الحائط
+9. تثبيت العضويات
+10. إعادة الاتصال
+11. إضافة بنر
+12. إنشاء نسخة احتياطية
+13. استعادة آخر نسخة احتياطية
+14. عدد مرات التكرار (visible value: 3) with a تعديل button
+15. رابط الإذاعة with an ربط button
+16. قواعد البيانات / database_state, followed by عدد المستخدمين: 0
+
+The left navigation visible in the same frame is: السجل، الحالات، الأعضاء، الوهمي الناطق، الحظر، الصلاحيات، فلتر، الغرف، الإختصارات، الإشتراكات، الرسائل، إدارة الموقع، إضافات، خروج. The reference is a phone-browser capture with the left navigation occupying roughly 38% of the available page width and the right pane occupying the remainder. This is a direct visual observation, not a claim of pixel-perfect responsive equivalence.
+
+### Current branch mapping, checked against source
+
+| Reference control | Current branch evidence | Status / safe next step |
+|---|---|---|
+| حذف سجل الدخول | index.html exposes clearLoginHistory(); login-history routes exist and the UI requests confirmation | Existing mapping; compare confirmation and exact deletion scope against video |
+| حذف سجل الحالات | No matching status-history deletion handler or endpoint found in the inspected admin routes/UI. Existing admin audit history is a different data set | Missing / unmapped; do not clear audit events or member statuses as a substitute |
+| حذف الفلتر | deleteChatFilterRules() calls DELETE /api/admin/chat-filter; server disables the filter and clears blocked/allowed/monitored lists while retaining monitor log | Implemented; distinct from clearing the monitor log |
+| مسح سجل كشف الاسماء | No verified name-correlation engine or corresponding log store found | Unimplemented intentionally; do not invent device/IP matching or erase login/audit history under this label |
+| حذف ملفات الخاص | Private-media lifecycle and reference-aware cleanup exist, but no matching admin bulk-cleanup control was found | Unmapped; define exact scope and file-reference integrity before any destructive implementation |
+| حذف الحائط | Existing wall admin route supports stop/restart/clear/delete-user with role-aware protection | Existing related capability; verify whether the reference button means global clear or another scope before exact mapping |
+| إعادة تشغيل الدردشة | No safe, dedicated owner-only application restart operation confirmed in the reference flow | Not implemented; do not equate it with wall restart or expose process restart to rank admins |
+| تثبيت الحائط | No wall-post pin field or pin/unpin route found | Unmapped; do not alias to wall clear or room pinning |
+| تثبيت العضويات | Presence projection has no pin state or pin/unpin operation | Unmapped; do not assume sorting or pinning a member card |
+| إعادة الاتصال | Existing member tools include POST /api/admin/member-reconnect/:name | Existing related capability; compare target selection and result feedback |
+| إضافة بنر | Existing chat-banner manager is reused from maintenance | Existing mapping; keep its existing permission and upload path |
+| إنشاء نسخة احتياطية / استعادة آخر نسخة احتياطية | Existing backup editor and guarded preview/confirmation workflow are present | Existing capability; preserve two-step restore and never auto-restore |
+| عدد مرات التكرار = 3 | Maintenance field persists antiSpam.repeatLimit; public room policy reads it and enforces the configured threshold, while private messages retain an independent fixed threshold | Partially mapped; the current UI explicitly describes the field as public-room repeat protection. Do not extend it to private chat without evidence from the reference |
+| رابط الإذاعة | Site settings normalize and persist an HTTP(S) radio URL | Existing mapping; verify the visible bind action's runtime behavior against the reference |
+| قواعد البيانات / database_state / عدد المستخدمين | No equivalent live database-state panel was confirmed in the current maintenance pane | Missing / diagnostic-only candidate; determine whether this is a status display or action before adding it |
+
+### Structural mismatch recorded
+
+The current index.html maintenance pane groups the controls into cards (anti-spam, audit, login history, filter, wall, member tools, site/backup). The reference frame shows a much flatter vertical sequence of individual action buttons and inputs, with a blue database heading/table near the bottom. This is a real layout/content mismatch even where some underlying operations already exist. Rebuild the maintenance pane around the observed order only after each action has a verified server mapping; do not make unknown controls clickable placeholders.
+
+### Safety and completion criteria
+
+- No destructive endpoint should be created for «حذف سجل الحالات»، «مسح سجل كشف الاسماء»، or «حذف ملفات الخاص» until its exact data set and retention/authorization rules are verified.
+- «إعادة تشغيل الدردشة» must not be implemented as a shell command or process-kill endpoint. If the reference means a UI refresh/reconnect, identify that exact behavior first.
+- Pinning wall posts and pinning online members require separate data models and user-visible behavior; they must not share room pinning code by assumption.
+- Keep the reference order and left/right geometry as explicit acceptance criteria for the final phone-width visual review.
