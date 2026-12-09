@@ -44,6 +44,7 @@ test('member preference updates are mapped to the exact field permissions', () =
 
 test('member stats and member actions reject unknown operation names instead of falling back to panel access', () => {
   assert.equal(permissionForAdminPath(request('PATCH', '/api/admin/member-stats/alice', { field: 'points' })), 'member_points_manage');
+  assert.equal(permissionForAdminPath(request('DELETE', '/api/admin/member-nickname-reveal-log')), 'member_nicknames_log_clear');
   assert.equal(permissionForAdminPath(request('PATCH', '/api/admin/member-stats/alice', { field: 'likes' })), 'grant_likes');
   assert.equal(permissionForAdminPath(request('PATCH', '/api/admin/member-stats/alice', { field: 'role' })), null);
   assert.equal(permissionForAdminPath(request('POST', '/api/admin/member-action', { action: 'global-kick' })), 'global_kick');
