@@ -367,7 +367,7 @@ test('member reconnect reports offline targets without mutating their sessions',
 });
 
 
-test('nickname history endpoint is separately permission-gated and returns only recorded aliases', async () => {
+test('member and device membership endpoint is permission-gated and aggregates linked browser installations', async () => {
   const h = harness({ permissions: ['member_nicknames_view'] });
   h.db.deviceMemberships = {
     deviceA: { firstSeenAt: 1000, lastSeenAt: 3000, accounts: [
