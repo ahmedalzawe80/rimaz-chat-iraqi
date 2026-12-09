@@ -269,3 +269,12 @@ test('browser-linked nickname reveal is independently assignable as a rank capab
   assert.deepEqual(result.body.permissions, ['kick_room', 'member_nicknames_view']);
   assert.deepEqual(h.db.rankDefinitions[0].permissions, ['kick_room', 'member_nicknames_view']);
 });
+
+
+test('nickname reveal permission uses the reference label', async () => {
+  const h = harness();
+  const result = await h.invoke('GET', '/api/admin/permissions', { user: { owner: true } });
+  assert.ok(result.body.permissionKeys.includes('member_nicknames_view'));
+  assert.equal(result.body.catalog.member_nicknames_view, 'كشف النكات');
+  assert.equal(result.body.permissionSchemaVersion, 19);
+});
