@@ -2412,8 +2412,8 @@ async function saveRoomEdit(id,oldKind,oldMics){
  const name=document.getElementById('roomEditName')?.value.trim(),desc=document.getElementById('roomEditDesc')?.value||'',welcomeMessage=document.getElementById('roomEditWelcome')?.value||'',likesRaw=document.getElementById('roomEditLikes')?.value,capacityRaw=document.getElementById('roomEditCapacity')?.value,nameColor=document.getElementById('roomEditNameColor')?.value,micEnabled=document.getElementById('roomEditMic')?.checked===true,password=document.getElementById('roomEditPassword')?.value||'',file=document.getElementById('roomEditImage')?.files?.[0];
  if(!name||name.length<2)return toast('اسم الغرفة لازم يكون حرفين على الأقل');
  if(welcomeMessage.length>500)return toast('رسالة الترحيب لا تتجاوز 500 حرف');
- if(!/^\\d+$/.test(String(likesRaw))||Number(likesRaw)>1000000)return toast('عدد اللايكات لازم يكون رقماً من 0 إلى 1000000');
- if(!/^\\d+$/.test(String(capacityRaw))||Number(capacityRaw)<2||Number(capacityRaw)>200)return toast('سعة الغرفة لازم تكون بين 2 و200');
+ if(!/^\d+$/.test(String(likesRaw))||Number(likesRaw)>1000000)return toast('عدد اللايكات لازم يكون رقماً من 0 إلى 1000000');
+ if(!/^\d+$/.test(String(capacityRaw))||Number(capacityRaw)<2||Number(capacityRaw)>200)return toast('سعة الغرفة لازم تكون بين 2 و200');
  if(password.length>128)return toast('كلمة مرور الغرفة لا تتجاوز 128 حرفاً');
  const kind=micEnabled?(oldKind==='voice'?'voice':oldKind):(oldKind==='voice'?'public':oldKind),mics=micEnabled?Math.max(1,Math.min(20,Number(oldMics)||5)):0;
  const saveButton=document.querySelector('#roomEditModal .roomEditSave');if(saveButton){saveButton.disabled=true;saveButton.textContent='جارٍ الحفظ…';}
