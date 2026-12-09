@@ -117,7 +117,7 @@ test('rank permission catalogue version advances with nickname reveal and member
   const routes = fs.readFileSync(path.join(__dirname, '..', 'lib', 'admin', 'rank-permission-routes.js'), 'utf8');
   assert.match(server, /permissionSchemaVersion:20/);
   assert.match(routes, /permissionSchemaVersion:20/);
-  assert.match(server, /member_nicknames_view:'كشف الحسابات المرتبطة بنفس معرّف المتصفح'/);
+  assert.match(server, /member_nicknames_view:'كشف النكات'/);
   assert.match(server, /member_points_manage:'تعديل نقاط الأعضاء'/);
   assert.match(server, /memberPointsPermissionMigrationVersion=1/);
   assert.match(server, /req\.body\?\.field==='points'\?'member_points_manage'/);
