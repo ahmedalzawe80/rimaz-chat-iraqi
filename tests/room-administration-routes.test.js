@@ -66,6 +66,7 @@ function harness(options = {}) {
     hasPermission: (_user, permission) => state.allowed && permission !== state.deniedPermission,
     emitState: () => { state.events++; },
     clearDeletedRoomRuntime: id => state.cleanup.push(id),
+    canPinFixedRoom: options.canPinFixedRoom || (() => ({ ok: true })),
     logger: { error: (...args) => state.logs.push(args) }
   });
 
@@ -476,4 +477,33 @@ test('room likes requirement validates its range before persistence', async () =
   assert.equal(invalidEdit.status, 400);
   assert.equal(h.db.rooms[2].desc, undefined);
   assert.equal(h.state.saves, 0);
+});
+
+test('fixed-room rank quota blocks pinning and creating pinned rooms without partial changes', async () => {
+  const h = harness({ canPinFixedRoom: () => ({ ok: false, quotaExceeded: true, limit: 1, used: 1 }) });
+  const deniedPin = await h.invoke('POST', '/api/admin/room/:id/pin', { params: { id: 'custom' } });
+  assert.equal(deniedPin.status, 429);
+  assert.equal(h.db.rooms[2].pinned, undefined);
+  const deniedCreate = await h.invoke('POST', '/api/admin/room', { body: { name: 'غرفة ثابتة', pinned: true } });
+  assert.equal(deniedCreate.status, 429);
+  assert.equal(h.db.rooms.some(room => room.name === 'غرفة ثابتة'), false);
+  assert.equal(h.state.saves, 0);
+  assert.equal(h.state.events, 0);
+});
+
+test('fixed-room pin attribution is restored after persistence failure and removed on unpin', async () => {
+  const h = harness();
+  const pinned = await h.invoke('POST', '/api/admin/room/:id/pin', { params: { id: 'custom' }, user: { name: 'Alice' } });
+  assert.equal(pinned.status, 200);
+  assert.equal(h.db.rooms[2].pinnedBy, 'Alice');
+  h.state.failSave = true;
+  const failedUnpin = await h.invoke('DELETE', '/api/admin/room/:id/pin', { params: { id: 'custom' }, user: { name: 'Alice' } });
+  assert.equal(failedUnpin.status, 500);
+  assert.equal(h.db.rooms[2].pinned, true);
+  assert.equal(h.db.rooms[2].pinnedBy, 'Alice');
+  h.state.failSave = false;
+  const unpinned = await h.invoke('DELETE', '/api/admin/room/:id/pin', { params: { id: 'custom' }, user: { name: 'Alice' } });
+  assert.equal(unpinned.status, 200);
+  assert.equal(h.db.rooms[2].pinned, false);
+  assert.equal(h.db.rooms[2].pinnedBy, undefined);
 });
