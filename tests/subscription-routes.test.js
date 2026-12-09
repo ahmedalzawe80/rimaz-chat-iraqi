@@ -187,7 +187,7 @@ test('all subscription mutations reject permission revoked while waiting for per
   const cases = [
     {
       method: 'POST', path: '/api/admin/subscriptions/plans',
-      body: { name: 'Monthly', days: 30 }
+      body: { name: 'Monthly', rankId: 'super-red', days: 30 }
     },
     {
       method: 'DELETE', path: '/api/admin/subscriptions/plans/:id',
