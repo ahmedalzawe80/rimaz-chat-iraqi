@@ -1641,7 +1641,7 @@ function addMessage(m){
 
 const dailyMessageScheduler = createDailyMessageScheduler({
   getMessages: () => db.dailyMessages || [],
-  getIntervalMinutes: () => Number(db.siteSettings?.dailyMessageIntervalMinutes) || 60,
+  getIntervalMinutes: () => Number(db.siteSettings?.dailyMessageIntervalMinutes) || 5,
   publish: async item => {
     await addMessage(item);
     io.to('public').emit('message', item);
