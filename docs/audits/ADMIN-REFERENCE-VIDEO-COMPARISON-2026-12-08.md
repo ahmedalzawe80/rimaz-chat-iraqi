@@ -254,3 +254,16 @@ Implemented the two evidenced allowlists in Rimaz:
 - Added tests for browser/OS classification, default compatibility, fail-closed selections, authorization, rollback, and the actual entry routes.
 
 Important technical limitation: classification is based on the HTTP `User-Agent` string. MDN documents that user-agent parsing is unreliable and that clients can spoof it; therefore this feature reproduces the reference's access filter but is not a trustworthy device identity or a security boundary. See [MDN — Browser detection using the user agent string](https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/Browser_detection_using_the_user_agent) and [MDN — User-Agent reduction](https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/user-agent_reduction). The VPN control remains visibly «غير مثبت» and is not represented as working detection. The device/IP/country table remains unresolved pending proof of whether entries are bans, allowlist entries, device registrations or temporary restrictions.
+
+
+## Follow-up — «السجل» page confirmed from frame 00:41 (2026-12-09)
+
+Correction to the earlier audit: the reference video does open «السجل». The full-resolution frame at approximately 00:41 visibly shows a search field, a «التالي» pagination control, and a four-column table: «الحالة»، «العضو»، «الزخرفة»، «الآي بي». Example statuses include «عضو» and «محاولة تخمين رقم سري». This confirms that the page is a login/entry event history rather than an unviewed section.
+
+Implemented the visible table behavior:
+- The login history page now renders the four reference columns and supports search plus previous/next pagination over the bounded history response.
+- Successful and failed entry events snapshot the member's display decoration at the time of the event; old records fall back to the current profile decoration/name.
+- New events retain the existing privacy-reduced IP field and additionally snapshot the exact client IP for the reference table. Full IP is returned only by the site_admin-guarded history endpoint; passwords are never recorded.
+- Existing records without the new fields remain readable. Added recorder and route tests for decoration and IP projection.
+
+Privacy trade-off: the reference visibly displays complete IP addresses, so this implementation stores a separate exact clientIp alongside the previously anonymized ip. This is restricted to site administrators and should be treated as personal data with access and retention controls.
