@@ -830,7 +830,7 @@ The matching algorithm, signal weighting, source provenance, owner/staff visibil
 
 A full-resolution frame at approximately 00:87 shows the expanded administrative member editor with these controls: «الزخرفة» and «تغيير», «اللايكات» and «حفظ», «الحالة» and «حفظ», «المجموعة» with a ranked group selector, «المدة بالأيام», «الغرفة» with a room selector, «كلمة المرور (اختياري)», and «نقل».
 
-PR #37 now exposes a red «أدوات أخرى» toggle on the member card; the editing form is collapsed until that button is pressed. The inline status field is permission-gated by member_status_manage, limited to 100 characters, and uses the existing protected POST /api/admin/profile/status route. Existing decoration, likes, rank assignment, duration, room move, and optional room password handlers are retained. Group options now display their configured numeric level and room options display their room ID to match the reference labels. The root and served public/index.html entrypoints are kept identical.
+PR #37 now exposes a red «أدوات إدارية» button on the member card; pressing it opens the collapsed form panel titled «أدوات أخرى». The inline status field is permission-gated by member_status_manage, limited to 100 characters, and uses the existing protected POST /api/admin/profile/status route. Existing decoration, likes, rank assignment, duration, room move, and optional room password handlers are retained. Group options now display their configured numeric level and room options display their room ID to match the reference labels. The root and served public/index.html entrypoints are kept identical.
 
 
 ## Follow-up — wall mute is a separate control (2026-12-09)
