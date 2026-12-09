@@ -1429,7 +1429,7 @@ if(Number(db.healthViewPermissionMigrationVersion||0)<2){
 // Preserve full-admin intent when the self-nickname capability is introduced.
 if(Number(db.nicknamePermissionMigrationVersion||0)<1){
  const introduced=['nickname_change','room_access_restricted'];
- const previous=ALL_PERMISSION_KEYS.filter(key=>!introduced.includes(key)&&key!=='health_view'&&key!=='member_nicknames_view');
+ const previous=ALL_PERMISSION_KEYS.filter(key=>!introduced.includes(key)&&key!=='health_view'&&key!=='member_nicknames_view'&&key!=='member_points_manage');
  const adminFull=rankDefinition('admin-full');
  if(adminFull&&previous.every(key=>(adminFull.permissions||[]).includes(key)))adminFull.permissions=[...new Set([...(adminFull.permissions||[]),'nickname_change'])];
  for(const permissions of Object.values(db.accountPermissions||{}))if(Array.isArray(permissions)&&previous.every(key=>permissions.includes(key))&&!permissions.includes('nickname_change'))permissions.push('nickname_change');
