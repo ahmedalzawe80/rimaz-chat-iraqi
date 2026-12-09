@@ -954,3 +954,9 @@ test('reference Extensions page consolidates existing rank art, gift catalogs an
     assert.ok(html.includes(handler), 'missing retained gift handler: '+handler);
   }
 });
+
+test('shortcut editor labels the primary action according to add or edit mode', () => {
+  assert.match(html, /onclick="saveShortcut\(\)">\$\{editing\?'حفظ التعديل':'إضافة'\}<\/button>/);
+  assert.match(html, /window\.editingShortcutId=String\(item\.id\);adminTab\('shortcuts'\)/);
+  assert.match(html, /toast\(editingId\?'تم حفظ تعديل الاختصار':'تمت إضافة الاختصار'\)/);
+});
