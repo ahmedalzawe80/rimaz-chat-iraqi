@@ -247,3 +247,11 @@ test('failed quota update restores the previous quota configuration', async () =
   assert.equal(result.statusCode, 500);
   assert.deepEqual(h.db.rankDefinitions[0].quotas, { kickDaily: 1000, announcementsDaily: 1000, fixedRooms: 1000, giftsDaily: 1000 });
 });
+
+test('restricted full and locked room access is part of the permission catalog', async () => {
+  const h = harness();
+  const result = await h.invoke('GET', '/api/admin/permissions', { user: { owner: true } });
+  assert.ok(result.body.permissionKeys.includes('room_access_restricted'));
+  assert.equal(result.body.catalog.room_access_restricted, 'الدخول إلى الغرف الممتلئة والمغلقة');
+  assert.equal(result.body.permissionSchemaVersion, 17);
+});
