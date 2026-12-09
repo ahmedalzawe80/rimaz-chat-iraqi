@@ -136,6 +136,10 @@ test('admin navigation is a left vertical sidebar with the selected section on t
   assert.match(html, /\.overlay\.admin\{position:fixed!important;display:grid!important;grid-template-columns:minmax\(120px,min\(36%,220px\)\) minmax\(0,1fr\)/);
   assert.match(html, /\.admin>\.tabs\{grid-column:1!important;grid-row:2!important;display:flex!important;flex-direction:column!important/);
   assert.match(html, /\.admin>\.adminPanel\{grid-column:2!important;grid-row:2!important/);
+  assert.match(html, /\.admin \.tabs button\{[^}]*text-align:left!important;direction:ltr!important/);
+  assert.match(html, /\.admin>\.adminPanel\{[^}]*direction:ltr!important/);
+  assert.match(html, /\.admin>\.adminPanel \.adminGrid\{direction:ltr\}/);
+  assert.match(html, /\.admin>\.adminPanel \.adminCard :is\(h3,h4,p,label,th,td\)\{direction:rtl;text-align:right\}/);
   assert.ok(html.includes("const activeTab=(t==='roles'||t==='gifts')?'smileys':t"));
   assert.ok(html.includes("btn.classList.toggle('active',match?.[1]===activeTab)"));
   assert.match(html, /<button class="active" onclick="adminTab\('audit'\)">الحالات<\/button>/);
