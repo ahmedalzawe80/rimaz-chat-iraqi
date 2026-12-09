@@ -4,10 +4,11 @@ const assert = require('node:assert/strict');
 const { registerRoomMembershipHandlers } = require('../lib/chat/room-membership');
 
 function fixture(options = {}) {
-  const handlers = new Map(), events = [], messages = [], presence = [], emitted = [];
+  const handlers = new Map(), events = [], messages = [], presence = [], emitted = [], voiceStates = [];
   const rooms = new Map([
     ['public', { id: 'public', kind: 'public', capacity: options.capacity ?? 10, likesRequired: options.likesRequired ?? 0 }],
     ['voice', { id: 'voice', kind: 'voice', capacity: 10, mics: 2 }],
+    ['mic-enabled', { id: 'mic-enabled', kind: 'public', micEnabled: true, capacity: 10, mics: 3 }],
     ['locked', { id: 'locked', kind: 'public', capacity: 10, passwordHash: 'hash' }]
   ]);
   const socketUsers = new Map(options.socketUsers || []), roomSockets = new Map(options.roomSockets || []);
@@ -41,7 +42,7 @@ function fixture(options = {}) {
     createId: (() => { let i = 0; return () => 'id-' + (++i); })(), now: () => 1000,
     addMessage: async message => messages.push(message),
     emitPresenceToRoom: (room, message) => presence.push({ room, message }),
-    emitVoiceState: () => {}, cancelSessionDisconnectCleanup: () => {},
+    emitVoiceState: room => voiceStates.push(room), cancelSessionDisconnectCleanup: () => {},
     cancelPrivateConversationCleanup: () => {}, clearActiveCallPairsForSession: () => {},
     roomSockets, welcomeSentSessions: welcomes,
     getWelcomeMessages: () => options.welcomeMessages || [],
@@ -51,7 +52,7 @@ function fixture(options = {}) {
     getVoiceSpeakers: room => voiceSpeakers.get(room) || new Map(),
     emitToRoom: (room, event, payload) => emitted.push({ room, event, payload })
   });
-  return { handlers, events, messages, presence, emitted, rooms, socketUsers, roomSockets, sockets, socket };
+  return { handlers, events, messages, presence, emitted, voiceStates, rooms, socketUsers, roomSockets, sockets, socket };
 }
 
 test('join preserves welcome-before-history order and one-time session cards', async () => {
@@ -86,6 +87,16 @@ test('join rejects missing session, bad room, disabled voice, password, bans and
     assert.match(s.events[0].payload.error, expected);
     assert.equal(s.socketUsers.has('sid-1'), false);
   }
+});
+
+test('microphone-enabled public rooms use the voice module gate and announce their voice state', async () => {
+  const denied = fixture({ voiceEnabled: false });
+  await denied.handlers.get('join')({ sid: 'sid-1', room: 'mic-enabled' });
+  assert.match(denied.events[0].payload.error, /الغرف الصوتية متوقفة/);
+  const allowed = fixture();
+  await allowed.handlers.get('join')({ sid: 'sid-1', room: 'mic-enabled' });
+  assert.equal(allowed.socketUsers.get('sid-1').room, 'mic-enabled');
+  assert.deepEqual(allowed.voiceStates, ['mic-enabled']);
 });
 
 test('room entry likes threshold blocks under-threshold users and exempts full administrators', async () => {
