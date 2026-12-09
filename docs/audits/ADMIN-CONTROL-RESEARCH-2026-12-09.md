@@ -109,3 +109,14 @@ Implementation consequences:
 ## Current status
 
 This is a research/decision document, not a claim that deferred controls have been implemented. The source video remains authoritative for appearance; Rimaz's code and tests remain authoritative for actual behavior. Any unresolved semantics must remain explicitly unresolved rather than being replaced with guessed behavior.
+
+
+## Follow-up security audit — permission payload shape (2026-12-09)
+
+A source-level review of `lib/admin/rank-permission-routes.js` found that both rank-permission and per-account-permission update handlers previously converted any non-array or missing `permissions` value into an empty array. A malformed or incomplete request could therefore be interpreted as an intentional "remove every permission" operation.
+
+The handlers now reject a missing, null, string, or object-valued permission collection with HTTP 400 before entering the persistence transaction. An actual empty array remains valid when an authorized administrator intentionally clears a permission set. The account inheritance operation remains explicit through `inherit: true` and is not conflated with malformed permission data.
+
+Regression coverage verifies that malformed collections cannot erase an existing rank permission list or replace an existing account override, and that no persistence call or update event occurs on rejection. This follows OWASP Authorization guidance to validate permissions on every request, enforce authorization server-side, deny by default, and test authorization rules: https://cheatsheetseries.owasp.org/cheatsheets/Authorization_Cheat_Sheet.html.
+
+Commit: `ffd7e02` (route validation), followed by `d008b7e` (regression tests).
