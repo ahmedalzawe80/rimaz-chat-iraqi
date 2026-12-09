@@ -225,12 +225,12 @@ test('member-card room kick rolls back its quota when persistence fails', async 
     emitState: noop, crypto: require('node:crypto'), cleanName: String,
     denyBadgeForRank: () => false, socketBySession: () => socket,
     removeSessionFromRoomRuntime: () => { removed++; },
-    consumeDailyRankQuota: () => ({ ok: true, unlimited: false, rollback() { used--; } })
+    consumeDailyRankQuota: () => { used++; return { ok: true, unlimited: false, rollback() { used--; } }; }
   });
   const result = { statusCode: 200, body: null };
   const res = { status(code) { result.statusCode = code; return this; }, json(body) { result.body = body; return this; } };
   await routes[0].handlers.at(-1)({ user: { name: 'admin' }, body: { name: 'member', action: 'kick', room: 'public' } }, res);
   assert.equal(result.statusCode, 500);
-  assert.equal(used, -1);
+  assert.equal(used, 0);
   assert.equal(removed, 0);
 });
