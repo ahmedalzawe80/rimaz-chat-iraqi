@@ -860,3 +860,14 @@ The arbitrary «JavaScript السكربت» field shown as programmer-only in th
 ## Follow-up — full/locked room access permission (2026-12-09)
 
 The reference checkbox «الغرف الممتلئة والمغلقة» is now a distinct rank capability, `room_access_restricted`. It bypasses only the room password and room-capacity checks during Socket.IO room entry. Global bans, room bans, disabled voice-room module checks, and per-room like thresholds remain enforced. The capability is included in permission schema version 17, exposed in the rank editor, and covered by room-membership regression tests. It is not granted to lower ranks by default; the owner can enable it on the intended rank.
+
+
+## Follow-up — member-card actions and authorization (2026-12-09)
+
+- The member-card «كشف النكات» button now calls a dedicated server route and is gated by `member_nicknames_view`. It lists accounts that used the same random browser-profile token; it does not claim a shared physical device or person. The token is hashed before persistence, hidden/ghost sessions are withheld from ordinary staff, and higher-ranked/owner targets remain protected.
+- The login screen discloses the browser-scoped identifier and its limitation. A shared browser may be used by multiple people; clearing browser storage or switching browsers breaks continuity.
+- The member-card «البنر» action is now connected to the existing rank-and-gift dialog and is gated by `rank_assign`.
+- Corrected the member wall-delete action in both profile layouts: it now requires `wall_delete_user`, not `panel_access`. Opening the administration panel alone no longer exposes the delete action.
+- The admin-data target projection now includes all member-action permissions, including nickname reveal, reconnect, account lock and password reset, so a role with only one of those actions can still receive the safe member list needed to act.
+- Added route, login-audit, permission-editor, privacy-projection and UI regression tests. Root `index.html` and `public/index.html` remain byte-identical.
+- Still not implemented: the separate maintenance «مسح سجل كشف النكات» log, and the advanced device/IP/country restriction table. These remain separate from login history and browser-token correlation.
