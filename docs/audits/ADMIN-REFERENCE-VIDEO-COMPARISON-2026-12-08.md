@@ -874,3 +874,24 @@ The reference checkbox «الغرف الممتلئة والمغلقة» is now a
 - The admin-data target projection now includes all member-action permissions, including nickname reveal, reconnect, account lock and password reset, so a role with only one of those actions can still receive the safe member list needed to act.
 - Added route, login-audit, permission-editor, privacy-projection and UI regression tests. Root `index.html` and `public/index.html` remain byte-identical.
 - Still not implemented: the separate maintenance «مسح سجل كشف النكات» log, and the advanced device/IP/country restriction table. These remain separate from login history and browser-token correlation.
+
+## Follow-up — maintenance screen reference-order presentation (2026-12-09)
+
+The «إضافات» maintenance pane was compared against the direct frame audit around 00:78. Its prior presentation grouped controls into multiple descriptive cards and placed the database diagnostics near the beginning, which did not follow the reference's compact vertical sequence.
+
+A presentation-only update now builds a dedicated maintenance sequence from already-existing, permission-gated controls in this order:
+1. Login history.
+2. Filter management / filter deletion.
+3. Nickname-reveal audit-log clearing.
+4. Wall management / wall-post deletion.
+5. Banner management.
+6. Existing backup and restore panel.
+7. Repeat-count setting.
+8. Site/radio settings shortcut.
+9. Read-only database-state diagnostics.
+
+Non-reference shortcuts (member navigation, audit-log tools, and other retained Rimaz utilities) are kept in a separate «أدوات إدارية إضافية» section so they do not masquerade as controls shown in the recording. No missing reference control was represented by an inert button or fabricated input. In particular, status-history deletion, private-file purge, process restart, wall pinning, membership pinning, and the advanced device/IP/country restriction registry remain unimplemented until their target data and operation semantics are proven.
+
+The layout uses a scoped white, compact vertical surface with blue section headings and full-width action controls. Existing handlers, API routes, permission checks, persistence behavior, and backup safety flows are reused unchanged. Root `index.html` and `public/index.html` were synchronized byte-for-byte. A regression test locks the maintenance sequence and verifies that extra tools remain separately rendered.
+
+This is a structural visual alignment pass, not a claim of pixel-perfect rendering. The PR's Node.js verification and project-validation workflows must pass before the change is considered validated. No merge, production deployment, restart, or data mutation was performed.
