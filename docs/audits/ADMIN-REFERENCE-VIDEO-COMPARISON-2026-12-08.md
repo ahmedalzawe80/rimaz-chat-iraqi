@@ -779,3 +779,14 @@ Visual changes applied in PR #37:
 Confirmed navigation order remains: السجل، الحالات، الأعضاء، الوهمي الناطق، الحظر، الصلاحيات، فلتر، الغرف، الاختصارات، الاشتراكات، الرسائل، إدارة الموقع، إضافات، خروج (subject to permission filtering).
 
 Scope boundary: this pass does not claim that every section has reached pixel-level parity. The next visual pass must compare the room list/editor, rank-permission matrix, site settings, add-ons/maintenance, and member/profile views individually against their corresponding video frames. Only after the visual inventory is complete should we audit each visible control's behavior, one by one.
+
+
+### Visual pass status after the sampled-frame comparison
+
+Additional sampled frames confirm the reference's blue table-header treatment on the room list (00:52), subscription table (00:54), and message table (00:56). The shared admin table header now uses the same blue/white treatment; the room table already had a dedicated blue header style. The site settings screen (00:58–01:04) is a long, narrow, vertically scrolling form; the add-ons/maintenance screen (01:18–01:20) uses compact colored action controls on a white surface.
+
+Still recorded as visual/control-surface gaps for the next presentation pass:
+- The reference ban page includes an additional device/IP/country entry area and a table with reason/expiry fields. Current UI only presents the browser/OS allowlist and the separate fixed-scope moderation controls; no dummy fields or nonfunctional buttons have been added.
+- The reference permissions page includes rank metadata and numeric quota inputs alongside its permission toggles. Current UI is a granular permission matrix; the rank metadata/quota surface is not yet visually represented.
+- The reference member page is blank in the captured frame around 00:43, so no extra member controls are inferred from this video.
+- The room list and subscription table structure are present; their remaining column widths, row density, and narrow-screen horizontal scrolling still need a dedicated visual check.
