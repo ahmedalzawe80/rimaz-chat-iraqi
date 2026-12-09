@@ -115,8 +115,8 @@ test('managed backup snapshots use a dedicated rank permission and visible tab',
 test('rank permission catalogue version advances with new virtual-account capability', () => {
   const server = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
   const routes = fs.readFileSync(path.join(__dirname, '..', 'lib', 'admin', 'rank-permission-routes.js'), 'utf8');
-  assert.match(server, /permissionSchemaVersion:16/);
-  assert.match(routes, /permissionSchemaVersion:16/);
+  assert.match(server, /permissionSchemaVersion:17/);
+  assert.match(routes, /permissionSchemaVersion:17/);
   assert.match(server, /backup_manage:'إنشاء وعرض وتنزيل وحذف نسخ قاعدة البيانات المحفوظة'/);
 });
 
@@ -285,7 +285,7 @@ test('audit-log clearing has its own permission and preserves a durable audit ma
   assert.match(server, /db\.adminAuditLogs=\[entry\]/);
   assert.match(server, /action:'مسح سجل العمليات'/);
   assert.match(server, /Admin audit clear save failed/);
-  assert.match(permissions, /permissionSchemaVersion:16/);
+  assert.match(permissions, /permissionSchemaVersion:17/);
   assert.match(html, /hasClientPermission\('audit_clear'\)/);
   assert.match(html, /clearAdminAuditLogs\(\)/);
   assert.match(html, /سيبقى أثر واحد يثبت تنفيذ عملية المسح/);
