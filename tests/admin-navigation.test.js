@@ -711,7 +711,7 @@ test('member nickname reveal is a separate permission-gated action with browser-
   assert.ok(server.includes('registerMemberNicknameRevealRoutes'));
   assert.ok(server.includes("if(p.startsWith('/api/admin/member-nicknames/'))return 'member_nicknames_view';"));
   assert.ok(server.includes('db.memberNicknamesPermissionMigrationVersion=1'));
-  const targetPermissions = server.match(/const needsTargets=\\[([^\\]]+)\\]/)?.[1] || '';
+  const targetPermissions = server.match(/const needsTargets=\[([^\]]+)\]/)?.[1] || '';
   assert.match(targetPermissions, /member_nicknames_view/);
   assert.match(targetPermissions, /member_reconnect/);
   assert.match(targetPermissions, /member_account_lock/);
