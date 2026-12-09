@@ -468,3 +468,14 @@ The numeric values 1000 are what the recording displays in that sample; they are
 ### External terminology clue (not target-system proof)
 
 A public Iraqi chat subscription/rules page describes announcement allowance as a daily quota and fixed-room creation as one persistent room for a subscription. This supports the possibility that the reference numeric fields represent usage/resource limits, but it does not prove that the target admin panel uses the same units or enforcement model. Keep the target's four numeric values unresolved until the reference interaction or its original server behavior is verified.
+
+
+## Direct video re-check — create-room dialog (approx. 00:06–00:20)
+
+The supplied recording was re-opened at the room creation dialog. The visible form includes a room name, description, welcome message, required entry likes, password, capacity, a room-pin option, microphone-related control, room image picker/preview, and a color swatch. The dialog's create action is visible. The room list behind it shows the new room after creation.
+
+### Confirmed gap and implementation
+
+The previous Rimaz admin create form had no password field; an administrator had to create the room and then use the separate room-lock action. This did not match the single-dialog flow shown in the recording. The admin create endpoint now accepts an optional room password, validates the 128-character limit, hashes it with the existing bcrypt dependency before persistence, and stores only the hash as `passwordHash`. The create response deliberately omits the hash. The browser form submits the password as part of the same create request, and `index.html` plus `public/index.html` are kept in sync.
+
+The route test now checks that a password-protected room is created with a stored hash, that the hash is not returned to the browser, and that overlong passwords are rejected. This implements the observed password-on-create behavior without changing the existing later lock/unlock controls. The recording does not establish whether a blank password should be rejected or whether a password is mandatory; Rimaz keeps it optional so administrators can still create open rooms.
