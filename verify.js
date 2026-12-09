@@ -1793,8 +1793,8 @@ try {
   else fail('catalogue gifts preserve independent VIP membership and do not block active ranks');
   if (vip && vip.includes('p.vipManualUntil=') && !vip.includes('denyBadgeForRank') && !vip.includes('p.gifts=[]')) pass('VIP membership is granted independently and preserves both super rank and existing gifts');
   else fail('VIP membership is granted independently and preserves both super rank and existing gifts');
-  if (css.includes('Number(x?.profile?.vipManualUntil)>Date.now()') && css.includes('!x?.profile?.vipSubscriptionId&&Number(x?.profile?.vipUntil)>Date.now()')) pass('member VIP badge uses manual expiry and never treats a stale linked subscription expiry as manual VIP');
-  else fail('member VIP badge uses manual expiry and never treats a stale linked subscription expiry as manual VIP');
+  if (css.includes('Number(x?.profile?.vipManualUntil)>Date.now()') && !css.includes('vipSubscriptionId') && !css.includes('vipUntil')) pass('member VIP badge uses only the independent gift expiry and never subscription fields');
+  else fail('member VIP badge uses only the independent gift expiry and never subscription fields');
   if (rank && rank[0].includes('delete p.rankSubscriptionId') && !rank[0].includes('p.gifts=[]') && !rank[0].includes('delete p.vipManualUntil')) pass('manual rank changes preserve independent VIP membership and received gifts');
   else fail('manual rank changes preserve independent VIP membership and received gifts');
   if (css.includes('rimaz-identity-layout-canonical-v469314') && css.includes('function personalBannerIdentity') && css.includes('onlineIdentity') && css.includes('.memberNameLine') && css.includes('.memberSub')) pass('online-members panel uses one layout with name and status beside rank');
