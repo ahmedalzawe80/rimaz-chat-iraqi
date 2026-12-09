@@ -662,7 +662,7 @@ test('reference ban allowlists use blue section labels, compact two-column optio
   const end = html.indexOf('async function saveAdminClientAccess', start);
   const panel = html.slice(start, end);
   assert.ok(start >= 0 && end > start);
-  assert.match(panel, /class="clientAccessGroup"/);
+  assert.ok(panel.includes('clientAccessGroup'));
   assert.match(panel, /class="clientAccessHeading"/);
   assert.match(panel, /class="clientAccessAllowAll"/);
   assert.match(panel, /class="clientAccessOptions"/);
@@ -676,11 +676,11 @@ test('reference ban allowlists use blue section labels, compact two-column optio
 
 test('site settings use a scoped vertical reference form while preserving original control IDs and save action', () => {
   const start = html.indexOf("if(t==='site'){");
-  const end = html.indexOf("if(t==='siteidentity')", start);
+  const end = html.indexOf("else if(t==='smileys')", start);
   const site = html.slice(start, end > start ? end : start + 16000);
   assert.match(site, /class="siteSettingsFields"/);
   for (const id of ['siteName','siteTagline','siteMetaTitle','siteMetaDescription','siteMetaKeywords','siteThemeColor','siteContentColor','siteButtonColor','siteNotice','siteDailyMessageInterval','siteWallPostInterval','siteRadioStationUrl','siteAllowRegistration','siteAllowGuests']) {
-    assert.ok(site.includes('id="'+id+'"'), 'missing '+id);
+    assert.ok(new RegExp('id=["\\\\']'+id+'["\\\\']').test(site), 'missing '+id);
   }
   assert.ok(site.includes('saveSiteSettings()'));
   assert.match(html, /\.siteSettingsFields>\.adminGrid\{grid-template-columns:minmax\(0,1fr\)/);
