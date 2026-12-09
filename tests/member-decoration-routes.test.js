@@ -221,3 +221,50 @@ test('chat banner deletion requires chat_banners_manage', async () => {
 });
 
 
+
+
+test('decoration mutations reject permissions revoked while waiting for persistence', async () => {
+  const scenarios = [
+    {
+      path: '/api/admin/rank-art/assign',
+      request: { body: { rank: 'member', artId: 'art-1' } },
+      permission: 'rank_art_manage'
+    },
+    {
+      path: '/api/admin/rank-art/:id',
+      request: { params: { id: 'art-1' } },
+      permission: 'rank_art_manage'
+    },
+    {
+      path: '/api/admin/chat-banners/:rank',
+      method: 'delete',
+      request: { params: { rank: 'member' } },
+      permission: 'chat_banners_manage',
+      prepare(h) { h.definition.bannerUrl = '/uploads/banner.png'; }
+    },
+    {
+      path: '/api/admin/member-decoration',
+      request: { body: { name: 'target', artId: 'art-1' } },
+      permission: 'member_decoration_manage'
+    }
+  ];
+
+  for (const scenario of scenarios) {
+    let checks = 0;
+    const h = createHarness({
+      hasPermission: (_user, permission) => permission === scenario.permission && ++checks === 1
+    });
+    scenario.prepare?.(h);
+    const route = h.routes.find(item => item.path === scenario.path && (!scenario.method || item.method === scenario.method));
+    const res = response();
+    const previousCatalog = h.db.rankArtCatalog;
+    const previousProfile = { ...h.db.profiles.target };
+    const previousBanner = h.definition.bannerUrl;
+    await route.handlers.at(-1)({ user: { name: 'admin' }, body: {}, params: {}, ...scenario.request }, res);
+    assert.equal(res.statusCode, 403, scenario.path);
+    assert.equal(checks, 2, scenario.path);
+    assert.equal(h.db.rankArtCatalog, previousCatalog, scenario.path);
+    assert.deepEqual(h.db.profiles.target, previousProfile, scenario.path);
+    assert.equal(h.definition.bannerUrl, previousBanner, scenario.path);
+  }
+});
