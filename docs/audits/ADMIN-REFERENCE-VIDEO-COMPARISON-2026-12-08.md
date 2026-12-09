@@ -544,3 +544,33 @@ The following are **confirmed route families**, not yet marked complete: virtual
 - «كشف النكات» has no confirmed matching member-action route in the current admin route inventory.
 - «ترقية مراقب» has no confirmed independent matching action in the member-card route inventory.
 - The reference clip alone does not define exact semantics for ambiguous/destructive maintenance actions; do not infer them.
+
+
+## UI-to-API wiring pass — nested workflows (2026-12-09)
+
+This pass cross-checked the video contact sheets against the actual frontend event handlers in `index.html` and the registered admin route families. Inventory only; no runtime source changes.
+
+### Confirmed frontend-to-backend connections
+- **Virtual accounts / الوهمي الناطق:** the `virtualaccounts` tab calls `GET /api/admin/virtual-accounts`; create uses `POST`; image upload uses `POST /:id/image`; edit and enable/disable use `PATCH /:id`; speaking uses `POST /:id/speak`; delete uses `DELETE /:id`. The separate `bots` tab is not the virtual-account editor: it manages welcome, anti-spam, games, stats and admin-command bot settings. Keep these two features distinct in the final comparison.
+- **Rooms:** create, lock/unlock, pin/unpin, image upload/delete and edit/delete have frontend handlers targeting the corresponding room endpoints. The lock handler currently collects the password through browser `prompt()`, which is a UI mismatch if the reference expects an in-panel form.
+- **Subscriptions:** plan create, edit, delete, assign/renew and cancel are wired to backend endpoints. Plan editing currently uses a sequence of browser `prompt()` calls rather than an inline edit form; this is a confirmed interaction mismatch, not a missing backend operation.
+- **Welcome/daily messages:** frontend loads and saves welcome messages, daily messages and a daily interval through the same endpoint. The UI validates non-empty text and interval 1–1440 minutes before saving.
+- **Ads:** create campaign with image/title/URL/start/end, toggle enabled state, and delete are wired. Need separate review of reference image dimensions, scheduling defaults, preview and validation parity.
+- **Chat tools:** shortcuts and smileys share a save endpoint; smiley upload is separate. Existing frontend cache invalidation and response checks are present. The reference contains large icon/smiley grids, so exact item-level ordering, delete, and numeric input behavior remain to be matched.
+- **Backups:** snapshot create/download/delete are wired. Snapshot restore has a preview/confirm flow. Full archive restore accepts TAR.GZ/TGZ, previews contents and requires a confirmation phrase before replacing database and public images. The reference video does not establish whether its restore button means this full-archive operation or the narrower database snapshot restore; keep this mapping unresolved until matching the exact control.
+- **Control center:** five modules are exposed as toggles (wall, private chat, voice rooms, video calls, gifts). Backend save is separate from site identity/settings.
+- **Rank permissions:** rank permission checkboxes and account-specific permission overrides/reset are wired. The four numeric quota fields visible in the reference are still not confirmed as first-class persisted fields enforced at the corresponding runtime action points.
+- **Filter:** the UI explicitly confirms that bulk delete disables the filter and empties allow/block/monitor lists while retaining the monitor log. This is a distinct behavior; it must not be described as deleting the monitor log.
+
+### Confirmed interface mismatches from current frontend code
+1. Room lock password entry uses browser prompt instead of a persistent in-panel dialog/form.
+2. Subscription plan edit uses sequential browser prompts instead of a structured edit form.
+3. Existing UI exposes separate tabs for virtual accounts and chat bot settings; the reference's «الوهمي الناطق» must map only to virtual accounts, not bot configuration.
+4. Several admin sections are represented by internal tab aliases (for example `statuses`, `moderation`, `membertools`, `virtualaccounts`, `rankpermissions`); exact Arabic title, ordering and entry point should be compared against the reference navigation rather than inferred from tab identifiers.
+
+### Remaining high-priority inventory checks
+- Match every video button in the member profile action strip to a distinct frontend handler and server route, including «كشف النكات» and «ترقية مراقب».
+- Compare every room editor field (name, description, welcome text, password, color, pin, likes threshold, capacity, type, mic enablement/count, image) to route validation and actual room behavior.
+- Compare all subscription member-row fields (start/end/remaining time, plan, decoration) with the API response and member display; do not assume the plan duration alone implements every field.
+- Map every site-settings input to a persisted property and its actual consumer in public/client code.
+- Match smiley/gift/rank artwork catalogs, ordering controls and per-item deletion to their stored IDs and upload routes.
