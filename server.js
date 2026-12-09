@@ -1288,7 +1288,7 @@ registerPrivateMediaRoutes(app, {
 const PERMISSION_CATALOG = {
   panel_access:'فتح لوحة التحكم', users_view:'عرض الأعضاء', kick_room:'طرد من الغرفة', ban_room:'حظر من الغرفة', mute_room:'كتم العضو', global_kick:'طرد خارج الدردشة', global_ban:'حظر خارج الدردشة',
   messages_delete:'حذف الرسائل', announcement_post:'نشر الإعلانات', announcement_delete:'حذف الإعلانات',
-  gifts:'إرسال الهدايا', vip:'منح VIP', nickname_change:'تغيير النك الشخصي', profile_edit:'تغيير نكات الأعضاء وتعديل ألوان ملفاتهم',
+  gifts:'إرسال الهدايا', vip:'منح VIP', nickname_change:'تغيير النك', profile_edit:'تغيير النكات',
   avatar_delete:'حذف الصور', grant_likes:'منح اللايكات',
   rank_assign:'منح الشارات ومدتها', personal_banner:'إدارة البنر الشخصي — رفع وحذف بنر الحساب نفسه', chat_banners_manage:'إدارة بنرات الدردشة للرتب السبع', rank_art_manage:'إدارة مكتبة أشكال الرتب وربطها بالرتب', member_decoration_manage:'تخصيص وإزالة زخرفة عضو محدد', permission_manage:'تعديل صلاحيات الرتب', member_ip:'عرض IP', member_account_lock:'قفل وفتح حساب العضو وإلغاء جلساته الحالية', member_password_reset:'تغيير كلمة مرور عضو مسجل وإلغاء جلساته الحالية', member_reconnect:'طلب إعادة اتصال عضو متصل', private_chat_manage:'إدارة فتح وإغلاق الخاص لعضو محدد', member_notifications_manage:'إدارة فتح وإغلاق التنبيهات لعضو محدد', site_identity_manage:'رفع واستبدال شعار الموقع وبنر الدخول والصورة الافتراضية',
   reset_likes:'تصفير اللايكات', shortcuts_manage:'إدارة الاختصارات', smileys_manage:'إدارة السميلات', room_move:'نقل عضو بين الغرف', room_create:'إنشاء غرفة', room_edit:'تعديل بيانات الغرفة', room_delete:'حذف غرفة', room_lock:'تعيين أو إزالة كلمة مرور الغرفة', room_access_restricted:'الدخول إلى الغرف الممتلئة والمغلقة', room_image_manage:'إدارة صور الغرف', room_pin:'تثبيت الغرف وإلغاء تثبيتها', gift_catalog_manage:'إضافة وحذف هدايا الكتالوج', wall_stop:'إيقاف الحائط', wall_restart:'تشغيل الحائط', wall_clear:'حذف جميع منشورات الحائط', wall_delete_user:'حذف منشورات عضو محدد من الحائط', welcome_manage:'إدارة رسائل الترحيب',
@@ -2205,7 +2205,7 @@ function normalizedBotSettings(value={}){const b=value&&typeof value==='object'?
 registerBotRoutes(app, { requireAdmin, isOwner, hasPermission, db, normalizedBotSettings, withChatPersistenceTransaction, saveAsync, io, logger: console });
 registerVirtualAccountRoutes(app, { requireAdmin, isOwner, hasPermission, db, crypto, withChatPersistenceTransaction, saveAsync, addMessage, blockedChatTerm, recordMonitoredChatTerms, uploadImage, validateUploadedContent, removeUploadedFile, removePublicUploadIfUnreferenced, io, logger: console });
  // Rank definitions are editable independently from chat UI, buttons and colors.
-app.get('/api/admin/ranks' ,requireAdmin,(req,res)=>{const canAssign=isOwner(req.user)||hasPermission(req.user,'rank_assign');const canArt=canManageRankArt(req.user);if(!canAssign&&!canArt)return res.status(403).json({error:'ما عندك صلاحية عرض الرتب أو أشكالها'});const ranks=(db.rankDefinitions||[]).filter(r=>RANK_PERMISSION_PROFILES.includes(r.id)).slice().sort((a,b)=>Number(b.level)-Number(a.level)).map(r=>{const item={...r};if(!canAssign)delete item.permissions;return item;});res.json({appVersion:require('./package.json').version||'unknown',permissionSchemaVersion:17,permissionKeys:canAssign?ALL_PERMISSION_KEYS:[],ranks,catalog:canAssign?PERMISSION_CATALOG:{}});});
+app.get('/api/admin/ranks' ,requireAdmin,(req,res)=>{const canAssign=isOwner(req.user)||hasPermission(req.user,'rank_assign');const canArt=canManageRankArt(req.user);if(!canAssign&&!canArt)return res.status(403).json({error:'ما عندك صلاحية عرض الرتب أو أشكالها'});const ranks=(db.rankDefinitions||[]).filter(r=>RANK_PERMISSION_PROFILES.includes(r.id)).slice().sort((a,b)=>Number(b.level)-Number(a.level)).map(r=>{const item={...r};if(!canAssign)delete item.permissions;return item;});res.json({appVersion:require('./package.json').version||'unknown',permissionSchemaVersion:18,permissionKeys:canAssign?ALL_PERMISSION_KEYS:[],ranks,catalog:canAssign?PERMISSION_CATALOG:{}});});
 // Rank definitions are fixed: only the seven built-in ranks can be assigned or permission-edited.
 registerRankPermissionRoutes(app, { requireAdmin, isOwner, hasPermission, effectivePermissionsForUser, emitState, RANK_PERMISSION_PROFILES, rankDefinition, PERMISSION_CATALOG, DEFAULT_RANK_PERMISSIONS, ALL_PERMISSION_KEYS, db, getUser, profile, keyName, accountKey, isOwnerName, withChatPersistenceTransaction, saveAsync, io, logger: console });
 registerWelcomeMessageRoutes(app, { requireAdmin, hasPermission, db, crypto, withChatPersistenceTransaction, saveAsync, logger: console });
@@ -2637,7 +2637,7 @@ registerAdminMemberProfileRoutes(app, {
 
 registerSelfProfileRoutes(app, {
   requireAuth, cleanName, keyName, db, withChatPersistenceTransaction, saveAsync,
-  profile, defaultStatus, isOwner, getUser, getGuest, getAvatarLikesRequired: () => getLikeThreshold('avatar'), canChangeAvatar, canEditProfile, uploadImage, validateUploadedContent,
+  profile, defaultStatus, isOwner, getUser, getGuest, getAvatarLikesRequired: () => getLikeThreshold('avatar'), canChangeAvatar, canEditProfile, canChangeNickname: user => isOwner(user) || hasPermission(user, 'nickname_change'), uploadImage, validateUploadedContent,
   removeUploadedFile, removePublicUploadIfUnreferenced, io, emitState, logger: console
 });
 registerPersonalBannerRoutes(app, {
