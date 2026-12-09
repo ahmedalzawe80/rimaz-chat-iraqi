@@ -1663,8 +1663,8 @@ function memberAdminMenu(n){
  </section></div>`;layer(html,'memberAdmin');
 }
 async function saveClassicMemberStats(n,field){
- if(field==='likes'&&!hasClientPermission('grant_likes'))return toast('ما عندك صلاحية تعديل اللايكات');
- if(field==='points'&&!hasClientPermission('member_points_manage'))return toast('ما عندك صلاحية تعديل النقاط');
+ if(field==='likes'&&!(me?.owner||hasClientPermission('grant_likes')))return toast('ما عندك صلاحية تعديل اللايكات');
+ if(field==='points'&&!(me?.owner||hasClientPermission('member_points_manage')))return toast('ما عندك صلاحية تعديل النقاط');
  const el=document.getElementById(field==='likes'?'classicLikeAmount':'classicPointsAmount');
  const value=Number(el?.value);
  if(!Number.isInteger(value)||value<0||value>1000000)return toast('أدخل عدداً صحيحاً بين 0 و1000000');
