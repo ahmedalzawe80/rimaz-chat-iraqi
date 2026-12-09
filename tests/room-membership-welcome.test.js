@@ -4,12 +4,13 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { registerRoomMembershipHandlers } = require('../lib/chat/room-membership');
 
-function fixture({ welcomeMessage = 'أهلاً {name}', alreadyJoined = false, likesRequired = 0, likes = 10 } = {}) {
+function fixture({ welcomeMessage = 'أهلاً {name}', alreadyJoined = false, likesRequired = 0, likes = 10, restrictedAccess = false, passwordHash = '', capacity = 50, otherOccupant = false, globallyBanned = false } = {}) {
   const handlers = new Map(), events = [], roomEvents = [], presence = [];
   const user = { name: 'Ali', role: 'member', hidden: false, created: 1 };
-  const room = { id: 'custom', name: 'غرفة الاختبار', kind: 'public', capacity: 50, welcomeMessage, likesRequired };
+  const room = { id: 'custom', name: 'غرفة الاختبار', kind: 'public', capacity, passwordHash, welcomeMessage, likesRequired };
   const socketUsers = new Map(alreadyJoined ? [['sid-1', { ...user, room: 'custom' }]] : []);
-  const roomSockets = new Map(alreadyJoined ? [['custom', new Set(['sid-1'])]] : []);
+  if (otherOccupant) socketUsers.set('sid-other', { name: 'Bob', role: 'member', room: 'custom' });
+  const roomSockets = new Map(alreadyJoined || otherOccupant ? [['custom', new Set([...(alreadyJoined ? ['sid-1'] : []), ...(otherOccupant ? ['sid-other'] : [])])]] : []);
   const socket = {
     id: 'socket-1',
     data: { sid: '', user: null },
@@ -24,9 +25,10 @@ function fixture({ welcomeMessage = 'أهلاً {name}', alreadyJoined = false, 
     isCurrentSessionSocket: () => true,
     sessionUser: () => user,
     getRoom: id => id === 'custom' ? room : null,
+    hasPermission: (_user, permission) => permission === 'room_access_restricted' && restrictedAccess,
     siteModuleEnabled: () => true,
-    comparePassword: () => true,
-    globalBanned: () => false,
+    comparePassword: () => false,
+    globalBanned: () => globallyBanned,
     socketClientIp: () => '127.0.0.1',
     roomBanned: () => false,
     socketUsers,
@@ -93,4 +95,19 @@ test('room entry likes requirement allows users at or above the configured thres
   await state.handlers.get('join')({ sid: 'sid-1', room: 'custom' });
   assert.equal(state.events.some(item => item.event === 'room-joined'), true);
   assert.equal(state.socket.rooms.has('custom'), true);
+});
+
+
+test('restricted-room permission bypasses only password and capacity checks', async () => {
+  const state = fixture({ restrictedAccess: true, passwordHash: 'stored-hash', capacity: 1, otherOccupant: true });
+  await state.handlers.get('join')({ sid: 'sid-1', room: 'custom', password: '' });
+  assert.equal(state.events.some(item => item.event === 'room-joined'), true);
+  assert.equal(state.socket.rooms.has('custom'), true);
+});
+
+test('restricted-room permission does not bypass global bans', async () => {
+  const state = fixture({ restrictedAccess: true, passwordHash: 'stored-hash', capacity: 1, otherOccupant: true, globallyBanned: true });
+  await state.handlers.get('join')({ sid: 'sid-1', room: 'custom', password: '' });
+  assert.equal(state.events.some(item => item.event === 'join-error' && item.payload.error.includes('محظور')), true);
+  assert.equal(state.events.some(item => item.event === 'room-joined'), false);
 });
