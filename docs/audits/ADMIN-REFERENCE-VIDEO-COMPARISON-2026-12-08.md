@@ -987,3 +987,13 @@ PR #37 now renders the existing subscription table first, followed by the existi
 Reopened the supplied video around 00:56. The visible message editor contains the title field, message field, separate green welcome-message and red daily-message add buttons, and the three-column table (classification, title, message). No daily interval field is visible in this screen.
 
 PR #37 now removes the duplicate daily-interval control from the Messages screen. The interval remains editable in Site settings, which is already the canonical persisted value (db.siteSettings.dailyMessageIntervalMinutes). Saving welcome/daily message records now omits that interval field; the existing route preserves the stored setting when the field is omitted. This also prevents a stale Messages screen from overwriting a newer Site settings value. All message add/edit/delete/toggle/save behavior and the server-side interval validation remain intact. Added regression assertions for the reference composer, table, and single interval setting.
+
+
+## Implementation update — Ban and Rooms section ordering (2026-12-10)
+
+Continued the visual pass using the recorded reference observations already preserved in this audit. The original MP4 binary itself is not currently available to reopen from the active conversation or Library search, so this pass does not claim a fresh frame-by-frame reinspection; it is limited to the specific structures documented in the source audit.
+
+- **الحظر:** moved the existing browser and operating-system allowlist panel to the top of the section, before account-wide and room-level kick/ban/mute lists. The same /api/admin/client-access data, save handler, permission gate, and server enforcement remain in use. The VPN status remains «غير مثبت»; no fake VPN button or detector was introduced. The separate device/IP/country restriction table remains missing because the recorded columns do not establish whether its rows represent bans, allowlist entries, registrations, or temporary restrictions, nor their expiry semantics.
+- **الغرف:** moved the existing «الغرف الحالية» three-column table ahead of the «إنشاء غرفة» form, matching the reference's table-first presentation. Room creation remains available after the table with all existing fields and permission checks. Per-room image change/delete and the existing lock/edit/pin/delete controls remain intact.
+
+Added regression tests to assert both section orders and the continued presence of the existing handlers. No route, permission contract, database schema, room data, deployment, or production state was changed.
