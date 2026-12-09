@@ -124,3 +124,13 @@ test('login history projects the saved decoration and full client IP for the ref
   assert.equal(result.body.items[0].decoration, 'زخرفة أليس');
   assert.equal(result.body.items[0].clientIp, '203.0.113.47');
 });
+
+test('login history view never exposes the internal browser identity hash', async () => {
+  const h = setup({
+    loginHistory: [{ name: 'alice', at: 1, ip: '203.0.113.0', clientIp: '203.0.113.47', deviceKeyHash: 'a'.repeat(64) }]
+  });
+  const result = await h.call('GET', '/api/admin/login-history', { name: 'admin', permissions: ['site_admin'] });
+  assert.equal(result.status, 200);
+  assert.equal(Object.hasOwn(result.body.items[0], 'deviceKeyHash'), false);
+  assert.equal(JSON.stringify(result.body).includes('a'.repeat(64)), false);
+});
