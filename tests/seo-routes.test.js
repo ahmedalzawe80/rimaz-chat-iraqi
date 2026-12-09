@@ -140,7 +140,7 @@ test('homepage handler returns dynamic SEO HTML and preserves its fallback on re
   handler({}, response);
   assert.equal(response.statusCode, 200);
   assert.match(response.headers['Content-Type'], /text\/html/);
-  assert.match(response.body, /وصف الموقع/);
+  assert.match(response.body.toString('utf8'), /وصف الموقع/);
   const failed = createSeoIndexHandler({ ...options, fsImpl: { readFileSync() { throw new Error('disk failure'); } } });
   const fallback = createResponse();
   failed({}, fallback);
