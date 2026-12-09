@@ -623,6 +623,14 @@ test('admin overlay escapes the centered chat layer and spans the mobile viewpor
 });
 
 
+test('rank permission rows use the reference blue permission labels and compact checkbox layout', () => {
+  assert.match(html, /#permissionEditor \.adminUser span\{display:inline-block;max-width:calc\(100% - 28px\);padding:4px 7px;border-radius:4px;background:#356f96;color:#fff/);
+  assert.match(html, /#permissionEditor \.adminUser input\[type=checkbox\]\{flex:0 0 18px;width:18px;height:18px/);
+  assert.match(html, /#permissionEditor #permissionChecks>.adminCard h4\{display:table/);
+  assert.match(html, /id="permissionRank"/);
+  assert.match(html, /data-permission=/);
+});
+
 test('virtual speaking-account form follows the reference stacked fields and circular image control', () => {
   const start = html.indexOf('function adminVirtualAccountsPanel');
   const end = html.indexOf('async function saveVirtualAccount', start);
