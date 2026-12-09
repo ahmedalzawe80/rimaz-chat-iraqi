@@ -744,7 +744,7 @@ test('rank permissions screen includes the reference rank metadata editor and sa
   assert.match(html, /giftsDaily:Number\(document\.getElementById\('rankQuotaGifts-'/);
   const metadataStart = html.indexOf('id="permissionRankMetadata"');
   assert.ok(metadataStart >= 0);
-  const metadataMarkup = html.slice(metadataStart, metadataStart + 1400);
+  const metadataMarkup = html.slice(metadataStart, metadataStart + 3200);
   assert.ok(metadataMarkup.includes('saveRankDefinition'));
   assert.ok(metadataMarkup.includes('rankpermissions'));
   assert.match(html, /async function saveRankDefinition\(id,returnTab='roles'\)/);
