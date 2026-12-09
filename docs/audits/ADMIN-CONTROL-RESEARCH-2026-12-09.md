@@ -166,3 +166,10 @@ Regression tests cover both room-kick routes, quota exhaustion, and persistence 
 The full validation workflow then exposed a separate integration-test setup defect: its guest peer had zero likes while the default private-chat threshold is 2,000. The smoke fixture now grants the peer 2,000 likes using the owner-authorized production member-action route. It does not lower or bypass the production threshold.
 
 Implementation commits: `bf71202` (room moderation), `ca085ba` (server dependency injection), `8141149` (member-card route), `e38ea5f` / `a563582` (regression tests), `182b14b` (integration fixture).
+
+
+## Follow-up — restricted-room entry and nickname disclosure (2026-12-09)
+
+The permission «الغرف الممتلئة والمغلقة» is implemented as `room_access_restricted`: it bypasses only password-lock and capacity rejection during room join. It does not bypass global/room bans, disabled voice rooms, or room-specific like thresholds. This interpretation is consistent with comparable chat subscription descriptions of «الدخول للغرف المغلقة» (https://chat6.iraq7.net/sub/index.htm).
+
+Public chat subscription descriptions explain «كشف النكات» as revealing the number of accounts/memberships associated with a member and device (https://www.shfaq.net/subscriptions). Rimaz currently has no stable, disclosed device token or device-to-account relationship model. Do not silently add browser fingerprinting or IP-based identity correlation; the feature remains pending an explicit product/privacy decision and a transparent device identifier.
