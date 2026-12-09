@@ -76,7 +76,7 @@ test('temporary broadcast publishes once and schedules expiry only after publica
   assert.equal(h.state.published.length, 1);
   assert.equal(h.state.published[0].item.duration, '15m');
   assert.equal(h.state.published[0].item.text, 'مرحباً');
-  assert.deepEqual(h.state.published[0].options, { register: true });
+  assert.deepEqual(h.state.published[0].options, { register: true, actor: { name: 'admin', role: 'admin' } });
   assert.equal(h.state.expiry.length, 1);
   assert.equal(h.state.permanent.length, 0);
 });
