@@ -122,3 +122,12 @@ test('authenticated member list appends virtual entries without member identity 
   assert.equal(result.body.some(row => row.name === 'مساعد الغرفة' && row.type === 'member'), true);
   assert.equal(result.body.some(row => row.name === 'حساب نائم'), false);
 });
+
+
+test('virtual-account status text is public while its admin IP metadata stays private', () => {
+  const rows = publicVirtualAccountPresence([
+    account({ statusText: 'متواجد لخدمتكم', ip: '203.0.113.17' })
+  ], rooms);
+  assert.equal(rows[0].status, 'متواجد لخدمتكم');
+  assert.equal(Object.hasOwn(rows[0], 'ip'), false);
+});
