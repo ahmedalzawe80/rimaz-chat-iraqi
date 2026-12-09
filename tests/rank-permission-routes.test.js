@@ -276,7 +276,7 @@ test('nickname reveal permission uses the reference label', async () => {
   const result = await h.invoke('GET', '/api/admin/permissions', { user: { owner: true } });
   assert.ok(result.body.permissionKeys.includes('member_nicknames_view'));
   assert.equal(result.body.catalog.member_nicknames_view, 'كشف النكات');
-  assert.equal(result.body.permissionSchemaVersion, 20);
+  assert.equal(result.body.permissionSchemaVersion, 21);
 });
 
 test('member points editing is independently assignable and is not coupled to panel access', async () => {
