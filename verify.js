@@ -4792,3 +4792,37 @@ try {
 } catch (error) {
   fail('built-in bot command module boundary', error.message);
 }
+
+
+// Reference-video member card: preserve actions but match the visible row order and collapse secondary tools.
+try {
+  const html = fs.readFileSync(mainPath, 'utf8');
+  const start = html.indexOf('async function openMemberProfile(name)');
+  const end = html.indexOf('\nasync function openMembers()', start);
+  const member = html.slice(start, end);
+  const primaryStart = member.indexOf('const primaryRows=[');
+  const primaryEnd = member.indexOf('];', primaryStart);
+  const primary = member.slice(primaryStart, primaryEnd);
+  const ordered = [
+    "['avatar_delete'", "['member_nicknames_view'", "['gifts'",
+    "['global_kick'", "['kick_room'", "['rank_assign'",
+    "['global_ban'", "['mute_room'", "['ignore_action'"
+  ];
+  const positions = ordered.map(token => primary.indexOf(token));
+  assert.ok(start >= 0 && end > start && primaryStart >= 0 && positions.every(i => i >= 0));
+  assert.deepEqual(positions, positions.slice().sort((a,b)=>a-b), 'primary card controls must retain the video row order');
+  const secondaryStart = member.indexOf('const secondaryRows=[');
+  const secondaryEnd = member.indexOf('];', secondaryStart);
+  const secondary = member.slice(secondaryStart, secondaryEnd);
+  assert.ok(secondary.includes("['wall_delete_user'") && secondary.includes("['ban_room'") && secondary.includes("['member_ip'"));
+  const toolsToggle = member.indexOf('id="rimazRefToolsToggle"');
+  const secondaryRender = member.indexOf('rimazRefSecondaryGrid', toolsToggle);
+  const toolsPanel = member.indexOf('id="rimazRefForms"', toolsToggle);
+  assert.ok(toolsToggle >= 0 && toolsPanel > toolsToggle && secondaryRender > toolsPanel, 'secondary actions must stay inside the collapsed administrative tools');
+  assert.ok(member.includes("me?.staff&&key(name)!==key(me.name)?'':`<button type=\"button\" class=\"ignore\""));
+  assert.equal((member.match(/ignoreUser\(/g)||[]).length, 2, 'ignore action remains available once for staff and once for ordinary member profile rendering');
+  assert.equal(fs.readFileSync(mainPath,'utf8'), fs.readFileSync(path.join(root,'public','index.html'),'utf8'));
+  pass('reference-video member card rows match the recorded order; secondary controls remain available in collapsed tools');
+} catch (error) {
+  fail('reference-video member card layout and action retention', error.message);
+}
