@@ -540,3 +540,12 @@ test('site settings like-threshold labels and fallback values match reference fr
   assert.ok(html.includes('s.likeThresholds?.notice??7000'));
   assert.ok(html.includes('s.likeThresholds?.privateMedia??90000'));
 });
+
+
+test('database snapshot list matches reference ID/database/state table and each row can be safely preview-restored', () => {
+  assert.ok(html.includes('<th>ID</th><th>database</th><th>state</th>'));
+  assert.ok(html.includes('previewLatestManagedSnapshotRestore('+jsq(item.id)+')'));
+  assert.ok(html.includes('const latest=snapshotId?snapshots.find(item=>String(item.id)===String(snapshotId)):snapshots[0]'));
+  assert.ok(html.includes("phrase!=='استعادة ريماز'"));
+  assert.ok(html.includes('confirmLatestManagedSnapshotRestore()'));
+});
