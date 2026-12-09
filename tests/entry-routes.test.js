@@ -342,7 +342,7 @@ test('browser and OS allowlists are enforced after credentials are verified but 
   assert.equal(h.state.sessionCalls.length, 0);
 });
 
-test('owner bootstrap and authenticated owner login remain available under client restrictions', async () => {
+test('owner bootstrap remains available under client restrictions', async () => {
   const bootstrap = createHarness({
     env: { OWNER_NAME: 'owner', OWNER_BOOTSTRAP_PASSWORD: 'a-secure-bootstrap-token-123456' }
   });
@@ -354,4 +354,15 @@ test('owner bootstrap and authenticated owner login remain available under clien
     name: 'owner', password: 'long-enough-password', bootstrapToken: 'a-secure-bootstrap-token-123456'
   }, { 'user-agent': 'unknown-agent' });
   assert.equal(created.statusCode, 200);
+});
+
+test('authenticated owner login remains available under client restrictions', async () => {
+  const h = createHarness({ isOwner: account => account?.name === 'member' });
+  h.dependencies.db.siteSettings.clientAccess = {
+    browsers: { allowAll: false, allowed: {} },
+    operatingSystems: { allowAll: false, allowed: {} }
+  };
+  const result = await h.invoke('/api/login', { name: 'member', password: 'correct' }, { 'user-agent': 'unknown-agent' });
+  assert.equal(result.statusCode, 200);
+  assert.equal(h.state.sessionCalls.length, 1);
 });
