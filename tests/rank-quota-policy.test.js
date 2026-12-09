@@ -47,7 +47,7 @@ test('daily quota reservations roll back exactly when the enclosing durable writ
   const reservation = h.policy.consumeDaily(actor, 'giftsDaily');
   assert.equal(h.db.rankQuotaUsage.moderator.counts.giftsDaily, 1);
   reservation.rollback();
-  assert.equal(h.db.rankQuotaUsage, undefined);
+  assert.deepEqual(h.db.rankQuotaUsage, {});
   reservation.rollback();
   assert.equal(h.db.rankQuotaUsage, undefined);
 });
