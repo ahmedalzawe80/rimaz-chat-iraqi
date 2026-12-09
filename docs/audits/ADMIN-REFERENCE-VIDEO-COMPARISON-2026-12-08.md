@@ -594,13 +594,13 @@ Compared the visible room form/editor in the source contact sheets with `createR
 - Room kind: backend supports public/private/voice on edit; create endpoint accepts public/private/voice.
 
 ### Confirmed mismatches / risks to keep in the inventory
-1. **Room creation UI hardcodes `kind='public'` and `mics=5`.** The backend supports private and voice kinds, but the inspected create form does not expose a type selector or mic-count input. This is a frontend parity gap if the reference form offers those choices.
-2. **Room edit is a multi-request sequence, not one atomic save.** It PATCHes the room first, then may upload the image, then may set the password. If a later request fails, earlier changes remain committed although the UI reports that the overall save failed. This is a confirmed partial-success behavior to fix at root in the later repair phase.
+1. The current create form uses `kind='public'` and a five-seat microphone default. The supplied reference dialog shows a «تشغيل المايك» checkbox but no room-kind selector or mic-count field, so this is **not** a confirmed video-parity gap. Do not add controls the reference does not show; retain the current default unless another source establishes a required room type or seat-count control.
+2. **Room create/edit partial-save defect (fixed in PR #37):** room creation with an image and room editing with an image/password previously required multiple requests. A later failure could leave earlier changes committed. The admin create and edit endpoints now accept the optional image together with the room fields and password, validate the uploaded image, recheck the relevant permissions inside the persistence transaction, and commit the room record once. Failed persistence restores the old room record and removes the staged image; a replaced old image is cleaned only after a successful commit.
 3. **Room edit does not expose the room theme field**, although the backend PATCH supports `theme` values `black` and `red`. The video contact sheets show color controls; exact meaning (name color vs room theme) must be matched before calling this a missing feature.
 4. The room create form includes a password and pinned flag, but the edit modal does not expose pin/unpin or theme; those controls are separate in the room list. This may be a layout difference rather than missing functionality.
 5. The lock/unlock routes require `room_lock`; pin/unpin requires `room_pin`; image changes require `room_image_manage`; edit and delete are separately permission-gated. This is stronger than relying on hidden UI controls alone.
 
-No code changes were made in this review.
+PR #37 follow-up implementation: the room create/edit persistence sequence was consolidated into a single transaction after this inventory review. Regression tests cover successful multipart creation/edit, failed-save rollback, staged-file cleanup, and image-permission denial before multipart parsing.
 
 
 ## Site settings and built-in add-ons — field and persistence pass (2026-12-09)
@@ -622,7 +622,7 @@ Compared the full `t==='site'` frontend template, `saveSiteSettings()`, public s
 - The embedded identity card inside the general «إدارة الموقع» form shows three assets (logo, login banner, default member avatar). The separate «هوية الموقع» (`siteidentity`) view does expose the fourth `defaultRoomImage` file input, preview, upload, and delete controls. Therefore the asset is not wholly missing from the UI; its management is split across two views.
 - `deleteSiteAsset()` originally omitted `defaultRoomImage` from its preview map. This was corrected in PR #37 by adding `siteDefaultRoomImagePreview`, so deleting the asset clears its visible preview as well.
 - **Persistence-loss defect (fixed in PR #37):** `PUT /api/admin/site-settings` originally reconstructed `db.siteSettings` without carrying forward `defaultRoomImageUrl`, so an unrelated settings save could silently remove the configured room image. The settings object now preserves the existing URL, includes it in the change event, and has regression coverage for database persistence and public settings. The public settings endpoint does expose `defaultRoomImageUrl`, so this is a confirmed cross-layer omission.
-- Public settings exposes `defaultRoomImageUrl`; current site UI does not offer the corresponding management control. Track this as a missing UI control plus a settings-preservation defect for the later repair phase.
+- Public settings exposes `defaultRoomImageUrl`, and the dedicated «هوية الموقع» view provides its management controls. The remaining confirmed defect was loss of this URL during an unrelated settings save; that persistence issue and the delete-preview mapping were corrected in the PR #37 follow-up.
 
 ### Permission split observed
 - General site settings require owner or `site_admin`.
@@ -754,3 +754,12 @@ Corrected in PR #37:
 - Keep `index.html` and `public/index.html` byte-identical.
 
 This is a confirmed data-preservation defect, not a new feature or a visual-only patch. No production data or uploaded files were changed.
+
+
+## Follow-up — atomic room create/edit workflows (2026-12-09)
+
+The room create dialog in the supplied video contains room name, description, welcome message, required entry likes, password, capacity, pin, microphone enablement, room image, name-color swatch, and a create action. The edit dialog shows the corresponding editable values and save/delete actions.
+
+PR #37 now sends an optional image with the room form rather than creating/updating the room and uploading the image as a second request. The PATCH route also accepts an optional new password in that same request. The server validates the uploaded image, verifies image/lock/edit permissions, rechecks relevant permissions inside the persistence transaction, and persists all submitted room changes once. On failure it restores the previous room object and removes the staged image; on success it removes a replaced image only after the new reference is committed. The edit response omits `passwordHash`.
+
+The browser create and edit handlers now issue one request per save. Regression tests cover the multipart create/edit success paths, save-failure rollback, upload cleanup, and image permission rejection before multipart parsing. The JSON-only legacy request path remains supported for callers that do not upload an image.
