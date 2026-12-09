@@ -501,3 +501,14 @@ test('shortcut editor and saved list match the reference shortcut/decoration/del
   assert.ok(html.includes('<th>الاختصار</th><th>الزخرفة</th><th>حذف</th>'));
   assert.ok(html.includes("deleteChatTool('shortcut'"));
 });
+
+
+test('filter page matches the reference three add actions and classification/word/delete table', () => {
+  assert.ok(html.includes('placeholder="اكتب الكلمة أو العبارة"'));
+  assert.ok(html.includes("adminFilterAdd('allowed')"));
+  assert.ok(html.includes("adminFilterAdd('blocked')"));
+  assert.ok(html.includes("adminFilterAdd('monitored')"));
+  assert.ok(html.includes('<th>التصنيف</th><th>الكلمة</th><th>حذف</th>'));
+  assert.ok(html.includes('adminFilterDelete('));
+  assert.ok(html.includes("api('/api/admin/chat-filter'"));
+});
