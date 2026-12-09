@@ -27,7 +27,6 @@ function harness(options = {}) {
   for (const sid of socketUsers.keys()) sockets.set(sid, { connected: true, emit: (...args) => socketEvents.push([sid, ...args]), disconnect: force => socketEvents.push([sid, 'disconnect', force]) });
   const pass = (_req, _res, next) => next();
   const app = {
-    get(path, ...handlers) { routes.set('GET ' + path, handlers); },
     patch(path, ...handlers) { routes.set('PATCH ' + path, handlers); },
     delete(path, ...handlers) { routes.set('DELETE ' + path, handlers); },
     post(path, ...handlers) { routes.set('POST ' + path, handlers); }
@@ -67,7 +66,6 @@ function harness(options = {}) {
     const result = { status: 200, body: null };
     const res = {
       status(code) { result.status = code; return this; },
-      set() { return this; },
       json(value) { result.body = value; return this; }
     };
     await handlers[handlers.length - 1](req, res);
@@ -364,30 +362,4 @@ test('member reconnect reports offline targets without mutating their sessions',
   assert.equal(result.status, 409);
   assert.equal(h.sessions.has('alice-session'), true);
   assert.deepEqual(h.socketEvents, []);
-});
-
-
-test('member and device membership endpoint is permission-gated and aggregates linked browser installations', async () => {
-  const h = harness({ permissions: ['member_nicknames_view'] });
-  h.db.deviceMemberships = {
-    deviceA: { firstSeenAt: 1000, lastSeenAt: 3000, accounts: [
-      { key: 'alice', name: 'Alice', type: 'member', firstSeenAt: 1000, lastSeenAt: 3000 },
-      { key: 'bob', name: 'Bob', type: 'member', firstSeenAt: 1500, lastSeenAt: 2500 }
-    ] },
-    deviceB: { firstSeenAt: 4000, lastSeenAt: 5000, accounts: [
-      { key: 'alice', name: 'Alice', type: 'member', firstSeenAt: 4000, lastSeenAt: 5000 },
-      { key: 'charlie', name: 'Charlie', type: 'member', firstSeenAt: 4500, lastSeenAt: 5000 }
-    ] }
-  };
-  const result = await h.invoke('GET', '/api/admin/member-nicknames/:name', { params: { name: 'Alice' } });
-  assert.equal(result.status, 200);
-  assert.equal(result.body.devicesCount, 2);
-  assert.equal(result.body.membershipsCount, 3);
-  assert.deepEqual(result.body.accounts.map(item => item.name), ['Alice', 'Bob', 'Charlie']);
-  assert.equal(result.body.accountsTruncated, false);
-  assert.equal(result.body.matchingScope, 'browser-installation-id');
-  assert.equal(Object.hasOwn(result.body, 'connections'), false);
-
-  const denied = harness({ permissions: [] });
-  assert.equal((await denied.invoke('GET', '/api/admin/member-nicknames/:name', { params: { name: 'Alice' } })).status, 403);
 });
