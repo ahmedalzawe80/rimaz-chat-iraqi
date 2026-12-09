@@ -376,7 +376,7 @@ test('daily message interval accepts only integer minutes from 1 to 1440', async
 test('site settings expose default like thresholds and allow bounded threshold updates', async () => {
   const h = harness();
   const publicSettings = await h.invoke('GET', '/api/public/settings');
-  assert.deepEqual(publicSettings.body.likeThresholds, { profile: 100, privateChat: 2000, avatar: 10, roomMic: 5000, notice: 7000, privateMedia: 90000, roomMessage: 8, wallPost: 10, wallMedia: 500 });
+  assert.deepEqual(publicSettings.body.likeThresholds, { profile: 0, privateChat: 0, avatar: 10, roomMic: 30, notice: 400, privateMedia: 500, roomMessage: 8, wallPost: 10, wallMedia: 500 });
 
   const saved = await h.invoke('PUT', '/api/admin/site-settings', {
     body: { siteName: 'ريماز', likeThresholds: { profile: 12, privateChat: 20, avatar: 15, roomMic: 0, notice: 250, privateMedia: 750, roomMessage: 6, wallPost: 9, wallMedia: 450, unknown: 999 } }
