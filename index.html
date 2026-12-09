@@ -2151,10 +2151,11 @@ function canAccessAdminTab(tab){
  if(owner)return true;
  const can=p=>hasClientPermission(p);
  const wallPermissions=['wall_stop','wall_restart','wall_clear','wall_delete_user'];
- const smileysPermissions=['smileys_manage','gift_catalog_manage','gifts','vip','rank_assign','rank_art_manage','member_decoration_manage','audit_view','audit_clear','chat_filter_manage','backup_manage','site_admin','site_identity_manage','users_view','member_status_manage','avatar_delete','member_ip','virtual_accounts_manage','control_center_manage','chat_banners_manage'];
+ const memberPermissions=['users_view','member_nicknames_view','member_points_manage','member_account_lock','member_password_reset','member_reconnect','member_status_manage','member_ip','avatar_delete','profile_edit','nickname_change','private_chat_manage','member_notifications_manage'];
+ const smileysPermissions=['smileys_manage','gift_catalog_manage','gifts','vip','rank_assign','rank_art_manage','member_decoration_manage','audit_view','audit_clear','chat_filter_manage','backup_manage','site_admin','site_identity_manage','users_view','member_status_manage','avatar_delete','member_ip','virtual_accounts_manage','control_center_manage','chat_banners_manage','member_nicknames_log_clear'];
  const access={
   overview:can('panel_access'),
-  users:can('users_view'),
+  users:memberPermissions.some(can),
   virtualaccounts:can('virtual_accounts_manage'),
   likes:can('grant_likes')||can('reset_likes'),
   shortcuts:can('shortcuts_manage'),
