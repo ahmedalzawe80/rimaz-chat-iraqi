@@ -122,6 +122,7 @@ test('assignment renews the existing account record and applies the plan VIP ent
   assert.equal(res.body.subscription.id, 'sub-1');
   assert.equal(res.body.subscription.expiresAt > now + 30 * 86400000, true);
   assert.equal(db.profiles.Alice.vipSubscriptionId, 'sub-1');
+  assert.equal(res.body.subscription.durationDays, 30);
 });
 
 test('assignment rejects invalid explicit durations without changing subscriptions or VIP state', async () => {
@@ -210,4 +211,27 @@ test('all subscription mutations reject permission revoked while waiting for per
     assert.equal(h.db.adminAuditLogs, previousAudit, scenario.path);
     assert.deepEqual(h.audit, [], scenario.path);
   }
+});
+
+
+test('subscription list projects reference duration, remaining days and member decoration columns', async () => {
+  const now = Date.now();
+  const h = setup({
+    db: {
+      subscriptionPlans: [{ id: 'monthly', name: 'شهري', days: 30 }],
+      subscriptions: [{
+        id: 'sub-1', name: 'Alice', planId: 'monthly', planName: 'شهري',
+        status: 'active', startsAt: now - 2 * 86400000, expiresAt: now + 28 * 86400000
+      }],
+      profiles: { Alice: { displayName: 'زخرفة أليس' } }
+    }
+  });
+  const result = await h.call('GET', '/api/admin/subscriptions', {
+    user: { name: 'admin', permissions: ['subscriptions_manage'] }
+  });
+  assert.equal(result.statusCode, 200);
+  assert.equal(result.body.subscriptions[0].decoration, 'زخرفة أليس');
+  assert.equal(result.body.subscriptions[0].durationDays, 30);
+  assert.ok(result.body.subscriptions[0].remainingDays >= 27);
+  assert.ok(result.body.subscriptions[0].remainingDays <= 28);
 });
