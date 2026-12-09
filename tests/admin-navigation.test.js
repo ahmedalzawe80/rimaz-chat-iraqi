@@ -738,6 +738,7 @@ test('rank permissions screen includes the reference rank metadata editor and sa
   assert.match(html, /label>الترتيب<input id="rankLevel-/);
   assert.match(html, /label>اسم المجموعة<input id="rankName-/);
   assert.match(html, /label>الأيقونة<input id="rankIcon-/);
+  assert.ok(html.includes("['الملف الشخصي',['nickname_change','profile_edit','avatar_delete']]"));
   assert.match(html, /rankQuotaName">الطرد<\/span><input id="rankQuotaKick-/);
   assert.match(html, /rankQuotaName">الإعلانات<\/span><input id="rankQuotaAnnouncements-/);
   assert.match(html, /rankQuotaName">أقصى حد للغرف الثابتة<\/span><input id="rankQuotaFixedRooms-/);
