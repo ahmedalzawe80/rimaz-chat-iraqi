@@ -855,3 +855,8 @@ The earlier note that numeric quotas were still a gap is superseded by the imple
 The «إدارة الموقع» screen already contained the nine like-threshold controls and server-side enforcement. Its missing-key defaults now match the reference frames: profile/name/status 100, private chat 2000, avatar 10, room microphone 5000, notifications 7000, private media 90000, room messages 8, wall posts 10, wall media 500. Explicit values already stored in `siteSettings.likeThresholds` are not overwritten. The reference's daily-message interval 5 minutes, wall-post interval 0, guest entry and registration switches were already represented.
 
 The arbitrary «JavaScript السكربت» field shown as programmer-only in the reference was not added: accepting executable administrator-supplied JavaScript would create a stored-XSS/code-execution path. It remains a deliberate security difference, not a missing ordinary setting.
+
+
+## Follow-up — full/locked room access permission (2026-12-09)
+
+The reference checkbox «الغرف الممتلئة والمغلقة» is now a distinct rank capability, `room_access_restricted`. It bypasses only the room password and room-capacity checks during Socket.IO room entry. Global bans, room bans, disabled voice-room module checks, and per-room like thresholds remain enforced. The capability is included in permission schema version 17, exposed in the rank editor, and covered by room-membership regression tests. It is not granted to lower ranks by default; the owner can enable it on the intended rank.
