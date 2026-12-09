@@ -512,3 +512,14 @@ test('filter page matches the reference three add actions and classification/wor
   assert.ok(html.includes('adminFilterDelete('));
   assert.ok(html.includes("api('/api/admin/chat-filter'"));
 });
+
+
+test('site add-ons include the default room image asset and room cards use it as fallback', () => {
+  assert.ok(html.includes('id="siteAsset-defaultRoomImage"'));
+  assert.ok(html.includes('id="siteDefaultRoomImagePreview"'));
+  assert.ok(html.includes("uploadSiteAsset('defaultRoomImage')"));
+  assert.ok(html.includes('DEFAULT_ROOM_IMAGE_URL=String(s.defaultRoomImageUrl||\'\')'));
+  assert.ok(html.includes('r.image||DEFAULT_ROOM_IMAGE_URL||avatarFor({})'));
+  const routes = fs.readFileSync(path.join(__dirname, '..', 'lib', 'admin', 'site-settings-routes.js'), 'utf8');
+  assert.ok(routes.includes("defaultRoomImage: 'defaultRoomImageUrl'"));
+});
