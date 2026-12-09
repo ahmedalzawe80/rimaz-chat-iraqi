@@ -1053,3 +1053,21 @@ Current PR #37 has existing controls for login-history deletion, filter rules an
 - Latest PR head: `66da3d1a604996378f17e8f705c1ca1d171eb865`.
 - Node.js verification: success. Validate Rimaz Project: success, including dependency-tree verification, production dependency audit, JavaScript syntax, regression tests, Docker build, and HTTP/Socket.IO smoke test.
 - `index.html` and `public/index.html` are byte-identical. PR remains open and Draft; no merge, production deployment, or production-data change occurred.
+
+
+## Supplementary web research — likely related TigerHost chat template (2026-12-10)
+
+The original MP4 remains the controlling reference. A supplementary public page at `https://sahr0.com/jmr` carries a TigerHost copyright footer and exposes a member-card/action inventory and member-tools field labels resembling the supplied recording. The relationship between that public `sahr0.com` instance and the `sahr.gq` domain visible in the video is plausible but not independently proven; treat this only as a related-template cross-check, not as proof of the exact target behavior.
+
+The related page lists additional member actions not visible in the sampled MP4 frame: «ترقية مراقب»، «باند مؤقت»، «إسكات الحائط»، «الإطار»، «بنر الحالة»، «الغلاف»، and «إلغاء التجاهل». The current PR source has no matching UI labels for these exact actions. They are now added to the candidate inventory, but must not be implemented by guessing the meaning, duration, target scope, or authorization contract from the labels alone.
+
+The same related page exposes this member-tools field sequence: decoration/change, likes/save, status/save, points/save, group search/select, duration in days/save, room select, optional room password, and move. PR #37 has most of these capabilities but its current field order/search placement differs. Since the supplied MP4 does not open the member-card «أدوات إدارية» control, this external sequence is a useful next verification target, not a video-confirmed requirement.
+
+A 2024 Chat 4G blog index also lists separate guides for the Chat Jawal admin sections «الحالات»، «السجل»، «الأعضاء»، «الحظر»، «الصلاحيات» and «الفلتر». The article pages could not be opened reliably in this research pass, so only their existence/titles are recorded; no hidden behavior is inferred from search snippets. TigerHost's current public site describes multiple chat-script versions and control-panel updates, but does not document the specific legacy buttons listed above.
+
+Sources reviewed:
+- `https://sahr0.com/jmr` — related public chat instance; visible action and member-tools labels.
+- `https://chat.4gnews.com/search` — index of 2024 Chat Jawal admin-section guides; article details unavailable in this pass.
+- `https://tiger-host.com/` — current provider overview; general product context only.
+
+No application code or permission behavior was changed as a result of this supplementary research.
