@@ -752,8 +752,8 @@ test('rank permissions screen includes the reference rank metadata editor and sa
 });
 
 test('member profile wall deletion is gated by wall_delete_user, never panel_access', () => {
-  const bindings = [...html.matchAll(/\\['wall_delete_user',[^\\]]{0,260}adminDeleteWallUser/g)];
+  const bindings = [...html.matchAll(/\['wall_delete_user',[^\]]{0,260}adminDeleteWallUser/g)];
   assert.equal(bindings.length, 3);
-  assert.equal((html.match(/\\['panel_access',[^\\]]{0,260}adminDeleteWallUser/g)||[]).length, 0);
+  assert.equal((html.match(/\['panel_access',[^\]]{0,260}adminDeleteWallUser/g)||[]).length, 0);
   assert.ok(html.includes("hasClientPermission('wall_delete_user')"));
 });
