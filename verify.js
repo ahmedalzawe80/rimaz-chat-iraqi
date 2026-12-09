@@ -2396,7 +2396,7 @@ try {
 
 // v46.70.1: room operations and gift catalogue permissions are independently enforceable.
 try {
-  const serverText = (fs.readFileSync(server, 'utf8') + '\n' + memberDecorationRoutesSource + '\n' + chatToolsRoutesSource + '\n' + memberProfileRoutesSource);
+  const serverText = (fs.readFileSync(server, 'utf8') + '\n' + fs.readFileSync(path.join(root, 'lib/admin/permission-route-map.js'), 'utf8') + '\n' + memberDecorationRoutesSource + '\n' + chatToolsRoutesSource + '\n' + memberProfileRoutesSource);
   const htmlText = fs.readFileSync(mainPath, 'utf8');
   const checks = [
     ['room create, edit, delete, lock, and image permissions are separate catalog entries', ['room_create','room_edit','room_delete','room_lock','room_image_manage'].every(k=>serverText.includes(k+':'))],
