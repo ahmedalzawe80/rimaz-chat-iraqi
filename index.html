@@ -2183,7 +2183,7 @@ async function loginHistoryEditor(){
   const r=await api('/api/admin/login-history');
   window.loginHistoryCache=Array.isArray(r.items)?r.items:[];
   window.loginHistoryPage=0;
-  return '<div class="adminCard"><h3>السجل</h3><p>يعرض حالة الدخول والعضو والزخرفة وعنوان IP. البحث والانتقال بين الصفحات يعملان على السجل المحمّل.</p><input id="loginHistorySearch" placeholder="البحث" oninput="filterLoginHistory()"><div id="loginHistoryRows">'+loginHistoryRows(window.loginHistoryCache)+'</div></div>';
+  return '<div class="adminCard"><h3>السجل</h3><p>يعرض حالة الدخول والعضو والزخرفة وعنوان IP الكامل. عرض IP الكامل متاح لصلاحية إدارة الموقع فقط؛ لا تُحفظ كلمات المرور.</p><input id="loginHistorySearch" placeholder="البحث" oninput="filterLoginHistory()"><div id="loginHistoryRows">'+loginHistoryRows(window.loginHistoryCache)+'</div></div>';
  }catch(e){return '<div class="adminCard"><h3>🕘 سجل الدخول</h3><p class="error">تعذر تحميل سجل الدخول: '+esc(e.message||'خطأ غير معروف')+'</p><button onclick="adminTab(\'loginhistory\')">إعادة المحاولة</button></div>';}
 }
 function adminMemberStatusCard(){
