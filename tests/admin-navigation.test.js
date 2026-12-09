@@ -655,3 +655,33 @@ test('admin tables remain horizontally scrollable on narrow mobile content panes
   assert.match(html, /\.admin>\.adminPanel \.adminCard table\{[^}]*-webkit-overflow-scrolling:touch/);
   assert.match(html, /\.admin>\.adminPanel \.adminCard table th,\.admin>\.adminPanel \.adminCard table td\{border:1px solid/);
 });
+
+
+test('reference ban allowlists use blue section labels, compact two-column options, and existing save handler', () => {
+  const start = html.indexOf('function adminClientAccessPanel');
+  const end = html.indexOf('async function saveAdminClientAccess', start);
+  const panel = html.slice(start, end);
+  assert.ok(start >= 0 && end > start);
+  assert.match(panel, /class="clientAccessGroup"/);
+  assert.match(panel, /class="clientAccessHeading"/);
+  assert.match(panel, /class="clientAccessAllowAll"/);
+  assert.match(panel, /class="clientAccessOptions"/);
+  assert.match(panel, /class="clientAccessOption"/);
+  assert.match(panel, /data-client-allow-all=/);
+  assert.match(panel, /data-client-item=/);
+  assert.match(panel, /clientAccessSave/);
+  assert.match(html, /\\.clientAccessOptions\\{display:grid;grid-template-columns:repeat\\(2,minmax\\(0,1fr\\)\\)/);
+  assert.match(html, /\\.clientAccessVpnStatus\\{display:inline-block/);
+});
+
+test('site settings use a scoped vertical reference form while preserving original control IDs and save action', () => {
+  const start = html.indexOf("if(t==='site'){");
+  const end = html.indexOf("if(t==='siteidentity')", start);
+  const site = html.slice(start, end > start ? end : start + 16000);
+  assert.match(site, /class="siteSettingsFields"/);
+  for (const id of ['siteName','siteTagline','siteMetaTitle','siteMetaDescription','siteMetaKeywords','siteThemeColor','siteContentColor','siteButtonColor','siteNotice','siteDailyMessageInterval','siteWallPostInterval','siteRadioStationUrl','siteAllowRegistration','siteAllowGuests']) {
+    assert.ok(site.includes('id="'+id+'"'), 'missing '+id);
+  }
+  assert.ok(site.includes('saveSiteSettings()'));
+  assert.match(html, /\\.siteSettingsFields>\\.adminGrid\\{grid-template-columns:minmax\\(0,1fr\\)/);
+});
