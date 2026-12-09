@@ -2154,7 +2154,7 @@ try {
   }
   if (!permissionHtml.includes('عدم توافق نسخة الواجهة والسيرفر')) throw new Error('client compatibility preflight missing');
   const permissionRoutes = fs.readFileSync(path.join(root, 'lib/admin/rank-permission-routes.js'), 'utf8');
-  if (!(permissionServer + permissionRoutes).includes('permissionSchemaVersion:17') || !(permissionServer + permissionRoutes).includes('permissionKeys:ALL_PERMISSION_KEYS')) throw new Error('server permission schema metadata missing');
+  if (!(permissionServer + permissionRoutes).includes('permissionSchemaVersion:18') || !(permissionServer + permissionRoutes).includes('permissionKeys:ALL_PERMISSION_KEYS')) throw new Error('server permission schema metadata missing');
   if (!permissionHtml.includes("['الأدوات والإضافات الجديدة',['audit_view','audit_clear','stats_view','health_view','chat_filter_manage','member_status_manage','private_chat_override','presence_hidden_view','hidden_login','ghost_login']]")) throw new Error('custom rank editor missing new permission group');
   pass('v46.27 Arabic permission labels and client/server schema compatibility');
 } catch (error) { fail('v46.27 permission compatibility checks', error.message); }
@@ -2800,7 +2800,7 @@ try {
   ['v46.93.32 personal banner upload and deletion are restricted to personal_banner server-side',bannerSource.includes("app.post('/api/profile/banner',requireAuth,(req,res,next)=>{if(!hasPermission(req.user,'personal_banner'))")&&bannerSource.includes("app.delete('/api/profile/banner',requireAuth,async(req,res)=>{")&&bannerSource.includes("if(!hasPermission(req.user,'personal_banner')){returnres.status(403)")],
   ['v46.93.2 banner images use validated image-only upload middleware',bannerSource.includes("uploadImage.single('file'),validateUploadedContent('image')")],
   ['v46.93.2 banners are separate from rank art and member decorations',bannerRoutes.includes('Personal banners remain separate from rank artwork and member decorations')&&bannerSource.includes('current.banner=')],
-  ['v46.93.32 permission editor separates personal banners and chat banners',html.includes("['الملف الشخصي',['profile_edit','avatar_delete']]")&&html.includes("['البنر الشخصي',['personal_banner']]")&&html.includes("['بنرات الدردشة',['chat_banners_manage']]")],
+  ['v46.93.32 permission editor separates personal banners and chat banners',html.includes("['الملف الشخصي',['nickname_change','profile_edit','avatar_delete']]")&&html.includes("['البنر الشخصي',['personal_banner']]")&&html.includes("['بنرات الدردشة',['chat_banners_manage']]")],
   ['v46.93.2 authorized members can manage their personal banner and oversized images are compressed',html.includes('choosePersonalBanner')&&html.includes("canvas.toBlob(resolve,'image/webp',0.84)")&&html.includes('deletePersonalBanner')],
   ['v46.93.2 member information panel renders the personal banner',html.includes('personalBannerIdentity(p,dn')&&html.includes('rimazProfileMiniAvatar')&&html.includes('profileTop')],
   ['v46.93.32 legacy banner permission migrates to personal only and full-admin migration is bounded',src.includes("set.add('personal_banner');set.delete('banner_upload')")&&src.includes('bannerPermissionsSplitMigrationVersion')&&src.includes("previous.every(key=>(adminFull.permissions||[]).includes(key))")],
@@ -2858,7 +2858,7 @@ const offerStart=callSource.indexOf("socket.on('call-offer'"), answerStart=callS
     ['call offer gates the caller only and does not inspect recipient likes', offerLine.includes('if (!canMedia(u))') && !offerLine.includes('canMedia(target[1])') && !offerLine.includes('500 إعجاب للطرفين')],
     ['call answer exempts the recipient and revalidates only the original caller', answerLine.includes('if (!canMedia(target[1]))') && !answerLine.includes('!canMedia(u)') && answerLine.includes('state.callee !== sid')],
     ['retired staff/media/mic bypass permissions are absent from catalog and UI', !source.includes("staff_notice:'") && !source.includes("staff_media:'") && !source.includes("voice_mic_override:'") && !client.includes("'staff_notice'") && !client.includes("'staff_media'") && !client.includes("'voice_mic_override'")],
-    ['permission schema version reflects the retired bypass capabilities', source.includes('permissionSchemaVersion:17') && client.includes('permissionSchemaVersion:compatibility.permissionSchemaVersion||17')],
+    ['permission schema version reflects the retired bypass capabilities', source.includes('permissionSchemaVersion:18') && client.includes('permissionSchemaVersion:compatibility.permissionSchemaVersion||18')],
     ['private text messages remain independent of likes restrictions', fs.readFileSync(path.join(root,'lib/chat/private-message-handler.js'),'utf8').includes("socket.on('private-message'") && !fs.readFileSync(path.join(root,'lib/chat/private-message-handler.js'),'utf8').includes('canMedia(')]
   ];
   for (const [label, ok] of checks) ok ? pass(label) : fail(label);
