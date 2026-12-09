@@ -287,3 +287,8 @@ The reference shortcuts page shows two inputs («الاختصار» and «الز
 ## Follow-up — filter actions and table (frame 00:51)
 
 The reference «فلتر» page shows one word/phrase field, three distinct actions (add to allowed, forbidden, and monitored words), and a table with classification, word and delete columns. Rimaz now uses that interaction and writes through the existing transactional filter endpoint; each row deletes only from its own classification. Clearing the monitor log remains a separate maintenance action and does not remove the word lists.
+
+
+## Follow-up — default user and room images (frame 00:65)
+
+The «إضافات» screen shows separate upload controls for the default user image and the default room image, followed by the bracelet/accessory catalog. Rimaz already had a default member avatar and per-room images, but lacked a site-wide default room image. Added a separately managed default-room asset, public settings field and room-list fallback; individual room images still take precedence. The asset upload/delete path uses the existing validated image pipeline and old-file cleanup.
