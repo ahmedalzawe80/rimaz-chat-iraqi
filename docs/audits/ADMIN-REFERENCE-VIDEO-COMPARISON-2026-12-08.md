@@ -973,3 +973,10 @@ Implemented on the PR branch:
 - Kept `index.html` and `public/index.html` byte-identical and added a regression test for the flat renderer and inline quota fields.
 
 This is a visual-layout change only; it does not alter the permission catalogue, rank IDs, quota enforcement, authorization routes, or persisted data. CI is running on the resulting PR head and must pass before this change is considered validated.
+
+
+## Implementation update — subscriptions screen ordering (2026-12-10)
+
+Reopened the supplied video around 00:54–00:55. The visible subscriptions page opens directly on the subscription table, with columns for subscription, member, decoration, duration, and remaining days (the rightmost column is clipped and remains unconfirmed).
+
+PR #37 now renders the existing subscription table first, followed by the existing plan-management and grant/renew forms. All actions, diagnostics, fields, API calls, and authorization checks are retained; only the order of the existing sections changed. A regression test asserts the table precedes the plan and grant forms and preserves the five readable reference columns.
