@@ -670,8 +670,8 @@ test('reference ban allowlists use blue section labels, compact two-column optio
   assert.match(panel, /data-client-allow-all=/);
   assert.match(panel, /data-client-item=/);
   assert.match(panel, /clientAccessSave/);
-  assert.match(html, /\\.clientAccessOptions\\{display:grid;grid-template-columns:repeat\\(2,minmax\\(0,1fr\\)\\)/);
-  assert.match(html, /\\.clientAccessVpnStatus\\{display:inline-block/);
+  assert.match(html, /\.clientAccessOptions\{display:grid;grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/);
+  assert.match(html, /\.clientAccessVpnStatus\{display:inline-block/);
 });
 
 test('site settings use a scoped vertical reference form while preserving original control IDs and save action', () => {
@@ -683,5 +683,5 @@ test('site settings use a scoped vertical reference form while preserving origin
     assert.ok(site.includes('id="'+id+'"'), 'missing '+id);
   }
   assert.ok(site.includes('saveSiteSettings()'));
-  assert.match(html, /\\.siteSettingsFields>\\.adminGrid\\{grid-template-columns:minmax\\(0,1fr\\)/);
+  assert.match(html, /\.siteSettingsFields>\.adminGrid\{grid-template-columns:minmax\(0,1fr\)/);
 });
