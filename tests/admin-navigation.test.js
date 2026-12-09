@@ -132,6 +132,13 @@ test('admin sidebar visibility and section entry share one permission policy', (
   assert.ok(html.includes("bots:can('bots_manage')"));
 });
 
+test('admin room action declarations remain valid after editor refactors', () => {
+  assert.match(html, /async function setRoomPinned\\(id,name,pinned\\)/);
+  assert.match(html, /async function deleteRoomFromEditor\\(id\\)/);
+  assert.doesNotMatch(html, /async function setRoomPinned\\(async function/);
+  assert.doesNotMatch(html, /async function deleteRoomFromEditor\\(async function/);
+});
+
 test('admin navigation is a left vertical sidebar with the selected section on the right', () => {
   assert.match(html, /\.overlay\.admin\{position:fixed!important;display:grid!important;grid-template-columns:minmax\(120px,min\(39%,230px\)\) minmax\(0,1fr\)/);
   assert.match(html, /\.admin>\.tabs\{grid-column:1!important;grid-row:1!important;display:flex!important;flex-direction:column!important/);
