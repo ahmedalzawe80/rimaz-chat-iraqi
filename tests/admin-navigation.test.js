@@ -823,3 +823,19 @@ test('maintenance presentation follows the reference control sequence and preser
   assert.match(html, /b\.innerHTML=maintenanceNavigation\+addonNavigation\+smileyEditor/);
   assert.doesNotMatch(html, /b\.innerHTML=maintenanceNavigation\+backupPanel/);
 });
+
+test('rank permission editor follows the reference flat list and places numeric quotas inline', () => {
+  const start = html.indexOf('async function adminRankPermissionEditor()');
+  const end = html.indexOf('\\nfunction setAllRankPermissions', start);
+  const editor = html.slice(start, end);
+  assert.ok(start >= 0 && end > start);
+  assert.match(editor, /const videoPermissionOrder=\\[/);
+  assert.match(editor, /permissionRows\\.join\\(''\\)/);
+  assert.match(editor, /quotaRows\\.kickDaily/);
+  assert.match(editor, /quotaRows\\.announcementsDaily/);
+  assert.match(editor, /quotaRows\\.fixedRooms/);
+  assert.match(editor, /quotaRows\\.giftsDaily/);
+  assert.doesNotMatch(editor, /groups\\.map\\(\\(\\[group,ids\\]\\)/);
+  assert.match(editor, /data-permission=/);
+  assert.match(editor, /saveRankPermissions\\(\\)/);
+});
