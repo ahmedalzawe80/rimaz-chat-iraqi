@@ -419,12 +419,16 @@ test('admin operation history displays and exports the privacy-reduced IP field'
   assert.ok(html.includes("'IP مخفي'"));
 });
 
-test('login history displays failed password attempts and exports their result without credentials', () => {
+test('login history matches the reference status/member/decoration/IP table with search and pagination', () => {
   assert.ok(html.includes("x.status==='failed'?'محاولة تخمين رقم سري'"));
+  assert.ok(html.includes('<th>الحالة</th><th>العضو</th><th>الزخرفة</th><th>الآي بي</th>'));
+  assert.ok(html.includes('function changeLoginHistoryPage(delta)'));
+  assert.ok(html.includes('onclick="changeLoginHistoryPage(1)"'));
+  assert.ok(html.includes('[x.name,x.decoration,x.type,x.mode,x.status,x.clientIp,x.ip,x.agent]'));
+  assert.ok(html.includes('x.clientIp||x.ip'));
   assert.ok(html.includes("'النتيجة'"));
-  assert.ok(html.includes('آخر 500 محاولة دخول ناجحة وفاشلة'));
-  assert.ok(html.includes('[x.name,x.type,x.mode,x.status,x.ip,x.agent]'));
   assert.ok(html.includes("x.status==='failed'?'فشل':'نجاح'"));
+  assert.ok(html.includes('عنوان IP الكامل'));
 });
 
 test('rank editor exposes owner-only rank order, name and icon fields', () => {
