@@ -807,3 +807,12 @@ No new account fields, API calls, permissions, or persistence behavior were intr
 The reference frame around 00:48 shows rank permissions as compact blue text labels with native checkboxes, grouped in a narrow vertically scrolling form. The current editor's permission keys and checkboxes are retained, but each permission label and group heading now uses the reference blue treatment and tighter spacing.
 
 The reference also displays numeric quotas (for example, advertisements, maximum fixed rooms, and gifts). The current rank-permission API/catalog does not expose matching quota fields in the editor. These are recorded as an unresolved functional/data-model gap and have not been fabricated as decorative inputs. They require a separate source/API investigation after the visual-only pass.
+
+
+### Follow-up — ban allowlists and site-settings layout (2026-12-09)
+
+Compared with the reference frames around 00:46 and 00:58:
+- The browser and operating-system allowlists now use blue section headings, a full-width “allow all” row, compact two-column checkbox lists, and a green save action. Existing `data-client-*` hooks and `saveAdminClientAccess()` request contract remain unchanged; each group save uses the existing endpoint.
+- VPN remains explicitly “غير مثبت”; no unsupported detection or enforcement was added.
+- Site settings now have a dedicated scoped vertical-form container. Existing setting IDs, values, event handlers, API payload, and persistence behavior are unchanged. The narrow field stack and blue subsection headings are scoped to this settings form to avoid global label/table side effects.
+- These changes are presentation-only; no device/IP/country ban records or guessed retention/expiry semantics were introduced.
