@@ -329,5 +329,5 @@ test('VIP gift grant coexists with an active super rank without replacing it', a
   assert.equal(db.profiles.Alice.rank, 'super-red');
   assert.equal(db.profiles.Alice.rankUntil, now + 30 * 86400000);
   assert.equal(db.profiles.Alice.vipManualUntil, result.body.vipUntil);
-  assert.deepEqual(db.profiles.Alice.gifts, []);
+  assert.deepEqual(db.profiles.Alice.gifts, [{ id: 'kept-gift' }]);
 });
