@@ -38,6 +38,7 @@ function createResponse() {
     },
     status(value) { this.statusCode = value; return this; },
     send(value) { this.body = value; return this; },
+    end(value) { this.body = value; return this; },
     sendFile(value) { this.file = value; return this; }
   };
 }
@@ -157,4 +158,30 @@ test('homepage handler reports a missing entry page clearly', () => {
   handler({}, response);
   assert.equal(response.statusCode, 500);
   assert.match(response.body, /index\.html is missing/);
+});
+
+
+test('homepage handler reuses one rendered buffer for concurrent requests and refreshes when SEO settings change', () => {
+  let reads = 0;
+  let settings = { siteName: 'ريماز', tagline: 'الوصف الأول' };
+  const handler = createSeoIndexHandler({
+    indexFile: '/virtual/index.html',
+    publicSiteUrl: 'https://chat.example',
+    getSiteSettings: () => settings,
+    fsImpl: { readFileSync: () => { reads++; return fixtureHtml; } },
+    logger: { error() {} }
+  });
+  const first = createResponse();
+  const second = createResponse();
+  handler({}, first);
+  handler({}, second);
+  assert.equal(reads, 1, 'repeated requests must not reread and rerender the large homepage');
+  assert.ok(Buffer.isBuffer(first.body));
+  assert.equal(second.body, first.body, 'concurrent responses should reuse the same immutable rendered buffer');
+  assert.match(first.body.toString('utf8'), /الوصف الأول/);
+  settings = { siteName: 'ريماز', tagline: 'الوصف الثاني' };
+  const refreshed = createResponse();
+  handler({}, refreshed);
+  assert.equal(reads, 2, 'SEO settings changes must invalidate the rendered buffer');
+  assert.match(refreshed.body.toString('utf8'), /الوصف الثاني/);
 });
