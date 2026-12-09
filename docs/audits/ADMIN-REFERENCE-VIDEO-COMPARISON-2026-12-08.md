@@ -111,7 +111,7 @@ The numeric per-rank quotas remain unimplemented. Visible examples include «ا�
 
 - Admin panel is now fixed to the full viewport width rather than inheriting the ordinary overlay's 66% width.
 - Section content enters from left to right, with a reduced-motion fallback.
-- The first-level «السجل» item opens the login history table shown around 00:41. The «الحالات» item opens the admin operation/audit history shown around 00:42; the member-profile status editor remains inside Member Tools. Duplicate login-history surfaces were removed from the Site and Audit pages.
+- The first-level «السجل» item opens the login history table shown around 00:41. The «الحالات» item opens the admin operation/audit history shown around 00:42; the member-profile status editor is available both inline under «أدوات أخرى» and in Member Tools. Duplicate login-history surfaces were removed from the Site and Audit pages.
 - The legacy «الرسائل» navigation item now renders welcome/daily message management and preserves the separate recent-message deletion function when the account has that permission. The separate duplicate «رسائل الترحيب» sidebar item was removed; the underlying tab route remains compatible.
 - Root `index.html` and `public/index.html` are kept byte-identical.
 - Regression tests were added for the full-screen layout, left-to-right motion and combined Messages section.
@@ -824,3 +824,10 @@ Compared with the reference frames around 00:46 and 00:58:
 The uploaded reference video shows the «كشف النكات» action on a member card, but does not activate it or show its result. The public comparison page at https://iraq2.net/ exposes a table with the columns: name, type, status, rank, match reason, source, IP, fingerprint, and device. This confirms that the feature is an account-correlation panel, not a display-name-change history and not the existing IP viewer.
 
 The matching algorithm, signal weighting, source provenance, owner/staff visibility rules, and retention/deletion semantics are not exposed by the page. Therefore PR #37 deliberately does not add device fingerprinting, raw-IP correlation, or a fabricated matching result. The existing IP inspection remains a separate «عرض IP» action. «كشف النكات» stays recorded as a missing control until a click-through reference or documented matching contract is available.
+
+
+## Follow-up — member-card «أدوات أخرى» form (2026-12-09)
+
+A full-resolution frame at approximately 00:87 shows the expanded administrative member editor with these controls: «الزخرفة» and «تغيير», «اللايكات» and «حفظ», «الحالة» and «حفظ», «المجموعة» with a ranked group selector, «المدة بالأيام», «الغرفة» with a room selector, «كلمة المرور (اختياري)», and «نقل».
+
+PR #37 now exposes a red «أدوات أخرى» toggle on the member card; the editing form is collapsed until that button is pressed. The inline status field is permission-gated by member_status_manage, limited to 100 characters, and uses the existing protected POST /api/admin/profile/status route. Existing decoration, likes, rank assignment, duration, room move, and optional room password handlers are retained. Group options now display their configured numeric level and room options display their room ID to match the reference labels. The root and served public/index.html entrypoints are kept identical.
