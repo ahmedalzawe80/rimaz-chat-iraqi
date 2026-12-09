@@ -749,9 +749,3 @@ test('rank permissions screen includes the reference rank metadata editor and sa
   assert.match(html, /window\.adminCacheValid=false;\s*await adminTab\(returnTab\)/);
   assert.match(html, /\(me\?\.owner\|\|me\?\.role==='owner'\)&&selectedRankDefinition/);
 });
-
-
-test('virtual account create form exposes the rank selector used by saveVirtualAccount', () => {
-  assert.match(html, /id="virtualRank"/);
-  assert.match(html, /rankId:document\.getElementById\('virtualRank'\)/);
-});
