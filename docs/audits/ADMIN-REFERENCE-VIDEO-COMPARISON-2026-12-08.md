@@ -315,3 +315,8 @@ The reference «إدارة الموقع» screen shows these configured threshol
 ## Follow-up — daily message interval (frame 00:58)
 
 The reference site settings screen shows the daily-message interval as 5 minutes. Rimaz's previous fallback was 60 minutes in several independent layers (admin settings, welcome-message API and scheduler), which could make the same setting behave differently when unset. Unified all fallback paths to 5 minutes while preserving any explicitly saved interval, and added a regression test for the legacy/no-value case.
+
+
+## Follow-up — database rows and backup restore controls (frames 00:78–00:80)
+
+The reference maintenance area shows a database table with ID, database/date and state/action columns; each row has delete and add/restore controls. Rimaz's managed snapshot list previously used cards and only offered restore of the latest snapshot. It now renders an ID/database/state table and allows each saved snapshot to be downloaded, deleted, or individually previewed for restore. Restore remains a two-step operation: inspect the snapshot, then type the exact confirmation phrase before the database is replaced. No restore or deletion was executed during this work.
