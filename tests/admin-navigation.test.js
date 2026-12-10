@@ -261,7 +261,7 @@ test('add-ons provide a permission-filtered hub to existing maintenance sections
   assert.ok(html.includes("smileys:smileysPermissions.some(can)||wallPermissions.some(can)"));
   assert.ok(html.includes("'smileys_manage'") && html.includes("'audit_view'"));
   assert.ok(html.includes("'audit_view','audit_clear','chat_filter_manage'"));
-  assert.ok(html.includes('إدارة الموقع ورابط الإذاعة وبنر الدخول'));
+  assert.ok(html.includes('إدارة الموقع وبنر الدخول'));
   assert.ok(html.includes('هوية الموقع وبنر الدخول'));
   assert.ok(html.includes('>إدارة الأعضاء</button>'));
   assert.ok(html.includes("clearAdminAuditLogs()"));
