@@ -1035,3 +1035,23 @@ test('reference maintenance sequence places the status/audit clear after login h
   assert.ok(sequence.indexOf('auditCard') < sequence.indexOf('filterCard'));
   assert.ok(html.includes('onclick="clearAdminAuditLogs()">حذف الحالات'));
 });
+
+
+test('site identity-only screen exposes reference rank, gift, and smiley grids without widening their permissions', () => {
+  const start = html.indexOf("if(t==='siteidentity')");
+  const end = html.indexOf("if(t==='site')", start);
+  const section = html.slice(start, end);
+  assert.ok(start >= 0 && end > start);
+  assert.match(section, /adminRankArtManager\(\)/);
+  assert.match(section, /adminReferenceGiftIconGrid\(d\)/);
+  assert.match(section, /adminSmileys\(d\)/);
+  assert.match(section, /siteReferenceAddonPanels/);
+  assert.match(section, /rankArtReturnTab='site'/);
+  assert.match(section, /giftCatalogReturnTab='site'/);
+  assert.match(section, /smileyReturnTab='site'/);
+  assert.match(html, /async function adminRankArtManager\(\)[\s\S]*?if\(!canArt&&!canMember\)return ''/);
+  assert.match(html, /function adminReferenceGiftIconGrid\(d\)[\s\S]*?if\(!\(me\?\.owner\|\|hasClientPermission\('gift_catalog_manage'\)\)\)return ''/);
+  assert.match(html, /\(me\?\.owner\|\|hasClientPermission\('smileys_manage'\)\)\?adminSmileys\(d\):''/);
+  const rootHtml = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+  assert.equal(rootHtml, html, 'root and public browser entry files must remain identical');
+});
