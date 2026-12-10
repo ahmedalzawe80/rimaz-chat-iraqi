@@ -2588,7 +2588,7 @@ if(siteAddonPanels.length)b.insertAdjacentHTML('beforeend','<div class="siteRefe
  const smileyEditor=(me?.owner||hasClientPermission('smileys_manage'))?adminSmileys(d):'';
  const smileySection=smileyEditor?'<div id="smileyEditor">'+smileyEditor+'</div>':'';
  const extraTools=(me?.owner||hasClientPermission('bots_manage'))?'<details class="adminCard"><summary>إضافات إدارية أخرى</summary><button type="button" onclick="adminTab(\'bots\')">إدارة البوتات</button></details>':'';
- b.innerHTML=rankArtPanel+giftIconPanel+smileySection+extraTools||'<div class="adminCard">لا توجد إضافات متاحة حسب صلاحيات حسابك.</div>';
+ b.innerHTML=maintenanceNavigation+rankArtPanel+giftIconPanel+smileySection+extraTools||'<div class="adminCard">لا توجد إضافات متاحة حسب صلاحيات حسابك.</div>';
  if(me?.owner||hasClientPermission('bots_manage'))loadAntiSpamRepeatLimit();
 }else if(t==='rooms')b.innerHTML=`<style>
 .adminRoomsReferenceTable{width:100%;border-collapse:collapse;table-layout:fixed;background:#fff;color:#222;font-size:13px}
