@@ -152,3 +152,29 @@ test('initializes an absent profile collection without treating it as malformed 
   assert.equal(migrateSubscriptionRankModel(db), true);
   assert.deepEqual(db.profiles, {});
 });
+
+
+test('fails safely without replacing malformed subscription collections', () => {
+  const cases = [
+    { field: 'subscriptionPlans', value: { legacy: true } },
+    { field: 'subscriptionPlans', value: 'legacy-plan-data' },
+    { field: 'subscriptions', value: { legacy: true } },
+    { field: 'subscriptions', value: 'legacy-subscription-data' }
+  ];
+  for (const item of cases) {
+    const db = {
+      profiles: { Alice: { gifts: [{ id: 'preserve-me' }] } },
+      subscriptionPlans: [{ id: 'valid-plan', rankId: 'super-red', enabled: true }],
+      subscriptions: [{ id: 'valid-sub', name: 'Alice', status: 'active', rankId: 'super-red', expiresAt: Date.now() + 86400000 }]
+    };
+    db[item.field] = item.value;
+    const original = db[item.field];
+    assert.throws(
+      () => migrateSubscriptionRankModel(db),
+      { name: 'TypeError', message: new RegExp('db\\.' + item.field + ' must be an array') }
+    );
+    assert.equal(db[item.field], original, 'malformed source collection must remain untouched');
+    assert.equal(db.subscriptionRankMigrationVersion, undefined, 'failed migration must not advance its version');
+    assert.deepEqual(db.profiles.Alice.gifts, [{ id: 'preserve-me' }]);
+  }
+});
