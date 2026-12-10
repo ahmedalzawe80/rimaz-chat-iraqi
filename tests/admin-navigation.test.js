@@ -436,7 +436,7 @@ test('maintenance backup controls and database rows follow the reference while p
   assert.match(editor,/compact\?'استعادة آخر نسخة احتياطي':'معاينة استعادة أحدث نسخة محفوظة'/);
   assert.match(editor,/compact\?'＋':'＋ استعادة'/);
   assert.match(editor,/compact\?'🗑':'حذف'/);
-  assert.match(editor,/compact\?'':'<small>'\+\(\(Number\(item\.sizeBytes\)/);
+  assert.ok(editor.includes("compact?'':'<br><small>'+((Number(item.sizeBytes)||0)/1048576).toFixed(2)+' MB</small>')"), 'full backup rows show size while compact maintenance rows stay minimal');
   assert.match(editor, /title=\"'\+esc\(item\.id\)\+'\"/);
   assert.match(editor, /<td style=\"direction:ltr;overflow-wrap:anywhere\"><small title=/);
   assert.ok(!editor.includes("'<td>#'+index"));
