@@ -1260,3 +1260,8 @@ A direct enlarged review of reference frames 00:60–00:62 confirms the Site set
 The radio editor has therefore been removed from the Site settings form and its value has been removed from the general Site settings save payload. The stored radioStationUrl property and public player remain unchanged; the general settings route already preserves the existing value when the field is omitted. A regression test now verifies that saving unrelated site settings cannot clear or overwrite the Maintenance-managed radio URL.
 
 The same pass removed an accidental duplicate rendering of the audit/status-clear card from the Maintenance extras section. The reference sequence now renders that card once, while genuinely additional tools remain in the extras section.
+
+
+### Radio row visual refinement
+
+The Maintenance radio editor now uses the reference's single inline row: label, URL input, and compact «ربط» button. The field is no longer repeated in Site settings, and the audit/status-clear card is rendered only once. The row layout and button label are covered by the admin-navigation regression test.
