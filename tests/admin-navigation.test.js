@@ -1046,10 +1046,10 @@ test('site identity-only screen exposes reference rank, gift, and smiley grids w
   assert.match(section, /adminReferenceGiftIconGrid\(d\)/);
   assert.match(section, /adminSmileys\(d\)/);
   assert.match(section, /siteReferenceAddonPanels/);
-  assert.match(section, /b\\.innerHTML=adminSiteIdentityAssets\\(s\\)/);
-  assert.match(html, /function adminSiteIdentityAssets\\(s\\)[\\s\\S]*?sitePeoplePlaceholder[\\s\\S]*?siteAssetField/);
-  assert.match(html, /siteAssetField\\('logo'[\\s\\S]*?siteAssetField\\('loginBanner'[\\s\\S]*?siteAssetField\\('defaultAvatar'[\\s\\S]*?siteAssetField\\('defaultRoomImage'/);
-  assert.match(html, /const identityAssets=adminSiteIdentityAssets\\(s\\)/);
+  assert.match(section, /b\.innerHTML=adminSiteIdentityAssets\(s\)/);
+  assert.match(html, /function adminSiteIdentityAssets\(s\)[\s\S]*?sitePeoplePlaceholder[\s\S]*?siteAssetField/);
+  assert.match(html, /siteAssetField\('logo'[\s\S]*?siteAssetField\('loginBanner'[\s\S]*?siteAssetField\('defaultAvatar'[\s\S]*?siteAssetField\('defaultRoomImage'/);
+  assert.match(html, /const identityAssets=adminSiteIdentityAssets\(s\)/);
   assert.match(section, /rankArtReturnTab='site'/);
   assert.match(section, /giftCatalogReturnTab='site'/);
   assert.match(section, /smileyReturnTab='site'/);
