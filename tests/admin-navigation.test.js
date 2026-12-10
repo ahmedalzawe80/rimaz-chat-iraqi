@@ -1120,7 +1120,7 @@ test('maintenance banner toggle controls the uploaded main login banner, not ran
   assert.match(html, /id="maintenanceLoginBannerStatus"/);
   assert.ok(html.includes('إطفاء بنر'));
   assert.ok(html.includes('تشغيل بنر'));
-  assert.ok(html.includes("const bannerCard='<div class=\"adminCard\">"));
+  assert.ok(html.includes("bannerCard='<div class=\"adminCard\">"));
   assert.ok(html.includes("if(me?.owner||hasClientPermission('chat_banners_manage'))bannerActions.push"));
   assert.ok(!html.includes("const bannerCard=takeMaintenanceCard('إضافة بنر')"));
 });
