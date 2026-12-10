@@ -1084,12 +1084,13 @@ The current smiley editor's numeric field is explicitly `sortOrder`, not an arbi
 
 This proves what the numeric field does in Rimaz. It does **not** prove that the unlabeled/partially visible numeric field in the reference video uses the same semantics. Keep the current explicit «الترتيب» label until a legible frame or interaction proves otherwise.
 
-### Gift and rank artwork: real features, but split across current navigation
-- The existing gift page already separates fixed gift icons from animated GIF gifts, with upload and delete controls, and separately manages VIP gift assets.
-- Fixed icons are represented by `assetType === 'icon'`; animated catalog items are rendered separately. Deletion and upload use the existing gift catalog routes and permissions.
-- Rank artwork is managed by `adminRankArtManager()`, with a separate `rank_art_manage` capability for library upload/delete and `member_decoration_manage` for member decoration.
-- The current Extensions tab does not render all these managers as one continuous screen. It renders the smiley editor and navigation controls leading to rank and gift management; rank management itself is a separate tab. This is a structural mismatch with the single vertically scrolling extensions screen observed in the recording.
-- Do not simply duplicate these panels in a second place: the next safe implementation step is to extract the existing rank-art and gift-icon/GIF renderers into shared panel functions, then compose them once in the Extensions view while keeping their current dedicated navigation entry points as links/anchors or aliases. Their mutation handlers, API endpoints, permission checks, and VIP controls must remain unchanged.
+### Gift and rank artwork: current source comparison
+- The current `adminTab('smileys')` branch already composes the existing panels in one continuous vertical Extensions view, in this order: rank/super artwork (`adminRankArtManager()`), gift catalog (`adminGiftCatalogManager(d)`), then smileys (`adminSmileys(d)`), followed by the maintenance sequence.
+- The rank and gift managers remain independently reachable through their existing `roles` and `gifts` navigation aliases. They are not duplicated in the Extensions renderer; the same panel functions and mutation handlers are reused.
+- The gift panel retains fixed gift icons, animated GIF gifts, gifted-item removal, and the independent VIP gift/library controls. VIP remains a special gift capability and is not treated as a subscription/rank plan.
+- Rank artwork continues to use `rank_art_manage` for library upload/delete and `member_decoration_manage` for member decoration. Gift actions retain their existing separate permissions and endpoints.
+- The smiley numeric input is `sortOrder` in Rimaz (validated and persisted by the existing API). The video does not prove the legacy numeric field's meaning, so the explicit «الترتيب» label and existing save behavior are retained rather than guessing.
+- The CSS previously switched the smiley grid to three columns at viewport widths of 520px and above, despite the reference audit recording a compact two-column grid. PR #37 now keeps two columns at every viewport width. The advanced shortcut editor remains available inside each tile without duplicating or removing its existing controls.
 
 ### Maintenance: route behavior verified; several reference actions remain unmapped
 - Login-history deletion uses `DELETE /api/admin/login-history`, is limited to owner/site-admin, rechecks authorization inside the persistence transaction, and rolls back to the previous collection if saving fails.
@@ -1105,3 +1106,14 @@ This proves what the numeric field does in Rimaz. It does **not** prove that the
 - Validate included dependency-tree verification, production vulnerability audit, JavaScript syntax, regression tests, production container build, and HTTP/Socket.IO smoke test.
 - Root and public entry HTML files remain byte-identical.
 - PR #37 remains open and Draft. No merge, production deployment, or production data mutation occurred.
+
+
+## PR #37 visual parity follow-up — 2026-12-10 (latest head check)
+
+- Re-read the exact PR head `57956cb3e36ccf677cec67e342e021ef323cc464` and compared its current Extensions renderer with the source observations above. The older statement that rank-art and gift managers were separate from the single Extensions screen was stale: the current `smileys` page already composes all three managers in reference order. The same existing panel functions are reused by the dedicated `roles`/`gifts` navigation aliases.
+- Corrected the smiley grid's desktop breakpoint from three columns to two, preserving the compact two-column layout at both narrow and wide widths.
+- Added a regression assertion that the grid remains two columns and does not switch to three columns at 520px.
+- Synchronized `index.html` and `public/index.html`; their fetched contents and blob SHA are identical.
+- Latest commit after these changes: `5437c2de9b3b771a4d9e7b23604a0b74558f4d16`.
+- GitHub reports no workflow runs or combined status checks for this new API-created commit yet. Do not treat the new CSS/test change as CI-validated until the checks run on this exact head.
+- No maintenance endpoints, permission contracts, database behavior, deployment, or production data were changed.
