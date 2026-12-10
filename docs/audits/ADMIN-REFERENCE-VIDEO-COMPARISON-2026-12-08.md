@@ -1239,7 +1239,7 @@ This frame review adds direct evidence for the unresolved controls; it does not 
 
 The reference maintenance screen around 00:80 visibly contains «إذاعة الراديو», a URL field, and a save action. Before this update, Rimaz stored and played the radio URL correctly, but exposed editing only in Site settings; Maintenance linked to Site settings rather than presenting the field beside the reference controls.
 
-PR #37 now renders the existing radio URL inside the Maintenance sequence immediately after the repeat-count control and before the site/database diagnostics. The field loads from the existing /api/admin/site-settings record. Saving uses the new PUT /api/admin/site-settings/radio endpoint and updates the same radioStationUrl property; no second radio setting or alternate player was introduced.
+PR #37 now renders the existing radio URL inside the Maintenance sequence immediately after the repeat-count control and before the site/database diagnostics. The field loads from the existing public /api/public/settings response, avoiding an extra admin read API. Saving uses the new PUT /api/admin/site-settings/radio endpoint and updates the same radioStationUrl property; no second radio setting or alternate player was introduced.
 
 The dedicated route:
 - requires the owner or site_admin permission and rechecks authorization inside the serialized persistence transaction;
