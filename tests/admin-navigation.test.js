@@ -11,14 +11,13 @@ test('built-in bot settings are nested under additions, not a first-level sideba
   const navStart = html.indexOf('<div class="tabs">', html.indexOf('async function openAdmin()'));
   const navEnd = html.indexOf('</div><div id="adminBody"', navStart);
   const nav = html.slice(navStart, navEnd);
-  assert.doesNotMatch(nav, /adminTab\('bots'\)/);
-  assert.match(html, /adminTab\('bots'\)">إدارة البوتات<\/button>/);
-  assert.doesNotMatch(html, /adminTab\('bots'\)">الوهمي الناطق/);
+  assert.doesNotMatch(nav, /adminTab\\('bots'\\)/);
+  assert.match(html, /adminTab\\('bots'\\)">إدارة البوتات<\\/button>/);
+  assert.doesNotMatch(html, /adminTab\\('bots'\\)">الوهمي الناطق/);
 });
-test('bot tab is permission-filtered in both navigation and route authorization', () => {
-  assert.match(html, /b\.innerHTML=rankArtPanel\+giftIconPanel\+smileySection/);
-  assert.match(html, /b\.innerHTML=rankArtPanel\+giftIconPanel\+smileySection/);
-  assert.match(html, /t==='bots'\)\{if\(!me\?\.owner&&!hasClientPermission\('bots_manage'\)\)/);
+test('bot tab is permission-filtered and the rendered maintenance navigation is included under additions', () => {
+  assert.match(html, /b\\.innerHTML=maintenanceNavigation\\+rankArtPanel\\+giftIconPanel\\+smileySection\\+extraTools/);
+  assert.match(html, /t==='bots'\\)\\{if\\(!me\\?\\.owner&&!hasClientPermission\\('bots_manage'\\)\\)/);
 });
 
 test('maintenance exposes one login-history delete action beside its view shortcut', () => {
