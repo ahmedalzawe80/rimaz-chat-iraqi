@@ -1075,7 +1075,11 @@ test('site display domain is persisted as display-only text and never changes th
 
 
 test('maintenance radio URL appears in reference order and uses a dedicated scoped persistence route', () => {
-  assert.match(html, /async function saveMaintenanceRadioStationUrl\(\)[\s\S]*?api\('\\/api\\/admin\\/site-settings\\/radio'/);
+  const saveStart = html.indexOf('async function saveMaintenanceRadioStationUrl()');
+  const saveEnd = html.indexOf('async function saveSiteSettings()', saveStart);
+  const saveFunction = html.slice(saveStart, saveEnd);
+  assert.ok(saveStart >= 0 && saveEnd > saveStart);
+  assert.ok(saveFunction.includes("api('/api/admin/site-settings/radio'"));
   assert.match(html, /id="maintenanceRadioStationUrl" type="url" maxlength="2048"/);
   assert.match(html, /const radioCard=takeMaintenanceCard\('إذاعة الراديو'\)/);
   const start = html.indexOf('const maintenanceSequence=');
