@@ -1115,12 +1115,12 @@ test('maintenance banner toggle controls the uploaded main login banner, not ran
   assert.ok(start >= 0 && end > start);
   assert.match(toggle, /hasClientPermission\('site_identity_manage'\)/);
   assert.ok(toggle.includes("api('/api/admin/site-assets/banner-state'"));
-  assert.match(html, /maintenancePublicSettings\\.loginBannerEnabled/);
+  assert.ok(html.includes('maintenancePublicSettings.loginBannerEnabled'));
   assert.match(html, /id="maintenanceLoginBannerToggle" data-enabled=/);
   assert.match(html, /id="maintenanceLoginBannerStatus"/);
   assert.ok(html.includes('إطفاء بنر'));
   assert.ok(html.includes('تشغيل بنر'));
   assert.ok(html.includes("const bannerCard='<div class=\"adminCard\">"));
   assert.ok(html.includes("if(me?.owner||hasClientPermission('chat_banners_manage'))bannerActions.push"));
-  assert.doesNotMatch(html, /const bannerCard=takeMaintenanceCard\\('إضافة بنر'\\)/);
+  assert.ok(!html.includes("const bannerCard=takeMaintenanceCard('إضافة بنر')"));
 });
