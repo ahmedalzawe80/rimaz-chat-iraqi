@@ -944,6 +944,8 @@ test('reference Extensions page consolidates existing rank art, gift catalogs an
   const smileyPanel = html.slice(smileyStart, smileyEnd);
   assert.ok(smileyStart >= 0 && smileyEnd > smileyStart);
   assert.match(smileyPanel, /smileyReferenceGrid/);
+  assert.match(smileyPanel, /\.smileyReferenceGrid\{display:grid;grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/, 'reference smileys stay in a two-column grid at every viewport width');
+  assert.doesNotMatch(smileyPanel, /@media\(min-width:520px\)\{\.smileyReferenceGrid\{grid-template-columns:repeat\(3/, 'desktop must not switch the reference grid to three columns');
   assert.match(smileyPanel, /smileyReferenceTile/);
   assert.match(smileyPanel, /type="number"/);
   assert.match(smileyPanel, /saveSmileyOrder\(/);
