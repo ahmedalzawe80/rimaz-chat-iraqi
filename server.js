@@ -2130,7 +2130,7 @@ app.post('/api/admin/rank',requireAdmin,async(req,res)=>{
     db.rankAudit=Array.isArray(db.rankAudit)?db.rankAudit.slice():[];
     const grantedAt=Date.now();delete p.rankPreviousRole;
     delete p.rankSubscriptionId;
-    p.rank=rank;p.rankGrantedBy=cleanName(actor.name);p.rankGrantedAt=grantedAt;p.rankGrantedName=definition?.name||'بدون رتبة إضافية';
+    p.rank=rank;p.rankGrantedBy=cleanName(actor.name);p.rankGrantedAt=grantedAt;p.rankGrantedName=definition?.name||'بدون رتبة إضافية';if(definition){p.rankGrantedIcon=definition.icon||'★';p.rankGrantedArt=definition.artUrl||'';}else{delete p.rankGrantedIcon;delete p.rankGrantedArt;}
     const until=(definition&&days>0)?grantedAt+days*86400000:null;
     db.rankAudit.unshift({id:crypto.randomUUID(),member:n,rank,rankName:definition?.name||'بدون رتبة إضافية',by:cleanName(actor.name),at:grantedAt,durationDays:days,until});
     db.rankAudit=db.rankAudit.slice(0,1000);p.rankDurationDays=definition?days:0;
