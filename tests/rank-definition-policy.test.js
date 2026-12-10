@@ -75,6 +75,6 @@ test('invalid and duplicate legacy definitions are archived instead of silently 
 test('rank ID generation returns unique stable-format identifiers', () => {
   const crypto = { randomBytes: () => Buffer.from('0123456789abcdef', 'hex') };
   const id = createRankId(crypto, { rankDefinitions: [] });
-  assert.equal(id, 'custom-3031323334353637');
+  assert.equal(id, 'custom-0123456789abcdef');
   assert.throws(() => createRankId(crypto, { rankDefinitions: [{ id }] }), /معرّف فريد/);
 });
