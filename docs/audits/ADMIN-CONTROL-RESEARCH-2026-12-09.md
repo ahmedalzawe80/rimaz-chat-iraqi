@@ -173,3 +173,23 @@ Implementation commits: `bf71202` (room moderation), `ca085ba` (server dependenc
 The permission «الغرف الممتلئة والمغلقة» is implemented as `room_access_restricted`: it bypasses only password-lock and capacity rejection during room join. It does not bypass global/room bans, disabled voice rooms, or room-specific like thresholds. This interpretation is consistent with comparable chat subscription descriptions of «الدخول للغرف المغلقة» (https://chat6.iraq7.net/sub/index.htm).
 
 Public chat subscription descriptions explain «كشف النكات» as revealing the number of accounts/memberships associated with a member and device (https://www.shfaq.net/subscriptions). PR37 now supplies a transparent random browser-scoped identifier, stores only its SHA-256 hash, and exposes matches only through `member_nicknames_view` with rank protections. This is not a hardware fingerprint and does not use IP/User-Agent as an identity key. It can be cleared or changed by clearing browser storage or switching browsers; a shared browser profile can represent multiple people. The separate name-detection log/clear action and explicit opt-in control remain pending.
+
+## Follow-up — external meaning check for «كشف النكات» and permission boundary review (2026-12-10)
+
+Public Arabic chat-platform references were checked after the reference-video review:
+
+- https://shfaq.com/subscriptions describes «كشف النكات» as «معرفة عدد عضويات العضو والجهاز».
+- https://hejaz.chat/subscriptions repeats the same definition: «كشف النكات / معرفة عدد عضويات العضو والجهاز».
+- https://elifessa.com/ exposes the same member-card action vocabulary, including «كشف النكات», «البنر», and a separate «أدوات إدارية» entry. Its announcement dialog also shows «إعلان خاص للسوابر؟», but the public page does not establish the server-side audience semantics.
+- Searches for an instructional YouTube video matching the exact filter-monitor permission label did not return a reliable, directly relevant demonstration. General moderation/filter documentation does not establish the legacy chat panel's permission contract.
+
+Code reinspection on the PR #37 branch confirms that «كشف النكات» is already implemented end to end:
+- The member-card action calls `showMemberNicknames()` and GET `/api/admin/member-nicknames/:name`.
+- The response groups successful member/guest logins by a random browser-scoped identifier, returns linked account names/types/last-seen times and counts, and explicitly warns that this is not a hardware fingerprint or proof of one physical device/person.
+- The dedicated `member_nicknames_view` permission, higher-rank target protections, and hidden/ghost-session restrictions are enforced.
+- The separate maintenance action «مسح سجل كشف الأسماء» is also already wired to `clearMemberNicknameRevealLog()`, its own `member_nicknames_log_clear` permission, and DELETE `/api/admin/member-nickname-reveal-log`. It clears only reveal-operation audit entries and preserves login history. Earlier notes in this document saying the maintenance clear action was pending are superseded by the current branch implementation.
+- An explicit user opt-in control for browser correlation is not present. Do not add one or change collection semantics solely from competitor pages; the video does not show such a control.
+
+The video permission editor visibly distinguishes «فلتر» from «فلتر المراقبة». Current Rimaz routes store allowed, blocked and monitored word lists plus a monitor log, but the permission catalogue currently exposes `chat_filter_manage` only. The public references found do not define whether «فلتر المراقبة» means read-only access to monitored terms/logs, permission to add monitored terms, permission to clear the log, or a combination. Keep this mismatch open; do not create a separate permission until a source demonstration or owner clarification establishes its scope.
+
+No implementation change was made from these external comparisons. They clarify terminology only; they do not prove the reference site's private backend behavior.
