@@ -1121,7 +1121,9 @@ test('maintenance banner toggle controls the uploaded main login banner, not ran
 
 test('member banner managers can reach target cards and receive only the banner field they are authorized to manage', () => {
   const server = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
-  assert.match(server, /member_decoration_manage','member_banner_manage'/);
+  assert.match(server, /member_decoration_manage'].some\(p=>hasPermission\(u,p\)\)/);
+  assert.doesNotMatch(server.match(/function isStaff\(u\)[^\n]+/)?.[0]||'', /member_banner_manage/);
   assert.match(server, /member_decoration_manage','member_banner_manage','member_notifications_manage'/);
   assert.match(server, /banner:can\('member_banner_manage'\)\?u\.profile\?\.banner:undefined/);
+  assert.ok(html.includes("me?.staff||hasClientPermission('member_banner_manage')"));
 });
