@@ -344,3 +344,38 @@ The user explicitly authorized broader research across public search results, Ar
 - The current health/database panel is deliberately read-only; it is not a general database row editor.
 
 No application code or production data was changed by this research update.
+
+
+## Exact maintenance controls visible in the supplied video — frame review 00:80–00:82 and 01:40–01:43
+
+The video shows the following controls in the «إضافات» maintenance pane. This section records the observed labels/statuses separately from what Rimaz's source actually implements.
+
+| Video label | Source-backed meaning / current Rimaz behavior | Decision |
+|---|---|---|
+| «حذف ملفات الخاص» | The server stores private uploads under `private-media`. Startup currently purges transient private message history and private-media files. There is no equivalent admin HTTP endpoint. | Do not expose startup purge as a live button without defining whether it should delete only media bytes, message records, or both; deleting referenced files would break private messages. |
+| «حذف الحائط» | `POST /api/admin/wall/control` with `action: clear` clears wall posts under `wall_clear`, preserves owner posts for non-owners, persists transactionally, and retires removed media after commit. | Existing implementation is the closest source-backed match; verify the button invokes this action and displays the removed count. |
+| «إعادة تشغيل الدردشة» | The application has a client socket event `admin-force-reconnect` that disconnects/reconnects a browser, and a per-member admin reconnect route. It has no route that restarts the Node process or asks the hosting supervisor to restart it. | Do not call a client reconnect a server restart. A real process restart requires an explicit Deplexo control-plane contract. |
+| «تثبيت الحائط» (status «مثبت») | No wall-post pin field or wall-pin route exists. `room_pin` applies only to fixed rooms. | Unresolved; do not map room pin to wall pin. Need reference click result and target scope. |
+| «تثبيت العضويات» (status «غير مثبت») | No member-list/membership pin state or route was identified. | Unresolved; need the exact target (membership tab, member record, or subscription listing) before implementation. |
+| «إعادة الاتصال» (status «مفعل») | The existing `member_reconnect` action reconnects one named member's online sessions. The video shows a global maintenance control with a status, not a selected member. | Do not treat the per-member action as the global control. Determine whether this is a global feature toggle or a command to reconnect every connected client. |
+| «إطفاء بنر» (status «مفعل») | The current maintenance button toggles the main login banner through `/api/admin/site-assets/banner-state`, separate from personal/rank/chat banners. | Implemented and correctly scoped. |
+| «إنشاء نسخة احتياطي» / «استعادة آخر نسخة احتياطية» | Managed snapshots are created in a separate durable directory; restore is previewed and confirmed through the existing restore flow. The snapshot table exposes ID, database, and state with per-snapshot actions. | Implemented. Keep restore preview/confirmation; never silently replace live data. |
+| «عدد مرات التكرار» (video value 3) | `antiSpam.repeatLimit` controls the number of identical public-room messages accepted consecutively within the five-second anti-spam window. Valid values are 1–20. The separate seven-message rate cap still applies. | Implemented; this is an anti-repeat threshold, not a count of how many times to repeat an automation. |
+| «إذاعة الراديو» | `radioStationUrl` is validated as an HTTP(S) URL without embedded credentials, persisted in site settings, and exposed to the public player. | Implemented. |
+| «قواعد البيانات» table | The visible ID/database/state rows correspond to managed database snapshots, not arbitrary live database rows. Current store supports listing, creation, download, and deletion; restore uses a separate validated preview/confirm workflow. | Implemented as a snapshot manager, not a raw SQL/JSON row editor. Preserve this boundary. |
+
+### Cross-check sources
+
+- `server.js`: startup-only private history/media purge; the `admin-force-reconnect` socket event; no host process restart API.
+- `lib/chat/wall-routes.js`: wall `clear` action and owner-post protection.
+- `lib/admin/room-administration-routes.js`: `pinned` is a room property, with `room_pin` quota/permission; not a wall or membership pin.
+- `lib/admin/site-settings-routes.js`: validated radio URL and site settings persistence.
+- `lib/chat/message-policy.js`: repeat threshold is applied to identical public-room messages in a five-second window, independently of the seven-message cap.
+- `lib/admin/backup-snapshot-routes.js` and `lib/admin/backup-snapshot-store.js`: durable managed snapshots and staged deletion/rollback.
+- `index.html`: maintenance login-banner toggle and per-member reconnect control.
+
+### External terminology cross-check
+
+A public Iraqi chat subscription description at https://www.iraq7.net/rules2/ describes «حذف الحائط» as deleting member wall posts, «حذف صورة العضو», «حذف الرسائل العامة», «إعلانات», and «اسكات العضو» as separate moderator capabilities. It supports interpreting «حذف الحائط» as wall-post cleanup, but does not establish the exact permissions, target protections, or UI sequence for the video. A modern Arabic chat feature catalog at https://vorzyx.com/ar/chat-plans/ describes wall-post pinning separately from member moderation, which supports keeping wall pin separate from room pin; it is only terminology corroboration, not the legacy control's specification.
+
+No production data or application code was changed by this evidence-mapping update.
