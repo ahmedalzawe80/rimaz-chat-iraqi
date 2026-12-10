@@ -1072,3 +1072,19 @@ test('site display domain is persisted as display-only text and never changes th
   const publicHtml = fs.readFileSync(path.join(__dirname, '..', 'public', 'index.html'), 'utf8');
   assert.equal(publicHtml, html);
 });
+
+
+test('maintenance radio URL appears in reference order and uses a dedicated scoped persistence route', () => {
+  assert.match(html, /async function saveMaintenanceRadioStationUrl\(\)[\s\S]*?api\('\\/api\\/admin\\/site-settings\\/radio'/);
+  assert.match(html, /id="maintenanceRadioStationUrl" type="url" maxlength="2048"/);
+  assert.match(html, /const radioCard=takeMaintenanceCard\('إذاعة الراديو'\)/);
+  const start = html.indexOf('const maintenanceSequence=');
+  const end = html.indexOf('.filter(Boolean);', start);
+  const sequence = html.slice(start, end);
+  assert.ok(start >= 0 && end > start);
+  assert.ok(sequence.indexOf('repeatCard') < sequence.indexOf('radioCard'));
+  assert.ok(sequence.indexOf('radioCard') < sequence.indexOf('siteCard'));
+  assert.ok(html.includes('إدارة الموقع وبنر الدخول'));
+  const publicHtml = fs.readFileSync(path.join(__dirname, '..', 'public', 'index.html'), 'utf8');
+  assert.equal(publicHtml, html, 'root and public browser entry files must remain identical');
+});
