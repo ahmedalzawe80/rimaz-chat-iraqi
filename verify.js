@@ -910,7 +910,7 @@ if (html) {
     let valid = true;
     scripts.forEach((source, index) => {
       try { new vm.Script(source, { filename: `index.html:inline-script-${index + 1}` }); }
-      catch (error) { valid = false; fail(`inline browser script ${index + 1} syntax`, error.message); }
+      catch (error) { valid = false; fail(`inline browser script ${index + 1} syntax`, `${error.message}\n${error.stack || ''}`); }
     });
     if (valid) pass(`${scripts.length} inline browser script(s) compile`);
   }
