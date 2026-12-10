@@ -222,3 +222,19 @@ Freshly indexed public chat pages were inspected, including https://sahr0.com/za
 The same pages distinguish several concepts in their UI vocabulary: «الصورة» / «الغلاف» / «بنر الحالة» / «الإطار» / «البنر». Thus the word «البنر» alone is ambiguous across chat platforms. In Rimaz, the exact member-card code path is authoritative for this button: it opens rank/group assignment, not the personal banner image uploader or the separate rank-banner artwork manager. Preserve the code-defined distinction.
 
 Sources: https://sahr0.com/zawiya-chat ; https://chatjawaly.com/ ; https://farahchat.com/ ; https://abo-arish.com/ .
+## Follow-up — maintenance controls and remaining reference-only gaps (2026-12-10)
+
+### Verified current maintenance behavior
+- «حذف الفلتر» confirms, disables the filter, empties allowed/blocked/monitored lists, and deliberately preserves the monitor log. The separate «مسح سجل كلمات المراقبة» action clears only `monitorLog` and preserves filter rules. Both currently require `chat_filter_manage`.
+- «حذف منشورات الحائط» confirms and calls the wall-control route. The server-side wall policy protects the site owner's posts from non-owner deletion; it does not delete chat messages or member accounts. Separate stop/restart operations change wall availability.
+- «حذف سجل الدخول» confirms and clears login-history entries; the route also records the administrative clear action in the audit log.
+- «تصفير اللايكات» is a separate member operation with confirmation; it resets only the selected member's likes.
+- The repeat-count editor is not a generic message repeater. It reads and updates `bots.antiSpam.repeatLimit`, accepts integer values 1–20, and requires `bots_manage`. The input remains disabled until the stored value loads successfully.
+- Backup snapshot UI exposes create, download, delete, and a preview/confirmation flow before restore. Snapshot documentation warns that backups can contain account data and password hashes; do not treat restore/delete as casual maintenance actions.
+
+### Video controls not currently evidenced as implemented in Rimaz
+- The video shows «حذف الملفات الخاصة» and a database table with per-row controls. No corresponding «private files» delete control or matching action was found in the current `index.html` review. Do not add a destructive endpoint without establishing exactly which private files are targeted and whether references/retention rules apply.
+- The video shows a domain selector with `sahr.gq` in site settings. The current Rimaz site-settings form and `/api/admin/site-settings` route handle site identity, theme, media, intervals, quotas, modules and radio URL, but no domain selector/domain-switch endpoint was found. Searches for the literal `sahr.gq` and Arabic chat-domain selection did not identify reliable provider documentation. This may be a host/account-level domain selection rather than a site preference; keep unresolved.
+- The video shows additional controls such as pinned wall/status, memberships, reconnect, add bot, and database row operations. Each requires a separate route/permission/data-model audit before claiming parity or implementing it.
+
+No destructive maintenance operation, domain change, or private-file deletion behavior was added in this follow-up.
