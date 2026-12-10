@@ -176,8 +176,8 @@ test('admin navigation is a left vertical sidebar with the selected section on t
 test('the in-chat R brand strip is removed while login logo and banner remain managed', () => {
   assert.doesNotMatch(html, /<div class="chatSiteBrand"/);
   assert.doesNotMatch(html, /chatSiteLogoFallback/);
-  assert.match(html, /document\\.getElementById\\('rlSiteLogo'\\)/);
-  assert.match(html, /document\\.getElementById\\('rimazSiteBanner'\\)/);
+  assert.ok(html.includes("document.getElementById('rlSiteLogo')"));
+  assert.ok(html.includes("document.getElementById('rimazSiteBanner')"));
   assert.ok(html.includes("siteAssetField('loginBanner'"));
   assert.ok(html.includes('function uploadSiteAsset(asset)'));
   assert.ok(html.includes('function deleteSiteAsset(asset)'));
@@ -554,7 +554,7 @@ test('site add-ons include the default room image asset and room cards use it as
   assert.ok(html.includes("siteAssetField('defaultRoomImage'"));
   assert.ok(html.includes("'siteDefaultRoomImagePreview'"));
   assert.ok(html.includes("siteAsset-'+asset"));
-  assert.ok(html.includes('DEFAULT_ROOM_IMAGE_URL=String(s.defaultRoomImageUrl||\\'\\')'));
+  assert.ok(html.includes("DEFAULT_ROOM_IMAGE_URL=String(s.defaultRoomImageUrl||'')"));
   assert.ok(html.includes('r.image||DEFAULT_ROOM_IMAGE_URL||avatarFor({})'));
   const routes = fs.readFileSync(path.join(__dirname, '..', 'lib', 'admin', 'site-settings-routes.js'), 'utf8');
   assert.ok(routes.includes("defaultRoomImage: 'defaultRoomImageUrl'"));
