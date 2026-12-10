@@ -1106,3 +1106,21 @@ test('maintenance radio URL appears in reference order and uses a dedicated scop
   const publicHtml = fs.readFileSync(path.join(__dirname, '..', 'public', 'index.html'), 'utf8');
   assert.equal(publicHtml, html, 'root and public browser entry files must remain identical');
 });
+
+
+test('maintenance banner toggle controls the uploaded main login banner, not rank or personal chat banners', () => {
+  const start = html.indexOf('async function toggleMaintenanceLoginBanner()');
+  const end = html.indexOf('async function setSiteBannerEnabled', start);
+  const toggle = html.slice(start, end);
+  assert.ok(start >= 0 && end > start);
+  assert.match(toggle, /hasClientPermission\('site_identity_manage'\)/);
+  assert.match(toggle, /api\('\\/api\\/admin\\/site-assets\\/banner-state'/);
+  assert.match(html, /maintenancePublicSettings\\.loginBannerEnabled/);
+  assert.match(html, /id="maintenanceLoginBannerToggle" data-enabled=/);
+  assert.match(html, /id="maintenanceLoginBannerStatus"/);
+  assert.ok(html.includes('إطفاء بنر'));
+  assert.ok(html.includes('تشغيل بنر'));
+  assert.ok(html.includes("const bannerCard='<div class=\"adminCard\">"));
+  assert.ok(html.includes("if(me?.owner||hasClientPermission('chat_banners_manage'))bannerActions.push"));
+  assert.doesNotMatch(html, /const bannerCard=takeMaintenanceCard\\('إضافة بنر'\\)/);
+});
