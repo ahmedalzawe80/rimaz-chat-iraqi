@@ -1008,3 +1008,13 @@ test('member admin tools follow the reference field order while retaining non-re
     assert.ok(extras.includes(token), 'extra capability moved, not removed: '+token);
   }
 });
+
+
+test('VPN restriction control matches the reference button presentation without claiming unsupported detection', () => {
+  const start = html.indexOf('async function adminClientAccessPanel()');
+  const end = html.indexOf('async function saveAdminClientAccess()', start);
+  const panel = html.slice(start, end);
+  assert.match(panel, /<button type="button" disabled[^>]*>حظر VPN<\/button>/);
+  assert.match(panel, /id="clientAccessVpnStatus"[^>]*>\(غير مثبت\)<\/span>/);
+  assert.match(panel, /لا يوجد مصدر كشف موثوق مهيأ حالياً/);
+});
