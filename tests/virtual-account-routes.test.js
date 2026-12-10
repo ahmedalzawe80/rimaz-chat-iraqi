@@ -52,6 +52,21 @@ function harness(overrides = {}) {
 
 const valid = { name: 'مساعد الغرفة', roomId: 'public', rankId: 'none', status: 'available', country: 'العراق', rankColor: '#336699', enabled: true };
 
+
+test('virtual accounts can retain and select custom display-only ranks', async () => {
+  const h = harness({ getRankIds: () => ['custom-chatmaster'] });
+  const result = await h.invoke('POST', '/api/admin/virtual-accounts', {
+    body: { ...valid, rankId: 'custom-chatmaster' }
+  });
+  assert.equal(result.statusCode, 201);
+  assert.equal(result.body.account.rankId, 'custom-chatmaster');
+  const updated = await h.invoke('PATCH', '/api/admin/virtual-accounts/:id', {
+    params: { id: result.body.account.id }, body: { statusText: 'متواجد' }
+  });
+  assert.equal(updated.statusCode, 200);
+  assert.equal(updated.body.account.rankId, 'custom-chatmaster');
+});
+
 test('virtual-account routes require the dedicated capability', async () => {
   const h = harness();
   h.state.allowed = false;
