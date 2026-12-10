@@ -1320,7 +1320,7 @@ async function openMemberProfileAdminReference(n){
 async function openMemberProfile(name){
  const a=await api('/api/members');const u=a.find(x=>key(x.name)===key(name));if(!u)return;const p=u.profile||{};const dn=displayFor(u)||name;const profileRoom=rooms.find(r=>String(r.id)===String(u.room));
  let inlineAdmin='';
- if(me?.staff&&key(name)!==key(me.name)){
+ if((me?.staff||hasClientPermission('member_banner_manage'))&&key(name)!==key(me.name)){
   try{
    const d=await api('/api/admin/data');window.adminCachedData=d;syncRankDefinitions(d);window.adminCachedUsers=[...(d.users||[]),...(d.guests||[])];
    const can=perm=>hasClientPermission(perm);
