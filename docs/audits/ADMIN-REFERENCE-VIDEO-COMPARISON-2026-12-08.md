@@ -1270,3 +1270,15 @@ The Maintenance radio editor now uses the reference's single inline row: label, 
 ### Repeat-count row visual refinement
 
 The reference maintenance screen shows the repeat count as one compact row with an «تعديل» action, numeric input, and «عدد مرات التكرار» label. The Maintenance card now follows that order and keeps the existing server-backed anti-spam repeatLimit behavior (1–20) unchanged. The regression test verifies the inline layout and the existing bot-settings save path.
+
+
+## Maintenance banner control — evidence-based mapping (2026-12-10)
+
+The enlarged reference frames show the site identity page's main banner upload (00:76), followed by the Maintenance control «إطفاء بنر» with status «مفعل» (00:78–00:80). Rimaz already stores this exact site-level state as loginBannerEnabled, exposes it through public settings, and has the dedicated PUT /api/admin/site-assets/banner-state route used by the site identity checkbox «تفعيل البنر الرئيسي لصفحة الدخول».
+
+PR #37 now places a Maintenance toggle in the reference position and reuses that existing state and route:
+- enabled: button «إطفاء بنر», status «(مفعل)»;
+- disabled: button «تشغيل بنر», status «(غير مفعل)»;
+- the action requires owner or site_identity_manage permission and updates the existing public login-page hero/banner immediately.
+
+This mapping is grounded in the adjacent site-identity banner upload and the existing one-to-one persisted login-banner switch. It is explicitly not mapped to rank banners or personal member banners. The separate «إضافة بنر» shortcut for chat-rank banner management remains in Maintenance extras, not in the reference banner-toggle position.
