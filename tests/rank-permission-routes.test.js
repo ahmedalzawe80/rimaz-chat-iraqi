@@ -5,13 +5,14 @@ const assert = require('node:assert/strict');
 const { registerRankPermissionRoutes } = require('../lib/admin/rank-permission-routes');
 
 function harness(overrides = {}) {
+  const { db: dbOverrides = {}, ...routeOverrides } = overrides;
   const routes = new Map();
   const state = { allowed: true, ownPermissions: ['kick_room'], revokeDuringQueue: false, saves: 0, transactions: 0, emitStateCalls: 0, events: [], logs: [] };
   const db = {
     rankDefinitions: [{ id: 'admin-full', name: 'مدير', permissions: ['kick_room'] }],
     accountPermissions: {},
     profiles: {}, subscriptionPlans: [], subscriptions: [], rankAudit: [],
-    ...overrides.db
+    ...dbOverrides
   };
   const users = { member: { name: 'member' }, 'site-owner': { name: 'site-owner' } };
   const app = {
@@ -46,7 +47,7 @@ function harness(overrides = {}) {
     emitState: () => { state.emitStateCalls++; },
     io: { emit: (...args) => state.events.push(args) },
     logger: { error: (...args) => state.logs.push(args) },
-    ...overrides
+    ...routeOverrides
   });
 
   async function invoke(method, path, { user = {}, body = {}, params = {} } = {}) {
