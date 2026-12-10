@@ -689,7 +689,7 @@ test('rank and super artwork grid uses the four-column reference layout on phone
   assert.ok(html.includes('b.innerHTML=rankArtPanel+giftIconPanel+smileySection+maintenanceNavigation+extraTools'));
 });
 
-test('virtual speaking-account form follows the reference stacked fields and circular image control', () => {
+test('virtual speaking-account form uses responsive fields and the reference circular image control', () => {
   const start = html.indexOf('function adminVirtualAccountsPanel');
   const end = html.indexOf('async function saveVirtualAccount', start);
   const panel = html.slice(start, end);
@@ -704,7 +704,7 @@ test('virtual speaking-account form follows the reference stacked fields and cir
   assert.match(panel, /id="virtualColor"/);
   assert.match(panel, /id="virtualCountry"/);
   assert.match(panel, /id="virtualIp"/);
-  assert.match(html, /\.virtualAccountForm\{display:grid;grid-template-columns:minmax\(0,1fr\)/);
+  assert.ok(html.includes('.admin>.adminPanel .adminCard .virtualAccountForm{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:7px;width:100%;max-width:100%;margin:8px 0}'));
   assert.match(html, /\.virtualAccountAvatar\{position:relative;width:104px;height:104px/);
 });
 
@@ -732,7 +732,7 @@ test('reference ban allowlists use blue section labels, compact two-column optio
   assert.match(html, /\.clientAccessVpnStatus\{display:inline-block/);
 });
 
-test('site settings use a scoped vertical reference form while preserving original control IDs and save action', () => {
+test('site settings use responsive scoped fields while preserving original control IDs and save action', () => {
   const start = html.indexOf("if(t==='site'){");
   const end = html.indexOf("else if(t==='smileys')", start);
   const site = html.slice(start, end > start ? end : start + 16000);
@@ -746,7 +746,7 @@ test('site settings use a scoped vertical reference form while preserving origin
   const saveSiteEnd = html.indexOf('function ', saveSiteStart + 10);
   assert.ok(saveSiteStart >= 0 && saveSiteEnd > saveSiteStart);
   assert.doesNotMatch(html.slice(saveSiteStart, saveSiteEnd), /radioStationUrl/);
-  assert.match(html, /\.siteSettingsFields>\.adminGrid\{grid-template-columns:minmax\(0,1fr\)/);
+  assert.ok(html.includes('.admin>.adminPanel .siteSettingsFields>.adminGrid{grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:6px}'));
 });
 
 
