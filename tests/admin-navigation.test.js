@@ -906,6 +906,14 @@ test('admin route permission mapping fails closed for unclassified endpoints', (
   assert.ok(map.includes('return null;'));
 });
 
+test('nickname-reveal maintenance cleanup is a separate permission-gated action and never clears login history', () => {
+  assert.match(html, /if\(me\?\.owner\|\|hasClientPermission\('member_nicknames_log_clear'\)\)nicknameLogActions\.push/);
+  assert.ok(html.includes('onclick="clearMemberNicknameRevealLog()">مسح سجل كشف الأسماء</button>'));
+  assert.match(html, /async function clearMemberNicknameRevealLog\(\)[\s\S]*?api\('\/api\/admin\/member-nickname-reveal-log',\{method:'DELETE'\}\)/);
+  assert.match(html, /تأكيد مسح سجل كشف الأسماء فقط؟ لن يُحذف سجل الدخول أو حسابات الأعضاء/);
+  assert.ok(html.includes("const nicknameCard=takeMaintenanceCard('سجل كشف الأسماء')"));
+});
+
 test('maintenance presentation follows the reference control sequence and preserves extra tools separately', () => {
   assert.match(html, /const maintenanceSequence=\[loginCard,auditCard,filterCard,nicknameCard,wallCard,bannerCard,backupPanel,repeatCard,radioCard,siteCard,databaseCard\]/);
   assert.match(html, /class="adminMaintenanceSequence"/);
