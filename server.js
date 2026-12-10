@@ -1142,7 +1142,7 @@ function roleOf(u){if(!u)return 'member';return isOwnerName(u.name)?'owner':'mem
 function canMessageClosedPrivate(u){return !!(u&&(isOwner(u)||hasPermission(u,'private_chat_override')));}
 function isOwner(u){return !!u&&isOwnerName(u.name);}
 function isAdmin(u){return !!u&&(isOwner(u)||hasPermission(u,'panel_access'));}
-function isStaff(u){return !!u&&(isOwner(u)||['panel_access','presence_hidden_view','kick_room','ban_room','mute_room','global_kick','global_ban','rank_art_manage','member_decoration_manage','member_banner_manage'].some(p=>hasPermission(u,p)));}
+function isStaff(u){return !!u&&(isOwner(u)||['panel_access','presence_hidden_view','kick_room','ban_room','mute_room','global_kick','global_ban','rank_art_manage','member_decoration_manage'].some(p=>hasPermission(u,p)));}
 function getUser(name){ const k=findUserKey(name); return k ? db.users[k] : null; }
 function getGuest(name){ const k=findGuestKey(name); return k ? db.guests[k] : null; }
 function accountKey(name){ return findUserKey(name) || findGuestKey(name) || cleanName(name); }
