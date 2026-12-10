@@ -1311,3 +1311,12 @@ PR #37 now renders the three reference groups in that exact order using the exis
 3. `adminSmileys(d)` — existing two-column smiley grid, numeric ordering input, delete action, and advanced shortcut editor.
 
 The full animated-GIF catalog, gift assignment/removal, and VIP workflows remain available on the dedicated Gifts page; no capability or handler was removed. This is a presentation consolidation only. Permission gates, API routes, catalog records, and persistence behavior are unchanged. Regression coverage verifies the single continuous sequence and that the full gift manager remains separately available.
+
+
+## Follow-up — adaptive administration content layout (2026-12-11)
+
+The new 2026-12-06 recording was rechecked at full resolution. At 00:50 the «الصلاحيات» editor shows a rank selector followed by a single-column permission list and inline numeric quota rows. The rank/super icon grid is shown later inside «إضافات» (approximately 01:10), under «أيقونات الرتب والسوبر»; it is a separate artwork library, not the rank selector in «الصلاحيات».
+
+A layout cause was identified in the current branch: the generic admin form grid was forced to three columns at every viewport width, while the rank quota, virtual-account, and site-settings subgrids were independently forced to one column. On a narrow phone content pane this could squeeze rank metadata fields into unusably narrow columns; on a wide desktop pane it left available horizontal space unused.
+
+The layout now uses content-aware auto-fit columns with minimum usable widths. Narrow panes resolve to one column, preserving the phone reference's stacked fields and permission list; wider panes gain additional columns without reducing text size. Permission rows also become a responsive grid only when there is room for more than one readable column. The left navigation width and order are unchanged. No permission keys, rank identifiers, quota values, server routes, or authorization behavior were changed.
