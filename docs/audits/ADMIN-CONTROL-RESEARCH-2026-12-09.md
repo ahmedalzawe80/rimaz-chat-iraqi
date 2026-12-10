@@ -238,3 +238,19 @@ Sources: https://sahr0.com/zawiya-chat ; https://chatjawaly.com/ ; https://farah
 - The video shows additional controls such as pinned wall/status, memberships, reconnect, add bot, and database row operations. Each requires a separate route/permission/data-model audit before claiming parity or implementing it.
 
 No destructive maintenance operation, domain change, or private-file deletion behavior was added in this follow-up.
+
+## Security contract clarification — owner-supplied site JavaScript (2026-12-10)
+
+A source recheck found that the prior audit wording saying administrator-supplied JavaScript was intentionally excluded is inaccurate for the current PR head. The current implementation does expose this field:
+
+- The site-settings editor renders the JavaScript textarea only when the authenticated client is the site owner.
+- `PUT /api/admin/site-settings` independently enforces owner-only writes and caps the value at 12,000 characters.
+- `GET /api/public/settings` includes the stored `customJavaScript` value in the public response.
+- The public page's `loadPublicSiteSettings()` creates a script element and inserts that code into the document head. Therefore the stored code executes in the browser context of every visitor/member loading the page; it is not sandboxed and is not restricted to the owner's own browser.
+- The UI warning accurately says the script runs in all visitor and member browsers and that only the owner may edit it.
+
+This matches the presence of the programmer-only field in the reference video, but it is a high-trust site-owner capability with broad client-side impact. A compromised owner account or unsafe pasted script can affect every site visitor and potentially access data available to that page context. The owner-only write check is an authorization boundary, not a sandbox or execution safety guarantee.
+
+Do not describe the feature as absent, and do not silently remove it because the reference shows it. Any future hardening/removal decision must be explicit and tested against the intended customization requirement. Candidate mitigations (such as a deliberate enable/disable gate, strong owner-session protections, audited changes, and a separately sandboxed extension mechanism) require a separate design decision; a sandboxed iframe would not be a drop-in replacement if the code expects direct access to the chat page DOM.
+
+No application code or production data was changed in this clarification.
