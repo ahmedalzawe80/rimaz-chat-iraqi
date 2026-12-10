@@ -16,7 +16,7 @@ test('built-in bot settings are nested under additions, not a first-level sideba
   assert.doesNotMatch(html, /adminTab\('bots'\)">الوهمي الناطق/);
 });
 test('bot tab is permission-filtered and the rendered maintenance navigation is included under additions', () => {
-  assert.ok(html.includes('b.innerHTML=maintenanceNavigation+rankArtPanel+giftIconPanel+smileySection+extraTools'));
+  assert.ok(html.includes('b.innerHTML=rankArtPanel+giftIconPanel+smileySection+maintenanceNavigation+extraTools'));
   assert.match(html, /t==='bots'\)\{if\(!me\?\.owner&&!hasClientPermission\('bots_manage'\)\)/);
 });
 
@@ -257,7 +257,7 @@ test('chat-tools catalog projection receives the site-level gifts module policy'
 test('add-ons provide a permission-filtered hub to existing maintenance sections without duplicating APIs', () => {
   assert.match(html, /إدارة وصيانة الموقع/);
   assert.match(html, /class="adminMaintenanceSequence"/);
-  assert.match(html, /const maintenanceSequence=\[loginCard,auditCard,filterCard,nicknameCard,wallCard,bannerCard,botCard,backupPanel,repeatCard,radioCard,siteCard,databaseCard\]/);
+  assert.match(html, /const maintenanceSequence=\[loginCard,auditCard,filterCard,nicknameCard,wallCard,bannerCard,backupPanel,repeatCard,radioCard,siteCard,databaseCard\]/);
   for (const permission of ['audit_view','chat_filter_manage','wall_clear','users_view','backup_manage','site_admin','chat_banners_manage','control_center_manage']) assert.ok(html.includes("hasClientPermission('" + permission + "')"), permission);
   for (const tab of ['audit','filter','wall','users','backups','site','chatbanners','controlcenter']) assert.ok(html.includes("adminTab('" + tab + "')"), tab);
   assert.ok(html.includes("smileys:smileysPermissions.some(can)||wallPermissions.some(can)"));
