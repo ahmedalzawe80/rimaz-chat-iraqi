@@ -500,3 +500,32 @@ test('legacy site settings without wall post interval retain the safe zero-minut
   assert.equal(saved.statusCode, 200);
   assert.equal(saved.body.settings.wallPostIntervalMinutes, 0);
 });
+
+test('display-only domain is validated, persisted and exposed without becoming a URL', async () => {
+  const h = harness();
+  const saved = await h.invoke('PUT', '/api/admin/site-settings', {
+    user: { name: 'owner', owner: true },
+    body: { siteName: 'ريماز', displayDomain: ' Sahr.GQ ' }
+  });
+  assert.equal(saved.statusCode, 200);
+  assert.equal(saved.body.settings.displayDomain, 'sahr.gq');
+  assert.equal(h.db.siteSettings.displayDomain, 'sahr.gq');
+  assert.equal(h.state.events.at(-1)[1].displayDomain, 'sahr.gq');
+  assert.equal((await h.invoke('GET', '/api/public/settings')).body.displayDomain, 'sahr.gq');
+
+  const preserved = await h.invoke('PUT', '/api/admin/site-settings', {
+    user: { name: 'owner', owner: true },
+    body: { siteName: 'ريماز بعد التعديل' }
+  });
+  assert.equal(preserved.body.settings.displayDomain, 'sahr.gq');
+
+  const previous = h.db.siteSettings;
+  for (const displayDomain of ['https://sahr.gq', 'sahr.gq/path', 'sahr.gq:443', 'bad domain', '-bad.example', 'bad-.example', 'x'.repeat(254)]) {
+    const rejected = await h.invoke('PUT', '/api/admin/site-settings', {
+      user: { name: 'owner', owner: true },
+      body: { siteName: 'ريماز', displayDomain }
+    });
+    assert.equal(rejected.statusCode, 400, displayDomain);
+    assert.equal(h.db.siteSettings, previous);
+  }
+});
