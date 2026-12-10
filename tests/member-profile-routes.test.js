@@ -89,10 +89,12 @@ test('member banner upload has a dedicated permission, protects owner, commits b
   assert.equal(owner.status, 403);
   assert.equal(h.db.profiles.owner.banner, undefined);
 
+  h.db.profiles.alice.banner = '/uploads/alice-banner.webp';
   const saved = await h.invoke('POST', '/api/admin/member-banner/:name', { params: { name: 'alice' }, file: { filename: 'new.webp' } });
   assert.equal(saved.status, 200);
   assert.equal(h.db.profiles.alice.banner, '/uploads/new.webp');
-  assert.deepEqual(h.removed, ['/uploads/alice.webp']);
+  assert.deepEqual(h.removed, ['/uploads/alice-banner.webp']);
+  assert.equal(h.db.profiles.alice.avatar, '/uploads/alice.webp', 'replacing a banner must never delete the member avatar');
   assert.equal(h.events.at(-1)[0], 'profile-changed');
 
   const failed = harness({ permissions: ['member_banner_manage'] });
