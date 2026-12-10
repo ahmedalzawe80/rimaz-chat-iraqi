@@ -97,6 +97,45 @@ test('public settings expose only the configured site identity asset URLs and ba
   assert.equal(result.body.buttonColor, '#58bf61');
 });
 
+test('custom JavaScript is public to visitors only as the configured bounded script', async () => {
+  const h = harness();
+  h.db.siteSettings.customJavaScript = 'window.rimazCustomFlag = true;';
+  const result = await h.invoke('GET', '/api/public/settings');
+  assert.equal(result.body.customJavaScript, 'window.rimazCustomFlag = true;');
+});
+
+test('custom JavaScript can only be changed by the owner and is preserved by unrelated site updates', async () => {
+  const h = harness();
+  h.db.siteSettings.customJavaScript = 'window.originalCustomFlag = true;';
+  const denied = await h.invoke('PUT', '/api/admin/site-settings', {
+    user: { name: 'manager' }, body: { siteName: 'ريماز', customJavaScript: 'window.evil = true;' }
+  });
+  assert.equal(denied.statusCode, 403);
+  assert.equal(h.db.siteSettings.customJavaScript, 'window.originalCustomFlag = true;');
+  const saved = await h.invoke('PUT', '/api/admin/site-settings', {
+    user: { name: 'owner', owner: true }, body: { siteName: 'ريماز', customJavaScript: 'window.rimazCustomFlag = true;' }
+  });
+  assert.equal(saved.statusCode, 200);
+  assert.equal(saved.body.settings.customJavaScript, 'window.rimazCustomFlag = true;');
+  assert.equal(h.state.events.at(-1)[1].customJavaScript, 'window.rimazCustomFlag = true;');
+  const preserved = await h.invoke('PUT', '/api/admin/site-settings', {
+    user: { name: 'owner', owner: true }, body: { siteName: 'ريماز بعد تعديل الاسم' }
+  });
+  assert.equal(preserved.body.settings.customJavaScript, 'window.rimazCustomFlag = true;');
+  assert.equal((await h.invoke('GET', '/api/public/settings')).body.customJavaScript, 'window.rimazCustomFlag = true;');
+});
+
+test('custom JavaScript rejects non-text and oversized scripts before persistence', async () => {
+  const h = harness();
+  for (const customJavaScript of [null, 123, 'x'.repeat(12001)]) {
+    const result = await h.invoke('PUT', '/api/admin/site-settings', {
+      user: { name: 'owner', owner: true }, body: { siteName: 'ريماز', customJavaScript }
+    });
+    assert.equal(result.statusCode, 400);
+  }
+  assert.equal(h.state.saves, 0);
+});
+
 test('site settings reads and writes require owner or exact site_admin permission', async () => {
   const h = harness();
   assert.equal((await h.invoke('GET', '/api/admin/site-settings')).statusCode, 200);
