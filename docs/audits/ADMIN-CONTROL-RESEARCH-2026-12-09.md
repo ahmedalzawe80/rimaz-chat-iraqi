@@ -283,7 +283,7 @@ Source comparison and safe conclusions:
 - The database table's per-row delete/add controls are visible, but the screenshot does not identify the table's entity type, persistence model, constraints, or intended add/delete semantics. The current health/database panel is read-only diagnostics, not a row editor.
 - The repeat count and radio URL are separate settings. The current repeat count is the anti-spam repeatLimit (1–20); the radio URL is a site setting. Neither should be conflated with a generic message repeater or a radio streaming service implementation without checking the precise UI event and route.
 
-These controls remain reference-only where their action scope is not established. No destructive endpoint, global restart/reconnect, wall/member pin, membership pin, banner toggle, or database-row editor was added. No production data was changed.
+These controls remain reference-only where their action scope is not established. No destructive endpoint, global restart/reconnect, wall/member pin, membership pin, or database-row editor was added. The main login-page banner toggle and compact managed-backup controls were implemented separately in PR #37 using existing application contracts; see ADMIN-REFERENCE-VIDEO-COMPARISON-2026-12-08.md. No production data was changed.
 
 ## External terminology cross-check — restart, reconnect, and banner (2026-12-10)
 
@@ -295,3 +295,8 @@ Useful but non-authoritative comparisons:
 - Arabic searches for «تثبيت الحائط» and «تثبيت العضويات», and English searches for wall/member pin controls and database-row editors, did not locate a reliable source matching this reference. The database_state table's row entity and add/delete semantics therefore remain unverified.
 
 These comparisons are terminology clues only. The exact reference video and Rimaz route/state contracts remain the implementation authority. No global restart, global reconnect, wall/member pin, private-file bulk purge, or database-row mutation has been implemented.
+
+
+## Reconciliation with implemented maintenance mappings (2026-12-10)
+
+The main login-page banner toggle is implemented from the adjacent Site identity banner evidence and the existing loginBannerEnabled route. The backup panel is implemented as a compact view over Rimaz's managed snapshots; «استعادة آخر نسخة احتياطي» opens a preview and still requires the established confirmation flow. The database_state grid is not treated as arbitrary live database rows. The unresolved actions remain global restart/reconnect, wall pin, membership pin, private-file bulk deletion, and the unidentified row add/delete semantics shown in the legacy table.
