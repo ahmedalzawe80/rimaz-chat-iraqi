@@ -1320,3 +1320,6 @@ The new 2026-12-06 recording was rechecked at full resolution. At 00:50 the «ا
 A layout cause was identified in the current branch: the generic admin form grid was forced to three columns at every viewport width, while the rank quota, virtual-account, and site-settings subgrids were independently forced to one column. On a narrow phone content pane this could squeeze rank metadata fields into unusably narrow columns; on a wide desktop pane it left available horizontal space unused.
 
 The layout now uses content-aware auto-fit columns with minimum usable widths. Narrow panes resolve to one column, preserving the phone reference's stacked fields and permission list; wider panes gain additional columns without reducing text size. Permission rows also become a responsive grid only when there is room for more than one readable column. The left navigation width and order are unchanged. No permission keys, rank identifiers, quota values, server routes, or authorization behavior were changed.
+
+
+The rank/super artwork grid was also aligned to the four-column arrangement visible in the reference's «إضافات» sequence (around 01:10). This is distinct from the «الصلاحيات» editor, which shows a rank dropdown and a flat permission list around 00:50.
