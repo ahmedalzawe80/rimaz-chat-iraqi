@@ -529,3 +529,64 @@ test('display-only domain is validated, persisted and exposed without becoming a
     assert.equal(h.db.siteSettings, previous);
   }
 });
+
+
+test('maintenance radio URL update is scoped, validated, audited and preserves unrelated settings', async () => {
+  const h = harness();
+  const saved = await h.invoke('PUT', '/api/admin/site-settings/radio', {
+    user: { name: 'manager' },
+    body: { radioStationUrl: ' https://radio.example/live.mp3 ' }
+  });
+  assert.equal(saved.statusCode, 200);
+  assert.equal(saved.body.radioStationUrl, 'https://radio.example/live.mp3');
+  assert.equal(h.db.siteSettings.radioStationUrl, 'https://radio.example/live.mp3');
+  assert.equal(h.db.siteSettings.siteName, 'ريماز');
+  assert.equal(h.db.siteSettings.logoUrl, '/uploads/logo.png');
+  assert.equal(h.db.adminAuditLogs[0].path, '/api/admin/site-settings/radio');
+  assert.deepEqual(h.state.events.at(-1), ['site-settings-changed', { radioStationUrl: 'https://radio.example/live.mp3' }]);
+  assert.equal((await h.invoke('GET', '/api/public/settings')).body.radioStationUrl, 'https://radio.example/live.mp3');
+});
+
+test('maintenance radio URL update rejects malformed URLs and non-string payloads before persistence', async () => {
+  const h = harness();
+  const previousSettings = h.db.siteSettings;
+  const previousAudit = h.db.adminAuditLogs;
+  for (const radioStationUrl of [null, 123, 'javascript:alert(1)', 'ftp://radio.example/live', 'https://user:pass@radio.example/live', 'x'.repeat(2049)]) {
+    const rejected = await h.invoke('PUT', '/api/admin/site-settings/radio', {
+      user: { name: 'manager' },
+      body: { radioStationUrl }
+    });
+    assert.equal(rejected.statusCode, 400);
+    assert.equal(h.db.siteSettings, previousSettings);
+    assert.equal(h.db.adminAuditLogs, previousAudit);
+  }
+  assert.equal(h.state.saves, 0);
+  assert.equal(h.state.events.length, 0);
+});
+
+test('maintenance radio URL update rechecks permission and rolls back failed persistence', async () => {
+  const h = harness();
+  h.state.allowed = false;
+  assert.equal((await h.invoke('PUT', '/api/admin/site-settings/radio', {
+    user: { name: 'manager' }, body: { radioStationUrl: 'https://radio.example/live' }
+  })).statusCode, 403);
+
+  h.state.allowed = true;
+  h.state.revokeOnTransaction = true;
+  assert.equal((await h.invoke('PUT', '/api/admin/site-settings/radio', {
+    user: { name: 'manager' }, body: { radioStationUrl: 'https://radio.example/live' }
+  })).statusCode, 403);
+  assert.equal(h.state.saves, 0);
+
+  h.state.revokeOnTransaction = false;
+  h.state.failSave = true;
+  const previousSettings = h.db.siteSettings;
+  const previousAudit = h.db.adminAuditLogs;
+  const failed = await h.invoke('PUT', '/api/admin/site-settings/radio', {
+    user: { name: 'manager' }, body: { radioStationUrl: 'https://radio.example/live' }
+  });
+  assert.equal(failed.statusCode, 500);
+  assert.equal(h.db.siteSettings, previousSettings);
+  assert.equal(h.db.adminAuditLogs, previousAudit);
+  assert.equal(h.state.events.length, 0);
+});
