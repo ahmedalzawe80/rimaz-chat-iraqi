@@ -591,3 +591,16 @@ test('maintenance radio URL update rechecks permission and rolls back failed per
   assert.equal(h.db.adminAuditLogs, previousAudit);
   assert.equal(h.state.events.length, 0);
 });
+
+
+test('general site settings updates preserve the radio URL managed in Maintenance when the field is omitted', async () => {
+  const h = harness();
+  h.db.siteSettings.radioStationUrl = 'https://radio.example/live.mp3';
+  const saved = await h.invoke('PUT', '/api/admin/site-settings', {
+    user: { name: 'manager' },
+    body: { siteName: 'ريماز بعد تعديل الإعدادات العامة' }
+  });
+  assert.equal(saved.statusCode, 200);
+  assert.equal(saved.body.settings.radioStationUrl, 'https://radio.example/live.mp3');
+  assert.equal(h.db.siteSettings.radioStationUrl, 'https://radio.example/live.mp3');
+});
