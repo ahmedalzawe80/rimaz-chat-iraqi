@@ -331,13 +331,15 @@ test('admin panel is fixed to the full viewport and section content enters from 
 });
 
 test('admin content grids adapt to available width while preserving the single-column phone reference', () => {
-  assert.match(html, /\\.adminPanel \\.adminGrid:not\\(\\.shortcutEditorGrid\\)\\{grid-template-columns:repeat\\(auto-fit,minmax\\(min\\(100%,260px\\),1fr\\)\\)\\}/);
-  assert.match(html, /#permissionChecks\\{display:grid;grid-template-columns:repeat\\(auto-fit,minmax\\(min\\(100%,320px\\),1fr\\)\\)/);
-  assert.match(html, /\\.rankQuotaRows\\{display:grid;grid-template-columns:repeat\\(auto-fit,minmax\\(min\\(100%,250px\\),1fr\\)\\)/);
-  assert.match(html, /\\.virtualAccountForm\\{display:grid;grid-template-columns:repeat\\(auto-fit,minmax\\(min\\(100%,280px\\),1fr\\)\\)/);
-  assert.match(html, /\\.siteSettingsFields>\\.adminGrid\\{grid-template-columns:repeat\\(auto-fit,minmax\\(min\\(100%,280px\\),1fr\\)\\)/);
-  assert.doesNotMatch(html, /\\.adminPanel \\.adminGrid:not\\(\\.shortcutEditorGrid\\)\\{grid-template-columns:repeat\\(3,minmax\\(0,1fr\\)\\)/);
+  assert.ok(html.includes('.adminPanel .adminGrid:not(.shortcutEditorGrid){grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr))}'));
+  assert.ok(html.includes('.admin>.adminPanel #permissionChecks{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:0 12px;align-items:start}'));
+  assert.ok(html.includes('.admin>.adminPanel .rankQuotaRows{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:5px;margin:8px 0}'));
+  assert.ok(html.includes('.admin>.adminPanel .adminCard .virtualAccountForm{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:7px;width:100%;max-width:100%;margin:8px 0}'));
+  assert.ok(html.includes('.admin>.adminPanel .siteSettingsFields>.adminGrid{grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:6px}'));
+  assert.ok(html.includes('.admin>.adminPanel .siteSettingsFields .adminCard>.adminGrid{grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:5px}'));
+  assert.ok(!html.includes('.adminPanel .adminGrid:not(.shortcutEditorGrid){grid-template-columns:repeat(3,minmax(0,1fr))}'));
 });
+
 
 test('legacy Messages section uses the reference composer/table and preserves message deletion', () => {
   const navStart = html.indexOf('<div class="tabs">', html.indexOf('async function openAdmin()'));
