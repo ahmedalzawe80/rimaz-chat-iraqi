@@ -27,7 +27,9 @@ function setup(overrides = {}) {
     roleOf: user => user.role || 'member',
     profile: () => ({ avatar: 'avatar' }),
     publishAnnouncement: async (item, options) => {
-      if (typeof options?.authorize === 'function' && !options.authorize()) {
+      const authorize = item._rankQuotaAuthorize;
+      if (Object.prototype.hasOwnProperty.call(item, '_rankQuotaAuthorize')) delete item._rankQuotaAuthorize;
+      if (typeof authorize === 'function' && !authorize()) {
         const error = new Error('permission revoked');
         error.code = 'ANNOUNCEMENT_PERMISSION_REVOKED';
         throw error;
@@ -84,8 +86,8 @@ test('temporary broadcast publishes once and schedules expiry only after publica
   assert.equal(h.state.published.length, 1);
   assert.equal(h.state.published[0].item.duration, '15m');
   assert.equal(h.state.published[0].item.text, 'مرحباً');
-  assert.equal(h.state.published[0].options.register, true);
-  assert.equal(typeof h.state.published[0].options.authorize, 'function');
+  assert.deepEqual(h.state.published[0].options, { register: true });
+  assert.equal(Object.hasOwn(h.state.published[0].item, '_rankQuotaAuthorize'), false);
   assert.deepEqual(h.state.published[0].item._rankQuotaActor, { name: 'admin', role: 'admin' });
   assert.equal(h.state.expiry.length, 1);
   assert.equal(h.state.permanent.length, 0);
