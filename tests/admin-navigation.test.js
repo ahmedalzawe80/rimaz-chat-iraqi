@@ -437,7 +437,9 @@ test('maintenance backup controls and database rows follow the reference while p
   assert.match(editor,/compact\?'＋':'＋ استعادة'/);
   assert.match(editor,/compact\?'🗑':'حذف'/);
   assert.match(editor,/compact\?'':'<small>'\+\(\(Number\(item\.sizeBytes\)/);
-  assert.match(editor,/compact\?'':'<br><small>'\+esc\(item\.id\)/);
+  assert.match(editor, /title=\"'\+esc\(item\.id\)\+'\"/);
+  assert.match(editor, /<td style=\"direction:ltr;overflow-wrap:anywhere\"><small title=/);
+  assert.ok(!editor.includes("'<td>#'+index"));
   assert.match(editor,/previewLatestManagedSnapshotRestore/);
   assert.match(editor,/deleteManagedDatabaseSnapshot/);
   assert.match(editor,/downloadManagedDatabaseSnapshot/);
