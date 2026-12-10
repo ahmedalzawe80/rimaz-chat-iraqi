@@ -149,7 +149,7 @@ test('admin room action declarations remain valid after editor refactors', () =>
 });
 
 test('admin navigation is a left vertical sidebar with the selected section on the right', () => {
-  assert.match(html, /\.overlay\.admin\{position:fixed!important;display:grid!important;grid-template-columns:minmax\(120px,min\(39%,230px\)\) minmax\(0,1fr\)/);
+  assert.match(html, /\.overlay\.admin\{position:fixed!important;display:grid!important;grid-template-columns:minmax\(110px,min\(37%,220px\)\) minmax\(0,1fr\)/);
   assert.match(html, /\.admin>\.tabs\{grid-column:1!important;grid-row:1!important;display:flex!important;flex-direction:column!important/);
   assert.match(html, /\.admin>\.tabs\{[^}]*background:#fff!important;border-right:1px solid #8c969e!important/);
   assert.match(html, /\.admin \.tabs button\{[^}]*min-height:46px!important[^}]*padding:10px 18px!important[^}]*font-size:14px!important/);
@@ -1148,7 +1148,7 @@ test('member banner managers can reach target cards and receive only the banner 
 
 
 test('admin keeps the left navigation compact and gives right-pane forms a responsive full-width column', () => {
-  assert.match(html, /grid-template-columns:minmax\\(110px,min\\(37%,220px\\)\\) minmax\\(0,1fr\\)/);
-  assert.match(html, /\\.admin>\\.adminPanel \\.adminCard \\.adminGrid\\{grid-template-columns:repeat\\(auto-fit,minmax\\(min\\(100%,280px\\),1fr\\)\\);gap:5px\\}/);
+  assert.match(html, /grid-template-columns:minmax\(110px,min\(37%,220px\)\) minmax\(0,1fr\)/);
+  assert.match(html, /\.admin>\.adminPanel \.adminCard \.adminGrid\{grid-template-columns:repeat\(auto-fit,minmax\(min\(100%,280px\),1fr\)\);gap:5px\}/);
 });
 
