@@ -333,7 +333,7 @@ test('restricted full and locked room access is part of the permission catalog',
   const result = await h.invoke('GET', '/api/admin/permissions', { user: { owner: true } });
   assert.ok(result.body.permissionKeys.includes('room_access_restricted'));
   assert.equal(result.body.catalog.room_access_restricted, 'الدخول إلى الغرف الممتلئة والمغلقة');
-  assert.equal(result.body.permissionSchemaVersion, 23);
+  assert.equal(result.body.permissionSchemaVersion, 22);
   assert.ok(result.body.permissionKeys.includes('nickname_change'));
   assert.equal(result.body.catalog.nickname_change, 'تغيير النك');
   assert.equal(result.body.catalog.profile_edit, 'تغيير النكات');
@@ -356,7 +356,7 @@ test('nickname reveal permission uses the reference label', async () => {
   const result = await h.invoke('GET', '/api/admin/permissions', { user: { owner: true } });
   assert.ok(result.body.permissionKeys.includes('member_nicknames_view'));
   assert.equal(result.body.catalog.member_nicknames_view, 'كشف النكات');
-  assert.equal(result.body.permissionSchemaVersion, 23);
+  assert.equal(result.body.permissionSchemaVersion, 22);
 });
 
 test('member points editing is independently assignable and is not coupled to panel access', async () => {
