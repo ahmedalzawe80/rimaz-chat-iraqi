@@ -285,8 +285,14 @@ if(!db.wallReadAt||typeof db.wallReadAt!=='object'||Array.isArray(db.wallReadAt)
 if(!Array.isArray(db.adminAuditLogs)) db.adminAuditLogs=[];
 if(!Array.isArray(db.loginHistory)) db.loginHistory=[];
 if(!Array.isArray(db.adCampaigns)) db.adCampaigns=[];
-if(!Array.isArray(db.subscriptionPlans)) db.subscriptionPlans=[];
-if(!Array.isArray(db.subscriptions)) db.subscriptions=[];
+if(!Array.isArray(db.subscriptionPlans)){
+  console.error('FATAL: subscriptionPlans must be an array; refusing to replace malformed subscription plan data.');
+  throw new Error('Refusing to start with malformed subscription plan data.');
+}
+if(!Array.isArray(db.subscriptions)){
+  console.error('FATAL: subscriptions must be an array; refusing to replace malformed subscription data.');
+  throw new Error('Refusing to start with malformed subscription data.');
+}
 if(migrateSubscriptionRankModel(db, Date.now(), keyName)){
   try{save();}catch(error){console.error('FATAL: subscription/rank migration could not be persisted:',error.message);throw new Error('Subscription/rank migration could not be persisted; refusing to start with uncommitted state.');}
 }
