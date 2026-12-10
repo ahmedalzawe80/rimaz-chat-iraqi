@@ -1199,12 +1199,12 @@ function memberBadge(x){
  if(rank&&rank!=='none'){
   const label=profileData.rankGrantedName||rankDefinition?.name||rankBadges[rank]?.[0]||rank;
   const className=rankBadges[rank]?.[1]||'rankCustom';
-  const artwork=x?.profile?.rankGrantedArt||x?.profile?.rankArt||rankDefinition?.artUrl||'';
+  const artwork=profileData.rankGrantedArt||x.profile.rankArt||rankDefinition?.artUrl||'';
   const icon=profileData.rankGrantedIcon||rankDefinition?.icon||'★';
   const visual=artwork?'<img class="rankArtImage" src="'+esc(artwork)+'" alt="" loading="lazy">':(rankBadges[rank]?rankIconSvg(rank):'<span class="rankCustomIcon">'+esc(icon)+'</span>');
   out.push('<span class="memberBadge '+className+'" title="رتبة '+esc(label)+'">'+visual+'</span>');
  }else if(x?.role==='owner')out.push('<span class="memberBadge roleAdmin" title="صاحب الموقع">👑</span>');
- if(x?.profile?.customDecorationImage)out.push('<span class="memberBadge customDecorationBadge" title="زخرفة '+esc(x.profile.customDecorationName||'خاصة')+'"><img src="'+esc(x.profile.customDecorationImage)+'" alt="" loading="lazy"></span>');
+ if(x.profile.customDecorationImage)out.push('<span class="memberBadge customDecorationBadge" title="زخرفة '+esc(x.profile.customDecorationName||'خاصة')+'"><img src="'+esc(x.profile.customDecorationImage)+'" alt="" loading="lazy"></span>');
  if(Number(x?.profile?.vipManualUntil)>Date.now())out.push('<span class="memberBadge roleVip" title="عضوية VIP"><img class="vipRankArt" src="/vip-gifts/vip-special.gif" alt="VIP" loading="lazy"></span>');
  const gifts=profileData.gifts||[],latest=gifts[0]||{},giftName=latest.gift||'';
  let icon='',cls='';
