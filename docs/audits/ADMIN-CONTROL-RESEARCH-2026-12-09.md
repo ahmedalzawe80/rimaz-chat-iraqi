@@ -300,3 +300,47 @@ These comparisons are terminology clues only. The exact reference video and Rima
 ## Reconciliation with implemented maintenance mappings (2026-12-10)
 
 The main login-page banner toggle is implemented from the adjacent Site identity banner evidence and the existing loginBannerEnabled route. The backup panel is implemented as a compact view over Rimaz's managed snapshots; «استعادة آخر نسخة احتياطي» opens a preview and still requires the established confirmation flow. The database_state grid is not treated as arbitrary live database rows. The unresolved actions remain global restart/reconnect, wall pin, membership pin, private-file bulk deletion, and the unidentified row add/delete semantics shown in the legacy table.
+
+
+## External cross-site terminology research — 2026-12-11
+
+The user explicitly authorized broader research across public search results, Arabic chat sites, developer references, and YouTube. The following pages were inspected as independent terminology evidence. They are not the private Phone Host admin implementation and must not override the supplied video or Rimaz's route contracts.
+
+### Confirmed terminology clues
+
+1. **«كشف النكات» means nickname/account-name disclosure, not jokes.**
+   - The public Iraqi chat page at https://iraqi-k.com/ lists «كشف النكات» as a member-card action alongside private chat, gifts, banner, kick, ban, report, and mute.
+   - https://sahr0.com/liqa-chat exposes the same member-card action and separately shows group assignment with a duration in days.
+   - https://chat6.iraq7.net/sub/index.htm labels the entitlement «كشف الاسماء (النكات)» in its subscription comparison.
+   - This supports the Arabic terminology and feature family. It does not establish whether the legacy feature correlates accounts by browser, device, IP, or another source, nor what evidence columns or privacy restrictions it uses.
+   - Rimaz's implementation is explicitly browser-profile scoped: random browser-local UUID, hashed server-side; it does not claim physical-device or human identity. Preserve that limitation in the UI and audit log.
+
+2. **Rank quota names have concrete analogues, but the exact quota granularity still needs video matching.**
+   - https://chat6.iraq7.net/sub/index.htm lists «عدد الطرد من الدردشة في اليوم», «عدد الطرد من الغرف في اليوم», «عدد إرسال الهدايا في اليوم», «عدد الإعلانات في اليوم», and «عدد تثبيت الغرف».
+   - https://www.iraqiachat.net/vip-membership.html independently lists «كشف النكات» as a membership entitlement.
+   - This supports interpreting numeric rank fields as capability limits/counts rather than arbitrary durations. It also warns that some systems separate global-chat kicks from room kicks. Do not silently split or merge Rimaz's current kick quota until the exact video label/field count and intended operation are matched.
+   - «عدد تثبيت الغرف» is a room quota and is not evidence for the separate maintenance controls «تثبيت الحائط» or «تثبيت العضويات».
+
+3. **Member-card controls are separate operations.**
+   - The public page at https://iraqi-k.com/ shows «كشف النكات», «البنر», «طرد من الغرفه», «طرد باند», «تبليغ», and «اسكات» as distinct actions.
+   - https://sahr0.com/liqa-chat shows group selection and «المدة بالأيام» as a distinct profile-management flow.
+   - These pages corroborate vocabulary and separation only. Their exact role hierarchy, rank IDs, authorization, duration expiry, and persistence are not proof of Rimaz's behavior.
+
+### Research limitations and implementation decision
+
+- Targeted searches for the exact phrases «تثبيت الحائط», «تثبيت العضويات», «حذف ملفات الخاص», and «إعادة الاتصال» did not find a reliable source demonstrating the legacy action's exact effect.
+- Targeted YouTube-domain searches did not return a tutorial matching the supplied Phone Host maintenance panel. A public page that merely contains the label is not a click-through demonstration.
+- No matching documentation was found for the reference database table's row type, constraints, or add/delete semantics.
+- Therefore no global restart/reconnect, wall pin, membership pin, private-file bulk purge, or arbitrary database-row editor is authorized by this terminology research. These require a direct reference interaction, schema evidence, or an owner-provided definition.
+- The reference video and Rimaz source remain authoritative. Public comparison sites are corroboration, not a specification.
+
+### Current source-code reconciliation
+
+- `lib/admin/member-nickname-reveal-routes.js` contains a dedicated `DELETE /api/admin/member-nickname-reveal-log` endpoint. It is owner/permission gated by `member_nicknames_log_clear`, transactionally clears only the reveal log, restores the prior array on save failure, and does not delete login history or member accounts.
+- The member-card reveal endpoint writes a bounded reveal audit record before returning results; a failed audit write prevents disclosure.
+- The maintenance UI calls the dedicated clear endpoint after an explicit confirmation. This item is not an outstanding missing backend function.
+- `lib/chat/wall-routes.js` implements wall stop/restart/clear/delete-user, but has no wall-post pin field or wall-pin route. The existing `room_pin` capability only pins rooms.
+- No member-presence pin field/action or membership pin route was identified.
+- The current health/database panel is deliberately read-only; it is not a general database row editor.
+
+No application code or production data was changed by this research update.
