@@ -579,6 +579,7 @@ test('maintenance radio URL update rechecks permission and rolls back failed per
   assert.equal(h.state.saves, 0);
 
   h.state.revokeOnTransaction = false;
+  h.state.allowed = true;
   h.state.failSave = true;
   const previousSettings = h.db.siteSettings;
   const previousAudit = h.db.adminAuditLogs;
