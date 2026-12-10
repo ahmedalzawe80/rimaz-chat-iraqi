@@ -101,7 +101,7 @@ test('member banner upload has a dedicated permission, protects owner, commits b
   failed.state.failSave = true;
   const result = await failed.invoke('POST', '/api/admin/member-banner/:name', { params: { name: 'alice' }, file: { filename: 'failed.webp' } });
   assert.equal(result.status, 500);
-  assert.equal(failed.db.profiles.alice.banner, undefined);
+  assert.equal(failed.db.profiles.alice.banner, '', 'failed replacement restores the existing empty banner value');
   assert.deepEqual(failed.removed, ['/uploads/failed.webp']);
   assert.equal(failed.events.length, 0);
 });
