@@ -77,7 +77,7 @@ test('custom ranks can be created and included in the permission catalog', async
     }
   });
   assert.equal(created.statusCode, 201);
-  assert.equal(created.body.rank.id, 'custom-3031323334353637');
+  assert.equal(created.body.rank.id, 'custom-0123456789abcdef');
   assert.deepEqual(created.body.rank.permissions, ['kick_room']);
   assert.deepEqual(created.body.rank.quotas, { kickDaily: 25, announcementsDaily: 10, fixedRooms: 2, giftsDaily: 5 });
   const permissions = await h.invoke('GET', '/api/admin/permissions', { user: { owner: true } });
