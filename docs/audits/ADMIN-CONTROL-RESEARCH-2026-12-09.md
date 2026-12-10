@@ -394,3 +394,17 @@ Search results for multiple live Arabic chat sites on the same family of hosted 
 This establishes that «اسكات الحائط» is not the ordinary room/chat mute and must not reuse `mute_room`. Its intended capability is to restrict the target member's wall activity, and the source UI indicates a duration is associated with the moderation flow. The indexed pages do **not** expose the duration unit, valid range, expiry behavior, whether it blocks text only or all media, or whether an administrator can revoke it early. Rimaz currently has no `wall_mute` permission, no wall-mute expiry field, and no server-side wall-post enforcement for this action.
 
 Implementation decision: add it as a distinct member moderation capability only after the duration unit/range and wall activity scope are established from the reference interaction or owner confirmation. Do not silently alias it to `mute_room`, and do not make the browser alone enforce it. A correct implementation must persist an expiry, enforce it in `POST /api/wall` before media/text creation, reject unauthorized attempts server-side, handle expiry without per-request write amplification, and test both text and media paths plus save failure/permission revocation.
+
+
+## Direct frame verification — maintenance database grid (2026-12-11)
+
+The supplied recording was reopened at 00:78 and 00:80 at full frame resolution. The visible grid is distinct from the two backup buttons immediately above it:
+
+- The heading reads «قواعد البيانات».
+- The grid headers are `ID`, `database`, and `state`.
+- Two visible rows are `#0` with date `10-10-2022` and `#1` with date `10-11-2022`.
+- Each row has a red trash-can control and a blue plus control.
+- A separate line below the grid reads «عدد المستخدمين: 3».
+- The «إنشاء نسخة احتياطي» and «استعادة آخر نسخة احتياطي» buttons are separate controls above the grid; the visual does not prove that the grid rows are managed backup snapshots.
+
+The frame establishes the row labels, dates, controls, and displayed user count only. It does not show a click on either row control, identify what the dates represent, or establish whether the plus action adds a database, opens details, restores a state, or performs another operation. Do not map the plus/trash controls to backup create/restore/delete without a demonstrated result and a matching data model. The existing read-only `database_state` health card is not yet a verified functional match for this legacy grid.
