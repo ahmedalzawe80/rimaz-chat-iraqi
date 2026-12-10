@@ -829,7 +829,7 @@ test('admin route permission mapping fails closed for unclassified endpoints', (
 });
 
 test('maintenance presentation follows the reference control sequence and preserves extra tools separately', () => {
-  assert.match(html, /const maintenanceSequence=\[loginCard,auditCard,filterCard,nicknameCard,wallCard,bannerCard,backupPanel,repeatCard,siteCard,databaseCard\]/);
+  assert.match(html, /const maintenanceSequence=\[loginCard,auditCard,filterCard,nicknameCard,wallCard,bannerCard,backupPanel,repeatCard,radioCard,siteCard,databaseCard\]/);
   assert.match(html, /class="adminMaintenanceSequence"/);
   assert.match(html, /class="adminMaintenanceExtras"/);
   assert.match(html, /const maintenanceNavigation=maintenanceSequence\.length\|\|maintenanceExtras\.length/);
