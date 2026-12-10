@@ -59,7 +59,7 @@ test('saving bot toggles preserves the repeat limit configured in Maintenance', 
 
 test('bot editor is rendered inside the admin panel and saves back to that tab', () => {
   assert.match(html, /function adminBotsPanel\(settings\)/);
-  assert.match(html, /b\.innerHTML=rankArtPanel\+giftIconPanel\+smileySection/);
+  assert.match(html, /b\.innerHTML=maintenanceNavigation\+rankArtPanel\+giftIconPanel\+smileySection\+extraTools/);
   assert.match(html, /await adminTab\('bots'\)/);
   assert.doesNotMatch(html, /openBotsPanel/);
 });
