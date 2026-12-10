@@ -425,6 +425,24 @@ test('latest managed snapshot restore is a previewed site-admin action, not a on
   assert.equal((html.match(/id="latestSnapshotRestorePreview"/g)||[]).length,1);
 });
 
+test('maintenance backup controls and database rows follow the reference while preserving safe restore flow', () => {
+  assert.ok(html.includes("await backupSnapshotsEditor({compact:true})"));
+  const start=html.indexOf('async function backupSnapshotsEditor');
+  const end=html.indexOf('async function backupAdministrationEditor',start);
+  const editor=html.slice(start,end);
+  assert.ok(start>=0&&end>start);
+  assert.match(editor,/options=\{\}/);
+  assert.match(editor,/compact\?'إنشاء نسخة احتياطي':'＋ إنشاء نسخة جديدة الآن'/);
+  assert.match(editor,/compact\?'استعادة آخر نسخة احتياطي':'معاينة استعادة أحدث نسخة محفوظة'/);
+  assert.match(editor,/compact\?'＋':'＋ استعادة'/);
+  assert.match(editor,/compact\?'▣':'حذف'/);
+  assert.match(editor,/previewLatestManagedSnapshotRestore/);
+  assert.match(editor,/deleteManagedDatabaseSnapshot/);
+  assert.match(editor,/downloadManagedDatabaseSnapshot/);
+  assert.match(editor,/compact\?'':'<button class="plain"/);
+  assert.match(editor,/لا يتم استبدال قاعدة البيانات إلا بعد فحص النسخة وتأكيد الاستعادة/);
+});
+
 test('changing a selected backup invalidates its previous preview and ignores stale preview responses', () => {
   assert.match(html, /onchange="resetDatabaseRestorePreview\(\)"/);
   assert.match(html, /onchange="resetFullBackupRestorePreview\(\)"/);
