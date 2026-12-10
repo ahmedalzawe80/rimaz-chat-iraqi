@@ -550,9 +550,9 @@ test('filter page matches the reference three add actions and classification/wor
 
 
 test('site add-ons include the default room image asset and room cards use it as fallback', () => {
-  assert.ok(html.includes('id="siteAsset-defaultRoomImage"'));
-  assert.ok(html.includes('id="siteDefaultRoomImagePreview"'));
-  assert.ok(html.includes("uploadSiteAsset('defaultRoomImage')"));
+  assert.match(html, /siteAssetField\\('defaultRoomImage',[\\s\\S]*?'siteDefaultRoomImagePreview'/);
+  assert.ok(html.includes("siteAssetField('defaultRoomImage'"));
+  assert.ok(html.includes("siteAsset-' + asset"));
   assert.ok(html.includes('DEFAULT_ROOM_IMAGE_URL=String(s.defaultRoomImageUrl||\'\')'));
   assert.ok(html.includes('r.image||DEFAULT_ROOM_IMAGE_URL||avatarFor({})'));
   const routes = fs.readFileSync(path.join(__dirname, '..', 'lib', 'admin', 'site-settings-routes.js'), 'utf8');
