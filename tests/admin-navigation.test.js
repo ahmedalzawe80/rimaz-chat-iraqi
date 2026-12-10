@@ -1059,3 +1059,16 @@ test('site identity-only screen exposes reference rank, gift, and smiley grids w
   const rootHtml = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
   assert.equal(rootHtml, html, 'root and public browser entry files must remain identical');
 });
+
+test('site display domain is persisted as display-only text and never changes the canonical host', () => {
+  assert.ok(html.includes('id="siteDisplayDomain"'));
+  assert.ok(html.includes('نطاق العرض (وهمي)'));
+  assert.ok(html.includes('لا يغيّر رابط الاستضافة أو تسجيل الدخول أو التوجيه أو شهادة HTTPS'));
+  assert.ok(html.includes("displayDomain:document.getElementById('siteDisplayDomain')?.value||''"));
+  assert.ok(html.includes('href="https://noble-horizon-5826.de.deplexo.com/"'));
+  const routes = fs.readFileSync(path.join(__dirname, '..', 'lib', 'admin', 'site-settings-routes.js'), 'utf8');
+  assert.ok(routes.includes('normalizeDisplayDomain(body.displayDomain, db.siteSettings?.displayDomain)'));
+  assert.ok(routes.includes('displayDomain: normalizeDisplayDomain(settings.displayDomain) || \'\''));
+  const publicHtml = fs.readFileSync(path.join(__dirname, '..', 'public', 'index.html'), 'utf8');
+  assert.equal(publicHtml, html);
+});
