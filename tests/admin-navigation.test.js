@@ -638,7 +638,7 @@ test('left administration navigation preserves the exact reference-video order a
   const end = html.indexOf('function adminAuditRows', start);
   const open = html.slice(start, end);
   assert.ok(start >= 0 && end > start);
-  const actualTabs = [...open.matchAll(/<button(?:\\s+class="[^"]*")?\\s+onclick="adminTab\\('([^']+)'\\)"/g)].map(match => match[1]);
+  const actualTabs = [...open.matchAll(/<button(?:\s+class="[^"]*")?\s+onclick="adminTab\('([^']+)'\)"/g)].map(match => match[1]);
   assert.deepEqual(actualTabs, [
     'loginhistory', 'audit', 'users', 'virtualaccounts', 'moderation',
     'rankpermissions', 'filter', 'rooms', 'shortcuts', 'subscriptions',
