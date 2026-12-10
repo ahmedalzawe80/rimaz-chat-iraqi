@@ -330,6 +330,15 @@ test('admin panel is fixed to the full viewport and section content enters from 
   assert.ok(html.includes('prefers-reduced-motion:reduce'));
 });
 
+test('admin content grids adapt to available width while preserving the single-column phone reference', () => {
+  assert.match(html, /\\.adminPanel \\.adminGrid:not\\(\\.shortcutEditorGrid\\)\\{grid-template-columns:repeat\\(auto-fit,minmax\\(min\\(100%,260px\\),1fr\\)\\)\\}/);
+  assert.match(html, /#permissionChecks\\{display:grid;grid-template-columns:repeat\\(auto-fit,minmax\\(min\\(100%,320px\\),1fr\\)\\)/);
+  assert.match(html, /\\.rankQuotaRows\\{display:grid;grid-template-columns:repeat\\(auto-fit,minmax\\(min\\(100%,250px\\),1fr\\)\\)/);
+  assert.match(html, /\\.virtualAccountForm\\{display:grid;grid-template-columns:repeat\\(auto-fit,minmax\\(min\\(100%,280px\\),1fr\\)\\)/);
+  assert.match(html, /\\.siteSettingsFields>\\.adminGrid\\{grid-template-columns:repeat\\(auto-fit,minmax\\(min\\(100%,280px\\),1fr\\)\\)/);
+  assert.doesNotMatch(html, /\\.adminPanel \\.adminGrid:not\\(\\.shortcutEditorGrid\\)\\{grid-template-columns:repeat\\(3,minmax\\(0,1fr\\)\\)/);
+});
+
 test('legacy Messages section uses the reference composer/table and preserves message deletion', () => {
   const navStart = html.indexOf('<div class="tabs">', html.indexOf('async function openAdmin()'));
   const navEnd = html.indexOf('</div><div id="adminBody"', navStart);
