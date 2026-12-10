@@ -497,6 +497,9 @@ test('backup administration exposes existing download and two-stage restore flow
 test('maintenance panel exposes a validated anti-spam repeat setting backed by bot settings API', () => {
   assert.match(html, /id="maintenanceRepeatLimit" type="number" min="1" max="20"/);
   assert.match(html, /onclick="saveAntiSpamRepeatLimit\(\)"/);
+  assert.match(html, /label for="maintenanceRepeatLimit"[^>]*>عدد مرات التكرار<\/label>/);
+  assert.match(html, /onclick="saveAntiSpamRepeatLimit\(\)">تعديل<\/button>/);
+  assert.ok(html.includes("const repeatCard=takeMaintenanceCard('maintenanceRepeatLimit')"));
   assert.match(html, /function saveAntiSpamRepeatLimit\(\)/);
   assert.match(html, /api\('\/api\/admin\/bots'\)/);
   const server = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
