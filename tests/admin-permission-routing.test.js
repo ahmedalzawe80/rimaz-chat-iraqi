@@ -62,3 +62,8 @@ test('unmapped admin paths fail closed rather than inheriting panel_access', () 
   assert.equal(permissionForAdminPath(request('GET', '/api/admin/not-a-real-route')), null);
   assert.equal(permissionForAdminPath(request('POST', '/api/admin/not-a-real-route')), null);
 });
+
+test('member banner admin route requires its dedicated capability', () => {
+  assert.equal(permissionForAdminPath(request('POST', '/api/admin/member-banner/alice')), 'member_banner_manage');
+  assert.equal(permissionForAdminPath(request('DELETE', '/api/admin/member-banner/alice')), 'member_banner_manage');
+});
