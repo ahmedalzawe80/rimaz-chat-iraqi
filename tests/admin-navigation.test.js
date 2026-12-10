@@ -1091,6 +1091,7 @@ test('maintenance radio URL appears in reference order and uses a dedicated scop
   assert.ok(html.includes('grid-template-columns:auto minmax(0,1fr) auto'));
   assert.ok(html.includes('label for="maintenanceRadioStationUrl" style="white-space:nowrap">إذاعة الراديو:</label>'));
   assert.ok(html.includes('>ربط</button>'));
+  assert.ok(html.includes("api('/api/public/settings')"), 'radio URL is loaded from the existing public setting');
   assert.match(html, /const radioCard=takeMaintenanceCard\('إذاعة الراديو'\)/);
   const start = html.indexOf('const maintenanceSequence=');
   const end = html.indexOf('.filter(Boolean);', start);
