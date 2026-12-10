@@ -127,3 +127,28 @@ test('merges duplicate active legacy VIP subscriptions into one profile using th
   assert.equal(Object.keys(db.profiles).length, 1);
   assert.equal(db.profiles.Alice.vipManualUntil, longExpiry);
 });
+
+
+test('fails safely without replacing malformed profile collections', () => {
+  for (const malformedProfiles of [null, [], 'legacy-profile-data', 17]) {
+    const db = {
+      profiles: malformedProfiles,
+      subscriptionPlans: [{ id: 'legacy-plan', grantsVip: true, enabled: true }],
+      subscriptions: [{ id: 'legacy-sub', name: 'Alice', status: 'active', expiresAt: Date.now() + 86400000, grantsVip: true }]
+    };
+    assert.throws(
+      () => migrateSubscriptionRankModel(db),
+      { name: 'TypeError', message: /refusing to discard malformed profile data/ }
+    );
+    assert.equal(db.profiles, malformedProfiles, 'malformed source data must remain untouched');
+    assert.equal(db.subscriptionRankMigrationVersion, undefined, 'failed migration must not advance its version');
+    assert.equal(db.subscriptionPlans[0].enabled, true, 'failed migration must not partially mutate plans');
+    assert.equal(db.subscriptions[0].status, 'active', 'failed migration must not partially mutate subscriptions');
+  }
+});
+
+test('initializes an absent profile collection without treating it as malformed data', () => {
+  const db = { subscriptionPlans: [], subscriptions: [] };
+  assert.equal(migrateSubscriptionRankModel(db), true);
+  assert.deepEqual(db.profiles, {});
+});
