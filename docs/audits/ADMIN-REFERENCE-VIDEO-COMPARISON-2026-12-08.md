@@ -1117,3 +1117,74 @@ This proves what the numeric field does in Rimaz. It does **not** prove that the
 - Latest commit after these changes: `5437c2de9b3b771a4d9e7b23604a0b74558f4d16`.
 - GitHub reports no workflow runs or combined status checks for this new API-created commit yet. Do not treat the new CSS/test change as CI-validated until the checks run on this exact head.
 - No maintenance endpoints, permission contracts, database behavior, deployment, or production data were changed.
+
+
+## Complete supplied-MP4 reinspection — 2026-12-10
+
+The exact uploaded file `SVID_20261206_143509_1.mp4` was reopened from the current conversation and reviewed from 00:00 to 01:57.7, including the chat/room screens before the admin navigation, every visible admin section, the maintenance screen, and the later member-card/profile interactions. This section records only what is legible or demonstrated in that recording.
+
+### Screens before the admin panel
+
+These are visible product screens, not first-level admin tabs:
+
+- **00:03–00:22 — room list and room creation:** the room drawer has a green «غرفة جديدة» button and room rows with image, name/description, and occupancy such as 1/40. The create dialog shows room title, description, welcome message, room-entry likes, password, capacity (visible example 40; placeholder indicates a range), room image upload, color, «تثبيت الغرفة», «تشغيل المايك», and «إنشاء الغرفة (+20)». The recording changes the capacity and color before creating a room.
+- **00:27–00:31 — edit existing room:** the dialog repeats the room title, description, welcome message, likes, password, capacity, image and color; it exposes «حفظ التعديلات» and «حذف». The video opens the color picker. These are room-management interactions, not proof of controls in the admin «الغرف» page.
+- **00:82–00:84 and 00:91–00:94 — account's own settings:** the settings panel shows decoration/profile tabs, name and status, name/font/background colors, save, font-size selector, avatar change/delete, private-chat and notification toggles, announcement, room management, password change, control-panel access, and logout. This is the account owner's own settings panel; it must not be confused with the member-specific «أدوات أخرى» form.
+
+### Admin navigation and visible page details
+
+At 00:39 the reference is a full-screen two-column administration surface: fixed vertical navigation at left, content at right, blue selected navigation row, and a black «خروج» button. The visible navigation order is: «السجل»، «الحالات»، «الأعضاء»، «الوهمي الناطق»، «الحظر»، «الصلاحيات»، «فلتر»، «الغرف»، «الاختصارات»، «الاشتراكات»، «الرسائل»، «إدارة الموقع»، «إضافات»، «خروج».
+
+- **00:41 — السجل:** search input, «التالي», and a blue-headed table. Legible columns are «الحالة»، «العضو»، «الزخرفة»، «الآي بي».
+- **00:42 — الحالات:** «التالي» and a blue-headed event table. Legible columns are «الحالة»، «العضو»، «العضو الثاني»، «الغرفة»; an IP column is partly clipped at the right edge.
+- **00:43 — الأعضاء:** the selected content area is blank in the recorded frame. No controls or table can be certified from this video.
+- **00:44–00:45 — الوهمي الناطق:** form fields for bot name and status, image selection, room, color and country, one further blank field, and «حفظ». The table headings include image, name, rank, country, room and a partially clipped IP heading.
+- **00:46 — الحظر:** a blue «حظر VPN» control with red «(غير مثبت)» status; «المتصفحات المسموح بها» with an allow-all checkbox and individual browser checkboxes; «أنظمة التشغيل المسموح بها» with allow-all and individual OS checkboxes; then an input referring to device number / country / IP and «إضافة». A table begins below, but some right-side headings are clipped. The video does not demonstrate adding or removing a restriction row.
+- **00:47–00:50 — الصلاحيات:** selected-rank dropdown, red «حذف» button, «الترتيب», «اسم المجموعة», «الأيقونة», a long vertical permission list with adjacent «تفعيل» checkboxes, four numeric quota fields interleaved with permission rows, and «حفظ». Readable permission labels include «حذف الحائط»، «التنبيهات»، «تغيير النك»، «تغيير النكات»، «الباند»، «الإعلانات»، «فتح الخاص»، «نقل من الغرفة»، «إدارة الغرف»، «إنشاء الغرف»، «أقصى حد للغرف الثابتة»، «إدارة العضويات»، «إسكات العضو»، «تعديل لايكات العضو»، «الفلتر»، «الاشتراكات»، «الاختصارات»، «رسائل الدردشة»، «فلتر المراقبة»، «تعديل الصلاحيات»، «الهدايا»، «كشف النكات»، «لوحة التحكم»، «الغرف الممتلئة والمغلقة»، «حذف صورة العضو» and «حذف الرسائل العامة». Some lower rows are cut off by the viewport. The video does not show what happens after pressing the rank «حذف» button.
+- **00:51 — فلتر:** phrase input; green «إضافة إلى الكلمات المسموحة», red «إضافة إلى الكلمات الممنوعة», blue «إضافة إلى الكلمات المراقبة»; then a list headed «آخر الكلمات الممنوعة» with columns «التصنيف»، «الكلمة»، «حذف». This screen is shown, but the video does not demonstrate each add/delete result.
+- **00:52 — الغرف:** table with «الغرفة»، «صاحب الغرفة»، «إعدادات»; each visible row has a «الصورة» area, preview, «تغيير» and «حذف».
+- **00:53 — الاختصارات:** shortcut and decoration/text inputs, green «إضافة», and a table with shortcut, decoration and delete columns.
+- **00:54–00:55 — الاشتراكات:** table columns readable as subscription, member, decoration, duration and remaining days. A further rightmost column is clipped and is not inferred.
+- **00:56–00:57 — الرسائل:** title input, message textarea, green «إضافة إلى رسائل الترحيب», red «إضافة إلى الرسائل اليومية», and table columns «التصنيف»، «العنوان»، «الرسالة».
+- **00:58–01:02 — إدارة الموقع:** domain selector (visible value `sahr.gq`), site name, page title, description, keywords, JavaScript textarea labelled for programmers, theme/content/button colors, daily-message interval, room-message likes, wall-post likes, wall-media likes, wall interval, guest-entry and registration checkboxes, the six additional like thresholds, «إعدادات إضافية» and «حفظ». The video shows configured sample values, not universal defaults.
+- **01:02–01:18 — إضافات:** site logo upload, site banner upload, default user image upload, default room image upload; rank/super artwork grid with plus and per-item delete controls; gift-icon grid with plus and per-item delete; then a two-column smiley list with icon, numeric field and delete control, plus an add control. The recording edits a smiley numeric value but does not show the save/result, so its meaning is not established by the video.
+- **01:18–01:22 — maintenance inside إضافات:** controls in this order: «حذف سجل الدخول»، «حذف سجل الحالات»، «حذف الفلتر»، «مسح سجل كشف الأسماء»، «حذف ملفات الخاص»، «حذف الحائط»، «إعادة تشغيل الدردشة»، «تثبيت الحائط»، «تثبيت العضويات»، «إعادة الاتصال»، «إضافة بنر»، «إنشاء نسخة احتياطية»، «استعادة آخر نسخة احتياطية», repeat-count input with «تعديل», radio URL input with link action, and «قواعد البيانات» table headed ID/database/state with per-row delete and plus controls. The recording shows the controls and table, not the effect of each destructive or operational action.
+- **01:26–01:34 — member card and «أدوات أخرى»:** the card shows avatar, status, country, rank/group, private conversation, notification and likes. The three-column administrative action grid, read right-to-left, is: delete photo / reveal nicknames / send gift; kick / kick from room / banner; ban / mute / ignore. A full-width «أدوات إدارية» button follows. The recording opens it and shows «أدوات أخرى» with decoration/change, likes/save, status/save, group selector, duration in days/save, room selector, optional room password and move. It does not open «كشف النكات» or «البنر» to demonstrate their resulting screens.
+- **01:41–01:44 — announcement dialog:** a message textarea, a checkbox labelled «إعلان خاص للسوبر؟» and «إرسال». The video types text but does not show a confirmed server result.
+- **01:37–01:57 — room list and return to chat:** the room drawer is reopened; this is not another admin tab.
+
+### Current PR #37 comparison after this reinspection
+
+| Element | Current PR #37 result | Classification |
+|---|---|---|
+| Full-screen two-column navigation and selected tab | Present | Matched in structure; still needs real-device pixel review |
+| السجل and الحالات tables | Present with search/pagination and privacy-gated details | Core structure matched; full legacy event coverage remains unproven |
+| الأعضاء page | Video content is blank | Not verifiable |
+| الوهمي الناطق | Form and saved-account table exist | Core function present; exact field/table layout still needs visual review |
+| الحظر | Browser/OS allowlists exist; VPN is now rendered as a disabled blue «حظر VPN» control with «(غير مثبت)» status | Partial; device/country/IP restriction registry is missing |
+| الصلاحيات | Flat permission rows, metadata fields and inline quotas now exist | Partial; the reference's separate «فلتر المراقبة» permission is not in the current permission catalogue, and the visible rank-delete control has no matching fixed-rank deletion contract |
+| فلتر | Allow/block/monitor controls and table exist | Core controls present; the video does not show this page's full interaction flow |
+| الغرف | Table, image controls and room actions exist | Core structure present; compare row sizing and secondary-action placement |
+| الاختصارات | Editor and table exist | Inner-page interaction is not demonstrated in the recording |
+| الاشتراكات | Table now precedes plan/grant forms | Five readable columns matched; clipped column unresolved |
+| الرسائل | Composer, separate welcome/daily actions and table exist; duplicate interval was removed from this page | Core structure matched |
+| إدارة الموقع | Site fields and thresholds exist | Partial; domain selector is absent and administrator-supplied JavaScript remains intentionally excluded for stored-code-execution safety |
+| إضافات | Rank art, gift icons and smileys are in one continuous view; smileys use two columns | Core grouping/layout improved; exact numeric field semantics and every add/delete outcome are not demonstrated |
+| الصيانة | Existing safe actions and backup/database diagnostics exist | Partial; state-history deletion, private-file purge, full chat restart, wall pin, membership pin, global reconnect and the reference database row add/delete actions remain absent or unmapped |
+| بطاقة العضو | Visible action grid order is matched | Matched for the visible grid; unopened «كشف النكات» and «البنر» behavior remains unverified |
+| أدوات أخرى | Core fields have been reordered to match the video; points, decoration picker, password reset, room search and other existing actions remain under collapsed «أدوات إضافية» | Core video order matched in source; browser visual acceptance remains pending |
+
+### Changes in this pass
+
+- Reordered the member-specific «أدوات أخرى» form to show decoration, likes, status, group/duration, room/password/move in the order actually visible in the MP4. Extra capabilities were retained inside a collapsed «أدوات إضافية» disclosure; no route, permission, persistence or API behavior was changed.
+- Changed the VPN display to the reference-style blue «حظر VPN» button with an explicit disabled state and red «(غير مثبت)» status. No VPN detector or blocking behavior was fabricated.
+- Kept root `index.html` and `public/index.html` byte-identical.
+- Added regression checks for member-field order, retained extra controls, and the disabled/unverified VPN control.
+
+### Validation and boundary
+
+- PR #37 remains open and Draft.
+- Node.js verification passed on code head `1b2a2ba2adbb2df676bcec31b5649b0b1db09df4`.
+- Validate Rimaz Project passed on that same code head, including dependency-tree verification, production dependency audit, JavaScript syntax, regression tests, production container build and HTTP/Socket.IO smoke test.
+- No merge, deployment, process restart, or production database mutation was performed.
+- This audit is not a pixel-perfect acceptance sign-off. Real-device comparison remains necessary, and every control whose result was not shown in the MP4 stays marked unverified rather than being treated as matched.
