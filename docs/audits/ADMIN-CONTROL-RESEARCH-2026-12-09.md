@@ -254,3 +254,16 @@ This matches the presence of the programmer-only field in the reference video, b
 Do not describe the feature as absent, and do not silently remove it because the reference shows it. Any future hardening/removal decision must be explicit and tested against the intended customization requirement. Candidate mitigations (such as a deliberate enable/disable gate, strong owner-session protections, audited changes, and a separately sandboxed extension mechanism) require a separate design decision; a sandboxed iframe would not be a drop-in replacement if the code expects direct access to the chat page DOM.
 
 No application code or production data was changed in this clarification.
+## Follow-up — maintenance terminology and action-scope audit (2026-12-10)
+
+A further source-level pass resolves several of the previously grouped maintenance questions:
+
+- The admin navigation labels are distinct: «السجل» opens /api/admin/login-history and is gated by site_admin; «الحالات» opens the admin audit log at /api/admin/audit-logs and is gated by audit_view. Therefore «الحالات» is not the member profile-status field or a general status-history feed.
+- Clearing «الحالات» calls DELETE /api/admin/audit-logs, requires audit_clear, and replaces the visible entries with a durable audit marker describing the clear. Clearing «السجل» calls DELETE /api/admin/login-history, requires site_admin, clears login-history records, and the successful-write audit middleware records the administrative action separately. These two histories must not be merged.
+- member_reconnect is a member-card action for a named, currently online non-owner member. It posts to /api/admin/member-reconnect/:name and requests reconnection of that member's active session(s). No global reconnect-all endpoint or generic chat restart action was found. This is not equivalent to restarting the server or chat.
+- bots_manage controls the integrated chat-bot settings endpoint /api/admin/bots: welcome, anti-spam, games, stats, and admin-command bot configuration. It does not create an arbitrary bot account.
+- virtual_accounts_manage controls a separate virtual-account lifecycle: create, edit, enable/disable, upload image, manually send a message, and delete. Virtual accounts use speechMode: manual in the creation/update route and are not the same feature as the integrated bot settings. Do not map a generic reference-video «إضافة بوت» control to either implementation without confirming which behavior the reference intends.
+- room_pin is implemented for pinning/unpinning rooms, with the fixed-room quota and pinnedBy attribution. It does not pin wall posts, member profiles, or subscriptions. The member-status editor is a separate profile operation; no matching wall-pin or member-pin route was found in this audit.
+- Subscription plans and member subscriptions have their own management routes, but that does not establish a «تثبيت العضويات» operation. No membership-pin action or data field was found.
+
+The reference-only gaps remain unresolved where the source does not establish the exact action: global reconnect/restart, wall or member pinning, membership pinning, and the intended meaning of «إضافة بوت». No application code or production data was changed in this follow-up.
