@@ -1233,3 +1233,21 @@ The supplied recording was re-opened and the maintenance panel frame near 00:80 
 - «إضافة بنر» is present in Rimaz as a link to rank chat-banner management, while the video frame does not reveal whether the intended target is a rank banner, a personal member banner, or another banner type. Treat this as partial pending a click/result comparison.
 
 This frame review adds direct evidence for the unresolved controls; it does not authorize speculative endpoints, bulk operations, or process control. No application source behavior was changed by this audit update.
+
+
+## Implementation update — maintenance radio URL field (2026-12-10)
+
+The reference maintenance screen around 00:80 visibly contains «إذاعة الراديو», a URL field, and a save action. Before this update, Rimaz stored and played the radio URL correctly, but exposed editing only in Site settings; Maintenance linked to Site settings rather than presenting the field beside the reference controls.
+
+PR #37 now renders the existing radio URL inside the Maintenance sequence immediately after the repeat-count control and before the site/database diagnostics. The field loads from the existing /api/admin/site-settings record. Saving uses the new PUT /api/admin/site-settings/radio endpoint and updates the same radioStationUrl property; no second radio setting or alternate player was introduced.
+
+The dedicated route:
+- requires the owner or site_admin permission and rechecks authorization inside the serialized persistence transaction;
+- accepts only a string URL, permits an empty value to clear it, and uses the existing HTTP/HTTPS URL normalizer (rejecting unsupported schemes and embedded credentials);
+- records the actor and action in the admin audit log;
+- rolls back both settings and audit state if persistence fails; and
+- emits site-settings-changed so connected clients reload the public setting and player state.
+
+Regression coverage includes valid persistence and public exposure, preservation of unrelated site settings, malformed URL rejection, permission denial/revocation, persistence rollback, maintenance order, and root/public HTML parity.
+
+This is a verified presentation mapping of the reference's visible URL field and save action. It does not implement the unresolved global restart/reconnect, wall pin, membership pin, private-file purge, or database-row controls.
