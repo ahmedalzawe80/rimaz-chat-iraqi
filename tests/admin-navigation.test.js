@@ -919,6 +919,9 @@ test('reference Extensions page consolidates existing rank art, gift catalogs an
   assert.ok(rankStart >= 0 && rankEnd > rankStart);
   assert.match(rankPanel, /rankArtAdminGrid/);
   assert.match(rankPanel, /rankArtAdminTile/);
+  assert.match(rankPanel, /grid-template-columns:repeat\\(5,minmax\\(0,1fr\\)\\)/, 'rank artwork uses the reference five-column grid on mobile');
+  assert.match(rankPanel, /grid-template-columns:minmax\\(0,1fr\\) 26px/, 'each rank icon and delete control share one compact row');
+  assert.match(rankPanel, /aria-label=/, 'rank icon names remain accessible when visual labels are hidden');
   assert.match(rankPanel, /rankArtFile/);
   assert.match(rankPanel, /deleteRankArtwork\(/);
   assert.match(rankPanel, /uploadRankArtwork\(/);
