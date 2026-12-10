@@ -93,6 +93,7 @@ test('custom rank deletion requires a replacement and migrates live member, plan
       profiles: { Alice: { rank: custom.id, rankUntil: 123456, rankSubscriptionId: 'sub-1', rankGrantedName: custom.name } },
       subscriptionPlans: [{ id: 'plan-1', name: 'Custom plan', rankId: custom.id }],
       subscriptions: [{ id: 'sub-1', name: 'Alice', status: 'active', rankId: custom.id, rankName: custom.name, history: [{ rankId: custom.id }] }],
+      virtualAccounts: [{ id: 'virtual-1', name: 'Helper', rankId: custom.id }],
       rankAudit: [{ member: 'Alice', rank: custom.id, rankName: custom.name }]
     }
   });
@@ -110,6 +111,7 @@ test('custom rank deletion requires a replacement and migrates live member, plan
   assert.equal(h.db.profiles.Alice.rankSubscriptionId, 'sub-1');
   assert.equal(h.db.subscriptionPlans[0].rankId, 'admin-full');
   assert.equal(h.db.subscriptions[0].rankId, 'admin-full');
+  assert.equal(h.db.virtualAccounts[0].rankId, 'admin-full');
   assert.equal(h.db.subscriptions[0].history[0].rankId, custom.id, 'historical records remain unchanged');
   assert.equal(h.db.rankAudit[0].rank, custom.id, 'rank audit history remains unchanged');
 });
