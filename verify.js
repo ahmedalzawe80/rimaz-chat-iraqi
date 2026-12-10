@@ -2123,7 +2123,7 @@ try {
   }
   if (!permissionHtml.includes('عدم توافق نسخة الواجهة والسيرفر')) throw new Error('client compatibility preflight missing');
   const permissionRoutes = fs.readFileSync(path.join(root, 'lib/admin/rank-permission-routes.js'), 'utf8');
-  if (!(permissionServer + permissionRoutes).includes('permissionSchemaVersion:21') || !(permissionServer + permissionRoutes).includes('permissionKeys:ALL_PERMISSION_KEYS')) throw new Error('server permission schema metadata missing');
+  if (!(permissionServer + permissionRoutes).includes('permissionSchemaVersion:22') || !(permissionServer + permissionRoutes).includes('permissionKeys:ALL_PERMISSION_KEYS')) throw new Error('server permission schema metadata missing');
   if (!permissionHtml.includes("['الأدوات والإضافات الجديدة',['audit_view','audit_clear','stats_view','health_view','chat_filter_manage','member_status_manage','private_chat_override','presence_hidden_view','hidden_login','ghost_login']]")) throw new Error('custom rank editor missing new permission group');
   pass('v46.27 Arabic permission labels and client/server schema compatibility');
 } catch (error) { fail('v46.27 permission compatibility checks', error.message); }
@@ -2827,7 +2827,7 @@ const offerStart=callSource.indexOf("socket.on('call-offer'"), answerStart=callS
     ['call offer gates the caller only and does not inspect recipient likes', offerLine.includes('if (!canMedia(u))') && !offerLine.includes('canMedia(target[1])') && !offerLine.includes('500 إعجاب للطرفين')],
     ['call answer exempts the recipient and revalidates only the original caller', answerLine.includes('if (!canMedia(target[1]))') && !answerLine.includes('!canMedia(u)') && answerLine.includes('state.callee !== sid')],
     ['retired staff/media/mic bypass permissions are absent from catalog and UI', !source.includes("staff_notice:'") && !source.includes("staff_media:'") && !source.includes("voice_mic_override:'") && !client.includes("'staff_notice'") && !client.includes("'staff_media'") && !client.includes("'voice_mic_override'")],
-    ['permission schema version reflects the retired bypass capabilities', source.includes('permissionSchemaVersion:21') && client.includes('permissionSchemaVersion:compatibility.permissionSchemaVersion||21')],
+    ['permission schema version reflects the retired bypass capabilities', source.includes('permissionSchemaVersion:22') && client.includes('permissionSchemaVersion:compatibility.permissionSchemaVersion||22')],
     ['private text messages remain independent of likes restrictions', fs.readFileSync(path.join(root,'lib/chat/private-message-handler.js'),'utf8').includes("socket.on('private-message'") && !fs.readFileSync(path.join(root,'lib/chat/private-message-handler.js'),'utf8').includes('canMedia(')]
   ];
   for (const [label, ok] of checks) ok ? pass(label) : fail(label);
@@ -4772,7 +4772,7 @@ try {
   const primary = member.slice(primaryStart, primaryEnd);
   const ordered = [
     "['avatar_delete'", "['member_nicknames_view'", "['gifts'",
-    "['global_kick'", "['kick_room'", "['rank_assign'",
+    "['global_kick'", "['kick_room'", "['member_banner_manage'",
     "['global_ban'", "['mute_room'", "['ignore_action'"
   ];
   const positions = ordered.map(token => primary.indexOf(token));
@@ -4782,6 +4782,7 @@ try {
   const secondaryEnd = member.indexOf('];', secondaryStart);
   const secondary = member.slice(secondaryStart, secondaryEnd);
   assert.ok(secondary.includes("['wall_delete_user'") && secondary.includes("['ban_room'") && secondary.includes("['member_ip'"));
+  assert.ok(member.includes("can('rank_assign')?'<div class=\\\"rimazRefGroup\\\"><label for=\\\"classicRankChoice\\\">المجموعة</label>"), 'rank assignment remains available inside the collapsed member tools');
   const toolsToggle = member.indexOf('id="rimazRefToolsToggle"');
   const secondaryRender = member.indexOf('rimazRefSecondaryGrid', toolsToggle);
   const toolsPanel = member.indexOf('id="rimazRefForms"', toolsToggle);
