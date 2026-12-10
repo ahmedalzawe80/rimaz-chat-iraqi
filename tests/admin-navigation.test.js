@@ -1088,6 +1088,9 @@ test('maintenance radio URL appears in reference order and uses a dedicated scop
   assert.ok(saveStart >= 0 && saveEnd > saveStart);
   assert.ok(saveFunction.includes("api('/api/admin/site-settings/radio'"));
   assert.match(html, /id="maintenanceRadioStationUrl" type="url" maxlength="2048"/);
+  assert.ok(html.includes('grid-template-columns:auto minmax(0,1fr) auto'));
+  assert.ok(html.includes('label for="maintenanceRadioStationUrl" style="white-space:nowrap">إذاعة الراديو:</label>'));
+  assert.ok(html.includes('>ربط</button>'));
   assert.match(html, /const radioCard=takeMaintenanceCard\('إذاعة الراديو'\)/);
   const start = html.indexOf('const maintenanceSequence=');
   const end = html.indexOf('.filter(Boolean);', start);
