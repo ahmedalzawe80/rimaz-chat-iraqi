@@ -435,7 +435,9 @@ test('maintenance backup controls and database rows follow the reference while p
   assert.match(editor,/compact\?'إنشاء نسخة احتياطي':'＋ إنشاء نسخة جديدة الآن'/);
   assert.match(editor,/compact\?'استعادة آخر نسخة احتياطي':'معاينة استعادة أحدث نسخة محفوظة'/);
   assert.match(editor,/compact\?'＋':'＋ استعادة'/);
-  assert.match(editor,/compact\?'▣':'حذف'/);
+  assert.match(editor,/compact\?'🗑':'حذف'/);
+  assert.match(editor,/compact\?'':'<small>'\+\(\(Number\(item\.sizeBytes\)/);
+  assert.match(editor,/compact\?'':'<br><small>'\+esc\(item\.id\)/);
   assert.match(editor,/previewLatestManagedSnapshotRestore/);
   assert.match(editor,/deleteManagedDatabaseSnapshot/);
   assert.match(editor,/downloadManagedDatabaseSnapshot/);
