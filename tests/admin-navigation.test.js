@@ -947,18 +947,18 @@ test('room list is shown before the retained room creation form', () => {
 });
 
 test('reference Extensions page is one continuous rank-art, gift-icon and smiley sequence', () => {
-  assert.match(html, /function adminReferenceGiftIconGrid\\(d\\)/);
-  assert.match(html, /async function adminGiftCatalogManager\\(d\\)/, 'full animated gift and VIP manager remains available on its dedicated page');
+  assert.ok(html.includes('function adminReferenceGiftIconGrid(d)'));
+  assert.ok(html.includes('async function adminGiftCatalogManager(d)'), 'full animated gift and VIP manager remains available on its dedicated page');
   const start = html.indexOf("else if(t==='smileys'){");
   const end = html.indexOf("else if(t==='rooms')", start);
   const section = html.slice(start, end);
   assert.ok(start >= 0 && end > start);
-  assert.match(section, /b\\.innerHTML=rankArtPanel\\+giftIconPanel\\+smileySection/);
+  assert.ok(section.includes('b.innerHTML=rankArtPanel+giftIconPanel+smileySection'));
   assert.ok(section.indexOf('await adminRankArtManager()') >= 0);
   assert.ok(section.indexOf('adminReferenceGiftIconGrid(d)') >= 0);
   assert.ok(section.indexOf('adminSmileys(d)') >= 0);
-  assert.doesNotMatch(section, /adminGiftCatalogManager\\(d\\)/, 'animated gifts and VIP assignment stay on the dedicated gifts page');
-  assert.doesNotMatch(section, /addonNavigation/, 'the reference extensions view has no extra section-navigation card');
+  assert.ok(!section.includes('adminGiftCatalogManager(d)'), 'animated gifts and VIP assignment stay on the dedicated gifts page');
+  assert.ok(!section.includes('addonNavigation'), 'the reference extensions view has no extra section-navigation card');
 
 });
 
