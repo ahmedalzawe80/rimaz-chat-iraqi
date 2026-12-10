@@ -350,6 +350,11 @@ test('site identity assets reject unknown fields, unsafe mime types, and missing
 
 test('site banner activation requires a boolean and persists the switch', async () => {
   const h = harness();
+  h.state.allowed = false;
+  const denied = await h.invoke('PUT', '/api/admin/site-assets/banner-state', { body: { enabled: false } });
+  assert.equal(denied.statusCode, 403);
+  assert.equal(h.state.saves, 0);
+  h.state.allowed = true;
   const invalid = await h.invoke('PUT', '/api/admin/site-assets/banner-state', { body: { enabled: 'false' } });
   assert.equal(invalid.statusCode, 400);
   assert.equal(h.state.saves, 0);
