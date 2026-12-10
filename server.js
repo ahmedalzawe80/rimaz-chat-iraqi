@@ -609,9 +609,11 @@ function roomHistoryWithAnnouncements(roomId,viewer,createdAt=0){
   });
   return currentItems.sort((a,b)=>Number(a.at||0)-Number(b.at||0)).slice(-200);
 }
-async function publishAnnouncement(item,{register=false,authorize}={}){
+async function publishAnnouncement(item,{register=false}={}){
   if(!item||!item.id)return [];
   return withChatPersistenceTransaction(async()=>{
+    const authorize=item._rankQuotaAuthorize;
+    if(Object.prototype.hasOwnProperty.call(item,'_rankQuotaAuthorize'))delete item._rankQuotaAuthorize;
     if(typeof authorize==='function'&&!authorize()){
       const error=new Error('Announcement permission was revoked before commit');
       error.code='ANNOUNCEMENT_PERMISSION_REVOKED';
