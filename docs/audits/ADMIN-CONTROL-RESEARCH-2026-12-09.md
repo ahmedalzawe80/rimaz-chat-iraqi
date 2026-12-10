@@ -193,3 +193,15 @@ Code reinspection on the PR #37 branch confirms that «كشف النكات» is 
 The video permission editor visibly distinguishes «فلتر» from «فلتر المراقبة». Current Rimaz routes store allowed, blocked and monitored word lists plus a monitor log, but the permission catalogue currently exposes `chat_filter_manage` only. The public references found do not define whether «فلتر المراقبة» means read-only access to monitored terms/logs, permission to add monitored terms, permission to clear the log, or a combination. Keep this mismatch open; do not create a separate permission until a source demonstration or owner clarification establishes its scope.
 
 No implementation change was made from these external comparisons. They clarify terminology only; they do not prove the reference site's private backend behavior.
+
+## Follow-up — announcement audience checkbox cross-site check (2026-12-10)
+
+Additional public chat pages were checked for the announcement dialog wording:
+- https://campaigns.chat4g.com/ shows «إعلان خاص للسوابر؟» beside an announcement input and send action.
+- https://abo-arish.com/ shows the same checkbox in its announcement dialog.
+- https://farahchat.com/ and https://chatjawaly.com/ also expose the same checkbox wording and send action.
+- https://www.sawalfna.com/ shows the same checkbox in an announcement composer that also exposes separate «إعلان» and «استفتاء» modes.
+
+This cross-site repetition supports the practical reading that the checkbox changes the announcement audience to super members/subscribers rather than merely changing its visual style. It does not establish the exact rank IDs included in «السوابر», whether site staff/owners are included, whether guests are excluded, or whether the action bypasses normal announcement quotas. These details remain unverified and must not be inferred from a label alone.
+
+PR #37 currently sends a timed text announcement and has no `superOnly` audience field or server-side recipient filter. Keep the checkbox out of Rimaz until its rank audience and quota/authorization behavior are confirmed from the actual reference system or owner-provided explanation.
