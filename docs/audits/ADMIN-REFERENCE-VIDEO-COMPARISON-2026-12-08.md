@@ -1251,3 +1251,12 @@ The dedicated route:
 Regression coverage includes valid persistence and public exposure, preservation of unrelated site settings, malformed URL rejection, permission denial/revocation, persistence rollback, maintenance order, and root/public HTML parity.
 
 This is a verified presentation mapping of the reference's visible URL field and save action. It does not implement the unresolved global restart/reconnect, wall pin, membership pin, private-file purge, or database-row controls.
+
+
+## Visual correction — keep radio URL in Maintenance only (2026-12-10)
+
+A direct enlarged review of reference frames 00:60–00:62 confirms the Site settings page shows the site metadata, colors, intervals, guest/registration switches, and like thresholds; it does not show a radio URL field in the visible settings sequence. Frame 00:80 shows the radio URL input and save button in Maintenance, between repeat count and the database table.
+
+The radio editor has therefore been removed from the Site settings form and its value has been removed from the general Site settings save payload. The stored radioStationUrl property and public player remain unchanged; the general settings route already preserves the existing value when the field is omitted. A regression test now verifies that saving unrelated site settings cannot clear or overwrite the Maintenance-managed radio URL.
+
+The same pass removed an accidental duplicate rendering of the audit/status-clear card from the Maintenance extras section. The reference sequence now renders that card once, while genuinely additional tools remain in the extras section.
