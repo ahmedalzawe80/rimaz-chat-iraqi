@@ -1118,3 +1118,10 @@ test('maintenance banner toggle controls the uploaded main login banner, not ran
   assert.ok(html.includes("if(me?.owner||hasClientPermission('chat_banners_manage'))bannerActions.push"));
   assert.ok(!html.includes("const bannerCard=takeMaintenanceCard('إضافة بنر')"));
 });
+
+test('member banner managers can reach target cards and receive only the banner field they are authorized to manage', () => {
+  const server = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
+  assert.match(server, /member_decoration_manage','member_banner_manage'/);
+  assert.match(server, /member_decoration_manage','member_banner_manage','member_notifications_manage'/);
+  assert.match(server, /banner:can\('member_banner_manage'\)\?u\.profile\?\.banner:undefined/);
+});
