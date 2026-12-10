@@ -1282,3 +1282,21 @@ PR #37 now places a Maintenance toggle in the reference position and reuses that
 - the action requires owner or site_identity_manage permission and updates the existing public login-page hero/banner immediately.
 
 This mapping is grounded in the adjacent site-identity banner upload and the existing one-to-one persisted login-banner switch. It is explicitly not mapped to rank banners or personal member banners. The separate «إضافة بنر» shortcut for chat-rank banner management remains in Maintenance extras, not in the reference banner-toggle position.
+
+
+## Backup controls and database rows — visual match (2026-12-10)
+
+A direct inspection of frame 00:80 shows the backup area immediately before the repeat-count and radio rows:
+- green «إنشاء نسخة احتياطي» action;
+- orange «استعادة آخر نسخة احتياطي» action;
+- a compact table headed ID, database, state, with each saved row offering a delete control and a plus/restore control.
+
+Rimaz already has a durable managed-snapshot store and routes under /api/admin/backup/snapshots. The maintenance rendering now uses a compact reference mode:
+- the green action creates a managed database snapshot using the existing route;
+- the orange action opens the existing latest-snapshot preview, never a one-click overwrite;
+- each row shows its index/date and size, with restore-preview and delete actions;
+- download and refresh remain available in the dedicated Backups page, not as extra buttons in the compact reference row.
+
+Restore still requires site-admin/owner authorization, a valid preview token, the confirmation phrase, and the final confirmation. Snapshot creation/deletion retain the separate backup_manage permission and persistence transaction. The regular Backups page keeps its fuller download controls. The UI regression test covers the compact row, labels, existing routes, and preview-before-restore safety.
+
+The reference's database_state table is therefore mapped to Rimaz's managed database snapshot registry, not to the live database file or arbitrary database rows. No raw database row editing/deletion endpoint was added.
