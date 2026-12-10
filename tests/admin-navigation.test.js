@@ -782,6 +782,12 @@ test('member profile has one room-mute action and does not fake wall mute with t
   const primary = html.slice(primaryStart, secondaryStart);
   assert.equal((primary.match(/\['mute_room'/g) || []).length, 1);
   assert.doesNotMatch(primary, /إسكات ح/);
+  const legacyStart = html.indexOf('function memberAdminMenu(n){');
+  const legacyEnd = html.indexOf('function ', legacyStart + 20);
+  const legacy = html.slice(legacyStart, legacyEnd);
+  assert.ok(legacyStart >= 0 && legacyEnd > legacyStart);
+  assert.equal((legacy.match(/modUser\\('mute'/g) || []).length, 1, 'legacy member menu must expose only one room-mute action');
+  assert.doesNotMatch(legacy, /إسكات ح/);
 });
 
 
