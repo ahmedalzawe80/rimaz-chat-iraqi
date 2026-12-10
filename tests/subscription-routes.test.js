@@ -69,6 +69,30 @@ function setup(overrides = {}) {
   return { routes, db, deps, audit, call };
 }
 
+
+test('custom rank definitions are available for subscription plans and assignments', async () => {
+  const { call, db } = setup({
+    db: {
+      rankDefinitions: [
+        { id: 'super-red', name: 'السوبر الأحمر', level: 400, permissions: ['panel_access'] },
+        { id: 'custom-chatmaster', name: 'chatmaster', level: 9999, permissions: ['panel_access', 'users_view'] }
+      ]
+    }
+  });
+  const user = { name: 'admin', permissions: ['subscriptions_manage', 'panel_access', 'users_view'] };
+  const created = await call('POST', '/api/admin/subscriptions/plans', {
+    user, body: { name: 'خطة chatmaster', rankId: 'custom-chatmaster', days: 30 }
+  });
+  assert.equal(created.statusCode, 201);
+  assert.equal(created.body.plan.rankId, 'custom-chatmaster');
+  const assigned = await call('POST', '/api/admin/subscriptions/assign', {
+    user, body: { name: 'Alice', planId: created.body.plan.id }
+  });
+  assert.equal(assigned.statusCode, 200);
+  assert.equal(db.profiles.Alice.rank, 'custom-chatmaster');
+  assert.equal(assigned.body.subscription.rankId, 'custom-chatmaster');
+});
+
 test('registers all existing subscription administration endpoints unchanged', () => {
   const { routes } = setup();
   assert.deepEqual([...routes.keys()], [
