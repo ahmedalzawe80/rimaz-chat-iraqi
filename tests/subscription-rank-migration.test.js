@@ -4,6 +4,23 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { migrateSubscriptionRankModel } = require('../lib/admin/subscription-rank-migration');
 
+
+test('preserves active subscriptions and plans that reference persisted custom rank definitions', () => {
+  const expiresAt = Date.now() + 6 * 86400000;
+  const db = {
+    rankDefinitions: [{ id: 'custom-chatmaster', name: 'chatmaster', level: 9999 }],
+    profiles: { Alice: { rank: 'custom-chatmaster', rankSubscriptionId: 'custom-sub' } },
+    subscriptionPlans: [{ id: 'custom-plan', rankId: 'custom-chatmaster', enabled: true }],
+    subscriptions: [{ id: 'custom-sub', name: 'Alice', planId: 'custom-plan', rankId: 'custom-chatmaster', status: 'active', expiresAt, history: [] }]
+  };
+  migrateSubscriptionRankModel(db);
+  assert.equal(db.subscriptionPlans[0].enabled, true);
+  assert.equal(db.subscriptionPlans[0].rankId, 'custom-chatmaster');
+  assert.equal(db.subscriptions[0].status, 'active');
+  assert.equal(db.subscriptions[0].rankId, 'custom-chatmaster');
+  assert.equal(db.profiles.Alice.rank, 'custom-chatmaster');
+});
+
 test('migrates active legacy VIP subscription into an independent VIP gift entitlement without losing history', () => {
   const expiresAt = Date.now() + 10 * 86400000;
   const db = {
