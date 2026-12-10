@@ -254,7 +254,7 @@ test('chat-tools catalog projection receives the site-level gifts module policy'
 test('add-ons provide a permission-filtered hub to existing maintenance sections without duplicating APIs', () => {
   assert.match(html, /إدارة وصيانة الموقع/);
   assert.match(html, /class="adminMaintenanceSequence"/);
-  assert.match(html, /const maintenanceSequence=\[loginCard,filterCard,nicknameCard,wallCard,bannerCard,backupPanel,repeatCard,siteCard,databaseCard\]/);
+  assert.match(html, /const maintenanceSequence=\[loginCard,auditCard,filterCard,nicknameCard,wallCard,bannerCard,backupPanel,repeatCard,siteCard,databaseCard\]/);
   for (const permission of ['audit_view','chat_filter_manage','wall_clear','users_view','backup_manage','site_admin','chat_banners_manage','control_center_manage']) assert.ok(html.includes("hasClientPermission('" + permission + "')"), permission);
   for (const tab of ['audit','filter','wall','users','backups','site','chatbanners','controlcenter']) assert.ok(html.includes("adminTab('" + tab + "')"), tab);
   assert.ok(html.includes("smileys:smileysPermissions.some(can)||wallPermissions.some(can)"));
@@ -1023,4 +1023,15 @@ test('VPN restriction control matches the reference button presentation without 
   assert.match(panel, /<button type="button" disabled[^>]*>حظر VPN<\/button>/);
   assert.match(panel, /id="clientAccessVpnStatus"[^>]*>\(غير مثبت\)<\/span>/);
   assert.match(panel, /لا يوجد مصدر كشف موثوق مهيأ حالياً/);
+});
+
+
+test('reference maintenance sequence places the status/audit clear after login history and before filter deletion', () => {
+  const start = html.indexOf('const maintenanceSequence=');
+  const end = html.indexOf('.filter(Boolean);', start);
+  const sequence = html.slice(start, end);
+  assert.ok(start >= 0 && end > start);
+  assert.ok(sequence.indexOf('loginCard') < sequence.indexOf('auditCard'));
+  assert.ok(sequence.indexOf('auditCard') < sequence.indexOf('filterCard'));
+  assert.match(html, /onclick=\\"clearAdminAuditLogs\\(\\)\\">حذف الحالات/);
 });
