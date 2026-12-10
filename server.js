@@ -1142,7 +1142,7 @@ function roleOf(u){if(!u)return 'member';return isOwnerName(u.name)?'owner':'mem
 function canMessageClosedPrivate(u){return !!(u&&(isOwner(u)||hasPermission(u,'private_chat_override')));}
 function isOwner(u){return !!u&&isOwnerName(u.name);}
 function isAdmin(u){return !!u&&(isOwner(u)||hasPermission(u,'panel_access'));}
-function isStaff(u){return !!u&&(isOwner(u)||['panel_access','presence_hidden_view','kick_room','ban_room','mute_room','global_kick','global_ban','rank_art_manage','member_decoration_manage'].some(p=>hasPermission(u,p)));}
+function isStaff(u){return !!u&&(isOwner(u)||['panel_access','presence_hidden_view','kick_room','ban_room','mute_room','global_kick','global_ban','rank_art_manage','member_decoration_manage','member_banner_manage'].some(p=>hasPermission(u,p)));}
 function getUser(name){ const k=findUserKey(name); return k ? db.users[k] : null; }
 function getGuest(name){ const k=findGuestKey(name); return k ? db.guests[k] : null; }
 function accountKey(name){ return findUserKey(name) || findGuestKey(name) || cleanName(name); }
@@ -2557,11 +2557,11 @@ app.get('/api/admin/data',requireAdmin,(req,res)=>{
  // Always shape the response by the caller's exact permissions. panel_access
  // opens the panel only; it never grants access to every dataset or button.
  const can=p=>hasPermission(req.user,p);
- const needsTargets=['kick_room','ban_room','mute_room','global_kick','global_ban','grant_likes','reset_likes','vip','gifts','rank_assign','permission_manage','profile_edit','avatar_delete','personal_banner','member_ip','member_nicknames_view','member_points_manage','member_account_lock','member_password_reset','member_reconnect','member_status_manage','member_decoration_manage','member_notifications_manage','private_chat_manage','room_move','wall_delete_user'].some(can);
+ const needsTargets=['kick_room','ban_room','mute_room','global_kick','global_ban','grant_likes','reset_likes','vip','gifts','rank_assign','permission_manage','profile_edit','avatar_delete','personal_banner','member_ip','member_nicknames_view','member_points_manage','member_account_lock','member_password_reset','member_reconnect','member_status_manage','member_decoration_manage','member_banner_manage','member_notifications_manage','private_chat_manage','room_move','wall_delete_user'].some(can);
  if(!can('virtual_accounts_manage'))payload.virtualAccounts=[];
  if(!can('users_view')){
    if(!needsTargets){payload.users=[];payload.guests=[];}
-   else {const safe=u=>({name:u.name,type:u.type,role:u.role,online:u.online,room:u.room,profile:{status:u.profile?.status,displayName:u.profile?.displayName,rank:u.profile?.rank}});payload.users=payload.users.map(safe);payload.guests=payload.guests.map(safe);}
+   else {const safe=u=>({name:u.name,type:u.type,role:u.role,online:u.online,room:u.room,profile:{status:u.profile?.status,displayName:u.profile?.displayName,rank:u.profile?.rank,banner:can('member_banner_manage')?u.profile?.banner:undefined}});payload.users=payload.users.map(safe);payload.guests=payload.guests.map(safe);}
  }
  if(!['room_create','room_edit','room_delete','room_lock','room_image_manage','room_pin','kick_room','ban_room','mute_room','global_kick','global_ban','room_move'].some(can))payload.rooms=[];
  if(!can('announcement_post')&&!can('announcement_delete'))payload.announcements=[];
