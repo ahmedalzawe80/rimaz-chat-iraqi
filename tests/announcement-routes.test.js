@@ -26,7 +26,15 @@ function setup(overrides = {}) {
     displayName: name => 'Display ' + name,
     roleOf: user => user.role || 'member',
     profile: () => ({ avatar: 'avatar' }),
-    publishAnnouncement: async (item, options) => { state.published.push({ item, options }); return [{}]; },
+    publishAnnouncement: async (item, options) => {
+      if (typeof options?.authorize === 'function' && !options.authorize()) {
+        const error = new Error('permission revoked');
+        error.code = 'ANNOUNCEMENT_PERMISSION_REVOKED';
+        throw error;
+      }
+      state.published.push({ item, options });
+      return [{}];
+    },
     scheduleAnnouncementExpiry: item => state.expiry.push(item),
     schedulePermanentAnnouncement: item => state.permanent.push(item),
     removeAnnouncement: async id => { state.removedAnnouncements.push(id); return [{}]; },
@@ -76,9 +84,23 @@ test('temporary broadcast publishes once and schedules expiry only after publica
   assert.equal(h.state.published.length, 1);
   assert.equal(h.state.published[0].item.duration, '15m');
   assert.equal(h.state.published[0].item.text, 'مرحباً');
-  assert.deepEqual(h.state.published[0].options, { register: true });
+  assert.equal(h.state.published[0].options.register, true);
+  assert.equal(typeof h.state.published[0].options.authorize, 'function');
   assert.deepEqual(h.state.published[0].item._rankQuotaActor, { name: 'admin', role: 'admin' });
   assert.equal(h.state.expiry.length, 1);
+  assert.equal(h.state.permanent.length, 0);
+});
+
+test('broadcast rejects permission revoked while waiting for the persistence transaction', async () => {
+  let permissionChecks = 0;
+  const h = setup({ hasPermission: () => ++permissionChecks === 1 });
+  const result = await h.call('POST', '/api/admin/broadcast', {
+    body: { text: 'لا تنشر بعد سحب الصلاحية', duration: '15m' }
+  });
+  assert.equal(permissionChecks, 2);
+  assert.equal(result.statusCode, 403);
+  assert.equal(h.state.published.length, 0);
+  assert.equal(h.state.expiry.length, 0);
   assert.equal(h.state.permanent.length, 0);
 });
 
