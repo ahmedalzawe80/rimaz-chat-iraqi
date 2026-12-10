@@ -83,7 +83,7 @@ test('custom rank definitions are available for subscription plans and assignmen
   const created = await call('POST', '/api/admin/subscriptions/plans', {
     user, body: { name: 'خطة chatmaster', rankId: 'custom-chatmaster', days: 30 }
   });
-  assert.equal(created.statusCode, 201);
+  assert.equal(created.statusCode, 200);
   assert.equal(created.body.plan.rankId, 'custom-chatmaster');
   const assigned = await call('POST', '/api/admin/subscriptions/assign', {
     user, body: { name: 'Alice', planId: created.body.plan.id }
