@@ -13,6 +13,15 @@ const account = (overrides = {}) => ({
   password: 'must-not-leak', ip: '127.0.0.1', ...overrides
 });
 
+
+test('custom virtual-account rank labels remain display-only and use the current rank name', () => {
+  const definitions = [{ id: 'custom-chatmaster', name: 'chatmaster' }];
+  const rows = publicVirtualAccountPresence([account({ rankId: 'custom-chatmaster' })], rooms, [], definitions);
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].rankLabel, 'رتبة عرض: chatmaster');
+  assert.equal(Object.hasOwn(rows[0], 'rankId'), false);
+});
+
 test('public virtual presence contains only enabled non-offline safe display fields', () => {
   const rows = publicVirtualAccountPresence([
     account(),
