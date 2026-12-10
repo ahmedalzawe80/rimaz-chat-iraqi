@@ -955,7 +955,7 @@ test('reference Extensions page is one continuous rank-art, gift-icon and smiley
   const end = html.indexOf("else if(t==='rooms')", start);
   const section = html.slice(start, end);
   assert.ok(start >= 0 && end > start);
-  assert.ok(section.includes('b.innerHTML=rankArtPanel+giftIconPanel+smileySection'));
+  assert.match(html, /b\.innerHTML=maintenanceNavigation\+rankArtPanel\+giftIconPanel\+smileySection\+extraTools/);
   assert.ok(section.indexOf('await adminRankArtManager()') >= 0);
   assert.ok(section.indexOf('adminReferenceGiftIconGrid(d)') >= 0);
   assert.ok(section.indexOf('adminSmileys(d)') >= 0);
