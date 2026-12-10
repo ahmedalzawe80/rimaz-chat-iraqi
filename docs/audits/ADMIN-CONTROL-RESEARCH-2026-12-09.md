@@ -379,3 +379,18 @@ The video shows the following controls in the «إضافات» maintenance pane.
 A public Iraqi chat subscription description at https://www.iraq7.net/rules2/ describes «حذف الحائط» as deleting member wall posts, «حذف صورة العضو», «حذف الرسائل العامة», «إعلانات», and «اسكات العضو» as separate moderator capabilities. It supports interpreting «حذف الحائط» as wall-post cleanup, but does not establish the exact permissions, target protections, or UI sequence for the video. A modern Arabic chat feature catalog at https://vorzyx.com/ar/chat-plans/ describes wall-post pinning separately from member moderation, which supports keeping wall pin separate from room pin; it is only terminology corroboration, not the legacy control's specification.
 
 No production data or application code was changed by this evidence-mapping update.
+
+
+## New public-reference evidence — member-card «اسكات الحائط» (2026-12-11)
+
+Search results for multiple live Arabic chat sites on the same family of hosted chat interfaces expose a member-card action labelled «اسكات الحائط» separately from the ordinary «اسكات» action. The extracted UI also exposes a separate modal/field labelled «مدة الإسكات». Examples:
+
+- https://sahr0.com/notifications-chat — member card lists «اسكات» and «اسكات الحائط» separately; its moderation UI exposes «مدة الإسكات».
+- https://sahr0.com/voice-sessions-chat — the same separate member-card actions and duration modal are present.
+- https://www.shfaq.net/ — the same member-card action pair is visible.
+- https://7j11j.com/ — member actions include «اسكات الحائط» and «اسكات البنر» as distinct controls.
+- https://madahost.online/ — the member card includes «اسكات الحائط» and «اسكات البنر» separately.
+
+This establishes that «اسكات الحائط» is not the ordinary room/chat mute and must not reuse `mute_room`. Its intended capability is to restrict the target member's wall activity, and the source UI indicates a duration is associated with the moderation flow. The indexed pages do **not** expose the duration unit, valid range, expiry behavior, whether it blocks text only or all media, or whether an administrator can revoke it early. Rimaz currently has no `wall_mute` permission, no wall-mute expiry field, and no server-side wall-post enforcement for this action.
+
+Implementation decision: add it as a distinct member moderation capability only after the duration unit/range and wall activity scope are established from the reference interaction or owner confirmation. Do not silently alias it to `mute_room`, and do not make the browser alone enforce it. A correct implementation must persist an expiry, enforce it in `POST /api/wall` before media/text creation, reject unauthorized attempts server-side, handle expiry without per-request write amplification, and test both text and media paths plus save failure/permission revocation.
