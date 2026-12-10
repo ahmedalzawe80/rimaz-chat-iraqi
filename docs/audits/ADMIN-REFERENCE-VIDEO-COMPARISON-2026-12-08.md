@@ -1207,3 +1207,29 @@ Current PR #37 exposes `openTimedAnnouncementComposer()` with a textarea and «�
 - A fresh public-web terminology check found other Arabic chat subscription pages listing «إرسال إعلان» as a general privilege, but none established the meaning of «إعلان خاص للسوبر؟» or the recipient set. This is not evidence to add a guessed audience checkbox. Sources reviewed: https://www.iraqiachat.net/vip-membership.html and https://www.galychat.com/Sub.html.
 - No source-backed definition was found for a separate «فلتر المراقبة» permission or its exact allowed actions. Do not split the existing filter capability until the reference's permission effect is known.
 - No application behavior was changed by this revalidation. PR #37 remains Draft; no merge, Deplexo deployment, process restart, or production database mutation occurred.
+
+## Direct frame review — maintenance controls at 00:80 (2026-12-10)
+
+The supplied recording was re-opened and the maintenance panel frame near 00:80 was enlarged for a direct label/state comparison. The visible controls are:
+
+- «إعادة تشغيل الدردشة» — visible action; the frame does not show its result or whether it refreshes clients, reconnects sockets, or restarts a managed service.
+- «تثبيت الحائط» — visible with status «مثبت».
+- «تثبيت العضويات» — visible with status «غير مثبت».
+- «إعادة الاتصال» — visible with status «مفعل».
+- «إضافة بنر» — visible with status «مفعل».
+- «إنشاء نسخة احتياطي» and «استعادة آخر نسخة احتياطية».
+- «عدد مرات التكرار» with a displayed value of 3.
+- «إذاعة الراديو» with a URL field and a save action.
+- A «قواعد البيانات» table with ID, database date, delete and plus controls; the frame also displays «عدد المستخدمين: 3».
+
+### Exact comparison against current Rimaz source
+
+- Rimaz has an individual-member reconnect operation (permission `member_reconnect` and route `/api/admin/member-reconnect/:name`), but no global reconnect-all operation was found. The video label alone does not establish whether it reconnects every connected client or has a narrower scope.
+- No wall-post pin data model/action or membership pin data model/action was found in the current source. These must remain separate from the existing room pinning feature.
+- No chat restart operation was found. Do not implement a process restart, client refresh, or socket reconnect under this label until the reference behavior is demonstrated.
+- Rimaz has database JSON and full-backup download/restore flows, plus backup snapshot management. The reference's database table «+» action is not yet mapped to a proven create/import/restore action; do not map it to an arbitrary database mutation.
+- The displayed repeat value of 3 is a reference sample value only. Rimaz's current anti-spam repeat limit is a separate server-enforced setting (1–20) for repeated public room-message text within a five-second window. This matches the general label but not a proven unit/algorithm equivalence.
+- The radio URL is already configurable in Rimaz site settings and enforced as HTTP(S).
+- «إضافة بنر» is present in Rimaz as a link to rank chat-banner management, while the video frame does not reveal whether the intended target is a rank banner, a personal member banner, or another banner type. Treat this as partial pending a click/result comparison.
+
+This frame review adds direct evidence for the unresolved controls; it does not authorize speculative endpoints, bulk operations, or process control. No application source behavior was changed by this audit update.
