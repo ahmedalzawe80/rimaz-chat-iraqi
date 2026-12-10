@@ -692,7 +692,7 @@ test('site settings use a scoped vertical reference form while preserving origin
   const end = html.indexOf("else if(t==='smileys')", start);
   const site = html.slice(start, end > start ? end : start + 16000);
   assert.match(site, /class="siteSettingsFields"/);
-  for (const id of ['siteName','siteTagline','siteMetaTitle','siteMetaDescription','siteMetaKeywords','siteThemeColor','siteContentColor','siteButtonColor','siteNotice','siteDailyMessageInterval','siteWallPostInterval','siteRadioStationUrl','siteAllowRegistration','siteAllowGuests']) {
+  for (const id of ['siteName','siteTagline','siteMetaTitle','siteMetaDescription','siteMetaKeywords','siteCustomJavaScript','siteThemeColor','siteContentColor','siteButtonColor','siteNotice','siteDailyMessageInterval','siteWallPostInterval','siteRadioStationUrl','siteAllowRegistration','siteAllowGuests']) {
     assert.ok(site.includes('id="'+id+'"') || site.includes("id='"+id+"'"), 'missing '+id);
   }
   assert.ok(site.includes('saveSiteSettings()'));
