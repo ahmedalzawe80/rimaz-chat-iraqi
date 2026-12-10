@@ -1265,3 +1265,8 @@ The same pass removed an accidental duplicate rendering of the audit/status-clea
 ### Radio row visual refinement
 
 The Maintenance radio editor now uses the reference's single inline row: label, URL input, and compact «ربط» button. The field is no longer repeated in Site settings, and the audit/status-clear card is rendered only once. The row layout and button label are covered by the admin-navigation regression test.
+
+
+### Repeat-count row visual refinement
+
+The reference maintenance screen shows the repeat count as one compact row with an «تعديل» action, numeric input, and «عدد مرات التكرار» label. The Maintenance card now follows that order and keeps the existing server-backed anti-spam repeatLimit behavior (1–20) unchanged. The regression test verifies the inline layout and the existing bot-settings save path.
