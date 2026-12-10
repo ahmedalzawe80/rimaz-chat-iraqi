@@ -700,6 +700,13 @@ test('site settings use a scoped vertical reference form while preserving origin
 });
 
 
+test('member profile admin tools label the rank selector as the group like the reference video', () => {
+  assert.ok(html.includes('<label for="classicRankChoice">المجموعة</label>'));
+  assert.ok(html.includes('id="classicRankDuration"'));
+  assert.ok(html.includes('id="classicRoomChoice"'));
+  assert.ok(html.includes('id="classicRoomPassword"'));
+});
+
 test('member nickname reveal is a separate permission-gated action with browser-scoped identity', () => {
   const primaryStart = html.indexOf('const primaryRows=[');
   const secondaryStart = html.indexOf('const secondaryRows=[', primaryStart);
