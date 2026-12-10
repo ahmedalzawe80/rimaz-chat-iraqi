@@ -1195,3 +1195,15 @@ At 00:39 the reference is a full-screen two-column administration surface: fixed
 At approximately 01:41 the recording opens a small red-headed «إعلان!» dialog. It contains a message textarea, a checkbox labelled «إعلان خاص للسوبر؟», and «إرسال». Text is entered, but the recording does not show a confirmed send result or identify the exact recipient set.
 
 Current PR #37 exposes `openTimedAnnouncementComposer()` with a textarea and «نشر لمدة 15 دقيقة». Its existing `POST /api/admin/broadcast` route accepts text and duration, enforces `announcement_post` and the rank quota, but does not accept or implement a super-only audience flag. Therefore this action is **partial**, not matched. Do not add a decorative checkbox or guess which ranks/accounts «السوبر» includes. The UI wording, target audience, permission model and persistence/broadcast semantics must be established before a real checkbox is implemented.
+
+
+
+## Revalidation and external terminology check — 2026-12-10
+
+- Reopened the exact current PR #37 head `66ec84436f72a9e5286c423736ac5b68ffd898c8`; this supersedes earlier validation notes that referred to `1b2a2ba` or `7854b790`.
+- Node.js verification workflow run `48530267697`: completed successfully.
+- Validate Rimaz Project workflow run `48530267702`: completed successfully. Dependency-tree verification, production dependency audit, JavaScript syntax, regression tests, production container build, and HTTP/Socket.IO smoke test all passed. The optional release-archive job was skipped.
+- The current rank editor places the four quota inputs inline with the permission sequence. The current audit still records two separate parity gaps: the reference's «فلتر المراقبة» permission has no distinct catalogue key (the current filter operations use `chat_filter_manage`), and the reference's rank-delete control has no safe contract because the application has seven fixed rank IDs and no rank-deletion route.
+- A fresh public-web terminology check found other Arabic chat subscription pages listing «إرسال إعلان» as a general privilege, but none established the meaning of «إعلان خاص للسوبر؟» or the recipient set. This is not evidence to add a guessed audience checkbox. Sources reviewed: https://www.iraqiachat.net/vip-membership.html and https://www.galychat.com/Sub.html.
+- No source-backed definition was found for a separate «فلتر المراقبة» permission or its exact allowed actions. Do not split the existing filter capability until the reference's permission effect is known.
+- No application behavior was changed by this revalidation. PR #37 remains Draft; no merge, Deplexo deployment, process restart, or production database mutation occurred.
