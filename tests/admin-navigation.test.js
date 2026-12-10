@@ -115,8 +115,8 @@ test('managed backup snapshots use a dedicated rank permission and visible tab',
 test('rank permission catalogue version advances with nickname reveal and member points', () => {
   const server = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
   const routes = fs.readFileSync(path.join(__dirname, '..', 'lib', 'admin', 'rank-permission-routes.js'), 'utf8');
-  assert.match(server, /permissionSchemaVersion:21/);
-  assert.match(routes, /permissionSchemaVersion:21/);
+  assert.match(server, /permissionSchemaVersion:22/);
+  assert.match(routes, /permissionSchemaVersion:22/);
   assert.match(server, /member_nicknames_view:'كشف النكات'/);
   assert.match(server, /member_points_manage:'تعديل نقاط الأعضاء'/);
   assert.match(server, /member_nicknames_log_clear:'مسح سجل كشف الأسماء'/);
@@ -300,7 +300,7 @@ test('audit-log clearing has its own permission and preserves a durable audit ma
   assert.match(server, /db\.adminAuditLogs=\[entry\]/);
   assert.match(server, /action:'مسح سجل العمليات'/);
   assert.match(server, /Admin audit clear save failed/);
-  assert.match(permissions, /permissionSchemaVersion:21/);
+  assert.match(permissions, /permissionSchemaVersion:22/);
   assert.match(html, /hasClientPermission\('audit_clear'\)/);
   assert.match(html, /clearAdminAuditLogs\(\)/);
   assert.match(html, /سيبقى أثر واحد يثبت تنفيذ عملية المسح/);
@@ -746,8 +746,9 @@ test('member nickname reveal is a separate permission-gated action with browser-
   const secondaryEnd = html.indexOf('const renderAction=', secondaryStart);
   const secondary = html.slice(secondaryStart, secondaryEnd);
   assert.ok(primary.includes("['member_nicknames_view','كشف النكات 🔎'"));
-  assert.ok(primary.includes("['rank_assign','البنر 🎖️'"));
-  assert.ok(primary.includes('openMemberProfileAdminReference('));
+  assert.ok(primary.includes("['member_banner_manage','البنر 🎖️'"));
+  assert.ok(primary.includes('openAdminMemberBanner('));
+  assert.ok(html.includes("can('rank_assign')") && html.includes('classicRankChoice'));
   assert.ok(primary.includes('showMemberNicknames('));
   assert.ok(secondary.includes("['member_ip','عرض IP 🔎'"));
   assert.ok(secondary.includes('showMemberIp('));
