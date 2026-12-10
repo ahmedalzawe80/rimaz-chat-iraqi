@@ -1300,3 +1300,14 @@ Rimaz already has a durable managed-snapshot store and routes under /api/admin/b
 Restore still requires site-admin/owner authorization, a valid preview token, the confirmation phrase, and the final confirmation. Snapshot creation/deletion retain the separate backup_manage permission and persistence transaction. The regular Backups page keeps its fuller download controls. The UI regression test covers the compact row, labels, existing routes, and preview-before-restore safety.
 
 The reference's database_state table is therefore mapped to Rimaz's managed database snapshot registry, not to the live database file or arbitrary database rows. No raw database row editing/deletion endpoint was added.
+
+## Implementation update — Extensions screen consolidated to the supplied reference (2026-12-10)
+
+The reference MP4 shows one continuous vertically scrolling Extensions screen: rank/super icon grid, gift icon grid, then the compact two-column smiley editor. The prior PR implementation placed a section-navigation card first and embedded the full animated-gift/VIP assignment manager in the same screen, making it longer and structurally different from the reference.
+
+PR #37 now renders the three reference groups in that exact order using the existing managers:
+1. `adminRankArtManager()` — existing rank/super artwork library and its current upload/delete handlers.
+2. `adminReferenceGiftIconGrid(d)` — existing static gift-icon catalog and its upload/delete handlers.
+3. `adminSmileys(d)` — existing two-column smiley grid, numeric ordering input, delete action, and advanced shortcut editor.
+
+The full animated-GIF catalog, gift assignment/removal, and VIP workflows remain available on the dedicated Gifts page; no capability or handler was removed. This is a presentation consolidation only. Permission gates, API routes, catalog records, and persistence behavior are unchanged. Regression coverage verifies the single continuous sequence and that the full gift manager remains separately available.
