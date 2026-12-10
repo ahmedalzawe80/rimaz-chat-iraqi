@@ -25,9 +25,9 @@ function harness(overrides = {}) {
     effectivePermissionsForUser: () => new Set(state.ownPermissions),
     RANK_PERMISSION_PROFILES: ['admin-full', 'crown-gold'],
     rankDefinition,
-    PERMISSION_CATALOG: { kick_room: {}, ban_room: {}, room_access_restricted: 'الدخول إلى الغرف الممتلئة والمغلقة', nickname_change: 'تغيير النك', profile_edit: 'تغيير النكات', member_nicknames_view: 'كشف النكات', member_points_manage: 'تعديل نقاط الأعضاء', member_nicknames_log_clear: 'مسح سجل كشف الأسماء' },
+    PERMISSION_CATALOG: { kick_room: {}, ban_room: {}, room_access_restricted: 'الدخول إلى الغرف الممتلئة والمغلقة', nickname_change: 'تغيير النك', profile_edit: 'تغيير النكات', member_nicknames_view: 'كشف النكات', member_points_manage: 'تعديل نقاط الأعضاء', member_banner_manage: 'إدارة بنر عضو محدد من بطاقة العضو', member_nicknames_log_clear: 'مسح سجل كشف الأسماء' },
     DEFAULT_RANK_PERMISSIONS: { 'admin-full': ['kick_room'] },
-    ALL_PERMISSION_KEYS: ['kick_room', 'ban_room', 'room_access_restricted', 'nickname_change', 'profile_edit', 'member_nicknames_view', 'member_points_manage', 'member_nicknames_log_clear'],
+    ALL_PERMISSION_KEYS: ['kick_room', 'ban_room', 'room_access_restricted', 'nickname_change', 'profile_edit', 'member_nicknames_view', 'member_points_manage', 'member_nicknames_log_clear', 'member_banner_manage'],
     db,
     getUser: name => users[name] || null,
     profile: () => ({ rank: 'admin-full' }),
@@ -299,4 +299,15 @@ test('nickname reveal log clear permission is independently assignable', async (
   assert.equal(result.statusCode, 200);
   assert.deepEqual(result.body.permissions, ['kick_room', 'member_nicknames_log_clear']);
   assert.deepEqual(h.db.rankDefinitions[0].permissions, ['kick_room', 'member_nicknames_log_clear']);
+});
+
+test('member banner permission is independently assignable to a rank', async () => {
+  const h = harness();
+  const result = await h.invoke('PUT', '/api/admin/permissions', {
+    user: { owner: true },
+    body: { rank: 'admin-full', permissions: ['kick_room', 'member_banner_manage'] }
+  });
+  assert.equal(result.statusCode, 200);
+  assert.deepEqual(result.body.permissions, ['kick_room', 'member_banner_manage']);
+  assert.deepEqual(h.db.rankDefinitions[0].permissions, ['kick_room', 'member_banner_manage']);
 });
