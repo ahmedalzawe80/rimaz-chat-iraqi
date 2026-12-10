@@ -1114,7 +1114,7 @@ test('maintenance banner toggle controls the uploaded main login banner, not ran
   const toggle = html.slice(start, end);
   assert.ok(start >= 0 && end > start);
   assert.match(toggle, /hasClientPermission\('site_identity_manage'\)/);
-  assert.match(toggle, /api\('\\/api\\/admin\\/site-assets\\/banner-state'/);
+  assert.ok(toggle.includes("api('/api/admin/site-assets/banner-state'"));
   assert.match(html, /maintenancePublicSettings\\.loginBannerEnabled/);
   assert.match(html, /id="maintenanceLoginBannerToggle" data-enabled=/);
   assert.match(html, /id="maintenanceLoginBannerStatus"/);
