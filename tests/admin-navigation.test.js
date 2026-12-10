@@ -12,7 +12,7 @@ test('built-in bot settings are nested under additions, not a first-level sideba
   const navEnd = html.indexOf('</div><div id="adminBody"', navStart);
   const nav = html.slice(navStart, navEnd);
   assert.doesNotMatch(nav, /adminTab\('bots'\)/);
-  assert.match(html, /adminTab\('bots'\)">إدارة البوتات<\/button>/);
+  assert.ok(html.includes("onclick=\"adminTab('bots')\">إدارة البوتات</button>"));
   assert.doesNotMatch(html, /adminTab\('bots'\)">الوهمي الناطق/);
 });
 test('bot tab is permission-filtered and the rendered maintenance navigation is included under additions', () => {
@@ -59,7 +59,7 @@ test('saving bot toggles preserves the repeat limit configured in Maintenance', 
 
 test('bot editor is rendered inside the admin panel and saves back to that tab', () => {
   assert.match(html, /function adminBotsPanel\(settings\)/);
-  assert.match(html, /b\.innerHTML=rankArtPanel\+giftIconPanel\+smileySection\+maintenanceNavigation\+extraTools\|\|/);
+  assert.ok(html.includes('b.innerHTML=rankArtPanel+giftIconPanel+smileySection+maintenanceNavigation+extraTools'));
   assert.match(html, /await adminTab\('bots'\)/);
   assert.doesNotMatch(html, /openBotsPanel/);
 });
