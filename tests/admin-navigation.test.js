@@ -900,6 +900,17 @@ test('subscription list is the first visible content in the reference section', 
   assert.ok(section.includes("esc(x.rankName||x.planName||'اشتراك')"), 'the selected super rank remains visible in the subscription column without adding a reference-breaking column');
 });
 
+test('subscription plan editing uses an accessible inline form instead of sequential browser prompts', () => {
+  const start = html.indexOf('function editSubscriptionPlan(');
+  const end = html.indexOf('async function deleteSubscriptionPlan(', start);
+  const editor = html.slice(start, end);
+  assert.ok(start >= 0 && end > start);
+  assert.match(editor, /subscriptionPlanEditModal/);
+  assert.match(editor, /saveSubscriptionPlanEdit/);
+  assert.match(editor, /aria-modal="true"/);
+  assert.doesNotMatch(editor, /prompt\(/);
+});
+
 test('message editor matches the reference composer and keeps the daily interval in Site settings only', () => {
   const editorStart = html.indexOf('async function adminMessagesEditor()');
   const editorEnd = html.indexOf('\nfunction adminMessageRows', editorStart);
