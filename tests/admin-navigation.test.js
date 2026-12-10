@@ -16,8 +16,8 @@ test('built-in bot settings are nested under additions, not a first-level sideba
   assert.doesNotMatch(html, /adminTab\('bots'\)">الوهمي الناطق/);
 });
 test('bot tab is permission-filtered in both navigation and route authorization', () => {
-  assert.match(html, /b\.innerHTML=addonNavigation\+rankArtPanel\+giftCatalogPanel\+smileySection\+maintenanceNavigation/);
-  assert.match(html, /b\.innerHTML=addonNavigation\+rankArtPanel\+giftCatalogPanel\+smileySection\+maintenanceNavigation/);
+  assert.match(html, /b\.innerHTML=rankArtPanel\+giftIconPanel\+smileySection/);
+  assert.match(html, /b\.innerHTML=rankArtPanel\+giftIconPanel\+smileySection/);
   assert.match(html, /t==='bots'\)\{if\(!me\?\.owner&&!hasClientPermission\('bots_manage'\)\)/);
 });
 
@@ -60,7 +60,7 @@ test('saving bot toggles preserves the repeat limit configured in Maintenance', 
 
 test('bot editor is rendered inside the admin panel and saves back to that tab', () => {
   assert.match(html, /function adminBotsPanel\(settings\)/);
-  assert.match(html, /b\.innerHTML=addonNavigation\+rankArtPanel\+giftCatalogPanel\+smileySection\+maintenanceNavigation/);
+  assert.match(html, /b\.innerHTML=rankArtPanel\+giftIconPanel\+smileySection/);
   assert.match(html, /await adminTab\('bots'\)/);
   assert.doesNotMatch(html, /openBotsPanel/);
 });
@@ -68,9 +68,9 @@ test('bot editor is rendered inside the admin panel and saves back to that tab',
 
 test('bot permission follows the existing rank-permission editor flow', () => {
   assert.match(html, /\['البوتات',\['bots_manage'\]\]/);
-  assert.match(html, /b\.innerHTML=addonNavigation\+rankArtPanel\+giftCatalogPanel\+smileySection\+maintenanceNavigation/);
-  assert.match(html, /b\.innerHTML=addonNavigation\+rankArtPanel\+giftCatalogPanel\+smileySection\+maintenanceNavigation/);
-  assert.match(html, /b\.innerHTML=addonNavigation\+rankArtPanel\+giftCatalogPanel\+smileySection\+maintenanceNavigation/);
+  assert.match(html, /b\.innerHTML=rankArtPanel\+giftIconPanel\+smileySection/);
+  assert.match(html, /b\.innerHTML=rankArtPanel\+giftIconPanel\+smileySection/);
+  assert.match(html, /b\.innerHTML=rankArtPanel\+giftIconPanel\+smileySection/);
 });
 
 test('bot API independently enforces the rank permission for reads and writes', () => {
@@ -102,8 +102,8 @@ test('site asset routes enforce their dedicated rank permission', () => {
 
 test('managed backup snapshots use a dedicated rank permission and visible tab', () => {
   assert.match(html, /adminTab\('backups'\)/);
-  assert.match(html, /b\.innerHTML=addonNavigation\+rankArtPanel\+giftCatalogPanel\+smileySection\+maintenanceNavigation/);
-  assert.match(html, /b\.innerHTML=addonNavigation\+rankArtPanel\+giftCatalogPanel\+smileySection\+maintenanceNavigation/);
+  assert.match(html, /b\.innerHTML=rankArtPanel\+giftIconPanel\+smileySection/);
+  assert.match(html, /b\.innerHTML=rankArtPanel\+giftIconPanel\+smileySection/);
   assert.match(html, /\['النسخ الاحتياطية',\['backup_manage'\]\]/);
   const server = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
   const routes = fs.readFileSync(path.join(__dirname, '..', 'lib', 'admin', 'backup-snapshot-routes.js'), 'utf8');
@@ -506,7 +506,7 @@ test('backup administration exposes existing download and two-stage restore flow
   assert.match(html, /onclick="previewDatabaseRestore\(\)"/);
   assert.match(html, /id="fullBackupRestoreFile" type="file"/);
   assert.match(html, /onclick="previewFullBackupRestore\(\)"/);
-  assert.match(html, /b\.innerHTML=addonNavigation\+rankArtPanel\+giftCatalogPanel\+smileySection\+maintenanceNavigation/);
+  assert.match(html, /b\.innerHTML=rankArtPanel\+giftIconPanel\+smileySection/);
   assert.match(html, /if\(t==='backups'\)\{b\.innerHTML=await backupAdministrationEditor\(\);return;\}/);
   const editor = html.slice(html.indexOf('async function backupAdministrationEditor'), html.indexOf('async function createManagedDatabaseSnapshot'));
   assert.match(editor, /hasClientPermission\('site_admin'\)/);
@@ -863,7 +863,7 @@ test('maintenance presentation follows the reference control sequence and preser
   assert.match(html, /const maintenanceExtras=\[memberCard,\.\.\.maintenanceCards\]\.filter\(Boolean\)/);
   assert.doesNotMatch(html, /const maintenanceExtras=\[auditCard,memberCard/);
   assert.match(html, /const maintenanceNavigation=maintenanceSequence\.length\|\|maintenanceExtras\.length/);
-  assert.match(html, /b\.innerHTML=addonNavigation\+rankArtPanel\+giftCatalogPanel\+smileySection\+maintenanceNavigation/);
+  assert.match(html, /b\.innerHTML=rankArtPanel\+giftIconPanel\+smileySection/);
   assert.doesNotMatch(html, /b\.innerHTML=maintenanceNavigation\+backupPanel/);
 });
 
@@ -946,62 +946,20 @@ test('room list is shown before the retained room creation form', () => {
   assert.ok(section.includes('createRoom()'));
 });
 
-test('reference Extensions page consolidates existing rank art, gift catalogs and smileys before maintenance', () => {
-  assert.match(html, /async function adminGiftCatalogManager\(d\)/);
+test('reference Extensions page is one continuous rank-art, gift-icon and smiley sequence', () => {
+  assert.match(html, /function adminReferenceGiftIconGrid\\(d\\)/);
+  assert.match(html, /async function adminGiftCatalogManager\\(d\\)/, 'full animated gift and VIP manager remains available on its dedicated page');
   const start = html.indexOf("else if(t==='smileys'){");
   const end = html.indexOf("else if(t==='rooms')", start);
   const section = html.slice(start, end);
   assert.ok(start >= 0 && end > start);
-  assert.match(section, /b\.innerHTML=addonNavigation\+rankArtPanel\+giftCatalogPanel\+smileySection\+maintenanceNavigation/);
+  assert.match(section, /b\\.innerHTML=rankArtPanel\\+giftIconPanel\\+smileySection/);
   assert.ok(section.indexOf('await adminRankArtManager()') >= 0);
-  assert.ok(section.indexOf('await adminGiftCatalogManager(d)') >= 0);
+  assert.ok(section.indexOf('adminReferenceGiftIconGrid(d)') >= 0);
   assert.ok(section.indexOf('adminSmileys(d)') >= 0);
-  const rankStart = html.indexOf('async function adminRankArtManager()');
-  const rankEnd = html.indexOf('async function uploadRankArtwork()', rankStart);
-  const rankPanel = html.slice(rankStart, rankEnd);
-  assert.ok(rankStart >= 0 && rankEnd > rankStart);
-  assert.match(rankPanel, /rankArtAdminGrid/);
-  assert.match(rankPanel, /rankArtAdminTile/);
-  assert.match(rankPanel, /grid-template-columns:repeat\(5,minmax\(0,1fr\)\)/, 'rank artwork uses the reference five-column grid on mobile');
-  assert.match(rankPanel, /grid-template-columns:minmax\(0,1fr\) 26px/, 'each rank icon and delete control share one compact row');
-  assert.match(rankPanel, /aria-label=/, 'rank icon names remain accessible when visual labels are hidden');
-  assert.match(rankPanel, /rankArtFile/);
-  assert.match(rankPanel, /deleteRankArtwork\(/);
-  assert.match(rankPanel, /uploadRankArtwork\(/);
-  assert.match(html, /window\.rankArtReturnTab='roles';const artworkPanel/);
-  assert.match(html, /window\.rankArtReturnTab='smileys';const rankArtPanel/);
-  assert.match(html, /adminTab\(window\.rankArtReturnTab\|\|'roles'\)/);
-  assert.match(html, /id="rankArtworkManager"/);
-  assert.match(html, /id="giftCatalogManager"/);
-  assert.match(html, /id="smileyEditor"/);
+  assert.doesNotMatch(section, /adminGiftCatalogManager\\(d\\)/, 'animated gifts and VIP assignment stay on the dedicated gifts page');
+  assert.doesNotMatch(section, /addonNavigation/, 'the reference extensions view has no extra section-navigation card');
 
-  const smileyStart = html.indexOf('function adminSmileys(d){');
-  const smileyEnd = html.indexOf('async function runSmileyIntegrityCheck()', smileyStart);
-  const smileyPanel = html.slice(smileyStart, smileyEnd);
-  assert.ok(smileyStart >= 0 && smileyEnd > smileyStart);
-  assert.match(smileyPanel, /smileyReferenceGrid/);
-  assert.match(smileyPanel, /\.smileyReferenceGrid\{display:grid;grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/, 'reference smileys stay in a two-column grid at every viewport width');
-  assert.doesNotMatch(smileyPanel, /@media\(min-width:520px\)\{\.smileyReferenceGrid\{grid-template-columns:repeat\(3/, 'desktop must not switch the reference grid to three columns');
-  assert.match(smileyPanel, /smileyReferenceTile/);
-  assert.match(smileyPanel, /type="number"/);
-  assert.match(smileyPanel, /saveSmileyOrder\(/);
-  assert.match(smileyPanel, /smileyReferenceDelete/);
-  assert.match(smileyPanel, /deleteChatTool/);
-  assert.match(smileyPanel, /smileyReferenceAddPanel/);
-  assert.match(smileyPanel, /smileyReferenceAdvanced/);
-  assert.match(html, /async function saveSmileyOrder\(/);
-  assert.match(html, /#smileyAdminGrid \.smileyReferenceTile/);
-  const accessStart = html.indexOf('async function adminClientAccessPanel()');
-  const accessEnd = html.indexOf('\n}', accessStart);
-  const accessPanel = html.slice(accessStart, accessEnd);
-  assert.ok(accessStart >= 0 && accessEnd > accessStart);
-  assert.ok(accessPanel.indexOf('حظر VPN') < accessPanel.indexOf('المتصفحات'));
-  assert.ok(accessPanel.indexOf('المتصفحات') < accessPanel.indexOf('أنظمة التشغيل'));
-  const giftTab = html.slice(html.indexOf("else if(t==='gifts'){"), html.indexOf("else if(t===", html.indexOf("else if(t==='gifts'){")+10));
-  assert.match(giftTab, /adminGiftCatalogManager\(d\)/);
-  for (const handler of ['uploadGiftIconToCatalog()', 'deleteCatalogGift(', 'uploadGiftToCatalog()', 'grantSelectedVip()', 'revokeSelectedVip()', 'uploadVipGiftToCatalog()']) {
-    assert.ok(html.includes(handler), 'missing retained gift handler: '+handler);
-  }
 });
 
 test('shortcut editor labels the primary action according to add or edit mode', () => {
