@@ -215,3 +215,10 @@ Targeted searches for the exact Arabic permission label «فلتر المراق�
 Current Rimaz implementation uses `chat_filter_manage` for editing allowed/blocked/monitored word lists, enabling/disabling the filter, deleting filter rules, and clearing the monitor log. The UI also presents monitor-log clearing as a separate operation with a separate confirmation, but it still uses that same permission. No new `chat_filter_monitor` permission has been added; scope remains unresolved pending a direct reference-system demonstration or owner clarification.
 
 No application code was changed in this follow-up; only this audit note was updated.
+## Follow-up — cross-site confirmation of rank duration and distinction between banner actions (2026-12-10)
+
+Freshly indexed public chat pages were inspected, including https://sahr0.com/zawiya-chat, https://chatjawaly.com/, https://farahchat.com/, and https://abo-arish.com/. Their member administration panels expose a «المجموعة» selector, «المدة بالأيام», and a save action, consistent with the Rimaz member-card «البنر» dialog's rank/group assignment and duration behavior. This corroborates the duration-based rank/group assignment pattern but does not prove identical rank identifiers, permission rules, or server implementation.
+
+The same pages distinguish several concepts in their UI vocabulary: «الصورة» / «الغلاف» / «بنر الحالة» / «الإطار» / «البنر». Thus the word «البنر» alone is ambiguous across chat platforms. In Rimaz, the exact member-card code path is authoritative for this button: it opens rank/group assignment, not the personal banner image uploader or the separate rank-banner artwork manager. Preserve the code-defined distinction.
+
+Sources: https://sahr0.com/zawiya-chat ; https://chatjawaly.com/ ; https://farahchat.com/ ; https://abo-arish.com/ .
