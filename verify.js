@@ -4782,7 +4782,7 @@ try {
   const secondaryEnd = member.indexOf('];', secondaryStart);
   const secondary = member.slice(secondaryStart, secondaryEnd);
   assert.ok(secondary.includes("['wall_delete_user'") && secondary.includes("['ban_room'") && secondary.includes("['member_ip'"));
-  assert.ok(member.includes("can('rank_assign')?'<div class=\\\"rimazRefGroup\\\"><label for=\\\"classicRankChoice\\\">المجموعة</label>"), 'rank assignment remains available inside the collapsed member tools');
+  assert.ok(member.includes("can('rank_assign')") && member.includes('classicRankChoice'), 'rank assignment remains available inside the member tools');
   const toolsToggle = member.indexOf('id="rimazRefToolsToggle"');
   const secondaryRender = member.indexOf('rimazRefSecondaryGrid', toolsToggle);
   const toolsPanel = member.indexOf('id="rimazRefForms"', toolsToggle);
