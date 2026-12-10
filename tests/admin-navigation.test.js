@@ -633,6 +633,33 @@ test('admin layout starts directly with the left navigation and right content li
   assert.doesNotMatch(open, /<div class="overlay admin">\$\{head\(/);
 });
 
+test('left administration navigation preserves the exact reference-video order and labels', () => {
+  const start = html.indexOf('async function openAdmin()');
+  const end = html.indexOf('function adminAuditRows', start);
+  const open = html.slice(start, end);
+  assert.ok(start >= 0 && end > start);
+  const actualTabs = [...open.matchAll(/<button(?:\\s+class="[^"]*")?\\s+onclick="adminTab\\('([^']+)'\\)"/g)].map(match => match[1]);
+  assert.deepEqual(actualTabs, [
+    'loginhistory', 'audit', 'users', 'virtualaccounts', 'moderation',
+    'rankpermissions', 'filter', 'rooms', 'shortcuts', 'subscriptions',
+    'messages', 'site', 'smileys'
+  ]);
+  const labels = [
+    '>السجل</button>', '>الحالات</button>', '>الأعضاء</button>',
+    '>الوهمي الناطق</button>', '>الحظر</button>', '>الصلاحيات</button>',
+    '>فلتر</button>', '>الغرف</button>', '>الاختصارات</button>',
+    '>الاشتراكات</button>', '>الرسائل</button>', '>إدارة الموقع</button>',
+    '>إضافات</button>'
+  ];
+  let previous = -1;
+  for (const label of labels) {
+    const position = open.indexOf(label);
+    assert.ok(position > previous, 'reference navigation label order changed: ' + label);
+    previous = position;
+  }
+  assert.ok(open.indexOf('onclick="closeLayer()"') > previous, 'Exit must remain the final navigation action');
+});
+
 test('admin reference tables share readable bordered headers, cell spacing, and alternating rows', () => {
   assert.match(html, /\.admin>\.adminPanel \.adminCard table\{display:block;width:100%;max-width:100%;overflow-x:auto;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch;border-collapse:collapse/);
   assert.match(html, /\.admin>\.adminPanel \.adminCard table th,\.admin>\.adminPanel \.adminCard table td\{border:1px solid/);
