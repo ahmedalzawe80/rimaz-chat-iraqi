@@ -984,3 +984,27 @@ test('chat filter editor exposes the persisted enable switch and monitored-term 
   assert.ok(html.includes('Array.isArray(f.monitorLog)?f.monitorLog:[]'));
   assert.ok(html.includes('سجل الكلمات المراقبة'));
 });
+
+
+test('member admin tools follow the reference field order while retaining non-reference tools in a collapsed extras section', () => {
+  const start = html.indexOf('id="rimazRefForms" style="display:none">');
+  const end = html.indexOf('class="rimazRefExtraTools"', start);
+  const core = html.slice(start, end);
+  const order = [
+    'for="classicDecorName"',
+    'for="classicLikeAmount"',
+    'for="classicMemberStatus"',
+    'for="classicRankChoice"',
+    'for="classicRankDuration"',
+    'for="classicRoomChoice"',
+    'for="classicRoomPassword"',
+    'moveClassicMember('
+  ].map(token => core.indexOf(token));
+  assert.ok(order.every(index => index >= 0), 'all video-confirmed fields and actions must remain present');
+  assert.deepEqual(order, order.slice().sort((a,b) => a-b), 'video-confirmed fields must appear in reference order');
+  assert.ok(html.includes('class="rimazRefExtraTools"><summary>أدوات إضافية</summary>'));
+  for (const token of ['classicPointsAmount','openMemberDecorationPicker','memberPasswordReset','classicRoomSearch','rimazRefSecondaryGrid']) {
+    const extras = html.slice(end, html.indexOf('</details>', end));
+    assert.ok(extras.includes(token), 'extra capability moved, not removed: '+token);
+  }
+});
