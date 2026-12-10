@@ -40,7 +40,8 @@ test('normalization preserves every valid custom rank and seeds missing built-in
     id: 'custom-chatmaster', name: 'chatmaster', level: 9999, icon: '👑',
     permissions: ['kick_room', 'kick_room'], quotas: { kickDaily: 25 }
   };
-  const db = { rankDefinitions: [custom] };
+  const legacy = { id: 'admin-full', name: 'Legacy owner', level: -1, permissions: [] };
+  const db = { rankDefinitions: [custom, legacy] };
   const result = normalizeRankDefinitionCollection(db, {
     builtInDefinitions: builtIns,
     normalizePermissionList: values => [...new Set(values || [])],
@@ -52,6 +53,7 @@ test('normalization preserves every valid custom rank and seeds missing built-in
   assert.deepEqual(custom.permissions, ['kick_room']);
   assert.deepEqual(custom.quotas, { ...quotas, kickDaily: 25 });
   assert.ok(db.rankDefinitions.some(item => item.id === 'admin-full'));
+  assert.equal(db.rankDefinitions.find(item => item.id === 'admin-full').level, 1000, 'invalid saved built-in level falls back to its canonical level');
 });
 
 test('invalid and duplicate legacy definitions are archived instead of silently discarded', () => {
