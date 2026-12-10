@@ -2582,17 +2582,12 @@ if(siteAddonPanels.length)b.insertAdjacentHTML('beforeend','<div class="siteRefe
  const maintenanceSequence=[loginCard,auditCard,filterCard,nicknameCard,wallCard,bannerCard,backupPanel,repeatCard,radioCard,siteCard,databaseCard].filter(Boolean);
  const maintenanceExtras=[memberCard,...maintenanceCards].filter(Boolean);
  const maintenanceNavigation=maintenanceSequence.length||maintenanceExtras.length?'<style>.adminMaintenanceSequence{display:flex;flex-direction:column;gap:0;background:#fff}.adminMaintenanceSequence>.adminCard{margin:0!important;padding:7px 5px!important;border:0!important;border-bottom:1px solid #aaa!important;border-radius:0!important;box-shadow:none!important;background:#fff!important}.adminMaintenanceSequence>.adminCard>h3,.adminMaintenanceExtras>.adminCard>h3{margin:0 0 6px!important;padding:4px 7px!important;background:#5d91e8!important;color:#fff!important;font-size:13px!important}.adminMaintenanceSequence>.adminCard>p{margin:3px 0!important;font-size:11px!important}.adminMaintenanceSequence .adminGrid{display:flex!important;flex-direction:column!important;gap:4px!important}.adminMaintenanceSequence button{width:100%!important;min-height:32px!important;border-radius:2px!important}.adminMaintenanceExtras{margin-top:12px;padding-top:8px;border-top:2px solid #5d91e8}</style><div class="adminMaintenanceSequence"><div class="adminCard"><h3>إدارة وصيانة الموقع</h3></div>'+maintenanceSequence.join('')+(maintenanceExtras.length?'<div class="adminMaintenanceExtras"><div class="adminCard"><h3>أدوات إدارية إضافية</h3><p>وظائف إضافية موجودة في ريماز، محفوظة دون حذف أو تغيير ربطها.</p></div>'+maintenanceExtras.join('')+'</div>':'')+'</div>':'';
- window.rankArtReturnTab='smileys';const rankArtPanel=await adminRankArtManager();
- const giftCatalogPanel=(me?.owner||hasClientPermission('gift_catalog_manage')||hasClientPermission('gifts')||hasClientPermission('vip'))?await adminGiftCatalogManager(d):'';
+ window.rankArtReturnTab='smileys';window.giftCatalogReturnTab='smileys';
+ const rankArtPanel=await adminRankArtManager();
+ const giftIconPanel=adminReferenceGiftIconGrid(d);
  const smileyEditor=(me?.owner||hasClientPermission('smileys_manage'))?adminSmileys(d):'';
- const addonLinks=[];
- if(rankArtPanel)addonLinks.push('<button type="button" onclick="document.getElementById(\'rankArtworkManager\')?.scrollIntoView({behavior:\'smooth\',block:\'start\'})">زخارف الرتب والأعضاء</button>');
- if(giftCatalogPanel)addonLinks.push('<button type="button" onclick="document.getElementById(\'giftCatalogManager\')?.scrollIntoView({behavior:\'smooth\',block:\'start\'})">أيقونات الهدايا والهدايا الممنوحة</button>');
- if(smileyEditor)addonLinks.push('<button type="button" onclick="document.getElementById(\'smileyEditor\')?.scrollIntoView({behavior:\'smooth\',block:\'start\'})">الابتسامات</button>');
- if(me?.owner||hasClientPermission('bots_manage'))addonLinks.push(`<button type="button" onclick="adminTab('bots')">إدارة البوتات</button>`);
- const addonNavigation=addonLinks.length?'<div class="adminCard"><h3>أقسام الإضافات</h3><div class="adminGrid">'+addonLinks.join('')+'</div></div>':'';
  const smileySection=smileyEditor?'<div id="smileyEditor">'+smileyEditor+'</div>':'';
- b.innerHTML=addonNavigation+rankArtPanel+giftCatalogPanel+smileySection+maintenanceNavigation||'<div class="adminCard">لا توجد إضافات متاحة حسب صلاحيات حسابك.</div>';
+ b.innerHTML=rankArtPanel+giftIconPanel+smileySection||'<div class="adminCard">لا توجد إضافات متاحة حسب صلاحيات حسابك.</div>';
  if(me?.owner||hasClientPermission('bots_manage'))loadAntiSpamRepeatLimit();
 }else if(t==='rooms')b.innerHTML=`<style>
 .adminRoomsReferenceTable{width:100%;border-collapse:collapse;table-layout:fixed;background:#fff;color:#222;font-size:13px}
