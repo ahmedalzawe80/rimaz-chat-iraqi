@@ -372,7 +372,7 @@ if(expiredAnnouncementIds.size){
 // Direct private conversations and the wall are separate from db.rooms.
 // Keep room announcements available in every configured room, including rooms
 // whose access kind is private; only one-to-one DMs and the wall are excluded.
-// One permission model: the seven visible ranks. Legacy generic roles are migrated once below.
+// The seven legacy rank IDs remain protected built-ins; valid custom rank definitions are preserved alongside them.
 const RANK_PERMISSION_PROFILES=['admin-full','admin-shield','crown-gold','crown-silver','super-black','super-white','super-red'];
 db.accountPermissions=db.accountPermissions&&typeof db.accountPermissions==='object'?db.accountPermissions:{};
 function refreshLastKnownGoodDatabase(){
@@ -2173,7 +2173,7 @@ registerBotRoutes(app, { requireAdmin, isOwner, hasPermission, db, normalizedBot
 registerVirtualAccountRoutes(app, { requireAdmin, isOwner, hasPermission, db, crypto, getRankIds, withChatPersistenceTransaction, saveAsync, addMessage, blockedChatTerm, recordMonitoredChatTerms, uploadImage, validateUploadedContent, removeUploadedFile, removePublicUploadIfUnreferenced, io, logger: console });
  // Rank definitions are editable independently from chat UI, buttons and colors.
 app.get('/api/admin/ranks' ,requireAdmin,(req,res)=>{const canAssign=isOwner(req.user)||hasPermission(req.user,'rank_assign');const canArt=canManageRankArt(req.user);if(!canAssign&&!canArt)return res.status(403).json({error:'ما عندك صلاحية عرض الرتب أو أشكالها'});const ranks=(db.rankDefinitions||[]).slice().sort((a,b)=>Number(b.level)-Number(a.level)).map(r=>{const item={...r};if(!canAssign)delete item.permissions;return item;});res.json({appVersion:require('./package.json').version||'unknown',permissionSchemaVersion:22,permissionKeys:canAssign?ALL_PERMISSION_KEYS:[],ranks,catalog:canAssign?PERMISSION_CATALOG:{}});});
-// Rank definitions are fixed: only the seven built-in ranks can be assigned or permission-edited.
+// Rank IDs are read dynamically from normalized definitions; built-in IDs are protected from deletion while custom ranks share the same permission and assignment paths.
 registerRankPermissionRoutes(app, { requireAdmin, isOwner, hasPermission, effectivePermissionsForUser, emitState, RANK_PERMISSION_PROFILES, getRankIds, rankDefinition, PERMISSION_CATALOG, DEFAULT_RANK_PERMISSIONS, ALL_PERMISSION_KEYS, DEFAULT_RANK_QUOTAS, crypto, db, getUser, profile, keyName, accountKey, isOwnerName, withChatPersistenceTransaction, saveAsync, io, logger: console });
 registerWelcomeMessageRoutes(app, { requireAdmin, hasPermission, db, crypto, withChatPersistenceTransaction, saveAsync, logger: console });
 

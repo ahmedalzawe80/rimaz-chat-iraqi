@@ -1147,6 +1147,21 @@ test('member banner managers can reach target cards and receive only the banner 
 });
 
 
+test('rank permission editor exposes the reference delete control for custom ranks with an explicit safe replacement', () => {
+  const start = html.indexOf('async function adminRankPermissionEditor()');
+  const end = html.indexOf('function setAllRankPermissions', start);
+  const editor = html.slice(start, end);
+  assert.ok(start >= 0 && end > start);
+  assert.match(editor, /rankPermissionSelectorRow/);
+  assert.match(editor, /selectedIsCustomRank/);
+  assert.match(editor, /rankPermissionDeletePanel/);
+  assert.match(editor, /permissionRankDeleteReplacement/);
+  assert.match(html, /async function deleteSelectedPermissionRank\(\)/);
+  assert.match(html, /replacementRankId/);
+  assert.match(html, /api\('\/api\/admin\/ranks\/'\+encodeURIComponent\(id\)/);
+  assert.match(html, /const builtInRankIds=\['admin-full','admin-shield','crown-gold','crown-silver','super-black','super-white','super-red'\]/);
+});
+
 test('admin keeps the left navigation compact and gives right-pane forms a responsive full-width column', () => {
   assert.match(html, /grid-template-columns:minmax\(110px,min\(37%,220px\)\) minmax\(0,1fr\)/);
   assert.match(html, /\.admin>\.adminPanel \.adminCard \.adminGrid\{grid-template-columns:repeat\(auto-fit,minmax\(min\(100%,280px\),1fr\)\);gap:5px\}/);

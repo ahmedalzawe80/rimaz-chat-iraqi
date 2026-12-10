@@ -1332,3 +1332,18 @@ The permissions frame shows the selected rank as `[9999] chatmaster` and a red �
 Current PR37 still has a structural limitation: `RANK_PERMISSION_PROFILES` contains exactly seven built-in IDs; the rank-permission API rejects other IDs; startup filters `db.rankDefinitions` to those seven IDs and resets profiles assigned to unknown IDs to `none`. Therefore a UI-only rank grid or an extra dropdown option would be unsafe and would not provide real custom-rank support.
 
 A faithful implementation needs a deliberate data-model migration across rank definitions, member assignments, permission inheritance, rank ordering/higher-rank protection, quotas, rank-art bindings, and deletion. The recording shows the delete control but does not show what happens to members who currently hold the deleted rank. That destructive outcome remains unconfirmed; do not implement deletion or silently reset member ranks until the intended behavior is established.
+
+## Corrective follow-up — custom-rank lifecycle and permission-screen control (2026-12-11)
+
+A source-and-test recheck at PR37 head `04bb1ccebf4b52fbae59035e5b00884609640a3c` found that the earlier statement above claiming custom ranks were unsupported had become stale. The current implementation already:
+- preserves valid custom rank definitions during startup normalization alongside the seven protected built-in IDs;
+- reads rank IDs dynamically for permission editing and assignment;
+- creates custom ranks through `POST /api/admin/ranks`;
+- prevents deletion of the seven built-in IDs; and
+- deletes a custom rank only after an explicit replacement is selected, transactionally migrating live member profiles, subscription plans, active subscriptions and virtual-account rank links while retaining historical audit/history entries. Failed persistence restores the previous collections.
+
+The route regression suite covers custom creation, permission-catalog inclusion, replacement-required deletion, linked-record migration, and rollback on save failure. The older paragraph above describing a seven-rank-only implementation should be read as a historical observation, not the current code state.
+
+The remaining reference-screen mismatch was placement: the red «حذف» action was available in the separate rank-management page, not beside the rank selector in «الصلاحيات». This follow-up adds that owner-only action beside the selector and reveals a replacement-rank chooser only after it is clicked. Built-in ranks never receive the delete action. The existing transactional server route remains the sole deletion path; no direct member-rank reset or destructive fallback was added.
+
+The four quota controls and their server enforcement remain unchanged by this presentation correction. Root `index.html` and `public/index.html` are updated identically.
