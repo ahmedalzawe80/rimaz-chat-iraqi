@@ -1188,3 +1188,10 @@ At 00:39 the reference is a full-screen two-column administration surface: fixed
 - Validate Rimaz Project passed on that same code head, including dependency-tree verification, production dependency audit, JavaScript syntax, regression tests, production container build and HTTP/Socket.IO smoke test.
 - No merge, deployment, process restart, or production database mutation was performed.
 - This audit is not a pixel-perfect acceptance sign-off. Real-device comparison remains necessary, and every control whose result was not shown in the MP4 stays marked unverified rather than being treated as matched.
+
+
+## Additional visible-action contract check — announcement popup (2026-12-10)
+
+At approximately 01:41 the recording opens a small red-headed «إعلان!» dialog. It contains a message textarea, a checkbox labelled «إعلان خاص للسوبر؟», and «إرسال». Text is entered, but the recording does not show a confirmed send result or identify the exact recipient set.
+
+Current PR #37 exposes `openTimedAnnouncementComposer()` with a textarea and «نشر لمدة 15 دقيقة». Its existing `POST /api/admin/broadcast` route accepts text and duration, enforces `announcement_post` and the rank quota, but does not accept or implement a super-only audience flag. Therefore this action is **partial**, not matched. Do not add a decorative checkbox or guess which ranks/accounts «السوبر» includes. The UI wording, target audience, permission model and persistence/broadcast semantics must be established before a real checkbox is implemented.
