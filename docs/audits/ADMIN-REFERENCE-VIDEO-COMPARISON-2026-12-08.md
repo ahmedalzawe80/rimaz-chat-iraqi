@@ -1323,3 +1323,12 @@ The layout now uses content-aware auto-fit columns with minimum usable widths. N
 
 
 The rank/super artwork grid was also aligned to the four-column arrangement visible in the reference's «إضافات» sequence (around 01:10). This is distinct from the «الصلاحيات» editor, which shows a rank dropdown and a flat permission list around 00:50.
+
+
+## Follow-up — rank lifecycle discrepancy visible in the 00:50 frame (2026-12-11)
+
+The permissions frame shows the selected rank as `[9999] chatmaster` and a red «حذف» control beside the selector. This is stronger evidence than the earlier assumption that the reference uses only the seven fixed Rimaz ranks.
+
+Current PR37 still has a structural limitation: `RANK_PERMISSION_PROFILES` contains exactly seven built-in IDs; the rank-permission API rejects other IDs; startup filters `db.rankDefinitions` to those seven IDs and resets profiles assigned to unknown IDs to `none`. Therefore a UI-only rank grid or an extra dropdown option would be unsafe and would not provide real custom-rank support.
+
+A faithful implementation needs a deliberate data-model migration across rank definitions, member assignments, permission inheritance, rank ordering/higher-rank protection, quotas, rank-art bindings, and deletion. The recording shows the delete control but does not show what happens to members who currently hold the deleted rank. That destructive outcome remains unconfirmed; do not implement deletion or silently reset member ranks until the intended behavior is established.
