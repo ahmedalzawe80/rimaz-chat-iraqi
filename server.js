@@ -2569,7 +2569,7 @@ app.get('/api/admin/data',requireAdmin,(req,res)=>{
  if(!can('virtual_accounts_manage'))payload.virtualAccounts=[];
  if(!can('users_view')){
    if(!needsTargets){payload.users=[];payload.guests=[];}
-   else {const safe=u=>({name:u.name,type:u.type,role:u.role,online:u.online,room:u.room,profile:{status:u.profile?.status,displayName:u.profile?.displayName,rank:u.profile?.rank,banner:can('member_banner_manage')?u.profile?.banner:undefined}});payload.users=payload.users.map(safe);payload.guests=payload.guests.map(safe);}
+   else {const safe=u=>({name:u.name,type:u.type,role:u.role,online:u.online,room:u.room,profile:{status:u.profile?.status,displayName:u.profile?.displayName,rank:u.profile?.rank,rankUntil:can('rank_assign')?u.profile?.rankUntil:undefined,banner:can('member_banner_manage')?u.profile?.banner:undefined}});payload.users=payload.users.map(safe);payload.guests=payload.guests.map(safe);}
  }
  if(!['room_create','room_edit','room_delete','room_lock','room_image_manage','room_pin','kick_room','ban_room','mute_room','global_kick','global_ban','room_move'].some(can))payload.rooms=[];
  if(!can('announcement_post')&&!can('announcement_delete'))payload.announcements=[];
