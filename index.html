@@ -1452,13 +1452,11 @@ async function openMemberProfile(name){
     ${can('rank_assign')?`<section class="rimazRefGroup" aria-label="إدارة رتبة العضو" style="margin:8px 0;padding:10px;border:1px solid #c9cdd2;border-radius:6px;background:#f7f8fa">
      <div style="font-weight:900;margin-bottom:7px">رتبة العضو</div>
      <div style="font-size:12px;color:#555;margin-bottom:7px">الرتبة الحالية: <b>${esc(currentRankLabel||'بدون رتبة')}</b></div>
-     <label for="classicRankChoice">اختيار الرتبة الجديدة</label>
-     <div style="display:flex;gap:6px;align-items:center">
-      <select id="classicRankChoice" style="flex:1;min-width:0"><option value="">اختر الرتبة</option>${rankOptions}</select>
-      <button type="button" onclick="saveClassicSelectedRank(${jsq(name)})" style="min-width:66px;background:#176b38;color:#fff;border:1px solid #10552c;border-radius:4px;padding:7px 10px;font-weight:900">تغيير</button>
-     </div>
-     <label for="classicRankDuration" style="display:block;margin-top:8px">المدة بالأيام (0 = دائمة)</label>
+     <label for="classicRankChoice">المجموعة</label>
+     <select id="classicRankChoice" style="width:100%;min-width:0"><option value="">اختر المجموعة</option>${rankOptions}</select>
+     <label for="classicRankDuration" style="display:block;margin-top:8px">المدة بالأيام</label>
      <input id="classicRankDuration" type="number" min="0" max="36500" value="0" placeholder="0 = دائمة" style="width:100%;box-sizing:border-box">
+     <button type="button" onclick="saveClassicSelectedRank(${jsq(name)})" style="width:100%;margin-top:8px;background:#176b38;color:#fff;border:1px solid #10552c;border-radius:4px;padding:8px 10px;font-weight:900">حفظ</button>
     </section>`:''}
     <button type="button" id="rimazRefToolsToggle" aria-expanded="false" onclick="toggleMemberAdminTools()" style="width:100%;margin:8px 0;background:#b51d26;color:#fff;border:1px solid #8d1118;border-radius:5px;padding:8px;font-weight:900">أدوات إدارية</button>
     <div class="rimazRefForms" id="rimazRefForms" style="display:none"><div class="rimazRefToolsTitle" style="margin:-2px -2px 8px;background:#a9161d;color:#fff;text-align:center;padding:8px;font-weight:900">أدوات أخرى</div>
