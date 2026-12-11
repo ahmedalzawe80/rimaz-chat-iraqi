@@ -193,6 +193,9 @@ test('room kick enforces the rank daily quota before removing the room session',
   assert.equal(h.socket.rooms.has('public'), false);
 
   h.state.quotaExceeded = true;
+  h.socketUsers.set('sid-bob', { name: 'Bob', room: 'public' });
+  h.socket.rooms.add('public');
+  h.socket.data.user.room = 'public';
   const second = await h.invoke('/api/admin/kick', { body: { name: 'Bob', room: 'public' } });
   assert.equal(second.status, 429);
   assert.equal(h.state.quotaUsed, 1);
@@ -208,5 +211,18 @@ test('room kick rolls back its quota and keeps the member connected when quota p
   assert.equal(h.state.quotaUsed, 0);
   assert.equal(h.state.saves, 1);
   assert.equal(h.socket.rooms.has('public'), true);
+  assert.deepEqual(h.state.removed, []);
+});
+
+
+test('room kick does not consume quota or report success when the target is not in that room', async () => {
+  const h = harness();
+  h.socketUsers.clear();
+  const result = await h.invoke('/api/admin/kick', { body: { name: 'Bob', room: 'public' } });
+  assert.equal(result.status, 404);
+  assert.equal(h.state.quotaCalls, 0);
+  assert.equal(h.state.quotaUsed, 0);
+  assert.equal(h.state.saves, 0);
+  assert.equal(h.state.events, 0);
   assert.deepEqual(h.state.removed, []);
 });
