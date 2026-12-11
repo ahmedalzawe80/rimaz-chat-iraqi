@@ -229,9 +229,7 @@ test('room kick does not consume quota or report success when target has no live
 
 test('room kick ignores stale session entries without a live socket', async () => {
   const h = harness();
-  h.socketBySession = () => null;
-  // Route dependencies close over socketBySession, so remove the live socket
-  // from the harness by making the registered lookup return null.
+  // Model a stale map entry whose socket has already disconnected.
   const routes = new Map();
   const socketUsers = new Map([['sid-stale', { name: 'Bob', room: 'public' }]]);
   const state = { quotaCalls: 0, saves: 0 };
