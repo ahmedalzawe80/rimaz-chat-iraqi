@@ -1057,6 +1057,16 @@ test('chat filter editor exposes the persisted enable switch and monitored-term 
 });
 
 
+test('rank permissions page exposes the existing rank catalog manager instead of leaving rank creation unreachable', () => {
+  const start = html.indexOf('function adminRankPermissions()');
+  const end = html.indexOf('function canAccessAdminTab', start);
+  const panel = html.slice(start, end);
+  assert.ok(panel.includes("canAccessAdminTab('roles')"));
+  assert.ok(panel.includes("onclick="+"\"adminTab('roles')\""));
+  assert.ok(panel.includes('إدارة مجموعات الرتب والأيقونات'));
+  assert.ok(html.includes("else if(t==='roles'){b.innerHTML=await adminRankManager(d)}"));
+});
+
 test('member admin rank assignment is visible in the member profile while other admin tools remain available', () => {
   const rankStart = html.indexOf('aria-label="إدارة رتبة العضو"');
   const toolsToggle = html.indexOf('id="rimazRefToolsToggle"');
