@@ -73,3 +73,29 @@ test('member banner admin route requires its dedicated capability', () => {
   assert.equal(permissionForAdminPath(request('POST', '/api/admin/member-banner/alice')), 'member_banner_manage');
   assert.equal(permissionForAdminPath(request('DELETE', '/api/admin/member-banner/alice')), 'member_banner_manage');
 });
+
+
+test('subscription, ad and control-center authorization maps only registered methods and route shapes', () => {
+  assert.equal(permissionForAdminPath(request('GET', '/api/admin/subscriptions')), 'subscriptions_manage');
+  assert.equal(permissionForAdminPath(request('POST', '/api/admin/subscriptions/plans')), 'subscriptions_manage');
+  assert.equal(permissionForAdminPath(request('DELETE', '/api/admin/subscriptions/plans/plan-a')), 'subscriptions_manage');
+  assert.equal(permissionForAdminPath(request('POST', '/api/admin/subscriptions/assign')), 'subscriptions_manage');
+  assert.equal(permissionForAdminPath(request('POST', '/api/admin/subscriptions/cancel')), 'subscriptions_manage');
+  assert.equal(permissionForAdminPath(request('GET', '/api/admin/subscriptions/not-registered')), null);
+  assert.equal(permissionForAdminPath(request('PUT', '/api/admin/subscriptions/plans')), null);
+  assert.equal(permissionForAdminPath(request('GET', '/api/admin/ads')), 'ads_manage');
+  assert.equal(permissionForAdminPath(request('POST', '/api/admin/ads')), 'ads_manage');
+  assert.equal(permissionForAdminPath(request('PATCH', '/api/admin/ads/campaign-a')), 'ads_manage');
+  assert.equal(permissionForAdminPath(request('DELETE', '/api/admin/ads/campaign-a')), 'ads_manage');
+  assert.equal(permissionForAdminPath(request('GET', '/api/admin/ads/not-registered/extra')), null);
+  assert.equal(permissionForAdminPath(request('GET', '/api/admin/control-center')), 'control_center_manage');
+  assert.equal(permissionForAdminPath(request('PUT', '/api/admin/control-center')), 'control_center_manage');
+  assert.equal(permissionForAdminPath(request('POST', '/api/admin/control-center/unknown')), null);
+});
+
+test('rank definition route requires the registered mutation method and one id segment', () => {
+  assert.equal(permissionForAdminPath(request('PUT', '/api/admin/ranks/regular')), 'site_admin');
+  assert.equal(permissionForAdminPath(request('DELETE', '/api/admin/ranks/custom-rank')), 'site_admin');
+  assert.equal(permissionForAdminPath(request('GET', '/api/admin/ranks/regular')), null);
+  assert.equal(permissionForAdminPath(request('PUT', '/api/admin/ranks/regular/extra')), null);
+});
