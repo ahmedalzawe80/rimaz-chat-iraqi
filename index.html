@@ -1443,6 +1443,8 @@ async function openMemberProfile(name){
    const currentAssignedRank=String(uAdmin.profile?.rank||'');
    const currentRankDefinition=(window.rankDefinitions||[]).find(r=>String(r.id)===currentAssignedRank);
    const currentRankLabel=currentRankDefinition?((Number(currentRankDefinition.level)>0?'['+Number(currentRankDefinition.level)+'] ':'')+currentRankDefinition.name):rankLabel(currentAssignedRank);
+   const currentRankUntil=Number(uAdmin.profile?.rankUntil)||0;
+   const currentRankDurationLabel=!currentAssignedRank?'—':currentRankUntil?(currentRankUntil>Date.now()?'تنتهي في '+new Date(currentRankUntil).toLocaleDateString('ar-IQ'):'منتهية منذ '+new Date(currentRankUntil).toLocaleDateString('ar-IQ')):'دائمة';
    const rankOptions=(window.rankDefinitions||RIMAZ_RANKS.map(r=>({id:r[0],name:r[1],icon:''})))
     .slice().sort((a,b)=>Number(b.level||0)-Number(a.level||0))
     .filter(()=>can('rank_assign'))
@@ -1451,7 +1453,7 @@ async function openMemberProfile(name){
     <div class="rimazRefActionGrid">${mainHtml}</div>
     ${can('rank_assign')?`<section class="rimazRefGroup" aria-label="إدارة رتبة العضو" style="margin:8px 0;padding:10px;border:1px solid #c9cdd2;border-radius:6px;background:#f7f8fa">
      <div style="font-weight:900;margin-bottom:7px">رتبة العضو</div>
-     <div style="font-size:12px;color:#555;margin-bottom:7px">الرتبة الحالية: <b>${esc(currentRankLabel||'بدون رتبة')}</b></div>
+     <div style="font-size:12px;color:#555;margin-bottom:4px">الرتبة الحالية: <b>${esc(currentRankLabel||'بدون رتبة')}</b></div><div style="font-size:11px;color:#666;margin-bottom:7px">مدة الرتبة الحالية: <b>${esc(currentRankDurationLabel)}</b></div>
      <label for="classicRankChoice">المجموعة</label>
      <select id="classicRankChoice" style="width:100%;min-width:0"><option value="">اختر المجموعة</option>${rankOptions}</select>
      <label for="classicRankDuration" style="display:block;margin-top:8px">المدة بالأيام</label>
