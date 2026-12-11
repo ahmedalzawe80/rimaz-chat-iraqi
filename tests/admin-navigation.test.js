@@ -1208,7 +1208,7 @@ test('admin reference layout keeps tables, forms and grids inside the right pane
   assert.ok(html.includes('id="admin-reference-layout-contract"'));
   assert.match(html, /grid-template-columns:minmax\(92px,min\(25%,180px\)\) minmax\(0,1fr\)!important/);
   assert.match(html, /\.overlay\.admin>\.adminPanel\{[^}]*overflow-x:hidden!important;overflow-y:auto!important/);
-  assert.match(html, /\.overlay\.admin>\.adminPanel table\{[\s\S]*?width:max-content!important;min-width:100%!important;max-width:none!important;\s*table-layout:auto!important/);
+  assert.match(html, /\.overlay\.admin>\.adminPanel table\{[^}]*width:max-content!important;min-width:100%!important;max-width:none!important;\s*table-layout:auto!important/);
   assert.match(html, /\.overlay\.admin>\.adminPanel :is\(\[style\*="overflow-x:auto"\],\.table-responsive,\.table-wrap,\.adminTableWrap\)\{[^}]*overflow-x:auto!important/);
   assert.match(html, /\.overlay\.admin>\.adminPanel :is\(th,td\)\{[^}]*overflow-wrap:anywhere!important/);
   assert.match(html, /@media\(max-width:420px\)/);
