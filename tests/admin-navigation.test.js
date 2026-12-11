@@ -1077,6 +1077,7 @@ test('rank permissions page exposes the existing rank catalog manager instead of
 });
 
 test('admin member target projection exposes rank expiry only to rank assigners', () => {
+  const server = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
   assert.ok(server.includes("rankUntil:can('rank_assign')?u.profile?.rankUntil:undefined"));
   assert.match(server, /const safe=u=>\(\{name:u\.name,type:u\.type,role:u\.role,online:u\.online,room:u\.room,profile:\{status:u\.profile\?\.status,displayName:u\.profile\?\.displayName,rank:u\.profile\?\.rank,rankUntil:can\('rank_assign'\)\?u\.profile\?\.rankUntil:undefined/);
 });
