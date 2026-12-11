@@ -1253,15 +1253,15 @@ test('rank artwork picker contains only owner-uploaded catalog items and follows
   assert.match(manager, /accept="image\/gif,image\/png,image\/jpeg,image\/webp"/);
   assert.match(manager, /onclick="uploadRankArtwork\(\)"/);
 
-  const permissionStart = html.indexOf('async function adminRankPermissionEditor()');
-  const permissionEnd = html.indexOf('function setAllRankPermissions', permissionStart);
-  const editor = html.slice(permissionStart, permissionEnd);
-  assert.ok(permissionStart >= 0 && permissionEnd > permissionStart);
-  assert.match(editor, /window\.rankArtRankBindings/);
-  assert.match(html, /const rankArtOptions=\(window\.rankArtCatalog\|\|\[\]\)\.map\(item=>item\)\.filter\(Boolean\)/);
-  assert.match(html, /rankArtOptions\.map\(item=>/);
-  assert.match(html, /\(window\.rankDefinitions\|\|\[\]\)\.map\(r=>/);
-  assert.doesNotMatch(editor, /rankArtOptions\s*=\s*\[[^\]]*(?:👑|♛|★|crown|super-black)/i);
+  const rankManagerStart = html.indexOf('async function adminRankManager(d)');
+  const rankManagerEnd = html.indexOf('async function adminTab(', rankManagerStart);
+  const rankManager = html.slice(rankManagerStart, rankManagerEnd);
+  assert.ok(rankManagerStart >= 0 && rankManagerEnd > rankManagerStart);
+  assert.match(rankManager, /window\.rankDefinitions=\(Array\.isArray\(data\.ranks\)\?data\.ranks:\[\]\)\.slice\(\)/);
+  assert.match(rankManager, /const rankArtOptions=\(window\.rankArtCatalog\|\|\[\]\)\.map\(item=>item\)\.filter\(Boolean\)/);
+  assert.match(rankManager, /rankArtOptions\.map\(item=>/);
+  assert.match(rankManager, /window\.rankDefinitions\.map\(r=>/);
+  assert.doesNotMatch(rankManager, /rankArtOptions\s*=\s*\[[^\]]*(?:👑|♛|★|crown|super-black)/i);
 
   const server = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
   assert.match(server, /rankArtCatalog:\[\]/);
