@@ -1057,6 +1057,15 @@ test('chat filter editor exposes the persisted enable switch and monitored-term 
 });
 
 
+test('extensions page shows the separate rank and super artwork library before gift icons and smileys', () => {
+  const start = html.indexOf("else if(t==='smileys'){");
+  const end = html.indexOf("else if(t==='rooms')", start);
+  const panel = html.slice(start, end);
+  assert.ok(panel.includes("const rankArtPanel=await adminRankArtManager()"));
+  assert.ok(panel.includes("b.innerHTML=rankArtPanel+giftIconPanel+smileySection"));
+  assert.ok(panel.includes("window.rankArtReturnTab='smileys'"));
+});
+
 test('rank permissions page exposes the existing rank catalog manager instead of leaving rank creation unreachable', () => {
   const start = html.indexOf('function adminRankPermissions()');
   const end = html.indexOf('function canAccessAdminTab', start);
