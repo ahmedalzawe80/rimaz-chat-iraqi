@@ -973,7 +973,7 @@ try {
   const notificationRoutes=fs.readFileSync(path.join(root,'lib/profile/notification-routes.js'),'utf8');
   const notify=notificationRoutes.replace(/\s+/g,'');
   const checks=[
-    ['room mute/ban operations serialize durable commits, restore original lists on failure, and disconnect only after commit',room.includes('withChatPersistenceTransaction(async()=>')&&room.includes('previousRoom=Array.isArray(db[type][room])?db[type][room].slice():db[type][room]')&&room.includes('catch(error){if(hadRoom)db[type][room]=previousRoom;elsedeletedb[type][room]')&&room.includes('awaitsaveAsync()')&&room.indexOf('awaitsaveAsync()')<room.indexOf('for(const[sid,user]ofsocketUsers)')],
+    ['room mute/ban operations serialize durable commits, restore original lists on failure, and disconnect only after commit',room.includes('withChatPersistenceTransaction(async()=>')&&room.includes('previousRoom=Array.isArray(db[type][room])?db[type][room].slice():db[type][room]')&&room.includes('catch(error){if(hadRoom)db[type][room]=previousRoom;elsedeletedb[type][room]')&&room.includes('awaitsaveAsync()')&&room.includes('constsessions=[...socketUsers.entries()].filter')&&room.includes('return{ok:true,sessions}')&&room.includes('for(const[sid]ofresult.sessions)')&&room.indexOf('awaitsaveAsync()')<room.indexOf('for(const[sid]ofresult.sessions)')],
     ['unmute and unban serialize durable commits and preserve the previous list when saving fails',unmute.includes('withChatPersistenceTransaction(async()=>')&&unmute.includes('awaitsaveAsync()')&&unmute.includes('if(had)db.roomMutes[room]=previous')&&unban.includes('withChatPersistenceTransaction(async()=>')&&unban.includes('awaitsaveAsync()')&&unban.includes('if(had)db.roomBans[room]=previous')],
     ['ignore-list toggles replace a copied map and restore the original map on save failure',ignore.includes('constprevious=db.ignored;constnext={...(db.ignored||{})')&&ignore.includes('catch(error){if(previous===undefined)deletedb.ignored;elsedb.ignored=previous')],
     ['notification read-all restores the previous unread list if save fails',notify.includes('consthad=Object.prototype.hasOwnProperty.call(db.notifications,key);')&&notify.includes('constprevious=db.notifications[key];')&&notify.includes('catch(error){if(had)db.notifications[key]=previous;elsedeletedb.notifications[key]')]
@@ -1552,7 +1552,7 @@ try {
 try {
   const source = fs.readFileSync(path.join(root, 'lib/chat/private-call-signaling.js'), 'utf8');
   const html = fs.readFileSync(mainPath, 'utf8');
-  if (source.includes('const timeoutCall = () =>') && source.includes('const callee = socketUsers.get(target[0]);') && source.includes('waitingOnRoomMic') && source.includes('if (!state || state.callee !== sid || state.caller !== target[0]) return;') && source.includes('if (!canMedia(target[1]))')) pass('incoming call stays pending during room-mic use but is hard-expired after its maximum lifetime');
+  if (source.includes('const timeoutCall = () =>') && source.includes('const callee = socketUsers.get(target[0]);') && source.includes('waitingOnRoomMic') && source.includes('findActivePairForPeer(sid, d.to)') && source.includes('active.state.callee !== sid') && source.includes('if (!canMedia(peer))')) pass('incoming call stays pending during room-mic use but is hard-expired after its maximum lifetime');
   else fail('incoming call remains pending during room-mic use');
   if (source.includes("if (voiceSpeakers.get(u.room)?.has(sid))") && html.includes("socket.on('call-answer-denied'") && html.includes('acceptedIncomingCallForRetry')) pass('server blocks call answers during room-mic use and restores the incoming card');
   else fail('server-side room-mic call-answer guard');
@@ -1980,7 +1980,7 @@ const offerStart=source.indexOf("socket.on('call-offer'"), answerStart=source.in
   const ok = serverSource.includes('const activeCallPairs = new Map()') && serverSource.includes('function allowCallSignal(') && serverSource.includes('function validSessionDescription(') && serverSource.includes('function validIceCandidate(')
     && offer.includes("validSessionDescription(d.offer, 'offer')") && offer.includes('allowCallSignal(sid)')
     && answer.includes("validSessionDescription(d.answer, 'answer')") && answer.includes('state.callee !== sid')
-    && ice.includes('validIceCandidate(d.candidate)') && ice.includes('activeCallPairs.get(')
+    && ice.includes('validIceCandidate(d.candidate)') && ice.includes('findActivePairForPeer(sid, d.to)') && ice.includes('active.state.answered')
     && disconnect;
   if (ok) pass('WebRTC signaling validates offers/answers/candidates, requires an active peer pair, rate-limits, and cleans up on disconnect');
   else fail('WebRTC signaling authorization and validation');
@@ -2825,7 +2825,7 @@ const offerStart=callSource.indexOf("socket.on('call-offer'"), answerStart=callS
     ['new room creation no longer stores a custom mic-like threshold', roomCreateRoutes.length===2 && roomCreateRoutes.every(line=>!line.includes('micLikesRequired'))],
     ['old persisted room mic threshold is removed at startup', source.includes('delete r.micLikesRequired')],
     ['call offer gates the caller only and does not inspect recipient likes', offerLine.includes('if (!canMedia(u))') && !offerLine.includes('canMedia(target[1])') && !offerLine.includes('500 إعجاب للطرفين')],
-    ['call answer exempts the recipient and revalidates only the original caller', answerLine.includes('if (!canMedia(target[1]))') && !answerLine.includes('!canMedia(u)') && answerLine.includes('state.callee !== sid')],
+    ['call answer exempts the recipient and revalidates only the original caller session', answerLine.includes('if (!canMedia(peer))') && !answerLine.includes('!canMedia(u)') && answerLine.includes('findActivePairForPeer(sid, d.to)') && answerLine.includes('active.state.callee !== sid')],
     ['retired staff/media/mic bypass permissions are absent from catalog and UI', !source.includes("staff_notice:'") && !source.includes("staff_media:'") && !source.includes("voice_mic_override:'") && !client.includes("'staff_notice'") && !client.includes("'staff_media'") && !client.includes("'voice_mic_override'")],
     ['permission schema version reflects the retired bypass capabilities', source.includes('permissionSchemaVersion:22') && client.includes('permissionSchemaVersion:compatibility.permissionSchemaVersion||22')],
     ['private text messages remain independent of likes restrictions', fs.readFileSync(path.join(root,'lib/chat/private-message-handler.js'),'utf8').includes("socket.on('private-message'") && !fs.readFileSync(path.join(root,'lib/chat/private-message-handler.js'),'utf8').includes('canMedia(')]
