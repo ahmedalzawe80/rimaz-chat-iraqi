@@ -1076,6 +1076,11 @@ test('rank permissions page exposes the existing rank catalog manager instead of
   assert.ok(html.includes("else if(t==='roles'){b.innerHTML=await adminRankManager(d)}"));
 });
 
+test('admin member target projection exposes rank expiry only to rank assigners', () => {
+  assert.ok(server.includes("rankUntil:can('rank_assign')?u.profile?.rankUntil:undefined"));
+  assert.match(server, /const safe=u=>\(\{name:u\.name,type:u\.type,role:u\.role,online:u\.online,room:u\.room,profile:\{status:u\.profile\?\.status,displayName:u\.profile\?\.displayName,rank:u\.profile\?\.rank,rankUntil:can\('rank_assign'\)\?u\.profile\?\.rankUntil:undefined/);
+});
+
 test('member rank assignment shows the current expiry state alongside the current rank', () => {
   assert.match(html, /const currentRankUntil=Number\(uAdmin\.profile\?\.rankUntil\)\|\|0/);
   assert.match(html, /currentRankDurationLabel=!currentAssignedRank\?'—':currentRankUntil\?/);
