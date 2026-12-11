@@ -45,7 +45,7 @@ function harness(options = {}) {
     profile(name) { return db.profiles[name] ||= {}; },
     withChatPersistenceTransaction: work => work(),
     saveAsync: async () => { state.saves++; if (state.failSave) throw new Error('disk unavailable'); },
-    io: { emit: (...args) => events.push(args) },
+    io: { emit: (...args) => events.push(args), sockets: { sockets } },
     hasPermission: (_user, permission) => permissions.has(permission),
     level: likes => Math.floor(likes / 10),
     emitState: () => { state.stateEmits++; },
@@ -411,6 +411,27 @@ test('member reconnect reports offline targets without mutating their sessions',
   assert.equal(result.status, 409);
   assert.equal(h.sessions.has('alice-session'), true);
   assert.deepEqual(h.socketEvents, []);
+});
+
+test('global reconnect is owner-only and requests reconnect for every active socket without revoking sessions', async () => {
+  const denied = harness({ permissions: ['member_reconnect'] });
+  const deniedResult = await denied.invoke('POST', '/api/admin/reconnect-all', { user: { name: 'moderator', role: 'admin' } });
+  assert.equal(deniedResult.status, 403);
+  assert.deepEqual(denied.socketEvents, []);
+
+  const h = harness({ permissions: ['member_reconnect'], socketUsers: [
+    ['alice-session', { name: 'alice', room: 'public' }],
+    ['guest-session', { name: 'guest', room: 'room-1' }]
+  ] });
+  const result = await h.invoke('POST', '/api/admin/reconnect-all', { user: { name: 'owner', role: 'owner' } });
+  assert.equal(result.status, 200);
+  assert.equal(result.body.requested, 2);
+  assert.deepEqual(h.socketEvents.map(event => event.slice(0, 2)), [
+    ['alice-session', 'admin-force-reconnect'],
+    ['guest-session', 'admin-force-reconnect']
+  ]);
+  assert.equal(h.sessions.has('alice-session'), true);
+  assert.equal(h.db.sessions['alice-session'].name, 'alice');
 });
 
 test('member points require a dedicated permission and panel_access alone cannot change them', async () => {
