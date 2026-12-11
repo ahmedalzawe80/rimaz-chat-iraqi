@@ -1062,7 +1062,7 @@ test('rank permissions page exposes the existing rank catalog manager instead of
   const end = html.indexOf('function canAccessAdminTab', start);
   const panel = html.slice(start, end);
   assert.ok(panel.includes("canAccessAdminTab('roles')"));
-  assert.ok(panel.includes("onclick="+"\"adminTab('roles')\""));
+  assert.ok(panel.includes("onclick=\"adminTab(\\'roles\\')\""));
   assert.ok(panel.includes('إدارة مجموعات الرتب والأيقونات'));
   assert.ok(html.includes("else if(t==='roles'){b.innerHTML=await adminRankManager(d)}"));
 });
