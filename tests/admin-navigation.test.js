@@ -1202,3 +1202,14 @@ test('admin keeps the left navigation compact and gives right-pane forms a respo
   assert.match(html, /\.admin>\.adminPanel \.adminCard \.adminGrid\{grid-template-columns:repeat\(auto-fit,minmax\(min\(100%,280px\),1fr\)\);gap:5px\}/);
 });
 
+
+
+test('admin reference layout keeps tables, forms and grids inside the right pane without horizontal clipping', () => {
+  assert.ok(html.includes('id="admin-reference-layout-contract"'));
+  assert.match(html, /\.overlay\.admin>\.adminPanel\{width:100%;min-width:0;max-width:100%;overflow-x:hidden!important/);
+  assert.match(html, /\.overlay\.admin>\.adminPanel :is\(table,\.adminLoginHistoryTable,\.adminFilterReferenceTable\)\{display:table!important;width:100%!important;min-width:0!important;max-width:100%!important;table-layout:fixed!important/);
+  assert.match(html, /\.overlay\.admin>\.adminPanel :is\(th,td\)\{[^}]*overflow-wrap:anywhere!important/);
+  assert.match(html, /@media\(max-width:420px\)/);
+  const rootHtml = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+  assert.equal(rootHtml, html, 'root and public browser entry files must remain identical');
+});
