@@ -1372,3 +1372,13 @@ The earlier maintenance comparison entries stating that global reconnect was mis
 The label «إعادة تشغيل الدردشة» remains a separate unresolved reference control. The recording does not demonstrate whether that control restarts a process, refreshes clients, or performs another operation. Do not equate it with the now-implemented global reconnect action or expose process control under an ambiguous label.
 
 This correction supersedes earlier statements in this document that «إعادة الاتصال» is absent/unmapped. It does not resolve the separate missing controls for member-status-history deletion, private-media purge, wall-post pinning, or membership pinning. No merge, deployment, production restart, or production data mutation was performed.
+
+## Follow-up — keep only the site's existing ranks and uploaded artwork (2026-12-11)
+
+The owner's clarification is authoritative for this screen: do not copy the reference video's large sample icon collection or create extra ranks to imitate its count.
+
+- The rank list is sourced from the existing `/api/admin/ranks` response and rendered from `window.rankDefinitions`; the screen must not seed additional rank definitions from the video.
+- The artwork picker is sourced only from `/api/admin/rank-art` (`db.rankArtCatalog`). A new installation starts with an empty artwork catalog; each image uploaded through the owner-authorized artwork manager is appended to that catalog and becomes an available choice.
+- Existing rank IDs, rank assignments, permissions, and rank metadata remain intact. Uploading an artwork adds an artwork choice, not a new rank; assigning artwork changes only the selected rank's visual asset.
+- No default crown, shield, star, or other artwork is generated or inserted by this follow-up. The existing four-column grid layout is retained, and future uploads appear through the same catalog-backed rendering path.
+- Added a regression test that locks the rank list to the current rank definitions and the artwork choices to the uploaded catalog, including the empty-catalog state and upload route.
