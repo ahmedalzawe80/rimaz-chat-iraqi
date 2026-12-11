@@ -886,7 +886,8 @@ test('rank permissions screen includes the reference rank metadata editor and sa
   assert.match(html, /rankQuotaName">الإعلانات<\/span><input id="rankQuotaAnnouncements-/);
   assert.match(html, /rankQuotaName">أقصى حد للغرف الثابتة<\/span><input id="rankQuotaFixedRooms-/);
   assert.match(html, /rankQuotaName">الهدايا<\/span><input id="rankQuotaGifts-/);
-  assert.match(html, /const quotaInputs=\['rankQuotaKick-','rankQuotaAnnouncements-','rankQuotaFixedRooms-','rankQuotaGifts-'\]\.map\(prefix=>document\.getElementById\(prefix\+id\)\)/);\n  assert.ok(html.includes('if(quotas)payload.quotas=quotas'), 'rank metadata edits outside the permission screen must preserve existing quotas');
+  assert.match(html, /const quotaInputs=\['rankQuotaKick-','rankQuotaAnnouncements-','rankQuotaFixedRooms-','rankQuotaGifts-'\]\.map\(prefix=>document\.getElementById\(prefix\+id\)\)/);
+  assert.ok(html.includes('if(quotas)payload.quotas=quotas'), 'rank metadata edits outside the permission screen must preserve existing quotas');
   assert.ok(html.includes('id="permissionRankMetadata"'));
   assert.ok(html.includes("saveRankDefinition('+jsq(rank)+"));
   assert.ok(html.includes("rankpermissions"));
