@@ -1065,7 +1065,7 @@ test('member admin rank assignment is visible in the member profile while other 
   assert.ok(rankStart >= 0 && rankStart < toolsToggle && rankStart < formsStart,
     'rank assignment must be visible before the collapsed administrative tools');
   const rankSection = html.slice(rankStart, toolsToggle);
-  for (const token of ['classicRankChoice','classicRankDuration','saveClassicSelectedRank(','الرتبة الحالية','اختيار الرتبة الجديدة','المدة بالأيام']) {
+  for (const token of ['classicRankChoice','classicRankDuration','saveClassicSelectedRank(','الرتبة الحالية','المجموعة','اختر المجموعة','المدة بالأيام','>حفظ</button>']) {
     assert.ok(rankSection.includes(token), 'video rank workflow field/action is missing: '+token);
   }
   const core = html.slice(formsStart, extrasStart);
