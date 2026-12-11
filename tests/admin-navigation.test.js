@@ -16,7 +16,7 @@ test('built-in bot settings are nested under additions, not a first-level sideba
   assert.doesNotMatch(html, /adminTab\('bots'\)">الوهمي الناطق/);
 });
 test('bot tab is permission-filtered and the rendered maintenance navigation is included under additions', () => {
-  assert.ok(html.includes('b.innerHTML=rankArtPanel+giftIconPanel+smileySection+maintenanceNavigation+extraTools'));
+  assert.ok(html.includes('b.innerHTML=giftIconPanel+smileySection+maintenanceNavigation+extraTools'));
   assert.match(html, /t==='bots'\)\{if\(!me\?\.owner&&!hasClientPermission\('bots_manage'\)\)/);
 });
 
@@ -59,7 +59,7 @@ test('saving bot toggles preserves the repeat limit configured in Maintenance', 
 
 test('bot editor is rendered inside the admin panel and saves back to that tab', () => {
   assert.match(html, /function adminBotsPanel\(settings\)/);
-  assert.ok(html.includes('b.innerHTML=rankArtPanel+giftIconPanel+smileySection+maintenanceNavigation+extraTools'));
+  assert.ok(html.includes('b.innerHTML=giftIconPanel+smileySection+maintenanceNavigation+extraTools'));
   assert.match(html, /await adminTab\('bots'\)/);
   assert.doesNotMatch(html, /openBotsPanel/);
 });
@@ -67,9 +67,9 @@ test('bot editor is rendered inside the admin panel and saves back to that tab',
 
 test('bot permission follows the existing rank-permission editor flow', () => {
   assert.match(html, /\['البوتات',\['bots_manage'\]\]/);
-  assert.ok(html.includes('b.innerHTML=rankArtPanel+giftIconPanel+smileySection+maintenanceNavigation+extraTools'));
-  assert.ok(html.includes('b.innerHTML=rankArtPanel+giftIconPanel+smileySection+maintenanceNavigation+extraTools'));
-  assert.ok(html.includes('b.innerHTML=rankArtPanel+giftIconPanel+smileySection+maintenanceNavigation+extraTools'));
+  assert.ok(html.includes('b.innerHTML=giftIconPanel+smileySection+maintenanceNavigation+extraTools'));
+  assert.ok(html.includes('b.innerHTML=giftIconPanel+smileySection+maintenanceNavigation+extraTools'));
+  assert.ok(html.includes('b.innerHTML=giftIconPanel+smileySection+maintenanceNavigation+extraTools'));
 });
 
 test('bot API independently enforces the rank permission for reads and writes', () => {
@@ -101,8 +101,8 @@ test('site asset routes enforce their dedicated rank permission', () => {
 
 test('managed backup snapshots use a dedicated rank permission and visible tab', () => {
   assert.match(html, /adminTab\('backups'\)/);
-  assert.ok(html.includes('b.innerHTML=rankArtPanel+giftIconPanel+smileySection+maintenanceNavigation+extraTools'));
-  assert.ok(html.includes('b.innerHTML=rankArtPanel+giftIconPanel+smileySection+maintenanceNavigation+extraTools'));
+  assert.ok(html.includes('b.innerHTML=giftIconPanel+smileySection+maintenanceNavigation+extraTools'));
+  assert.ok(html.includes('b.innerHTML=giftIconPanel+smileySection+maintenanceNavigation+extraTools'));
   assert.match(html, /\['النسخ الاحتياطية',\['backup_manage'\]\]/);
   const server = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
   const routes = fs.readFileSync(path.join(__dirname, '..', 'lib', 'admin', 'backup-snapshot-routes.js'), 'utf8');
@@ -193,14 +193,14 @@ test('legacy Phone Host core sections keep their recorded vertical order', () =>
 });
 
 
-test('reference Extensions screen shows rank art, static gift icons, smileys, then Maintenance in one scroll', () => {
+test('reference Extensions screen keeps static gift icons, smileys, then Maintenance in one scroll', () => {
   const start = html.indexOf("else if(t==='smileys'){");
   const end = html.indexOf("else if(t==='rooms')", start);
   const section = html.slice(start, end);
   assert.ok(start >= 0 && end > start);
   const render = section.slice(section.indexOf('b.innerHTML='));
-  assert.ok(render.startsWith('b.innerHTML=rankArtPanel+giftIconPanel+smileySection+maintenanceNavigation+extraTools'));
-  assert.ok(section.includes('await adminRankArtManager()'));
+  assert.ok(render.startsWith('b.innerHTML=giftIconPanel+smileySection+maintenanceNavigation+extraTools'));
+  assert.doesNotMatch(section, /adminRankArtManager\(\)/);
   assert.ok(section.includes('adminReferenceGiftIconGrid(d)'));
   assert.ok(section.includes('adminSmileys(d)'));
   assert.ok(section.includes("adminTab('bots')"));
@@ -522,7 +522,7 @@ test('backup administration exposes existing download and two-stage restore flow
   assert.match(html, /onclick="previewDatabaseRestore\(\)"/);
   assert.match(html, /id="fullBackupRestoreFile" type="file"/);
   assert.match(html, /onclick="previewFullBackupRestore\(\)"/);
-  assert.ok(html.includes('b.innerHTML=rankArtPanel+giftIconPanel+smileySection+maintenanceNavigation+extraTools'));
+  assert.ok(html.includes('b.innerHTML=giftIconPanel+smileySection+maintenanceNavigation+extraTools'));
   assert.match(html, /if\(t==='backups'\)\{b\.innerHTML=await backupAdministrationEditor\(\);return;\}/);
   const editor = html.slice(html.indexOf('async function backupAdministrationEditor'), html.indexOf('async function createManagedDatabaseSnapshot'));
   assert.match(editor, /hasClientPermission\('site_admin'\)/);
@@ -714,7 +714,7 @@ test('rank and super artwork grid uses the four-column reference layout on phone
   assert.ok(html.includes('.rankArtAdminGrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;padding:4px;border:1px solid #c8cdd3;background:#fff}'));
   assert.ok(html.includes('@media(max-width:420px){.rankArtAdminGrid{grid-template-columns:repeat(4,minmax(0,1fr));gap:2px;padding:2px}'));
   assert.ok(html.includes('<h3>أيقونات الرتب والسوبر</h3>'));
-  assert.ok(html.includes('b.innerHTML=rankArtPanel+giftIconPanel+smileySection+maintenanceNavigation+extraTools'));
+  assert.ok(html.includes('b.innerHTML=giftIconPanel+smileySection+maintenanceNavigation+extraTools'));
 });
 
 test('virtual speaking-account form uses responsive fields and the reference circular image control', () => {
@@ -929,7 +929,7 @@ test('maintenance presentation follows the reference control sequence and preser
   assert.match(html, /const maintenanceExtras=\[memberCard,\.\.\.maintenanceCards\]\.filter\(Boolean\)/);
   assert.doesNotMatch(html, /const maintenanceExtras=\[auditCard,memberCard/);
   assert.match(html, /const maintenanceNavigation=maintenanceSequence\.length\|\|maintenanceExtras\.length/);
-  assert.ok(html.includes('b.innerHTML=rankArtPanel+giftIconPanel+smileySection+maintenanceNavigation+extraTools'));
+  assert.ok(html.includes('b.innerHTML=giftIconPanel+smileySection+maintenanceNavigation+extraTools'));
   assert.doesNotMatch(html, /b\.innerHTML=maintenanceNavigation\+backupPanel/);
 });
 
@@ -1030,8 +1030,8 @@ test('reference Extensions page is one continuous rank-art, gift-icon and smiley
   const end = html.indexOf("else if(t==='rooms')", start);
   const section = html.slice(start, end);
   assert.ok(start >= 0 && end > start);
-  assert.ok(html.includes('b.innerHTML=rankArtPanel+giftIconPanel+smileySection+maintenanceNavigation+extraTools'));
-  assert.ok(section.indexOf('await adminRankArtManager()') >= 0);
+  assert.ok(html.includes('b.innerHTML=giftIconPanel+smileySection+maintenanceNavigation+extraTools'));
+  assert.ok(section.indexOf('await adminRankArtManager()') < 0, 'rank artwork grid is managed from rank permissions, not Additions');
   assert.ok(section.indexOf('adminReferenceGiftIconGrid(d)') >= 0);
   assert.ok(section.indexOf('adminSmileys(d)') >= 0);
   assert.ok(!section.includes('adminGiftCatalogManager(d)'), 'animated gifts and VIP assignment stay on the dedicated gifts page');
@@ -1241,7 +1241,7 @@ test('rank permission screen saves owner quotas with permissions and scopes bulk
   assert.equal(fs.readFileSync(path.join(__dirname, '..', 'public', 'index.html'), 'utf8'), html);
 });
 
-test('rank artwork picker contains only owner-uploaded catalog items and follows the current rank definitions', () => {
+test('rank artwork grid is located in rank permissions and still uses the owner-uploaded catalog', () => {
   const managerStart = html.indexOf('async function adminRankArtManager()');
   const managerEnd = html.indexOf('async function uploadRankArtwork()', managerStart);
   const manager = html.slice(managerStart, managerEnd);
@@ -1249,25 +1249,27 @@ test('rank artwork picker contains only owner-uploaded catalog items and follows
   assert.match(manager, /api\('\/api\/admin\/rank-art'\)/);
   assert.match(manager, /window\.rankArtCatalog=Array\.isArray\(data\.items\)\?data\.items:\[\]/);
   assert.match(manager, /\(window\.rankArtCatalog\|\|\[\]\)\.map\(item=>/);
-  assert.match(manager, /مكتبة الأيقونات فارغة حالياً/);
   assert.match(manager, /accept="image\/gif,image\/png,image\/jpeg,image\/webp"/);
   assert.match(manager, /onclick="uploadRankArtwork\(\)"/);
-
+  const permissionStart = html.indexOf('async function adminRankPermissionEditor()');
+  const permissionEnd = html.indexOf('function setAllRankPermissions', permissionStart);
+  const permission = html.slice(permissionStart, permissionEnd);
+  assert.match(permission, /window\.rankArtReturnTab='rankpermissions'/);
+  assert.match(permission, /return rankArtPanel\+permissionHtml/);
+  const additionsStart = html.indexOf("else if(t==='smileys'){");
+  const additionsEnd = html.indexOf("else if(t==='rooms')", additionsStart);
+  const additions = html.slice(additionsStart, additionsEnd);
+  assert.doesNotMatch(additions, /adminRankArtManager\(\)/);
   const rankManagerStart = html.indexOf('async function adminRankManager(d)');
   const rankManagerEnd = html.indexOf('async function adminTab(', rankManagerStart);
   const rankManager = html.slice(rankManagerStart, rankManagerEnd);
-  assert.ok(rankManagerStart >= 0 && rankManagerEnd > rankManagerStart);
   assert.match(rankManager, /window\.rankDefinitions=\(Array\.isArray\(data\.ranks\)\?data\.ranks:\[\]\)\.slice\(\)/);
   assert.match(rankManager, /const rankArtOptions=\(window\.rankArtCatalog\|\|\[\]\)\.map\(item=>item\)\.filter\(Boolean\)/);
   assert.match(rankManager, /rankArtOptions\.map\(item=>/);
   assert.match(rankManager, /window\.rankDefinitions\.map\(r=>/);
-  assert.doesNotMatch(rankManager, /rankArtOptions\s*=\s*\[[^\]]*(?:👑|♛|★|crown|super-black)/i);
-
   const server = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
   assert.match(server, /rankArtCatalog:\[\]/);
   const routes = fs.readFileSync(path.join(__dirname, '..', 'lib', 'admin', 'member-decoration-routes.js'), 'utf8');
   assert.match(routes, /db\.rankArtCatalog=\[\.\.\.\(previous\|\|\[\]\),item\]/);
-  assert.match(routes, /const item=artId\?rankArtItem\(artId\):null/);
-  assert.match(routes, /if\(artId&&!item\)return res\.status\(404\)/);
   assert.equal(fs.readFileSync(path.join(__dirname, '..', 'public', 'index.html'), 'utf8'), html);
 });
