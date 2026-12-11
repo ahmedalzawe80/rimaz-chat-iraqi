@@ -319,3 +319,25 @@ test('rank-art deletion rolls back catalog, rank and member references when pers
   assert.equal(h.definition.artUrl, '/uploads/art.png');
   assert.deepEqual(h.db.profiles.target, beforeProfile);
 });
+
+test('rank-art deletion removes only the selected catalog asset and its references, never the rank or member', async () => {
+  const removed = [];
+  const h = createHarness({ removePublicUploadIfUnreferenced: path => removed.push(path) });
+  h.definition.artId = 'art-1';
+  h.definition.artUrl = '/uploads/art.png';
+  h.db.profiles.target = {
+    rank: 'member', customDecorationId: 'art-1', customDecorationImage: '/uploads/art.png',
+    customDecorationName: 'شارة', rankGrantedArt: '/uploads/art.png'
+  };
+  const route = h.routes.find(item => item.method === 'delete' && item.path === '/api/admin/rank-art/:id');
+  const res = response();
+  await route.handlers[1]({ user: {}, params: { id: 'art-1' } }, res);
+  assert.equal(res.statusCode, 200);
+  assert.deepEqual(h.db.rankArtCatalog, []);
+  assert.equal(h.db.rankDefinitions.length, 1);
+  assert.equal(h.definition.id, 'member');
+  assert.equal(h.definition.artId, undefined);
+  assert.equal(h.db.profiles.target.rank, 'member');
+  assert.equal(h.db.profiles.target.customDecorationId, undefined);
+  assert.deepEqual(removed, ['/uploads/art.png']);
+});
