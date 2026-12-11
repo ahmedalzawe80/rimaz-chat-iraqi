@@ -59,7 +59,7 @@ test('saving bot toggles preserves the repeat limit configured in Maintenance', 
 
 test('bot editor is rendered inside the admin panel and saves back to that tab', () => {
   assert.match(html, /function adminBotsPanel\(settings\)/);
-  assert.ok(html.includes('b.innerHTML=rankArtPanel+giftIconPanel+smileySection+maintenanceNavigation+extraTools'));
+  assert.ok(html.includes('b.innerHTML=giftIconPanel+smileySection+maintenanceNavigation+extraTools'));
   assert.match(html, /await adminTab\('bots'\)/);
   assert.doesNotMatch(html, /openBotsPanel/);
 });
@@ -67,9 +67,9 @@ test('bot editor is rendered inside the admin panel and saves back to that tab',
 
 test('bot permission follows the existing rank-permission editor flow', () => {
   assert.match(html, /\['البوتات',\['bots_manage'\]\]/);
-  assert.ok(html.includes('b.innerHTML=rankArtPanel+giftIconPanel+smileySection+maintenanceNavigation+extraTools'));
-  assert.ok(html.includes('b.innerHTML=rankArtPanel+giftIconPanel+smileySection+maintenanceNavigation+extraTools'));
-  assert.ok(html.includes('b.innerHTML=rankArtPanel+giftIconPanel+smileySection+maintenanceNavigation+extraTools'));
+  assert.ok(html.includes('b.innerHTML=giftIconPanel+smileySection+maintenanceNavigation+extraTools'));
+  assert.ok(html.includes('b.innerHTML=giftIconPanel+smileySection+maintenanceNavigation+extraTools'));
+  assert.ok(html.includes('b.innerHTML=giftIconPanel+smileySection+maintenanceNavigation+extraTools'));
 });
 
 test('bot API independently enforces the rank permission for reads and writes', () => {
@@ -101,8 +101,8 @@ test('site asset routes enforce their dedicated rank permission', () => {
 
 test('managed backup snapshots use a dedicated rank permission and visible tab', () => {
   assert.match(html, /adminTab\('backups'\)/);
-  assert.ok(html.includes('b.innerHTML=rankArtPanel+giftIconPanel+smileySection+maintenanceNavigation+extraTools'));
-  assert.ok(html.includes('b.innerHTML=rankArtPanel+giftIconPanel+smileySection+maintenanceNavigation+extraTools'));
+  assert.ok(html.includes('b.innerHTML=giftIconPanel+smileySection+maintenanceNavigation+extraTools'));
+  assert.ok(html.includes('b.innerHTML=giftIconPanel+smileySection+maintenanceNavigation+extraTools'));
   assert.match(html, /\['النسخ الاحتياطية',\['backup_manage'\]\]/);
   const server = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
   const routes = fs.readFileSync(path.join(__dirname, '..', 'lib', 'admin', 'backup-snapshot-routes.js'), 'utf8');
@@ -199,7 +199,7 @@ test('reference Extensions screen shows rank art, static gift icons, smileys, th
   const section = html.slice(start, end);
   assert.ok(start >= 0 && end > start);
   const render = section.slice(section.indexOf('b.innerHTML='));
-  assert.ok(render.startsWith('b.innerHTML=rankArtPanel+giftIconPanel+smileySection+maintenanceNavigation+extraTools'));
+  assert.ok(render.startsWith('b.innerHTML=giftIconPanel+smileySection+maintenanceNavigation+extraTools'));
   assert.ok(section.includes('await adminRankArtManager()'));
   assert.ok(section.includes('adminReferenceGiftIconGrid(d)'));
   assert.ok(section.includes('adminSmileys(d)'));
@@ -522,7 +522,7 @@ test('backup administration exposes existing download and two-stage restore flow
   assert.match(html, /onclick="previewDatabaseRestore\(\)"/);
   assert.match(html, /id="fullBackupRestoreFile" type="file"/);
   assert.match(html, /onclick="previewFullBackupRestore\(\)"/);
-  assert.ok(html.includes('b.innerHTML=rankArtPanel+giftIconPanel+smileySection+maintenanceNavigation+extraTools'));
+  assert.ok(html.includes('b.innerHTML=giftIconPanel+smileySection+maintenanceNavigation+extraTools'));
   assert.match(html, /if\(t==='backups'\)\{b\.innerHTML=await backupAdministrationEditor\(\);return;\}/);
   const editor = html.slice(html.indexOf('async function backupAdministrationEditor'), html.indexOf('async function createManagedDatabaseSnapshot'));
   assert.match(editor, /hasClientPermission\('site_admin'\)/);
@@ -714,7 +714,7 @@ test('rank and super artwork grid uses the four-column reference layout on phone
   assert.ok(html.includes('.rankArtAdminGrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;padding:4px;border:1px solid #c8cdd3;background:#fff}'));
   assert.ok(html.includes('@media(max-width:420px){.rankArtAdminGrid{grid-template-columns:repeat(4,minmax(0,1fr));gap:2px;padding:2px}'));
   assert.ok(html.includes('<h3>أيقونات الرتب والسوبر</h3>'));
-  assert.ok(html.includes('b.innerHTML=rankArtPanel+giftIconPanel+smileySection+maintenanceNavigation+extraTools'));
+  assert.ok(html.includes('b.innerHTML=giftIconPanel+smileySection+maintenanceNavigation+extraTools'));
 });
 
 test('virtual speaking-account form uses responsive fields and the reference circular image control', () => {
@@ -929,7 +929,7 @@ test('maintenance presentation follows the reference control sequence and preser
   assert.match(html, /const maintenanceExtras=\[memberCard,\.\.\.maintenanceCards\]\.filter\(Boolean\)/);
   assert.doesNotMatch(html, /const maintenanceExtras=\[auditCard,memberCard/);
   assert.match(html, /const maintenanceNavigation=maintenanceSequence\.length\|\|maintenanceExtras\.length/);
-  assert.ok(html.includes('b.innerHTML=rankArtPanel+giftIconPanel+smileySection+maintenanceNavigation+extraTools'));
+  assert.ok(html.includes('b.innerHTML=giftIconPanel+smileySection+maintenanceNavigation+extraTools'));
   assert.doesNotMatch(html, /b\.innerHTML=maintenanceNavigation\+backupPanel/);
 });
 
@@ -1030,7 +1030,7 @@ test('reference Extensions page is one continuous rank-art, gift-icon and smiley
   const end = html.indexOf("else if(t==='rooms')", start);
   const section = html.slice(start, end);
   assert.ok(start >= 0 && end > start);
-  assert.ok(html.includes('b.innerHTML=rankArtPanel+giftIconPanel+smileySection+maintenanceNavigation+extraTools'));
+  assert.ok(html.includes('b.innerHTML=giftIconPanel+smileySection+maintenanceNavigation+extraTools'));
   assert.ok(section.indexOf('await adminRankArtManager()') < 0, 'rank artwork grid is managed from rank permissions, not Additions');
   assert.ok(section.indexOf('adminReferenceGiftIconGrid(d)') >= 0);
   assert.ok(section.indexOf('adminSmileys(d)') >= 0);
