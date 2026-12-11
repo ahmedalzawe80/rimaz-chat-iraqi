@@ -149,7 +149,8 @@ test('admin room action declarations remain valid after editor refactors', () =>
 });
 
 test('admin navigation is a left vertical sidebar with the selected section on the right', () => {
-  assert.match(html, /\.overlay\.admin\{position:fixed!important;display:grid!important;grid-template-columns:minmax\\(82px,min\\(23%,130px\\)\\) minmax\\(0,1fr)/);
+  assert.ok(html.includes('.overlay.admin{position:fixed!important;display:grid!important;grid-template-columns:minmax(82px,min(23%,130px)) minmax(0,1fr)!important;grid-template-rows:minmax(0,1fr)!important'));
+
   assert.match(html, /\.admin>\.tabs\{grid-column:1!important;grid-row:1!important;display:flex!important;flex-direction:column!important/);
   assert.match(html, /\.admin>\.tabs\{[^}]*background:#fff!important;border-right:1px solid #8c969e!important/);
   assert.match(html, /\.admin \.tabs button\{[^}]*min-height:46px!important[^}]*padding:9px 7px!important[^}]*font-size:12px!important/);
