@@ -227,3 +227,30 @@ test('private call errors use the latest configured media threshold', () => {
   state.handlers.get('call-offer')({ to: 'Callee', offer: { type: 'offer', sdp: 'offer-sdp' } });
   assert.match(state.events[0].payload.error, /725 إعجاب/);
 });
+
+
+test('private call answers and ends resolve the exact paired session when account names have duplicate sessions', () => {
+  const answer = fixture();
+  answer.handlers.get('call-offer')({ to: 'Callee', offer: { type: 'offer', sdp: 'offer-sdp' } });
+  // A second session with the caller's same account name is encountered first.
+  answer.peers.delete('caller');
+  answer.peers.set('caller-duplicate', { name: 'Caller', room: 'public' });
+  answer.peers.set('caller', { name: 'Caller', room: 'public' });
+  answer.sockets.set('caller-duplicate', { emit: (event, payload) => answer.events.push({ target: 'caller-duplicate', event, payload }) });
+  answer.setSocket('callee', { name: 'Callee', room: 'public' });
+  answer.handlers.get('call-answer')({ to: 'Caller', answer: { type: 'answer', sdp: 'answer-sdp' } });
+  assert.equal(answer.activeCallPairs.get(answer.pairKey('caller', 'callee')).answered, true);
+  assert.ok(answer.events.some(item => item.target === 'caller' && item.event === 'call-answer'));
+  assert.equal(answer.events.some(item => item.target === 'caller-duplicate' && item.event === 'call-answer'), false);
+
+  const ended = fixture();
+  ended.handlers.get('call-offer')({ to: 'Callee', offer: { type: 'offer', sdp: 'offer-sdp' } });
+  ended.peers.delete('callee');
+  ended.peers.set('callee-duplicate', { name: 'Callee', room: 'public' });
+  ended.peers.set('callee', { name: 'Callee', room: 'public' });
+  ended.sockets.set('callee-duplicate', { emit: (event, payload) => ended.events.push({ target: 'callee-duplicate', event, payload }) });
+  ended.handlers.get('call-end')({ to: 'Callee' });
+  assert.equal(ended.activeCallPairs.size, 0);
+  assert.ok(ended.events.some(item => item.target === 'callee' && item.event === 'call-ended'));
+  assert.equal(ended.events.some(item => item.target === 'callee-duplicate' && item.event === 'call-ended'), false);
+});
