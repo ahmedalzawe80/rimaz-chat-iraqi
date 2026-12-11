@@ -1222,3 +1222,20 @@ test('admin reference layout keeps tables, forms and grids inside the right pane
   const rootHtml = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
   assert.equal(rootHtml, html, 'root and public browser entry files must remain identical');
 });
+
+
+test('rank permission screen saves owner quotas with permissions and scopes bulk selection to its own editor', () => {
+  const start = html.indexOf('async function adminRankPermissionEditor()');
+  const end = html.indexOf('function setAllRankPermissions', start);
+  const editor = html.slice(start, end);
+  assert.ok(start >= 0 && end > start);
+  assert.match(editor, /me\?\.owner\|\|me\?\.role==='owner'/);
+  assert.match(html, /function setAllRankPermissions\(checked\)\{const editor=document\.getElementById\('permissionEditor'\)/);
+  const saveStart = html.indexOf('async function saveRankPermissions()');
+  const saveEnd = html.indexOf('function openPermissionRankDelete', saveStart);
+  const save = html.slice(saveStart, saveEnd);
+  assert.ok(save.includes('payload.quotas={kickDaily:values[0],announcementsDaily:values[1],fixedRooms:values[2],giftsDaily:values[3]}'));
+  assert.ok(save.includes("editor.querySelectorAll('#permissionChecks [data-permission]:checked')"));
+  assert.ok(html.includes('if(quotas)payload.quotas=quotas'));
+  assert.equal(fs.readFileSync(path.join(__dirname, '..', 'public', 'index.html'), 'utf8'), html);
+});
