@@ -1358,3 +1358,17 @@ The four quota controls and their server enforcement remain unchanged by this pr
 - Admin content sizing now overrides fixed/minimum table widths inside the right pane: tables use the available width and fixed layout with wrapped cells; forms, grids, fields, and images are constrained to the panel; the left vertical navigation remains distinct and the right pane owns its own scroll.
 - `index.html` and `public/index.html` are synchronized. Added `tests/client-chat-isolation.test.js` and expanded `tests/admin-navigation.test.js` with regression assertions.
 - These changes are in PR #37 only. They have not been merged or deployed. Exact-head GitHub validation is running; no success is claimed until both Node.js verification and the full Validate Rimaz Project workflow finish successfully.
+
+## Corrective follow-up — maintenance reconnect is now implemented (2026-12-11)
+
+The earlier maintenance comparison entries stating that global reconnect was missing or unmapped are superseded by the implementation now present at the current PR head.
+
+- The Maintenance screen exposes an owner-only action labelled «فصل الجميع وإعادة الاتصال».
+- It calls `POST /api/admin/reconnect-all`. The server independently requires the authenticated owner; possession of a general admin permission or the member-level `member_reconnect` permission is not sufficient.
+- The route enumerates currently connected Socket.IO sockets and emits `admin-force-reconnect` with `scope: 'all'` to each one. It returns the number of sockets for which reconnect was requested, or HTTP 409 when no active sockets exist.
+- The existing client handler performs the socket disconnect/reconnect cycle. This is a client-connection refresh only: it does not restart the Node.js process, restart Deplexo, clear chat data, or revoke authentication sessions.
+- The route regression test verifies moderator denial, delivery to all active test sockets, and preservation of stored session records.
+
+The label «إعادة تشغيل الدردشة» remains a separate unresolved reference control. The recording does not demonstrate whether that control restarts a process, refreshes clients, or performs another operation. Do not equate it with the now-implemented global reconnect action or expose process control under an ambiguous label.
+
+This correction supersedes earlier statements in this document that «إعادة الاتصال» is absent/unmapped. It does not resolve the separate missing controls for member-status-history deletion, private-media purge, wall-post pinning, or membership pinning. No merge, deployment, production restart, or production data mutation was performed.
