@@ -58,6 +58,11 @@ test('wall and room control routes fail closed for unknown operations', () => {
   assert.equal(permissionForAdminPath(request('POST', '/api/admin/room/room-a/unknown')), null);
 });
 
+test('site settings subroutes inherit the site-admin capability boundary', () => {
+  assert.equal(permissionForAdminPath(request('PUT', '/api/admin/site-settings/radio')), 'site_admin');
+  assert.equal(permissionForAdminPath(request('PUT', '/api/admin/site-settings')), 'site_admin');
+});
+
 test('unmapped admin paths fail closed rather than inheriting panel_access', () => {
   assert.equal(permissionForAdminPath(request('GET', '/api/admin/not-a-real-route')), null);
   assert.equal(permissionForAdminPath(request('POST', '/api/admin/not-a-real-route')), null);
