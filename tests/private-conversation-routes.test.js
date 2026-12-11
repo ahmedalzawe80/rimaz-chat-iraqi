@@ -100,6 +100,17 @@ test('history returns only the selected two-person conversation with enriched se
   assert.equal(result.body[1].likes, 3);
 });
 
+test('an unrelated authenticated account cannot read another pair private conversation history', async () => {
+  const h = makeHarness();
+  const result = await h.invoke('GET', HISTORY, {
+    user: { name: 'carol' },
+    query: { to: 'bob' }
+  });
+  assert.equal(result.statusCode, 200);
+  assert.equal(result.headers['Cache-Control'], 'no-store');
+  assert.deepEqual(result.body, []);
+});
+
 test('history rejects missing recipient and every route respects the private-chat module switch', async () => {
   const h = makeHarness();
   assert.equal((await h.invoke('GET', HISTORY)).statusCode, 400);
