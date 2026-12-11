@@ -893,3 +893,19 @@
 - **513 tests passed, 0 failed**; dependency-tree verification, production audit (0 vulnerabilities in configured scope), syntax checks, Docker build, and HTTP/Socket.IO container smoke all passed.
 - Container smoke peak memory was 78,139,392 bytes under the 128 MiB cap; OOM and OOM-kill counters remained zero.
 - Automated CI does not replace real-device visual verification or authorize merge/deployment.
+
+
+## 2026-12-09 — Reference administration parity follow-up
+
+- Added the four numeric rank quota controls to the permissions editor and enforced daily chat-wide kicks, announcements, gifts, and per-account fixed-room pin caps on the server. Counters and actions commit together; failed persistence rolls back.
+- Preserved existing rank assignments and configured quotas; legacy ranks missing quota values receive the reference sample value 1000.
+- Matched the missing-key site like-threshold defaults to the reference settings while preserving explicit stored values: profile 100, private chat 2000, avatar 10, room microphone 5000, notifications 7000, private media 90000, room messages 8, wall posts 10, and wall media 500.
+- Kept VPN detection marked «غير مثبت» and did not introduce browser fingerprinting, unsupported country blocking, or administrator-supplied executable JavaScript.
+- Added quota-policy and route regression coverage. The quota implementation passed Node.js verification and full Docker/HTTP/Socket.IO validation at commit `e103541f46049bb4c77822b9f23e336cb8058212`; the subsequent site-threshold default alignment requires its own exact-head CI run.
+
+
+## 2026-12-09 — Full and locked room access
+
+- Added the `room_access_restricted` rank permission matching «الغرف الممتلئة والمغلقة».
+- Authorized ranks may bypass only room password and capacity checks; bans, voice-module restrictions, and room like thresholds remain active.
+- Bumped permission schema to version 17 and added focused room-entry tests.

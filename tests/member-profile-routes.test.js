@@ -45,11 +45,14 @@ function harness(options = {}) {
     profile(name) { return db.profiles[name] ||= {}; },
     withChatPersistenceTransaction: work => work(),
     saveAsync: async () => { state.saves++; if (state.failSave) throw new Error('disk unavailable'); },
-    io: { emit: (...args) => events.push(args) },
+    io: { emit: (...args) => events.push(args), sockets: { sockets } },
     hasPermission: (_user, permission) => permissions.has(permission),
     level: likes => Math.floor(likes / 10),
     emitState: () => { state.stateEmits++; },
     removePublicUploadIfUnreferenced: path => removed.push(path),
+    uploadImage: { single: () => pass },
+    validateUploadedContent: () => pass,
+    removeUploadedFile: file => removed.push('/uploads/' + file.filename),
     defaultStatus: () => 'متاح',
     roleOf: user => user?.role || 'member',
     sessions, socketUsers, socketBySession: sid => sockets.get(sid) || null,
@@ -59,10 +62,10 @@ function harness(options = {}) {
     logger: { error: (...args) => logs.push(args) }
   });
 
-  async function invoke(method, path, { user = { name: 'moderator', role: 'admin' }, body = {}, params = {} } = {}) {
+  async function invoke(method, path, { user = { name: 'moderator', role: 'admin' }, body = {}, params = {}, file = null } = {}) {
     const handlers = routes.get(method + ' ' + path);
     assert.ok(handlers, 'route registered: ' + method + ' ' + path);
-    const req = { user, body, params };
+    const req = { user, body, params, file };
     const result = { status: 200, body: null };
     const res = {
       status(code) { result.status = code; return this; },
@@ -73,6 +76,52 @@ function harness(options = {}) {
   }
   return { invoke, db, events, removed, logs, state, sessions, socketUsers, socketEvents };
 }
+
+
+test('member banner upload has a dedicated permission, protects owner, commits before cleanup, and rolls back failures', async () => {
+  const denied = harness({ permissions: [] });
+  const deniedResult = await denied.invoke('POST', '/api/admin/member-banner/:name', { params: { name: 'alice' }, file: { filename: 'new.webp' } });
+  assert.equal(deniedResult.status, 403);
+  assert.deepEqual(denied.removed, ['/uploads/new.webp']);
+
+  const h = harness({ permissions: ['member_banner_manage'] });
+  const owner = await h.invoke('POST', '/api/admin/member-banner/:name', { params: { name: 'owner' }, file: { filename: 'owner.webp' } });
+  assert.equal(owner.status, 403);
+  assert.equal(h.db.profiles.owner.banner, undefined);
+
+  h.db.profiles.alice.banner = '/uploads/alice-banner.webp';
+  const saved = await h.invoke('POST', '/api/admin/member-banner/:name', { params: { name: 'alice' }, file: { filename: 'new.webp' } });
+  assert.equal(saved.status, 200);
+  assert.equal(h.db.profiles.alice.banner, '/uploads/new.webp');
+  assert.deepEqual(h.removed, ['/uploads/owner.webp', '/uploads/alice-banner.webp']);
+  assert.equal(h.db.profiles.alice.avatar, '/uploads/alice.webp', 'replacing a banner must never delete the member avatar');
+  assert.equal(h.events.at(-1)[0], 'profile-changed');
+
+  const failed = harness({ permissions: ['member_banner_manage'] });
+  failed.state.failSave = true;
+  const result = await failed.invoke('POST', '/api/admin/member-banner/:name', { params: { name: 'alice' }, file: { filename: 'failed.webp' } });
+  assert.equal(result.status, 500);
+  assert.equal(failed.db.profiles.alice.banner, '', 'failed replacement restores the existing empty banner value');
+  assert.deepEqual(failed.removed, ['/uploads/failed.webp']);
+  assert.equal(failed.events.length, 0);
+});
+
+test('member banner deletion uses its own permission and removes media only after durable save', async () => {
+  const h = harness({ permissions: ['member_banner_manage'] });
+  h.db.profiles.alice.banner = '/uploads/alice-banner.webp';
+  const result = await h.invoke('DELETE', '/api/admin/member-banner/:name', { params: { name: 'alice' } });
+  assert.equal(result.status, 200);
+  assert.equal(h.db.profiles.alice.banner, '');
+  assert.deepEqual(h.removed, ['/uploads/alice-banner.webp']);
+
+  const failed = harness({ permissions: ['member_banner_manage'] });
+  failed.db.profiles.alice.banner = '/uploads/alice-banner.webp';
+  failed.state.failSave = true;
+  const failure = await failed.invoke('DELETE', '/api/admin/member-banner/:name', { params: { name: 'alice' } });
+  assert.equal(failure.status, 500);
+  assert.equal(failed.db.profiles.alice.banner, '/uploads/alice-banner.webp');
+  assert.deepEqual(failed.removed, []);
+});
 
 test('admin profile edits validate colors and broadcast only after durable commit', async () => {
   const h = harness();
@@ -362,4 +411,47 @@ test('member reconnect reports offline targets without mutating their sessions',
   assert.equal(result.status, 409);
   assert.equal(h.sessions.has('alice-session'), true);
   assert.deepEqual(h.socketEvents, []);
+});
+
+test('global reconnect is owner-only and requests reconnect for every active socket without revoking sessions', async () => {
+  const denied = harness({ permissions: ['member_reconnect'] });
+  const deniedResult = await denied.invoke('POST', '/api/admin/reconnect-all', { user: { name: 'moderator', role: 'admin' } });
+  assert.equal(deniedResult.status, 403);
+  assert.deepEqual(denied.socketEvents, []);
+
+  const h = harness({ permissions: ['member_reconnect'], socketUsers: [
+    ['alice-session', { name: 'alice', room: 'public' }],
+    ['guest-session', { name: 'guest', room: 'room-1' }]
+  ] });
+  const result = await h.invoke('POST', '/api/admin/reconnect-all', { user: { name: 'owner', role: 'owner' } });
+  assert.equal(result.status, 200);
+  assert.equal(result.body.requested, 2);
+  assert.deepEqual(h.socketEvents.map(event => event.slice(0, 2)), [
+    ['alice-session', 'admin-force-reconnect'],
+    ['guest-session', 'admin-force-reconnect']
+  ]);
+  assert.equal(h.sessions.has('alice-session'), true);
+  assert.equal(h.db.sessions['alice-session'].name, 'alice');
+});
+
+test('member points require a dedicated permission and panel_access alone cannot change them', async () => {
+  const panelOnly = harness({ permissions: ['panel_access'] });
+  const denied = await panelOnly.invoke('PATCH', '/api/admin/member-stats/:name', {
+    params: { name: 'alice' }, body: { field: 'points', value: 20 }
+  });
+  assert.equal(denied.status, 403);
+  assert.equal(panelOnly.db.users.alice.points, 3);
+  assert.equal(panelOnly.state.saves, 0);
+
+  const allowed = harness({ permissions: ['member_points_manage'] });
+  const saved = await allowed.invoke('PATCH', '/api/admin/member-stats/:name', {
+    params: { name: 'alice' }, body: { field: 'points', value: 20 }
+  });
+  assert.equal(saved.status, 200);
+  assert.equal(allowed.db.users.alice.points, 20);
+  assert.equal(allowed.events[0][0], 'member-stats-changed');
+  const likesDenied = await allowed.invoke('PATCH', '/api/admin/member-stats/:name', {
+    params: { name: 'alice' }, body: { field: 'likes', value: 99 }
+  });
+  assert.equal(likesDenied.status, 403);
 });

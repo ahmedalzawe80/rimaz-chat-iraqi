@@ -6,7 +6,7 @@ const { registerLoginHistoryRoutes } = require('../lib/admin/login-history-route
 
 function setup(options = {}) {
   const routes = new Map();
-  const db = { loginHistory: options.loginHistory ?? [{ name: 'alice', at: 1 }, { name: 'bob', at: 2 }] };
+  const db = { loginHistory: options.loginHistory ?? [{ name: 'alice', at: 1, ip: '203.0.113.0' }, { name: 'bob', at: 2 }], profiles: { alice: { displayName: 'زخرفة أليس' } } };
   const state = { saves: 0, failSave: false, permission: true };
   const pass = (_req, _res, next) => next();
   const app = {
@@ -112,4 +112,25 @@ test('empty login history can be cleared idempotently', async () => {
   assert.equal(result.status, 200);
   assert.deepEqual(h.db.loginHistory, []);
   assert.equal(h.state.saves, 1);
+});
+
+
+test('login history projects the saved decoration and full client IP for the reference table', async () => {
+  const h = setup({
+    loginHistory: [{ name: 'alice', at: 1, ip: '203.0.113.0', clientIp: '203.0.113.47' }]
+  });
+  const result = await h.call('GET', '/api/admin/login-history', { name: 'admin', permissions: ['site_admin'] });
+  assert.equal(result.status, 200);
+  assert.equal(result.body.items[0].decoration, 'زخرفة أليس');
+  assert.equal(result.body.items[0].clientIp, '203.0.113.47');
+});
+
+test('login history view never exposes the internal browser identity hash', async () => {
+  const h = setup({
+    loginHistory: [{ name: 'alice', at: 1, ip: '203.0.113.0', clientIp: '203.0.113.47', deviceKeyHash: 'a'.repeat(64) }]
+  });
+  const result = await h.call('GET', '/api/admin/login-history', { name: 'admin', permissions: ['site_admin'] });
+  assert.equal(result.status, 200);
+  assert.equal(Object.hasOwn(result.body.items[0], 'deviceKeyHash'), false);
+  assert.equal(JSON.stringify(result.body).includes('a'.repeat(64)), false);
 });

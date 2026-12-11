@@ -98,7 +98,7 @@ test('daily messages and their interval are saved atomically with welcome messag
     dailyMessageIntervalMinutes: 30
   } });
   assert.equal(result.statusCode, 200);
-  assert.deepEqual(h.db.dailyMessages, [{ id: 'daily-one', text: 'رسالة يومية', enabled: true }]);
+  assert.deepEqual(h.db.dailyMessages, [{ id: 'daily-one', title: 'رسالة يومية', text: 'رسالة يومية', enabled: true }]);
   assert.equal(h.db.siteSettings.dailyMessageIntervalMinutes, 30);
   assert.equal(result.body.dailyMessageIntervalMinutes, 30);
   assert.equal(h.state.saves, 1);
@@ -123,4 +123,25 @@ test('failed daily-message persistence restores welcome messages, daily messages
   assert.equal(h.db.welcomeMessages, previousWelcome);
   assert.equal(h.db.dailyMessages, previousDaily);
   assert.equal(h.db.siteSettings, previousSettings);
+});
+
+test('daily message titles are normalized and retained as admin metadata', async () => {
+  const h = harness();
+  const result = await h.invoke('PUT', { body: {
+    messages: [],
+    dailyMessages: [{ id: 'd1', title: '  عنوان يومي  ', text: ' نص ', enabled: true }]
+  } });
+  assert.equal(result.statusCode, 200);
+  assert.deepEqual(h.db.dailyMessages, [{ id: 'd1', title: 'عنوان يومي', text: 'نص', enabled: true }]);
+});
+
+
+test('daily message interval falls back to the five-minute value shown in the reference settings', async () => {
+  const h = harness();
+  h.db.siteSettings = {};
+  const result = await h.invoke('GET');
+  assert.equal(result.body.dailyMessageIntervalMinutes, 5);
+  const saved = await h.invoke('PUT', { body: { messages: [], dailyMessages: [{ text: 'daily' }] } });
+  assert.equal(saved.statusCode, 200);
+  assert.equal(h.db.siteSettings.dailyMessageIntervalMinutes, 5);
 });

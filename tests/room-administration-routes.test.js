@@ -66,6 +66,7 @@ function harness(options = {}) {
     hasPermission: (_user, permission) => state.allowed && permission !== state.deniedPermission,
     emitState: () => { state.events++; },
     clearDeletedRoomRuntime: id => state.cleanup.push(id),
+    canPinFixedRoom: options.canPinFixedRoom || (() => ({ ok: true })),
     logger: { error: (...args) => state.logs.push(args) }
   });
 
@@ -76,6 +77,7 @@ function harness(options = {}) {
       user: options.user || { name: 'Alice' },
       body: options.body || {},
       params: options.params || {},
+      headers: options.headers || {},
       file: options.file
     };
     const result = { status: 200, body: null };
@@ -122,14 +124,56 @@ test('public and admin room creation validate limits and emit only after save', 
   assert.equal(adminRoom.body.room.kind, 'private');
   assert.equal(adminRoom.body.room.welcomeMessage, 'أهلاً {name}');
   assert.equal(adminRoom.body.room.theme, 'red');
+  assert.equal(adminRoom.body.room.nameColor, '#c91624');
   assert.equal(adminRoom.body.room.likesRequired, 25);
-  assert.equal(h.state.events, 2);
+  assert.equal(adminRoom.body.room.passwordHash, undefined);
+  const lockedRoom = await h.invoke('POST', '/api/admin/room', {
+    body: { name: 'محميّة', password: 'room-secret', micEnabled: true }
+  });
+  assert.equal(lockedRoom.status, 200);
+  assert.equal(lockedRoom.body.room.passwordHash, undefined);
+  assert.equal(h.db.rooms.find(room => room.name === 'محميّة').passwordHash, 'hash:room-secret');
+  assert.equal(h.db.rooms.find(room => room.name === 'محميّة').micEnabled, true);
+  assert.equal(h.state.events, 3);
+});
+
+
+test('admin room creation stores an uploaded image in the same durable room transaction', async () => {
+  const h = harness();
+  const result = await h.invoke('POST', '/api/admin/room', {
+    headers: { 'content-type': 'multipart/form-data; boundary=test' },
+    body: { name: 'غرفة بصورة', micEnabled: 'true', pinned: 'false', capacity: '30', password: 'room-secret' },
+    file: { filename: 'room-create.png', mimetype: 'image/png' }
+  });
+  assert.equal(result.status, 200);
+  const room = h.db.rooms.find(item => item.id === result.body.id);
+  assert.equal(room.image, '/uploads/room-create.png');
+  assert.equal(room.passwordHash, 'hash:room-secret');
+  assert.equal(result.body.room.passwordHash, undefined);
+  assert.equal(h.state.saves, 1);
+  assert.equal(h.state.uploadParses, 1);
+  assert.equal(h.state.events, 1);
+});
+
+test('failed multipart room creation removes the staged image and does not leave a room record', async () => {
+  const h = harness();
+  h.state.failSave = true;
+  const result = await h.invoke('POST', '/api/admin/room', {
+    headers: { 'content-type': 'multipart/form-data; boundary=test' },
+    body: { name: 'غرفة فاشلة' },
+    file: { filename: 'failed-room.png', mimetype: 'image/png' }
+  });
+  assert.equal(result.status, 500);
+  assert.equal(h.db.rooms.length, 3);
+  assert.deepEqual(h.state.removed, ['failed-room.png']);
+  assert.equal(h.state.events, 0);
 });
 
 test('room creation rejects short, duplicate, and over-limit names without persistence', async () => {
   const h = harness();
   assert.equal((await h.invoke('POST', '/api/admin/room', { body: { name: 'x' } })).status, 400);
   assert.equal((await h.invoke('POST', '/api/admin/room', { body: { name: 'العامة' } })).status, 409);
+  assert.equal((await h.invoke('POST', '/api/admin/room', { body: { name: 'كلمة طويلة', password: 'x'.repeat(129) } })).status, 400);
 
   h.db.rooms = Array.from({ length: 250 }, (_, index) => ({ id: String(index), name: 'r' + index }));
   assert.equal((await h.invoke('POST', '/api/admin/room', { body: { name: 'زيادة' } })).status, 400);
@@ -181,6 +225,63 @@ test('room edits enforce unique names and roll back complete records', async () 
   });
   assert.equal(result.status, 500);
   assert.deepEqual(room, previous);
+});
+
+
+test('room edit saves fields, password and image atomically and never returns the password hash', async () => {
+  const h = harness();
+  const result = await h.invoke('PATCH', '/api/admin/room/:id', {
+    params: { id: 'custom' },
+    headers: { 'content-type': 'multipart/form-data; boundary=test' },
+    body: { name: 'غرفة معدلة', desc: 'وصف جديد', welcomeMessage: 'أهلاً', capacity: '35', likesRequired: '12', micEnabled: 'true', kind: 'private', mics: '6', nameColor: '#123456', password: 'new-secret' },
+    file: { filename: 'room-edit.png', mimetype: 'image/png' }
+  });
+  assert.equal(result.status, 200);
+  assert.equal(h.db.rooms[2].name, 'غرفة معدلة');
+  assert.equal(h.db.rooms[2].image, '/uploads/room-edit.png');
+  assert.equal(h.db.rooms[2].passwordHash, 'hash:new-secret');
+  assert.equal(result.body.room.passwordHash, undefined);
+  assert.deepEqual(h.state.removed, ['/uploads/old.png']);
+  assert.equal(h.state.saves, 1);
+  assert.equal(h.state.uploadParses, 1);
+  assert.equal(h.state.events, 1);
+});
+
+test('failed atomic room edit restores all fields and keeps the previous image', async () => {
+  const h = harness();
+  const previous = { ...h.db.rooms[2] };
+  h.state.failSave = true;
+  const result = await h.invoke('PATCH', '/api/admin/room/:id', {
+    params: { id: 'custom' },
+    headers: { 'content-type': 'multipart/form-data; boundary=test' },
+    body: { name: 'لا تحفظ', password: 'new-secret' },
+    file: { filename: 'failed-edit.png', mimetype: 'image/png' }
+  });
+  assert.equal(result.status, 500);
+  assert.deepEqual(h.db.rooms[2], previous);
+  assert.deepEqual(h.state.removed, ['failed-edit.png']);
+  assert.equal(h.state.events, 0);
+});
+
+test('multipart room create and edit reject image permission before parsing', async () => {
+  const h = harness();
+  h.state.deniedPermission = 'room_image_manage';
+  const create = await h.invoke('POST', '/api/admin/room', {
+    headers: { 'content-type': 'multipart/form-data; boundary=test' },
+    body: { name: 'ممنوعة' },
+    file: { filename: 'denied-create.png', mimetype: 'image/png' }
+  });
+  const edit = await h.invoke('PATCH', '/api/admin/room/:id', {
+    params: { id: 'custom' },
+    headers: { 'content-type': 'multipart/form-data; boundary=test' },
+    body: { name: 'ممنوعة' },
+    file: { filename: 'denied-edit.png', mimetype: 'image/png' }
+  });
+  assert.equal(create.status, 403);
+  assert.equal(edit.status, 403);
+  assert.equal(h.state.uploadParses, 0);
+  assert.deepEqual(h.state.removed, []);
+  assert.equal(h.state.saves, 0);
 });
 
 test('room deletion protects built-ins and rolls back moderation metadata', async () => {
@@ -301,6 +402,29 @@ test('admin room mutations require their exact capability before persistence', a
   assert.equal(h.db.rooms.length, 3);
 });
 
+test('room microphone toggle requires a boolean and persists independently from room kind', async () => {
+  const h = harness();
+  const enabled = await h.invoke('PATCH', '/api/admin/room/:id', { params: { id: 'custom' }, body: { micEnabled: true } });
+  assert.equal(enabled.status, 200);
+  assert.equal(h.db.rooms[2].kind, 'private');
+  assert.equal(h.db.rooms[2].micEnabled, true);
+  assert.equal(h.db.rooms[2].mics, 5);
+  const invalid = await h.invoke('PATCH', '/api/admin/room/:id', { params: { id: 'custom' }, body: { micEnabled: 'yes', desc: 'لا يتغير' } });
+  assert.equal(invalid.status, 400);
+  assert.equal(h.db.rooms[2].desc, undefined);
+});
+
+test('room name color accepts safe hex values and rejects invalid values without partial updates', async () => {
+  const h = harness();
+  const changed = await h.invoke('PATCH', '/api/admin/room/:id', { params: { id: 'custom' }, body: { nameColor: '#1234aB' } });
+  assert.equal(changed.status, 200);
+  assert.equal(h.db.rooms[2].nameColor, '#1234aB');
+  const invalid = await h.invoke('PATCH', '/api/admin/room/:id', { params: { id: 'custom' }, body: { nameColor: 'url(javascript:alert(1))', desc: 'يجب ألا يتغير' } });
+  assert.equal(invalid.status, 400);
+  assert.equal(h.db.rooms[2].nameColor, '#1234aB');
+  assert.equal(h.db.rooms[2].desc, undefined);
+});
+
 test('room color accepts only supported themes and rolls back on failed saves', async () => {
   const h = harness();
   const changed = await h.invoke('PATCH', '/api/admin/room/:id', { params: { id: 'custom' }, body: { theme: 'black' } });
@@ -353,4 +477,33 @@ test('room likes requirement validates its range before persistence', async () =
   assert.equal(invalidEdit.status, 400);
   assert.equal(h.db.rooms[2].desc, undefined);
   assert.equal(h.state.saves, 0);
+});
+
+test('fixed-room rank quota blocks pinning and creating pinned rooms without partial changes', async () => {
+  const h = harness({ canPinFixedRoom: () => ({ ok: false, quotaExceeded: true, limit: 1, used: 1 }) });
+  const deniedPin = await h.invoke('POST', '/api/admin/room/:id/pin', { params: { id: 'custom' } });
+  assert.equal(deniedPin.status, 429);
+  assert.equal(h.db.rooms[2].pinned, undefined);
+  const deniedCreate = await h.invoke('POST', '/api/admin/room', { body: { name: 'غرفة ثابتة', pinned: true } });
+  assert.equal(deniedCreate.status, 429);
+  assert.equal(h.db.rooms.some(room => room.name === 'غرفة ثابتة'), false);
+  assert.equal(h.state.saves, 0);
+  assert.equal(h.state.events, 0);
+});
+
+test('fixed-room pin attribution is restored after persistence failure and removed on unpin', async () => {
+  const h = harness();
+  const pinned = await h.invoke('POST', '/api/admin/room/:id/pin', { params: { id: 'custom' }, user: { name: 'Alice' } });
+  assert.equal(pinned.status, 200);
+  assert.equal(h.db.rooms[2].pinnedBy, 'Alice');
+  h.state.failSave = true;
+  const failedUnpin = await h.invoke('DELETE', '/api/admin/room/:id/pin', { params: { id: 'custom' }, user: { name: 'Alice' } });
+  assert.equal(failedUnpin.status, 500);
+  assert.equal(h.db.rooms[2].pinned, true);
+  assert.equal(h.db.rooms[2].pinnedBy, 'Alice');
+  h.state.failSave = false;
+  const unpinned = await h.invoke('DELETE', '/api/admin/room/:id/pin', { params: { id: 'custom' }, user: { name: 'Alice' } });
+  assert.equal(unpinned.status, 200);
+  assert.equal(h.db.rooms[2].pinned, false);
+  assert.equal(h.db.rooms[2].pinnedBy, undefined);
 });

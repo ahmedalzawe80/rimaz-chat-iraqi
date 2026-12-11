@@ -14,7 +14,7 @@ function harness(overrides = {}) {
   const routes = new Map();
   const state = { allowed: true, revokeOnTransaction: false, saves: 0, transactions: 0, events: [], logs: [], removedFiles: [], removedUploads: [] };
   const db = {
-    siteSettings: { siteName: 'ريماز', dailyMessageIntervalMinutes: 45, modules: { wall: true, privateChat: true }, logoUrl: '/uploads/logo.png', loginBannerUrl: '/uploads/banner.png', defaultAvatarUrl: '/uploads/avatar.png', metaTitle: 'عنوان قديم', metaDescription: 'وصف قديم', metaKeywords: 'كلمات قديمة' },
+    siteSettings: { siteName: 'ريماز', dailyMessageIntervalMinutes: 45, wallPostIntervalMinutes: 0, modules: { wall: true, privateChat: true }, logoUrl: '/uploads/logo.png', loginBannerUrl: '/uploads/banner.png', defaultAvatarUrl: '/uploads/avatar.png', defaultRoomImageUrl: '/uploads/room-default.png', metaTitle: 'عنوان قديم', metaDescription: 'وصف قديم', metaKeywords: 'كلمات قديمة' },
     adminAuditLogs: [{ id: 'old-audit' }]
   };
   const app = {
@@ -77,6 +77,7 @@ test('public site settings retain defaults and no-store cache policy', async () 
   assert.equal(result.headers['Cache-Control'], 'no-store');
   assert.equal(result.body.siteName, 'ريماز');
   assert.equal(result.body.allowRegistration, true);
+  assert.deepEqual(result.body.likeThresholds, { profile: 100, privateChat: 2000, avatar: 10, roomMic: 5000, notice: 7000, privateMedia: 90000, roomMessage: 8, wallPost: 10, wallMedia: 500 });
   assert.deepEqual(result.body.modules, { wall: true, privateChat: true });
 });
 
@@ -86,6 +87,7 @@ test('public settings expose only the configured site identity asset URLs and ba
   assert.equal(result.body.logoUrl, '/uploads/logo.png');
   assert.equal(result.body.loginBannerUrl, '/uploads/banner.png');
   assert.equal(result.body.defaultAvatarUrl, '/uploads/avatar.png');
+  assert.equal(result.body.defaultRoomImageUrl, '/uploads/room-default.png');
   assert.equal(result.body.loginBannerEnabled, true);
   assert.equal(result.body.metaTitle, 'عنوان قديم');
   assert.equal(result.body.metaDescription, 'وصف قديم');
@@ -93,6 +95,45 @@ test('public settings expose only the configured site identity asset URLs and ba
   assert.equal(result.body.themeColor, '#101010');
   assert.equal(result.body.contentColor, '#faf8fa');
   assert.equal(result.body.buttonColor, '#58bf61');
+});
+
+test('custom JavaScript is public to visitors only as the configured bounded script', async () => {
+  const h = harness();
+  h.db.siteSettings.customJavaScript = 'window.rimazCustomFlag = true;';
+  const result = await h.invoke('GET', '/api/public/settings');
+  assert.equal(result.body.customJavaScript, 'window.rimazCustomFlag = true;');
+});
+
+test('custom JavaScript can only be changed by the owner and is preserved by unrelated site updates', async () => {
+  const h = harness();
+  h.db.siteSettings.customJavaScript = 'window.originalCustomFlag = true;';
+  const denied = await h.invoke('PUT', '/api/admin/site-settings', {
+    user: { name: 'manager' }, body: { siteName: 'ريماز', customJavaScript: 'window.evil = true;' }
+  });
+  assert.equal(denied.statusCode, 403);
+  assert.equal(h.db.siteSettings.customJavaScript, 'window.originalCustomFlag = true;');
+  const saved = await h.invoke('PUT', '/api/admin/site-settings', {
+    user: { name: 'owner', owner: true }, body: { siteName: 'ريماز', customJavaScript: 'window.rimazCustomFlag = true;' }
+  });
+  assert.equal(saved.statusCode, 200);
+  assert.equal(saved.body.settings.customJavaScript, 'window.rimazCustomFlag = true;');
+  assert.equal(h.state.events.at(-1)[1].customJavaScript, 'window.rimazCustomFlag = true;');
+  const preserved = await h.invoke('PUT', '/api/admin/site-settings', {
+    user: { name: 'owner', owner: true }, body: { siteName: 'ريماز بعد تعديل الاسم' }
+  });
+  assert.equal(preserved.body.settings.customJavaScript, 'window.rimazCustomFlag = true;');
+  assert.equal((await h.invoke('GET', '/api/public/settings')).body.customJavaScript, 'window.rimazCustomFlag = true;');
+});
+
+test('custom JavaScript rejects non-text and oversized scripts before persistence', async () => {
+  const h = harness();
+  for (const customJavaScript of [null, 123, 'x'.repeat(12001)]) {
+    const result = await h.invoke('PUT', '/api/admin/site-settings', {
+      user: { name: 'owner', owner: true }, body: { siteName: 'ريماز', customJavaScript }
+    });
+    assert.equal(result.statusCode, 400);
+  }
+  assert.equal(h.state.saves, 0);
 });
 
 test('site settings reads and writes require owner or exact site_admin permission', async () => {
@@ -264,6 +305,19 @@ test('site identity asset upload persists only allowlisted site-level assets and
   assert.equal(h.state.events.at(-1)[1].logoUrl, '/uploads/logo-1.png');
 });
 
+test('default room image is an allowlisted site asset and is exposed to room clients', async () => {
+  const h = harness();
+  const uploaded = await h.invoke('POST', '/api/admin/site-assets/:asset', {
+    user: { name: 'manager' }, params: { asset: 'defaultRoomImage' },
+    file: { filename: 'room-default.png', mimetype: 'image/png' }
+  });
+  assert.equal(uploaded.statusCode, 200);
+  assert.equal(uploaded.body.url, '/uploads/room-default.png');
+  assert.equal(h.db.siteSettings.defaultRoomImageUrl, '/uploads/room-default.png');
+  assert.equal(h.state.events.at(-1)[1].defaultRoomImageUrl, '/uploads/room-default.png');
+  assert.equal((await h.invoke('GET', '/api/public/settings')).body.defaultRoomImageUrl, '/uploads/room-default.png');
+});
+
 test('site identity asset upload removes the staged file and rolls back on persistence failure', async () => {
   const h = harness();
   const previous = h.db.siteSettings;
@@ -296,6 +350,11 @@ test('site identity assets reject unknown fields, unsafe mime types, and missing
 
 test('site banner activation requires a boolean and persists the switch', async () => {
   const h = harness();
+  h.state.allowed = false;
+  const denied = await h.invoke('PUT', '/api/admin/site-assets/banner-state', { body: { enabled: false } });
+  assert.equal(denied.statusCode, 403);
+  assert.equal(h.state.saves, 0);
+  h.state.allowed = true;
   const invalid = await h.invoke('PUT', '/api/admin/site-assets/banner-state', { body: { enabled: 'false' } });
   assert.equal(invalid.statusCode, 400);
   assert.equal(h.state.saves, 0);
@@ -316,6 +375,20 @@ test('site banner activation rolls back when persistence fails', async () => {
   assert.equal(h.state.events.length, 0);
 });
 
+
+test('saving unrelated site settings preserves the configured default room image and broadcasts it', async () => {
+  const h = harness();
+  const result = await h.invoke('PUT', '/api/admin/site-settings', {
+    user: { name: 'owner', owner: true },
+    body: { siteName: 'ريماز بعد التحديث' }
+  });
+  assert.equal(result.statusCode, 200);
+  assert.equal(result.body.settings.defaultRoomImageUrl, '/uploads/room-default.png');
+  assert.equal(h.db.siteSettings.defaultRoomImageUrl, '/uploads/room-default.png');
+  assert.equal(h.state.events.at(-1)[1].defaultRoomImageUrl, '/uploads/room-default.png');
+  assert.equal((await h.invoke('GET', '/api/public/settings')).body.defaultRoomImageUrl, '/uploads/room-default.png');
+});
+
 test('site identity asset deletion is transactional and removes only the replaced public reference', async () => {
   const h = harness();
   h.db.siteSettings.logoUrl = '/uploads/old-logo.png';
@@ -326,6 +399,20 @@ test('site identity asset deletion is transactional and removes only the replace
   assert.equal(h.db.siteSettings.logoUrl, '');
   assert.deepEqual(h.state.removedUploads, ['/uploads/old-logo.png']);
   assert.equal(h.state.events.at(-1)[1].logoUrl, '');
+});
+
+
+test('default room image deletion clears the public setting, broadcasts the change, and cleans the old upload', async () => {
+  const h = harness();
+  const result = await h.invoke('DELETE', '/api/admin/site-assets/:asset', {
+    params: { asset: 'defaultRoomImage' }
+  });
+  assert.equal(result.statusCode, 200);
+  assert.equal(result.body.asset, 'defaultRoomImage');
+  assert.equal(h.db.siteSettings.defaultRoomImageUrl, '');
+  assert.deepEqual(h.state.removedUploads, ['/uploads/room-default.png']);
+  assert.equal(h.state.events.at(-1)[1].defaultRoomImageUrl, '');
+  assert.equal((await h.invoke('GET', '/api/public/settings')).body.defaultRoomImageUrl, '');
 });
 
 test('site settings route rejects incomplete authorization dependencies at registration', () => {
@@ -363,7 +450,7 @@ test('daily message interval accepts only integer minutes from 1 to 1440', async
 test('site settings expose default like thresholds and allow bounded threshold updates', async () => {
   const h = harness();
   const publicSettings = await h.invoke('GET', '/api/public/settings');
-  assert.deepEqual(publicSettings.body.likeThresholds, { profile: 0, privateChat: 0, avatar: 10, roomMic: 30, notice: 400, privateMedia: 500, roomMessage: 8, wallPost: 10, wallMedia: 500 });
+  assert.deepEqual(publicSettings.body.likeThresholds, { profile: 100, privateChat: 2000, avatar: 10, roomMic: 5000, notice: 7000, privateMedia: 90000, roomMessage: 8, wallPost: 10, wallMedia: 500 });
 
   const saved = await h.invoke('PUT', '/api/admin/site-settings', {
     body: { siteName: 'ريماز', likeThresholds: { profile: 12, privateChat: 20, avatar: 15, roomMic: 0, notice: 250, privateMedia: 750, roomMessage: 6, wallPost: 9, wallMedia: 450, unknown: 999 } }
@@ -385,4 +472,140 @@ test('invalid like thresholds are rejected before persistence and existing value
     assert.equal(h.db.siteSettings, previous);
   }
   assert.equal(h.state.saves, 0);
+});
+
+
+test('wall post interval is validated, persisted and defaults to disabled without changing likes thresholds', async () => {
+  const h = harness();
+  const invalidValues = [-1, 1441, 1.5, 'abc'];
+  for (const wallPostIntervalMinutes of invalidValues) {
+    const result = await h.invoke('PUT', '/api/admin/site-settings', {
+      user: { name: 'owner', owner: true },
+      body: { siteName: 'ريماز', wallPostIntervalMinutes }
+    });
+    assert.equal(result.statusCode, 400);
+  }
+  assert.equal(h.state.saves, 0);
+  const saved = await h.invoke('PUT', '/api/admin/site-settings', {
+    user: { name: 'owner', owner: true },
+    body: { siteName: 'ريماز', wallPostIntervalMinutes: '15' }
+  });
+  assert.equal(saved.statusCode, 200);
+  assert.equal(saved.body.settings.wallPostIntervalMinutes, 15);
+  assert.equal(h.db.siteSettings.wallPostIntervalMinutes, 15);
+  assert.equal(saved.body.settings.likeThresholds.wallPost, 10);
+});
+
+test('legacy site settings without wall post interval retain the safe zero-minute default', async () => {
+  const h = harness();
+  delete h.db.siteSettings.wallPostIntervalMinutes;
+  const saved = await h.invoke('PUT', '/api/admin/site-settings', {
+    user: { name: 'owner', owner: true }, body: { siteName: 'ريماز' }
+  });
+  assert.equal(saved.statusCode, 200);
+  assert.equal(saved.body.settings.wallPostIntervalMinutes, 0);
+});
+
+test('display-only domain is validated, persisted and exposed without becoming a URL', async () => {
+  const h = harness();
+  const saved = await h.invoke('PUT', '/api/admin/site-settings', {
+    user: { name: 'owner', owner: true },
+    body: { siteName: 'ريماز', displayDomain: ' Sahr.GQ ' }
+  });
+  assert.equal(saved.statusCode, 200);
+  assert.equal(saved.body.settings.displayDomain, 'sahr.gq');
+  assert.equal(h.db.siteSettings.displayDomain, 'sahr.gq');
+  assert.equal(h.state.events.at(-1)[1].displayDomain, 'sahr.gq');
+  assert.equal((await h.invoke('GET', '/api/public/settings')).body.displayDomain, 'sahr.gq');
+
+  const preserved = await h.invoke('PUT', '/api/admin/site-settings', {
+    user: { name: 'owner', owner: true },
+    body: { siteName: 'ريماز بعد التعديل' }
+  });
+  assert.equal(preserved.body.settings.displayDomain, 'sahr.gq');
+
+  const previous = h.db.siteSettings;
+  for (const displayDomain of ['https://sahr.gq', 'sahr.gq/path', 'sahr.gq:443', 'bad domain', '-bad.example', 'bad-.example', 'x'.repeat(254)]) {
+    const rejected = await h.invoke('PUT', '/api/admin/site-settings', {
+      user: { name: 'owner', owner: true },
+      body: { siteName: 'ريماز', displayDomain }
+    });
+    assert.equal(rejected.statusCode, 400, displayDomain);
+    assert.equal(h.db.siteSettings, previous);
+  }
+});
+
+
+test('maintenance radio URL update is scoped, validated, audited and preserves unrelated settings', async () => {
+  const h = harness();
+  const saved = await h.invoke('PUT', '/api/admin/site-settings/radio', {
+    user: { name: 'manager' },
+    body: { radioStationUrl: ' https://radio.example/live.mp3 ' }
+  });
+  assert.equal(saved.statusCode, 200);
+  assert.equal(saved.body.radioStationUrl, 'https://radio.example/live.mp3');
+  assert.equal(h.db.siteSettings.radioStationUrl, 'https://radio.example/live.mp3');
+  assert.equal(h.db.siteSettings.siteName, 'ريماز');
+  assert.equal(h.db.siteSettings.logoUrl, '/uploads/logo.png');
+  assert.equal(h.db.adminAuditLogs[0].path, '/api/admin/site-settings/radio');
+  assert.deepEqual(h.state.events.at(-1), ['site-settings-changed', { radioStationUrl: 'https://radio.example/live.mp3' }]);
+  assert.equal((await h.invoke('GET', '/api/public/settings')).body.radioStationUrl, 'https://radio.example/live.mp3');
+});
+
+test('maintenance radio URL update rejects malformed URLs and non-string payloads before persistence', async () => {
+  const h = harness();
+  const previousSettings = h.db.siteSettings;
+  const previousAudit = h.db.adminAuditLogs;
+  for (const radioStationUrl of [null, 123, 'javascript:alert(1)', 'ftp://radio.example/live', 'https://user:pass@radio.example/live', 'x'.repeat(2049)]) {
+    const rejected = await h.invoke('PUT', '/api/admin/site-settings/radio', {
+      user: { name: 'manager' },
+      body: { radioStationUrl }
+    });
+    assert.equal(rejected.statusCode, 400);
+    assert.equal(h.db.siteSettings, previousSettings);
+    assert.equal(h.db.adminAuditLogs, previousAudit);
+  }
+  assert.equal(h.state.saves, 0);
+  assert.equal(h.state.events.length, 0);
+});
+
+test('maintenance radio URL update rechecks permission and rolls back failed persistence', async () => {
+  const h = harness();
+  h.state.allowed = false;
+  assert.equal((await h.invoke('PUT', '/api/admin/site-settings/radio', {
+    user: { name: 'manager' }, body: { radioStationUrl: 'https://radio.example/live' }
+  })).statusCode, 403);
+
+  h.state.allowed = true;
+  h.state.revokeOnTransaction = true;
+  assert.equal((await h.invoke('PUT', '/api/admin/site-settings/radio', {
+    user: { name: 'manager' }, body: { radioStationUrl: 'https://radio.example/live' }
+  })).statusCode, 403);
+  assert.equal(h.state.saves, 0);
+
+  h.state.revokeOnTransaction = false;
+  h.state.allowed = true;
+  h.state.failSave = true;
+  const previousSettings = h.db.siteSettings;
+  const previousAudit = h.db.adminAuditLogs;
+  const failed = await h.invoke('PUT', '/api/admin/site-settings/radio', {
+    user: { name: 'manager' }, body: { radioStationUrl: 'https://radio.example/live' }
+  });
+  assert.equal(failed.statusCode, 500);
+  assert.equal(h.db.siteSettings, previousSettings);
+  assert.equal(h.db.adminAuditLogs, previousAudit);
+  assert.equal(h.state.events.length, 0);
+});
+
+
+test('general site settings updates preserve the radio URL managed in Maintenance when the field is omitted', async () => {
+  const h = harness();
+  h.db.siteSettings.radioStationUrl = 'https://radio.example/live.mp3';
+  const saved = await h.invoke('PUT', '/api/admin/site-settings', {
+    user: { name: 'manager' },
+    body: { siteName: 'ريماز بعد تعديل الإعدادات العامة' }
+  });
+  assert.equal(saved.statusCode, 200);
+  assert.equal(saved.body.settings.radioStationUrl, 'https://radio.example/live.mp3');
+  assert.equal(h.db.siteSettings.radioStationUrl, 'https://radio.example/live.mp3');
 });

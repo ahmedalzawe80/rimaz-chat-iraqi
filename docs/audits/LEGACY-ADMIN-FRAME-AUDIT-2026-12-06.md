@@ -233,3 +233,17 @@ The current member-profile route implementation narrows the earlier permission m
 This means the earlier legacy labels «تغيير النك» and «تغيير النكات» cannot safely be mapped to account-name changes based on current implementation. The existing `profile_edit` action edits decoration/colors, not the underlying registered name; `member_status_manage` changes status. The reference labels' exact intended effects remain unproven, and no account-name rename feature has been added.
 
 Likewise, the legacy «إدارة العضويات» checkbox appears broader than any one current capability. Current behavior is deliberately split into view, lock/unlock, password reset, reconnect, and other member actions with independent checks. Do not collapse these into one broad permission without proof of the legacy checkbox's actual scope.
+
+
+## Follow-up — implemented rank quotas and reference settings (2026-12-09)
+
+The earlier numeric-limit decision above is superseded on PR #37. The rank editor now exposes and persists all four reference numeric controls. `kickDaily` applies to chat-wide expulsion (`global-kick`), `announcementsDaily` applies to each admin broadcast publication, `giftsDaily` applies to both gift endpoints, and `fixedRooms` caps concurrently pinned rooms attributed to the acting account. Daily counters use the Asia/Baghdad calendar day and are persisted atomically with each action; failed writes restore the previous counter and action state. Legacy ranks without explicit quotas are initialized to the sample value 1000; valid existing configured values are retained. This is a documented interpretation cross-checked against public Arabic chat subscription pages, not a claim to have inspected the private backend of `sahr.gq`.
+
+The site-settings fallback thresholds now match the reference frames (100, 2000, 10, 5000, 7000, 90000, 8, 10, 500 in the displayed feature order); explicitly configured database values are preserved. The programmer-only arbitrary JavaScript field remains intentionally unsupported for stored-XSS safety. «كشف النكات» and device/country identity restrictions remain unimplemented until the exact data revealed and reliable identifiers are established.
+
+
+## Follow-up — restricted room access and «كشف النكات» (2026-12-09)
+
+The «الغرف الممتلئة والمغلقة» permission is now implemented as `room_access_restricted`, which bypasses room password and capacity checks only. It does not bypass bans, voice-module shutdown, or room like thresholds. Permission schema is version 17.
+
+External chat membership descriptions clarify «كشف النكات» as revealing how many memberships/accounts are associated with a member and device (https://www.shfaq.net/subscriptions). Rimaz has no stable device identifier or device/account linkage model; do not add hidden browser fingerprinting or IP correlation. This remains pending an explicit privacy and product decision.

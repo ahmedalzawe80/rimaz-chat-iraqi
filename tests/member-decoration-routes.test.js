@@ -221,3 +221,123 @@ test('chat banner deletion requires chat_banners_manage', async () => {
 });
 
 
+
+
+test('decoration mutations reject permissions revoked while waiting for persistence', async () => {
+  const scenarios = [
+    {
+      path: '/api/admin/rank-art/assign',
+      request: { body: { rank: 'member', artId: 'art-1' } },
+      permission: 'rank_art_manage'
+    },
+    {
+      path: '/api/admin/rank-art/:id',
+      request: { params: { id: 'art-1' } },
+      permission: 'rank_art_manage'
+    },
+    {
+      path: '/api/admin/chat-banners/:rank',
+      method: 'delete',
+      request: { params: { rank: 'member' } },
+      permission: 'chat_banners_manage',
+      prepare(h) { h.definition.bannerUrl = '/uploads/banner.png'; }
+    },
+    {
+      path: '/api/admin/member-decoration',
+      request: { body: { name: 'target', artId: 'art-1' } },
+      permission: 'member_decoration_manage'
+    }
+  ];
+
+  for (const scenario of scenarios) {
+    let checks = 0;
+    const h = createHarness({
+      hasPermission: (_user, permission) => permission === scenario.permission && ++checks === 1
+    });
+    scenario.prepare?.(h);
+    const route = h.routes.find(item => item.path === scenario.path && (!scenario.method || item.method === scenario.method));
+    const res = response();
+    const previousCatalog = h.db.rankArtCatalog;
+    const previousProfile = { ...h.db.profiles.target };
+    const previousBanner = h.definition.bannerUrl;
+    await route.handlers.at(-1)({ user: { name: 'admin' }, body: {}, params: {}, ...scenario.request }, res);
+    assert.equal(res.statusCode, 403, scenario.path);
+    assert.equal(checks, 2, scenario.path);
+    assert.equal(h.db.rankArtCatalog, previousCatalog, scenario.path);
+    assert.deepEqual(h.db.profiles.target, previousProfile, scenario.path);
+    assert.equal(h.definition.bannerUrl, previousBanner, scenario.path);
+  }
+});
+
+test('rank-art upload appends only the uploaded asset to the existing catalog', async () => {
+  const h = createHarness();
+  const route = h.routes.find(item => item.path === '/api/admin/rank-art/upload');
+  const res = response();
+  await runHandlers(route.handlers, 1, {
+    user: { name: 'owner' }, body: { name: 'شارة جديدة' },
+    file: { filename: 'new-art.png', mimetype: 'image/png' }
+  }, res);
+  assert.equal(res.statusCode, 200);
+  assert.equal(h.db.rankArtCatalog.length, 2);
+  assert.equal(h.db.rankArtCatalog[0].id, 'art-1');
+  assert.equal(h.db.rankArtCatalog[1].id, 'new-id');
+  assert.equal(h.db.rankArtCatalog[1].name, 'شارة جديدة');
+  assert.equal(h.db.rankArtCatalog[1].image, '/uploads/new-art.png');
+  assert.deepEqual(h.state.removed, []);
+});
+
+test('rank-art upload rolls back the catalog and removes the uploaded file when persistence fails', async () => {
+  const h = createHarness({ saveAsync: async () => { throw new Error('disk full'); } });
+  const before = structuredClone(h.db.rankArtCatalog);
+  const route = h.routes.find(item => item.path === '/api/admin/rank-art/upload');
+  const res = response();
+  await runHandlers(route.handlers, 1, {
+    user: { name: 'owner' }, body: { name: 'غير محفوظ' },
+    file: { filename: 'failed-art.png', mimetype: 'image/png' }
+  }, res);
+  assert.equal(res.statusCode, 500);
+  assert.deepEqual(h.db.rankArtCatalog, before);
+  assert.deepEqual(h.state.removed, ['failed-art.png']);
+});
+
+test('rank-art deletion rolls back catalog, rank and member references when persistence fails', async () => {
+  const h = createHarness({ saveAsync: async () => { throw new Error('disk full'); } });
+  h.definition.artId = 'art-1';
+  h.definition.artUrl = '/uploads/art.png';
+  h.db.profiles.target = {
+    rank: 'member', customDecorationId: 'art-1', customDecorationImage: '/uploads/art.png',
+    customDecorationName: 'شارة', rankGrantedArt: '/uploads/art.png'
+  };
+  const beforeCatalog = structuredClone(h.db.rankArtCatalog);
+  const beforeProfile = structuredClone(h.db.profiles.target);
+  const route = h.routes.find(item => item.method === 'delete' && item.path === '/api/admin/rank-art/:id');
+  const res = response();
+  await route.handlers[1]({ user: {}, params: { id: 'art-1' } }, res);
+  assert.equal(res.statusCode, 500);
+  assert.deepEqual(h.db.rankArtCatalog, beforeCatalog);
+  assert.equal(h.definition.artId, 'art-1');
+  assert.equal(h.definition.artUrl, '/uploads/art.png');
+  assert.deepEqual(h.db.profiles.target, beforeProfile);
+});
+
+test('rank-art deletion removes only the selected catalog asset and its references, never the rank or member', async () => {
+  const removed = [];
+  const h = createHarness({ removePublicUploadIfUnreferenced: path => removed.push(path) });
+  h.definition.artId = 'art-1';
+  h.definition.artUrl = '/uploads/art.png';
+  h.db.profiles.target = {
+    rank: 'member', customDecorationId: 'art-1', customDecorationImage: '/uploads/art.png',
+    customDecorationName: 'شارة', rankGrantedArt: '/uploads/art.png'
+  };
+  const route = h.routes.find(item => item.method === 'delete' && item.path === '/api/admin/rank-art/:id');
+  const res = response();
+  await route.handlers[1]({ user: {}, params: { id: 'art-1' } }, res);
+  assert.equal(res.statusCode, 200);
+  assert.deepEqual(h.db.rankArtCatalog, []);
+  assert.equal(h.db.rankDefinitions.length, 1);
+  assert.equal(h.definition.id, 'member');
+  assert.equal(h.definition.artId, undefined);
+  assert.equal(h.db.profiles.target.rank, 'member');
+  assert.equal(h.db.profiles.target.customDecorationId, undefined);
+  assert.deepEqual(removed, ['/uploads/art.png']);
+});

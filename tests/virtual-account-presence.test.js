@@ -13,6 +13,15 @@ const account = (overrides = {}) => ({
   password: 'must-not-leak', ip: '127.0.0.1', ...overrides
 });
 
+
+test('custom virtual-account rank labels remain display-only and use the current rank name', () => {
+  const definitions = [{ id: 'custom-chatmaster', name: 'chatmaster' }];
+  const rows = publicVirtualAccountPresence([account({ rankId: 'custom-chatmaster' })], rooms, [], definitions);
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].rankLabel, 'رتبة عرض: chatmaster');
+  assert.equal(Object.hasOwn(rows[0], 'rankId'), false);
+});
+
 test('public virtual presence contains only enabled non-offline safe display fields', () => {
   const rows = publicVirtualAccountPresence([
     account(),
@@ -121,4 +130,13 @@ test('authenticated member list appends virtual entries without member identity 
   assert.equal(virtual.length, 0);
   assert.equal(result.body.some(row => row.name === 'مساعد الغرفة' && row.type === 'member'), true);
   assert.equal(result.body.some(row => row.name === 'حساب نائم'), false);
+});
+
+
+test('virtual-account status text is public while its admin IP metadata stays private', () => {
+  const rows = publicVirtualAccountPresence([
+    account({ statusText: 'متواجد لخدمتكم', ip: '203.0.113.17' })
+  ], rooms);
+  assert.equal(rows[0].status, 'متواجد لخدمتكم');
+  assert.equal(Object.hasOwn(rows[0], 'ip'), false);
 });

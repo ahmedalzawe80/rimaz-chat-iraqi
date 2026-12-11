@@ -25,6 +25,7 @@ const { syncFileAndDirectory, syncDirectory } = require('./lib/durable-file');
 const bcrypt = require('bcryptjs');
 const { createLoginAttemptLimiter } = require('./lib/login-attempt-limiter');
 const { createVoiceSignalSecurity } = require('./lib/chat/voice-signal-security');
+const { getWallPostCooldown } = require('./lib/chat/wall-post-policy');
 const { createChatMessagePolicy } = require('./lib/chat/message-policy');
 const { createPrivateMediaTicketStore } = require('./lib/chat/private-media-tickets');
 const { registerPrivateMediaRoutes } = require('./lib/chat/private-media-routes');
@@ -50,7 +51,7 @@ const { registerPrivateTyping } = require('./lib/chat/private-typing');
 const { createBuiltInBotCommandHandler } = require('./lib/chat/bot-commands');
 const { registerEntryRoutes } = require('./lib/auth/entry-routes');
 const { createSessionRevoker } = require('./lib/auth/session-revoker');
-const { createLoginAuditRecorder } = require('./lib/auth/login-audit-recorder');
+const { createLoginAuditRecorder, anonymizeIpAddress } = require('./lib/auth/login-audit-recorder');
 const { createSessionCreator } = require('./lib/auth/session-creator');
 const { registerBotRoutes } = require('./lib/admin/bot-routes');
 const { registerVirtualAccountRoutes } = require('./lib/admin/virtual-account-routes');
@@ -58,11 +59,20 @@ const { normalizeVirtualAccounts } = require('./lib/admin/virtual-account-policy
 const { registerWelcomeMessageRoutes } = require('./lib/admin/welcome-message-routes');
 const { createDailyMessageScheduler } = require('./lib/chat/daily-message-scheduler');
 const { registerRankPermissionRoutes } = require('./lib/admin/rank-permission-routes');
+const { normalizeRankDefinitionCollection } = require('./lib/admin/rank-definition-policy');
+const { DEFAULT_RANK_QUOTAS, createRankQuotaPolicy } = require('./lib/admin/rank-quota-policy');
 const { registerSiteSettingsRoutes } = require('./lib/admin/site-settings-routes');
+const { registerClientAccessRoutes } = require('./lib/admin/client-access-routes');
+const { getAdminAuditActionLabel } = require('./lib/admin/audit-action-label');
+const { prependAdminAuditLog } = require('./lib/admin/audit-log-store');
 const { registerLoginHistoryRoutes } = require('./lib/admin/login-history-routes');
+const { registerMemberNicknameRevealRoutes } = require('./lib/admin/member-nickname-reveal-routes');
+const { permissionForAdminPath } = require('./lib/admin/permission-route-map');
+const { projectLatestMemberActivity } = require('./lib/admin/member-activity-policy');
 const { getLikeThresholds } = require('./lib/like-thresholds');
 const { registerWallRoutes } = require('./lib/chat/wall-routes');
 const { registerSubscriptionRoutes } = require('./lib/admin/subscription-routes');
+const { migrateSubscriptionRankModel } = require('./lib/admin/subscription-rank-migration');
 const { registerAdCampaignRoutes } = require('./lib/admin/ad-campaign-routes');
 const { registerControlCenterRoutes } = require('./lib/admin/control-center-routes');
 const { registerRoomAdministrationRoutes } = require('./lib/admin/room-administration-routes');
@@ -270,13 +280,22 @@ try {
   }
 }
 for (const [k,v] of Object.entries(defaults())) if (db[k] === undefined) db[k] = v;
-db.virtualAccounts=normalizeVirtualAccounts(db.virtualAccounts,db.rooms);
+db.virtualAccounts=normalizeVirtualAccounts(db.virtualAccounts,db.rooms,(db.rankDefinitions||[]).map(rank=>String(rank.id)));
 if(!db.wallReadAt||typeof db.wallReadAt!=='object'||Array.isArray(db.wallReadAt))db.wallReadAt={};
 if(!Array.isArray(db.adminAuditLogs)) db.adminAuditLogs=[];
 if(!Array.isArray(db.loginHistory)) db.loginHistory=[];
 if(!Array.isArray(db.adCampaigns)) db.adCampaigns=[];
-if(!Array.isArray(db.subscriptionPlans)) db.subscriptionPlans=[];
-if(!Array.isArray(db.subscriptions)) db.subscriptions=[];
+if(!Array.isArray(db.subscriptionPlans)){
+  console.error('FATAL: subscriptionPlans must be an array; refusing to replace malformed subscription plan data.');
+  throw new Error('Refusing to start with malformed subscription plan data.');
+}
+if(!Array.isArray(db.subscriptions)){
+  console.error('FATAL: subscriptions must be an array; refusing to replace malformed subscription data.');
+  throw new Error('Refusing to start with malformed subscription data.');
+}
+if(migrateSubscriptionRankModel(db, Date.now(), keyName)){
+  try{save();}catch(error){console.error('FATAL: subscription/rank migration could not be persisted:',error.message);throw new Error('Subscription/rank migration could not be persisted; refusing to start with uncommitted state.');}
+}
 if(!db.siteSettings||typeof db.siteSettings!=='object') db.siteSettings={siteName:'دردشة ريماز عراقية',tagline:'دردشة ريماز العراقية - دردشة عراقية للتواصل والتعارف والغرف والمحادثات العامة والخاصة.',notice:'',allowRegistration:true,allowGuests:true,modules:{}};
 const DEFAULT_SITE_MODULES={wall:true,privateChat:true,voiceRooms:true,videoCalls:true,gifts:true};
 if(!db.siteSettings.modules||typeof db.siteSettings.modules!=='object')db.siteSettings.modules={};
@@ -337,7 +356,7 @@ if(!Array.isArray(db.chatShortcuts)) db.chatShortcuts=[]; if(!Array.isArray(db.c
 // Ensure the agreed administration room exists on older saved databases.
 if(!Array.isArray(db.rooms)) db.rooms=[];
 if(!db.rooms.some(r=>r.id==='admin-room')) db.rooms.push({id:'admin-room',name:'غرفة الإدارة',desc:'غرفة الإدارة ..',kind:'private',capacity:100,mics:0,owner:'admin',theme:'black'});
-for(const r of db.rooms){delete r.micLikesRequired;if(!['black','red'].includes(r.theme))r.theme=(r.id==='public'||r.id==='admin-room')?'black':'red';const likesRequired=Number(r.likesRequired);r.likesRequired=Number.isSafeInteger(likesRequired)&&likesRequired>=0&&likesRequired<=1000000?likesRequired:0;}
+for(const r of db.rooms){delete r.micLikesRequired;if(!['black','red'].includes(r.theme))r.theme=(r.id==='public'||r.id==='admin-room')?'black':'red';if(!/^#[0-9a-fA-F]{6}$/.test(String(r.nameColor||'')))r.nameColor=r.theme==='black'?'#111111':'#c91624';if(typeof r.micEnabled!=='boolean')r.micEnabled=r.kind==='voice';const likesRequired=Number(r.likesRequired);r.likesRequired=Number.isSafeInteger(likesRequired)&&likesRequired>=0&&likesRequired<=1000000?likesRequired:0;}
 if(!Array.isArray(db.welcomeMessages) || db.welcomeMessages.length===0) db.welcomeMessages=defaults().welcomeMessages;
 // Migrate the earlier placeholder/default greeting set to the agreed editable pair,
 // while preserving any genuinely customized messages.
@@ -359,9 +378,8 @@ if(expiredAnnouncementIds.size){
 // Direct private conversations and the wall are separate from db.rooms.
 // Keep room announcements available in every configured room, including rooms
 // whose access kind is private; only one-to-one DMs and the wall are excluded.
-// One permission model: the seven visible ranks. Legacy generic roles are migrated once below.
+// The seven legacy rank IDs remain protected built-ins; valid custom rank definitions are preserved alongside them.
 const RANK_PERMISSION_PROFILES=['admin-full','admin-shield','crown-gold','crown-silver','super-black','super-white','super-red'];
-const CORE_RANK_LEVELS=Object.freeze({'admin-full':1000,'admin-shield':900,'crown-gold':800,'crown-silver':700,'super-black':600,'super-white':500,'super-red':400});
 db.accountPermissions=db.accountPermissions&&typeof db.accountPermissions==='object'?db.accountPermissions:{};
 function refreshLastKnownGoodDatabase(){
   if(!fs.existsSync(DB_FILE))return;
@@ -601,6 +619,16 @@ function roomHistoryWithAnnouncements(roomId,viewer,createdAt=0){
 async function publishAnnouncement(item,{register=false}={}){
   if(!item||!item.id)return [];
   return withChatPersistenceTransaction(async()=>{
+    const authorize=item._rankQuotaAuthorize;
+    if(Object.prototype.hasOwnProperty.call(item,'_rankQuotaAuthorize'))delete item._rankQuotaAuthorize;
+    if(typeof authorize==='function'&&!authorize()){
+      const error=new Error('Announcement permission was revoked before commit');
+      error.code='ANNOUNCEMENT_PERMISSION_REVOKED';
+      throw error;
+    }
+    const quotaActor=item._rankQuotaActor||null;if(Object.prototype.hasOwnProperty.call(item,'_rankQuotaActor'))delete item._rankQuotaActor;
+    const quota=quotaActor?consumeDailyRankQuota(quotaActor,'announcementsDaily'):null;
+    if(quota&&!quota.ok){const error=new Error('Daily announcement quota exceeded');error.code='RANK_QUOTA_EXCEEDED';error.quota=quota;throw error;}
     const at=Date.now();
     const previousAnnouncements=db.announcements;
     const previousMessages=db.messages;
@@ -616,6 +644,7 @@ async function publishAnnouncement(item,{register=false}={}){
     db.messages=nextMessages.slice(-1000);
     try{await saveAsync();}
     catch(error){
+      quota?.rollback?.();
       if(register){if(previousAnnouncements===undefined)delete db.announcements;else db.announcements=previousAnnouncements;}
       if(previousMessages===undefined)delete db.messages;else db.messages=previousMessages;
       if(hadLastPublishedAt)item.lastPublishedAt=previousLastPublishedAt;else delete item.lastPublishedAt;
@@ -738,6 +767,8 @@ function removePublicUploadIfUnreferenced(url){
 }
 const MAX_WALL_POSTS=300;
 async function appendWallPostTransaction(post){
+  const cooldown=getWallPostCooldown({posts:db.wall,author:post?.from,intervalMinutes:db.siteSettings?.wallPostIntervalMinutes,now:Date.now(),keyName});
+  if(cooldown.remainingMs>0){const error=new Error('يجب الانتظار قبل نشر منشور آخر على الحائط');error.code='WALL_POST_COOLDOWN';error.retryAfterSeconds=Math.ceil(cooldown.remainingMs/1000);throw error;}
   const previousWall=db.wall;
   const previousWallLikes=db.wallLikes;
   const previousWallComments=db.wallComments;
@@ -1137,34 +1168,9 @@ function canSendRoomMessage(u){ return !!u&&(isFullPermissionAdmin(u)||userLikes
 function canCreateWallPost(u){ return !!u&&(isFullPermissionAdmin(u)||userLikes(u)>=getLikeThreshold('wallPost')); }
 function canUploadWallMedia(u){ return !!u&&(isFullPermissionAdmin(u)||userLikes(u)>=getLikeThreshold('wallMedia')); }
 function canRaiseRoomMic(u){ return !!u&&(isFullPermissionAdmin(u)||userLikes(u)>=getLikeThreshold('roomMic')); }
-let vipSubscriptionIndexSource=null;
-let vipSubscriptionIndex=new Map();
-function rebuildVipSubscriptionIndex(now=Date.now()){
-  const index=new Map();
-  for(const sub of Array.isArray(db.subscriptions)?db.subscriptions:[]){
-    const accountKey=keyName(sub?.name),expiresAt=Number(sub?.expiresAt);
-    if(!accountKey||sub?.status!=='active'||!Number.isFinite(expiresAt)||expiresAt<=now)continue;
-    let records=index.get(accountKey);
-    if(!records){records=[];index.set(accountKey,records);}
-    records.push(sub);
-  }
-  vipSubscriptionIndex=index;
-  vipSubscriptionIndexSource=db.subscriptions;
-}
-function hasActiveVipSubscription(name,p,now){
-  const subscriptions=Array.isArray(db.subscriptions)?db.subscriptions:[];
-  if(vipSubscriptionIndexSource!==subscriptions)rebuildVipSubscriptionIndex(now);
-  const records=vipSubscriptionIndex.get(keyName(name))||[];
-  return records.some(sub=>{
-    const expiresAt=Number(sub?.expiresAt);
-    if(sub?.status!=='active'||!Number.isFinite(expiresAt)||expiresAt<=now)return false;
-    return sub.grantsVip===true||(sub.grantsVip!==false&&String(p.vipSubscriptionId||'')===String(sub.id||''));
-  });
-}
 function vipActive(name){
-  const now=Date.now(),p=profile(name),manualUntil=Math.max(Number(p.vipManualUntil)||0,p.vipSubscriptionId?0:(Number(p.vipUntil)||0));
-  if(manualUntil>now)return true;
-  return hasActiveVipSubscription(name,p,now);
+  const p=profile(name);
+  return Number(p.vipManualUntil)>Date.now();
 }
 function defaultStatus(name){ return getGuest(name) ? '(غير مسجل)' : '(عضو جديد)'; }
 let deferredMaintenanceSaveTimer=null;
@@ -1217,6 +1223,9 @@ for (const name of Object.keys(db.profiles||{})) {
   if(p && (!p.status || p.status==='متصل الآن' || p.status==='زائر جديد' || p.status==='غير مسجل' || p.status==='عضو جديد')) { const next=defaultStatus(name); if(p.status!==next){migratedProfileStatuses.push([p,p.status]);p.status=next;statusMigrated=true;} }
 }
 if(statusMigrated){try{save();}catch(error){for(const [p,previous] of migratedProfileStatuses){if(previous===undefined)delete p.status;else p.status=previous;}console.error('Profile status migration save failed:',error.message);}}
+const rankQuotaPolicy=createRankQuotaPolicy({db,accountKey,keyName,profile,rankDefinition,isOwner,now:()=>Date.now()});
+const consumeDailyRankQuota=rankQuotaPolicy.consumeDaily;
+const canPinFixedRoom=rankQuotaPolicy.canPinFixedRoom;
 function displayName(name){ return profile(name).displayName || cleanName(name); }
 function sessionUser(sid){ const s=sessions.get(sid); if(!s)return null; if(s.type==='member'){const account=getUser(s.name);if(account?.adminLocked===true||Number(s.credentialVersion||0)!==Number(account?.passwordChangedAt||0))return null;} const role=roleOf(s); return {...s, memberNumber:getMemberNumber(s.name,s.type), role, owner:isOwner(s), admin:isAdmin(s), fullAdmin:isFullPermissionAdmin(s), staff:isStaff(s), myPermissions:Object.keys(PERMISSION_CATALOG).filter(permission=>hasPermission(s,permission)), panelAccess:isOwner(s)||hasPermission(s,'panel_access')||hasPermission(s,'health_view'), vip:vipActive(s.name), likes:isOwner(s)?999999:userLikes(s)}; }
 const { createSession: makeSession } = createSessionCreator({
@@ -1274,10 +1283,10 @@ registerPrivateMediaRoutes(app, {
 const PERMISSION_CATALOG = {
   panel_access:'فتح لوحة التحكم', users_view:'عرض الأعضاء', kick_room:'طرد من الغرفة', ban_room:'حظر من الغرفة', mute_room:'كتم العضو', global_kick:'طرد خارج الدردشة', global_ban:'حظر خارج الدردشة',
   messages_delete:'حذف الرسائل', announcement_post:'نشر الإعلانات', announcement_delete:'حذف الإعلانات',
-  gifts:'إرسال الهدايا', vip:'منح VIP', profile_edit:'تعديل ألوان الملف الشخصي',
-  avatar_delete:'حذف الصور', grant_likes:'منح اللايكات',
-  rank_assign:'منح الشارات ومدتها', personal_banner:'إدارة البنر الشخصي — رفع وحذف بنر الحساب نفسه', chat_banners_manage:'إدارة بنرات الدردشة للرتب السبع', rank_art_manage:'إدارة مكتبة أشكال الرتب وربطها بالرتب', member_decoration_manage:'تخصيص وإزالة زخرفة عضو محدد', permission_manage:'تعديل صلاحيات الرتب', member_ip:'عرض IP', member_account_lock:'قفل وفتح حساب العضو وإلغاء جلساته الحالية', member_password_reset:'تغيير كلمة مرور عضو مسجل وإلغاء جلساته الحالية', member_reconnect:'طلب إعادة اتصال عضو متصل', private_chat_manage:'إدارة فتح وإغلاق الخاص لعضو محدد', member_notifications_manage:'إدارة فتح وإغلاق التنبيهات لعضو محدد', site_identity_manage:'رفع واستبدال شعار الموقع وبنر الدخول والصورة الافتراضية',
-  reset_likes:'تصفير اللايكات', shortcuts_manage:'إدارة الاختصارات', smileys_manage:'إدارة السميلات', room_move:'نقل عضو بين الغرف', room_create:'إنشاء غرفة', room_edit:'تعديل بيانات الغرفة', room_delete:'حذف غرفة', room_lock:'تعيين أو إزالة كلمة مرور الغرفة', room_image_manage:'إدارة صور الغرف', room_pin:'تثبيت الغرف وإلغاء تثبيتها', gift_catalog_manage:'إضافة وحذف هدايا الكتالوج', wall_stop:'إيقاف الحائط', wall_restart:'تشغيل الحائط', wall_clear:'حذف جميع منشورات الحائط', wall_delete_user:'حذف منشورات عضو محدد من الحائط', welcome_manage:'إدارة رسائل الترحيب',
+  gifts:'إرسال الهدايا', vip:'منح VIP', nickname_change:'تغيير النك', profile_edit:'تغيير النكات',
+  avatar_delete:'حذف الصور', member_banner_manage:'إدارة بنر عضو محدد من بطاقة العضو', grant_likes:'منح اللايكات',
+  rank_assign:'منح الشارات ومدتها', personal_banner:'إدارة البنر الشخصي — رفع وحذف بنر الحساب نفسه', chat_banners_manage:'إدارة بنرات الدردشة للرتب السبع', rank_art_manage:'إدارة مكتبة أشكال الرتب وربطها بالرتب', member_decoration_manage:'تخصيص وإزالة زخرفة عضو محدد', permission_manage:'تعديل صلاحيات الرتب', member_ip:'عرض IP', member_nicknames_view:'كشف النكات', member_points_manage:'تعديل نقاط الأعضاء', member_nicknames_log_clear:'مسح سجل كشف الأسماء', member_account_lock:'قفل وفتح حساب العضو وإلغاء جلساته الحالية', member_password_reset:'تغيير كلمة مرور عضو مسجل وإلغاء جلساته الحالية', member_reconnect:'طلب إعادة اتصال عضو متصل', private_chat_manage:'إدارة فتح وإغلاق الخاص لعضو محدد', member_notifications_manage:'إدارة فتح وإغلاق التنبيهات لعضو محدد', site_identity_manage:'رفع واستبدال شعار الموقع وبنر الدخول والصورة الافتراضية',
+  reset_likes:'تصفير اللايكات', shortcuts_manage:'إدارة الاختصارات', smileys_manage:'إدارة السميلات', room_move:'نقل عضو بين الغرف', room_create:'إنشاء غرفة', room_edit:'تعديل بيانات الغرفة', room_delete:'حذف غرفة', room_lock:'تعيين أو إزالة كلمة مرور الغرفة', room_access_restricted:'الدخول إلى الغرف الممتلئة والمغلقة', room_image_manage:'إدارة صور الغرف', room_pin:'تثبيت الغرف وإلغاء تثبيتها', gift_catalog_manage:'إضافة وحذف هدايا الكتالوج', wall_stop:'إيقاف الحائط', wall_restart:'تشغيل الحائط', wall_clear:'حذف جميع منشورات الحائط', wall_delete_user:'حذف منشورات عضو محدد من الحائط', welcome_manage:'إدارة رسائل الترحيب',
   audit_view:'عرض سجل العمليات وتصديره', audit_clear:'مسح سجل العمليات مع الاحتفاظ بأثر المسح', stats_view:'عرض إحصائيات الموقع', chat_filter_manage:'إدارة فلتر الكلمات', member_status_manage:'إدارة حالات الأعضاء', private_chat_override:'تجاوز إغلاق المحادثات الخاصة', presence_hidden_view:'مشاهدة الأعضاء المخفيين', hidden_login:'الدخول المخفي', ghost_login:'دخول الشبح', bots_manage:'إدارة وتشغيل بوتات الدردشة', virtual_accounts_manage:'إدارة الحسابات الوهمية الناطقة', site_admin:'إدارة الموقع الكاملة (الإعدادات والسجلات والنسخ والاستعادة)', backup_manage:'إنشاء وعرض وتنزيل وحذف نسخ قاعدة البيانات المحفوظة', subscriptions_manage:'إدارة خطط واشتراكات الأعضاء وتجديدها وإلغاؤها', ads_manage:'إدارة الحملات الإعلانية والصور والروابط والمدد', control_center_manage:'التحكم بتشغيل وإيقاف وحدات الدردشة', audit_details_view:'عرض تفاصيل الأهداف والإجراءات في سجل العمليات', health_view:'مراقبة صحة الخادم واستهلاك الذاكرة'
 };
 // Every permission is an independent capability; no rank name grants implicit access.
@@ -1315,10 +1324,11 @@ for(const legacy of LEGACY_RANK_DEFINITIONS){
  if(!existing){const saved=Array.isArray(db.rolePermissions?.[legacy.id])?db.rolePermissions[legacy.id]:null;db.rankDefinitions.push({...legacy,permissions:saved?normalizePermissionList(saved):[...legacy.permissions]});}
  else {if(!Array.isArray(existing.permissions)){existing.permissions=[...legacy.permissions];}if(existing.baseRole!==undefined){delete existing.baseRole;}}
 }
-for(const r of db.rankDefinitions){r.permissions=normalizePermissionList(r.permissions);if(!Number.isFinite(Number(r.level)))r.level=0;delete r.baseRole;}
-const validBuiltInRanks=new Set(RANK_PERMISSION_PROFILES);const rankCountBeforePrune=db.rankDefinitions.length;db.rankDefinitions=db.rankDefinitions.filter(r=>validBuiltInRanks.has(r.id));if(db.rankDefinitions.length!==rankCountBeforePrune)for(const p of Object.values(db.profiles||{})){if(p?.rank&&p.rank!=='none'&&!validBuiltInRanks.has(p.rank)){p.rank='none';delete p.rankUntil;delete p.rankPreviousRole;delete p.rankDurationDays;}}
-function rankDefinition(id){const rank=String(id||'');if(!RANK_PERMISSION_PROFILES.includes(rank))return null;return (db.rankDefinitions||[]).find(r=>String(r.id)===rank)||null;}
-function coreRankLevelForName(name){const canonical=accountKey(name)||cleanName(name);if(!canonical||isOwnerName(canonical))return null;const p=profile(canonical),rank=String(p?.rank||'');return Object.hasOwn(CORE_RANK_LEVELS,rank)&&(!p.rankUntil||Number(p.rankUntil)>Date.now())?CORE_RANK_LEVELS[rank]:null;}
+for(const r of db.rankDefinitions||[]){const legacy=LEGACY_RANK_DEFINITIONS.find(item=>item.id===r.id);const savedLevel=Number(r.level);r.level=Number.isSafeInteger(savedLevel)&&savedLevel>=0&&savedLevel<=9999?savedLevel:(legacy?.level??0);}
+normalizeRankDefinitionCollection(db,{builtInDefinitions:LEGACY_RANK_DEFINITIONS,normalizePermissionList,defaultQuotas:DEFAULT_RANK_QUOTAS});
+function rankDefinition(id){const rank=String(id||'');return (db.rankDefinitions||[]).find(r=>String(r.id)===rank)||null;}
+function getRankIds(){return (db.rankDefinitions||[]).map(r=>String(r.id));}
+function coreRankLevelForName(name){const canonical=accountKey(name)||cleanName(name);if(!canonical||isOwnerName(canonical))return null;const p=profile(canonical),rank=String(p?.rank||'');if(!rank||rank==='none'||(p.rankUntil&&Number(p.rankUntil)<=Date.now()))return null;const definition=rankDefinition(rank),level=Number(definition?.level);return definition&&Number.isSafeInteger(level)&&level>=0?level:null;}
 function higherRankTargetError(actor,targetName){if(!actor||isOwner(actor)||!targetName||isOwnerName(targetName))return false;const actorLevel=coreRankLevelForName(actor.name),targetLevel=coreRankLevelForName(targetName);return actorLevel!==null&&targetLevel!==null&&targetLevel>actorLevel;}
 function denyHigherRankTarget(actor,targetName,res){if(!higherRankTargetError(actor,targetName))return false;res.status(403).json({error:'صلاحية هذه الرتبة أعلى منك',code:'HIGHER_RANK_PROTECTED'});return true;}
 function effectivePermissionsForUser(user){
@@ -1333,9 +1343,6 @@ function effectivePermissionsForUser(user){
 }
 function hasPermission(user,permission){if(!user||!permission||!Object.hasOwn(PERMISSION_CATALOG,permission))return false;if(isOwner(user))return true;return effectivePermissionsForUser(user).has(permission);}
 function isFullPermissionAdmin(user){if(!user)return false;if(isOwner(user))return true;const permissions=effectivePermissionsForUser(user);return ALL_PERMISSION_KEYS.filter(permission=>permission!=='health_view').every(permission=>permissions.has(permission));}
-function hasActiveVisualRank(p){return !!(p&&p.rank&&p.rank!=='none'&&(!p.rankUntil||Number(p.rankUntil)>Date.now())&&!!rankDefinition(p.rank));}
-function denyBadgeForRank(name,p,res){if(!hasActiveVisualRank(p))return false;res.status(409).json({error:'لا يمكن استبدالها بهدية أو VIP؛ أزل الرتبة أولاً'});return true;}
-
 // One-time migration only: convert the former generic role/override stores into the single seven-rank model.
 function migrateLegacyPermissionModel(){
  if(Number(db.permissionModelVersion)>=3)return;
@@ -1382,7 +1389,7 @@ for(const [name,permissions] of Object.entries(db.accountPermissions||{}))if(Arr
 // Legacy banner_upload maps only to personal_banner; full-access admins also receive chat_banners_manage.
 if(Number(db.bannerPermissionsSplitMigrationVersion||0)<1){
  const introduced=['personal_banner','chat_banners_manage'];
- const previous=ALL_PERMISSION_KEYS.filter(key=>!introduced.includes(key));
+ const previous=ALL_PERMISSION_KEYS.filter(key=>!introduced.includes(key)&&key!=='room_access_restricted'&&key!=='nickname_change'&&key!=='member_nicknames_view');
  const adminFull=rankDefinition('admin-full');
  if(adminFull&&previous.every(key=>(adminFull.permissions||[]).includes(key)))adminFull.permissions=[...new Set([...(adminFull.permissions||[]),'personal_banner','chat_banners_manage'])];
  for(const permissions of Object.values(db.accountPermissions||{}))if(Array.isArray(permissions)&&previous.every(key=>permissions.includes(key)))for(const key of introduced)if(!permissions.includes(key))permissions.push(key);
@@ -1393,7 +1400,7 @@ if(Number(db.bannerPermissionsSplitMigrationVersion||0)<1){
 // Only accounts/ranks that already held every prior capability receive the new ones; limited custom overrides stay limited.
 if(Number(db.adminFeaturePermissionMigrationVersion||0)<1){
  const introduced=['subscriptions_manage','ads_manage','control_center_manage'];
- const previous=ALL_PERMISSION_KEYS.filter(key=>!introduced.includes(key));
+ const previous=ALL_PERMISSION_KEYS.filter(key=>!introduced.includes(key)&&key!=='room_access_restricted'&&key!=='nickname_change'&&key!=='member_nicknames_view');
  const adminFull=rankDefinition('admin-full');
  if(adminFull&&previous.every(key=>(adminFull.permissions||[]).includes(key)))adminFull.permissions=[...new Set([...(adminFull.permissions||[]),...introduced])];
  for(const permissions of Object.values(db.accountPermissions||{}))if(Array.isArray(permissions)&&previous.every(key=>permissions.includes(key)))for(const key of introduced)if(!permissions.includes(key))permissions.push(key);
@@ -1403,18 +1410,40 @@ if(Number(db.adminFeaturePermissionMigrationVersion||0)<1){
 // Health monitoring is an explicit opt-in capability, even for full-admin ranks.
 // Remove the automatic grant made by the first health permission migration.
 if(Number(db.healthViewPermissionMigrationVersion||0)<2){
- const previous=ALL_PERMISSION_KEYS.filter(key=>key!=='health_view');
+ const previous=ALL_PERMISSION_KEYS.filter(key=>key!=='health_view'&&key!=='room_access_restricted'&&key!=='nickname_change'&&key!=='member_nicknames_view');
  const adminFull=rankDefinition('admin-full');
- if(adminFull&&previous.every(key=>(adminFull.permissions||[]).includes(key)))adminFull.permissions=(adminFull.permissions||[]).filter(key=>key!=='health_view');
+ if(adminFull&&previous.every(key=>(adminFull.permissions||[]).includes(key)))adminFull.permissions=(adminFull.permissions||[]).filter(key=>key!=='health_view'&&key!=='member_nicknames_view');
  for(const permissions of Object.values(db.accountPermissions||{}))if(Array.isArray(permissions)&&previous.every(key=>permissions.includes(key))){const index=permissions.indexOf('health_view');if(index!==-1)permissions.splice(index,1);}
  db.healthViewPermissionMigrationVersion=2;
  try{save();}catch(error){console.error('Could not persist explicit health-view permission migration:',error.message);}
 }
 
+// Preserve full-admin intent when the self-nickname capability is introduced.
+if(Number(db.nicknamePermissionMigrationVersion||0)<1){
+ const introduced=['nickname_change','room_access_restricted'];
+ const previous=ALL_PERMISSION_KEYS.filter(key=>!introduced.includes(key)&&key!=='health_view'&&key!=='member_nicknames_view'&&key!=='member_points_manage');
+ const adminFull=rankDefinition('admin-full');
+ if(adminFull&&previous.every(key=>(adminFull.permissions||[]).includes(key)))adminFull.permissions=[...new Set([...(adminFull.permissions||[]),'nickname_change'])];
+ for(const permissions of Object.values(db.accountPermissions||{}))if(Array.isArray(permissions)&&previous.every(key=>permissions.includes(key))&&!permissions.includes('nickname_change'))permissions.push('nickname_change');
+ db.nicknamePermissionMigrationVersion=1;
+ try{save();}catch(error){console.error('Could not persist nickname permission migration:',error.message);}
+}
+
+// Preserve full-admin intent when the full/locked-room access capability is introduced.
+if(Number(db.roomAccessPermissionMigrationVersion||0)<1){
+ const introduced=['room_access_restricted'];
+ const previous=ALL_PERMISSION_KEYS.filter(key=>!introduced.includes(key)&&key!=='health_view'&&key!=='member_nicknames_view'&&key!=='member_points_manage'&&key!=='member_nicknames_log_clear');
+ const adminFull=rankDefinition('admin-full');
+ if(adminFull&&previous.every(key=>(adminFull.permissions||[]).includes(key)))adminFull.permissions=[...new Set([...(adminFull.permissions||[]),...introduced])];
+ for(const permissions of Object.values(db.accountPermissions||{}))if(Array.isArray(permissions)&&previous.every(key=>permissions.includes(key)))for(const key of introduced)if(!permissions.includes(key))permissions.push(key);
+ db.roomAccessPermissionMigrationVersion=1;
+ try{save();}catch(error){console.error('Could not persist restricted-room permission migration:',error.message);}
+}
+
 // Preserve the existing full-admin intent when the member account lock control is introduced.
 if(Number(db.memberAccountPermissionMigrationVersion||0)<3){
  const introduced=['member_account_lock','member_password_reset','member_reconnect'];
- const previous=ALL_PERMISSION_KEYS.filter(key=>!introduced.includes(key));
+ const previous=ALL_PERMISSION_KEYS.filter(key=>!introduced.includes(key)&&key!=='room_access_restricted'&&key!=='nickname_change'&&key!=='member_nicknames_view');
  const adminFull=rankDefinition('admin-full');
  if(adminFull&&previous.every(key=>(adminFull.permissions||[]).includes(key)))adminFull.permissions=[...new Set([...(adminFull.permissions||[]),...introduced])];
  for(const permissions of Object.values(db.accountPermissions||{}))if(Array.isArray(permissions)&&previous.every(key=>permissions.includes(key)))for(const key of introduced)if(!permissions.includes(key))permissions.push(key);
@@ -1422,79 +1451,60 @@ if(Number(db.memberAccountPermissionMigrationVersion||0)<3){
  try{save();}catch(error){console.error('Could not persist member-account-lock permission migration:',error.message);}
 }
 
-function requirePermission(permission){return (req,res,next)=>requireAuth(req,res,()=>hasPermission(req.user,permission)?next():res.status(403).json({error:'ما عندك صلاحية لهذا الإجراء'}));}
-function permissionForAdminPath(req){
- const p=req.path;
- if(p==='/api/admin/data')return ALL_PERMISSION_KEYS;
- if(p==='/api/admin/audit-logs')return req.method==='DELETE'?'audit_clear':'audit_view';
- if(p.startsWith('/api/admin/subscriptions'))return 'subscriptions_manage';
- if(p.startsWith('/api/admin/ads'))return 'ads_manage';
- if(p.startsWith('/api/admin/control-center'))return 'control_center_manage';
- if(p==='/api/admin/chat-filter'||p==='/api/admin/chat-filter/monitor-log')return 'chat_filter_manage';
- if(p==='/api/admin/profile/status')return 'member_status_manage';
- if(p==='/api/admin/chat-tools/smiley-upload')return 'smileys_manage';
- if(p==='/api/admin/chat-tools')return req.method==='GET'?'shortcuts_manage':['shortcuts_manage','smileys_manage'];
- if(p==='/api/admin/data')return ALL_PERMISSION_KEYS;
- if(p==='/api/admin/rank')return 'rank_assign';
- if(p==='/api/admin/permissions')return 'permission_manage';
- if(p.startsWith('/api/admin/member-ip/'))return 'member_ip';
- if(p.startsWith('/api/admin/member-account/'))return 'member_account_lock';
- if(p.startsWith('/api/admin/member-password/'))return 'member_password_reset';
- if(p.startsWith('/api/admin/member-reconnect/'))return 'member_reconnect';
- if(p==='/api/admin/reset-likes')return 'reset_likes'; if(p==='/api/admin/unban')return 'ban_room'; if(p==='/api/admin/unmute')return 'mute_room';
- if(p==='/api/admin/kick')return 'kick_room'; if(p==='/api/admin/mute')return 'mute_room'; if(p==='/api/admin/ban')return 'ban_room';
- if(p==='/api/admin/member-action')return ({'global-kick':'global_kick','global-ban':'global_ban',kick:'kick_room',ban:'ban_room',mute:'mute_room','grant-like':'grant_likes','reset-likes':'reset_likes','grant-vip':'vip',gift:'gifts'})[String(req.body?.action||'')]||'panel_access';
- if(p.startsWith('/api/admin/member-stats/'))return req.body?.field==='likes'?'grant_likes':(req.body?.field==='points'?'panel_access':'panel_access');
- if(p==='/api/admin/grant-like')return 'grant_likes';
- if(p==='/api/admin/broadcast')return 'announcement_post'; if(p.startsWith('/api/admin/announcement/'))return 'announcement_delete';
- if(p.startsWith('/api/admin/message/'))return 'messages_delete';
- if(p==='/api/admin/move-member')return 'room_move';
- if(p.startsWith('/api/admin/wall/control')){const a=String(req.body?.action||'');return a==='stop'?'wall_stop':a==='restart'?'wall_restart':a==='clear'?'wall_clear':a==='delete-user'?'wall_delete_user':'wall_stop';}
- if(p.startsWith('/api/admin/room')){if(p==='/api/admin/room'&&req.method==='POST')return 'room_create';if(/\/pin$/.test(p))return 'room_pin';if(/\/lock$/.test(p))return 'room_lock';if(/\/image(?:\/delete)?$/.test(p))return 'room_image_manage';if(req.method==='DELETE'&&/^\/api\/admin\/room\/[^/]+$/.test(p))return 'room_delete';if(req.method==='PATCH')return 'room_edit';return 'room_edit';}
- if(p.startsWith('/api/admin/profile/'))return 'profile_edit';
- if(p.startsWith('/api/admin/avatar/'))return 'avatar_delete';
- if(p==='/api/admin/welcome-messages')return 'welcome_manage';
- if(p==='/api/admin/gift-vip'||p.startsWith('/api/admin/vip/'))return 'vip';
- if(p==='/api/admin/gift')return 'gifts';
- if(p==='/api/admin/gifts/catalog')return 'gift_catalog_manage';
- if(p==='/api/admin/gift/delete')return 'gifts';
- if(p.startsWith('/api/admin/gifts/catalog/'))return 'gift_catalog_manage';
- if(p==='/api/admin/rank-art')return ['rank_art_manage','member_decoration_manage'];
- if(p.startsWith('/api/admin/rank-art/'))return 'rank_art_manage';
- if(p==='/api/admin/ranks')return ['rank_assign','rank_art_manage','member_decoration_manage'];
- if(p.startsWith('/api/admin/chat-banners'))return 'chat_banners_manage';
- if(p==='/api/admin/member-decoration')return 'member_decoration_manage';
- if(p.startsWith('/api/admin/bots'))return 'bots_manage';
- if(p.startsWith('/api/admin/virtual-accounts'))return 'virtual_accounts_manage';
- if(p.startsWith('/api/admin/account-permissions/'))return 'permission_manage';
- if(p.startsWith('/api/admin/site-assets/'))return 'site_identity_manage';
- if(p==='/api/admin/site-settings'||p==='/api/admin/login-history')return 'site_admin';
- if(p==='/api/admin/health'||p==='/api/admin/media-integrity')return ['health_view','site_admin'];
- if(p==='/api/admin/backup/snapshots'||p.startsWith('/api/admin/backup/snapshots/'))return 'backup_manage';
- if(p.startsWith('/api/admin/backup/'))return 'site_admin';
- if(p.startsWith('/api/admin/restore/full/'))return 'site_admin';
- if(p.startsWith('/api/admin/restore/database/'))return 'site_admin';
- if(p==='/api/admin/grant-like')return 'grant_likes';
- return 'panel_access';
+// Preserve full-admin intent when browser-linked nickname reveal is introduced.
+if(Number(db.memberNicknamesPermissionMigrationVersion||0)<1){
+ const introduced=['member_nicknames_view'];
+ const previous=ALL_PERMISSION_KEYS.filter(key=>!introduced.includes(key)&&key!=='health_view'&&key!=='member_nicknames_view');
+ const adminFull=rankDefinition('admin-full');
+ if(adminFull&&previous.every(key=>(adminFull.permissions||[]).includes(key)))adminFull.permissions=[...new Set([...(adminFull.permissions||[]),...introduced])];
+ for(const permissions of Object.values(db.accountPermissions||{}))if(Array.isArray(permissions)&&previous.every(key=>permissions.includes(key)))for(const key of introduced)if(!permissions.includes(key))permissions.push(key);
+ db.memberNicknamesPermissionMigrationVersion=1;
+ try{save();}catch(error){console.error('Could not persist member-nickname permission migration:',error.message);}
 }
+
+// Keep member-point editing independent from panel access and like grants.
+if(Number(db.memberPointsPermissionMigrationVersion||0)<1){
+ const introduced=['member_points_manage'];
+ const previous=ALL_PERMISSION_KEYS.filter(key=>!introduced.includes(key)&&key!=='health_view'&&key!=='member_nicknames_log_clear');
+ const adminFull=rankDefinition('admin-full');
+ if(adminFull&&previous.every(key=>(adminFull.permissions||[]).includes(key)))adminFull.permissions=[...new Set([...(adminFull.permissions||[]),...introduced])];
+ for(const permissions of Object.values(db.accountPermissions||{}))if(Array.isArray(permissions)&&previous.every(key=>permissions.includes(key)))for(const key of introduced)if(!permissions.includes(key))permissions.push(key);
+ db.memberPointsPermissionMigrationVersion=1;
+ try{save();}catch(error){console.error('Could not persist member-points permission migration:',error.message);}
+}
+
+// Preserve full-admin intent when the dedicated nickname-reveal log clear action is introduced.
+if(Number(db.memberNicknameLogClearPermissionMigrationVersion||0)<1){
+ const introduced=['member_nicknames_log_clear'];
+ const previous=ALL_PERMISSION_KEYS.filter(key=>!introduced.includes(key)&&key!=='health_view');
+ const adminFull=rankDefinition('admin-full');
+ if(adminFull&&previous.every(key=>(adminFull.permissions||[]).includes(key)))adminFull.permissions=[...new Set([...(adminFull.permissions||[]),...introduced])];
+ for(const permissions of Object.values(db.accountPermissions||{}))if(Array.isArray(permissions)&&previous.every(key=>permissions.includes(key)))for(const key of introduced)if(!permissions.includes(key))permissions.push(key);
+ db.memberNicknameLogClearPermissionMigrationVersion=1;
+ try{save();}catch(error){console.error('Could not persist member-nickname-log-clear permission migration:',error.message);}
+}
+
+function requirePermission(permission){return (req,res,next)=>requireAuth(req,res,()=>hasPermission(req.user,permission)?next():res.status(403).json({error:'ما عندك صلاحية لهذا الإجراء'}));}
 function requireAdmin(req,res,next){
   requireAuth(req,res,()=>{
-    const permission=permissionForAdminPath(req);
+    const permission=permissionForAdminPath(req,ALL_PERMISSION_KEYS);
+    if(!permission)return res.status(403).json({error:'هذا المسار الإداري غير مصنف بصلاحية'});
     const acceptedPermissions=Array.isArray(permission)?permission:[permission];
     if(!acceptedPermissions.some(key=>hasPermission(req.user,key)))return res.status(403).json({error:'ما عندك صلاحية لهذا القسم أو الإجراء'});
     const write=['POST','PUT','PATCH','DELETE'].includes(req.method);
-    const auditBefore=db.adminAuditLogs;
-    const auditBeforeLength=Array.isArray(auditBefore)?auditBefore.length:-1;
-    const auditBeforeFirst=Array.isArray(auditBefore)?auditBefore[0]?.id:undefined;
     if(write)res.on('finish',()=>{
       if(res.statusCode<200||res.statusCode>=300)return;
+      // The clear endpoint writes its own durable marker inside its transaction.
+      if(req.method==='DELETE'&&req.path==='/api/admin/audit-logs')return;
       withChatPersistenceTransaction(async()=>{
-        if(db.adminAuditLogs!==auditBefore||(Array.isArray(db.adminAuditLogs)&&(db.adminAuditLogs.length!==auditBeforeLength||db.adminAuditLogs[0]?.id!==auditBeforeFirst)))return;
         const previous=db.adminAuditLogs;
         const body=req.body&&typeof req.body==='object'?req.body:{};
         const target=String(body.name||body.target||body.member||'').slice(0,40);
-        const action=String(body.action||body.operation||body.rank||body.planId||body.title||'').slice(0,80);
-        db.adminAuditLogs=[{id:Date.now().toString(36)+Math.random().toString(36).slice(2,7),at:Date.now(),actor:String(req.user?.name||'إدارة').slice(0,32),method:req.method,path:String(req.path||'').slice(0,120),status:res.statusCode,target,action,details:[target&&('العضو: '+target),action&&('التفصيل: '+action)].filter(Boolean).join(' · ')},...(Array.isArray(previous)?previous:[])].slice(0,500);
+        const secondMember=String(body.secondMember||body.member2||'').slice(0,40);
+        const room=String(body.room||body.roomId||'').slice(0,40);
+        const action=getAdminAuditActionLabel({method:req.method,path:req.path,body});
+        const entry={id:Date.now().toString(36)+Math.random().toString(36).slice(2,7),at:Date.now(),actor:String(req.user?.name||'إدارة').slice(0,32),method:req.method,path:String(req.path||'').slice(0,120),status:res.statusCode,ip:anonymizeIpAddress(requestClientIp(req)),target,secondMember,room,action,details:[target&&('العضو: '+target),secondMember&&('العضو الثاني: '+secondMember),room&&('الغرفة: '+room),action&&('التفصيل: '+action)].filter(Boolean).join(' · ')};
+        db.adminAuditLogs=prependAdminAuditLog(previous,entry);
         try{await saveAsync();}
         catch(error){if(previous===undefined)delete db.adminAuditLogs;else db.adminAuditLogs=previous;console.error('Admin audit log save failed:',error.message);}
       }).catch(error=>console.error('Admin audit log transaction failed:',error.message));
@@ -1557,7 +1567,7 @@ function roomMuted(name,room){ return Array.isArray(db.roomMutes[room]) && db.ro
 const trustProxyForClientIp=createTrustedProxyTrust(process.env.TRUSTED_PROXY_CIDRS||'');
 const trustedProxyHeader=normalizeTrustedProxyHeader(process.env.TRUSTED_PROXY_HEADER||'');
 function requestClientIp(req){ return resolveClientIp(req.headers,req.socket?.remoteAddress||req.connection?.remoteAddress||'',trustProxyForClientIp,trustedProxyHeader); }
-const { recordLoginEvent } = createLoginAuditRecorder({
+const { recordLoginEvent, recordLoginFailure } = createLoginAuditRecorder({
   getDatabase:()=>db,
   saveAsync,
   resolveRequestIp:requestClientIp,
@@ -1634,7 +1644,7 @@ function addMessage(m){
 
 const dailyMessageScheduler = createDailyMessageScheduler({
   getMessages: () => db.dailyMessages || [],
-  getIntervalMinutes: () => Number(db.siteSettings?.dailyMessageIntervalMinutes) || 60,
+  getIntervalMinutes: () => Number(db.siteSettings?.dailyMessageIntervalMinutes) || 5,
   publish: async item => {
     await addMessage(item);
     io.to('public').emit('message', item);
@@ -1920,6 +1930,7 @@ registerEntryRoutes(app, {
   revokeSession: revokeUncommittedSession,
   sessionUser,
   recordLoginEvent,
+  recordLoginFailure,
   isOwner,
   hasPermission,
   loginAttemptLimiter
@@ -2068,10 +2079,10 @@ registerLikeRoutes(app, {
 registerGiftRoutes(app, {
   requireAdmin, requireAuth, siteModuleEnabled, hasPermission, accountKey,
   denyHigherRankTarget, cleanName, getUser, getGuest, isOwnerName, isOwner, keyName,
-  db, crypto, denyBadgeForRank, withChatPersistenceTransaction, profile,
+  db, crypto, withChatPersistenceTransaction, profile,
   saveAsync, emitToUser: emitMemberNotification, displayName, roleOf, io, emitState,
   uploadSmallImage, validateUploadedContent, fs, path, UP_DIR,
-  removeUploadedFile, removePublicUploadIfUnreferenced, logger: console
+  removeUploadedFile, removePublicUploadIfUnreferenced, consumeDailyRankQuota, logger: console
 });
 app.post('/api/admin/move-member',requireAdmin,async(req,res)=>{
   if(!hasPermission(req.user,'room_move'))return res.status(403).json({error:'ما عندك صلاحية نقل الأعضاء بين الغرف'});
@@ -2095,14 +2106,14 @@ registerMemberActionRoutes(app, {
   isOwnerName, isOwner, notifyOwnerProtectedAttempt, denyHigherRankTarget,
   emitToUser: emitMemberNotification, removeFromChat, withChatPersistenceTransaction, db, io,
   socketUsers, socketClientIp, saveAsync, profile, level, notify,
-  displayName, roleOf, emitState, crypto, cleanName, denyBadgeForRank,
-  socketBySession, removeSessionFromRoomRuntime, logger: console
+  displayName, roleOf, emitState, crypto, cleanName,
+  socketBySession, removeSessionFromRoomRuntime, consumeDailyRankQuota, logger: console
 });
 registerAnnouncementRoutes(app, {
   requireAdmin, hasPermission, crypto, db, displayName, roleOf, profile,
   publishAnnouncement, scheduleAnnouncementExpiry, schedulePermanentAnnouncement,
   removeAnnouncement, withChatPersistenceTransaction, saveAsync,
-  removePublicUploadIfUnreferenced, io, logger: console
+  removePublicUploadIfUnreferenced, io, consumeDailyRankQuota, logger: console
 });
 app.post('/api/admin/rank',requireAdmin,async(req,res)=>{
   const actor=req.user,n=accountKey(cleanName(req.body.name)),rank=String(req.body.rank||'');
@@ -2111,7 +2122,7 @@ app.post('/api/admin/rank',requireAdmin,async(req,res)=>{
   if(!n||!target)return res.status(404).json({error:'العضو غير موجود'});
   if(denyHigherRankTarget(actor,n,res))return;
   if(isOwnerName(n)||roleOf({name:n,role:target.role})==='owner')return res.status(403).json({error:'رتبة صاحب الموقع محمية'});
-  const definition=rank==='none'?null:(RANK_PERMISSION_PROFILES.includes(rank)?rankDefinition(rank):null);
+  const definition=rank==='none'?null:rankDefinition(rank);
   if(rank!=='none'&&!definition)return res.status(400).json({error:'الرتبة غير موجودة'});
   const rawDays=req.body.durationDays,days=rawDays===undefined||rawDays===null||rawDays===''?0:Number(rawDays);
   if(!Number.isInteger(days)||days<0||days>36500)return res.status(400).json({error:'المدة يجب أن تكون 0 أو عدد أيام صحيح بين 1 و36500'});
@@ -2125,8 +2136,8 @@ app.post('/api/admin/rank',requireAdmin,async(req,res)=>{
     const hadNotificationsRoot=Object.prototype.hasOwnProperty.call(db,'notifications'),hadMemberNotifications=Object.prototype.hasOwnProperty.call(db.notifications||{},n),previousNotifications=hadMemberNotifications?JSON.parse(JSON.stringify(db.notifications[n])):undefined;
     db.rankAudit=Array.isArray(db.rankAudit)?db.rankAudit.slice():[];
     const grantedAt=Date.now();delete p.rankPreviousRole;
-    if(definition){p.gifts=[];delete p.vipManualUntil;if(!p.vipSubscriptionId)delete p.vipUntil;}
-    p.rank=rank;p.rankGrantedBy=cleanName(actor.name);p.rankGrantedAt=grantedAt;p.rankGrantedName=definition?.name||'بدون رتبة إضافية';
+    delete p.rankSubscriptionId;
+    p.rank=rank;p.rankGrantedBy=cleanName(actor.name);p.rankGrantedAt=grantedAt;p.rankGrantedName=definition?.name||'بدون رتبة إضافية';if(definition){p.rankGrantedIcon=definition.icon||'★';p.rankGrantedArt=definition.artUrl||'';}else{delete p.rankGrantedIcon;delete p.rankGrantedArt;}
     const until=(definition&&days>0)?grantedAt+days*86400000:null;
     db.rankAudit.unshift({id:crypto.randomUUID(),member:n,rank,rankName:definition?.name||'بدون رتبة إضافية',by:cleanName(actor.name),at:grantedAt,durationDays:days,until});
     db.rankAudit=db.rankAudit.slice(0,1000);p.rankDurationDays=definition?days:0;
@@ -2155,7 +2166,7 @@ app.get('/api/admin/member-ip/:name' ,requireAdmin,(req,res)=>{if(!hasPermission
 function canManageRankArt(user){return isOwner(user)||hasPermission(user,'rank_art_manage')||hasPermission(user,'member_decoration_manage');}
 registerMemberDecorationRoutes(app, {
   requireAdmin, isOwner, hasPermission, canManageRankArt,
-  RANK_PERMISSION_PROFILES, rankDefinition, db, cleanName, removeUploadedFile,
+  RANK_PERMISSION_PROFILES, getRankIds, rankDefinition, db, cleanName, removeUploadedFile,
   uploadSmallImage, validateUploadedContent, crypto, withChatPersistenceTransaction,
   saveAsync, logger: console, io, removePublicUploadIfUnreferenced, emitState,
   uploadImage, accountKey, getUser, getGuest, isOwnerName,
@@ -2163,13 +2174,13 @@ registerMemberDecorationRoutes(app, {
 });
 // Built-in chat bots: durable settings, normalized defaults and permission-checked writes.
 const BOT_DEFAULTS=Object.freeze({welcome:{enabled:false,text:'أهلاً وسهلاً بك في دردشة رماز ❤️'},antiSpam:{enabled:true},games:{enabled:false},stats:{enabled:false},adminCommands:{enabled:false}});
-function normalizedBotSettings(value={}){const b=value&&typeof value==='object'?value:{};return {welcome:{enabled:b.welcome?.enabled===true,text:String(b.welcome?.text||BOT_DEFAULTS.welcome.text).trim().slice(0,240)||BOT_DEFAULTS.welcome.text},antiSpam:{enabled:b.antiSpam?.enabled!==false},games:{enabled:b.games?.enabled===true},stats:{enabled:b.stats?.enabled===true},adminCommands:{enabled:b.adminCommands?.enabled===true}};}
+function normalizedBotSettings(value={}){const b=value&&typeof value==='object'?value:{};const repeatLimit=Number(b.antiSpam?.repeatLimit);return {welcome:{enabled:b.welcome?.enabled===true,text:String(b.welcome?.text||BOT_DEFAULTS.welcome.text).trim().slice(0,240)||BOT_DEFAULTS.welcome.text},antiSpam:{enabled:b.antiSpam?.enabled!==false,repeatLimit:Number.isSafeInteger(repeatLimit)&&repeatLimit>=1&&repeatLimit<=20?repeatLimit:3},games:{enabled:b.games?.enabled===true},stats:{enabled:b.stats?.enabled===true},adminCommands:{enabled:b.adminCommands?.enabled===true}};}
 registerBotRoutes(app, { requireAdmin, isOwner, hasPermission, db, normalizedBotSettings, withChatPersistenceTransaction, saveAsync, io, logger: console });
-registerVirtualAccountRoutes(app, { requireAdmin, isOwner, hasPermission, db, crypto, withChatPersistenceTransaction, saveAsync, addMessage, blockedChatTerm, recordMonitoredChatTerms, uploadImage, validateUploadedContent, removeUploadedFile, removePublicUploadIfUnreferenced, io, logger: console });
+registerVirtualAccountRoutes(app, { requireAdmin, isOwner, hasPermission, db, crypto, getRankIds, withChatPersistenceTransaction, saveAsync, addMessage, blockedChatTerm, recordMonitoredChatTerms, uploadImage, validateUploadedContent, removeUploadedFile, removePublicUploadIfUnreferenced, io, logger: console });
  // Rank definitions are editable independently from chat UI, buttons and colors.
-app.get('/api/admin/ranks' ,requireAdmin,(req,res)=>{const canAssign=isOwner(req.user)||hasPermission(req.user,'rank_assign');const canArt=canManageRankArt(req.user);if(!canAssign&&!canArt)return res.status(403).json({error:'ما عندك صلاحية عرض الرتب أو أشكالها'});const ranks=(db.rankDefinitions||[]).filter(r=>RANK_PERMISSION_PROFILES.includes(r.id)).slice().sort((a,b)=>Number(b.level)-Number(a.level)).map(r=>{const item={...r};if(!canAssign)delete item.permissions;return item;});res.json({appVersion:require('./package.json').version||'unknown',permissionSchemaVersion:16,permissionKeys:canAssign?ALL_PERMISSION_KEYS:[],ranks,catalog:canAssign?PERMISSION_CATALOG:{}});});
-// Rank definitions are fixed: only the seven built-in ranks can be assigned or permission-edited.
-registerRankPermissionRoutes(app, { requireAdmin, isOwner, hasPermission, effectivePermissionsForUser, RANK_PERMISSION_PROFILES, rankDefinition, PERMISSION_CATALOG, DEFAULT_RANK_PERMISSIONS, ALL_PERMISSION_KEYS, db, getUser, profile, keyName, accountKey, isOwnerName, withChatPersistenceTransaction, saveAsync, io, logger: console });
+app.get('/api/admin/ranks' ,requireAdmin,(req,res)=>{const canAssign=isOwner(req.user)||hasPermission(req.user,'rank_assign');const canArt=canManageRankArt(req.user);if(!canAssign&&!canArt)return res.status(403).json({error:'ما عندك صلاحية عرض الرتب أو أشكالها'});const ranks=(db.rankDefinitions||[]).slice().sort((a,b)=>Number(b.level)-Number(a.level)).map(r=>{const item={...r};if(!canAssign)delete item.permissions;return item;});res.json({appVersion:require('./package.json').version||'unknown',permissionSchemaVersion:22,permissionKeys:canAssign?ALL_PERMISSION_KEYS:[],ranks,catalog:canAssign?PERMISSION_CATALOG:{}});});
+// Rank IDs are read dynamically from normalized definitions; built-in IDs are protected from deletion while custom ranks share the same permission and assignment paths.
+registerRankPermissionRoutes(app, { requireAdmin, isOwner, hasPermission, effectivePermissionsForUser, emitState, RANK_PERMISSION_PROFILES, getRankIds, rankDefinition, PERMISSION_CATALOG, DEFAULT_RANK_PERMISSIONS, ALL_PERMISSION_KEYS, DEFAULT_RANK_QUOTAS, crypto, db, getUser, profile, keyName, accountKey, isOwnerName, withChatPersistenceTransaction, saveAsync, io, logger: console });
 registerWelcomeMessageRoutes(app, { requireAdmin, hasPermission, db, crypto, withChatPersistenceTransaction, saveAsync, logger: console });
 
 registerChatToolsRoutes(app, {
@@ -2293,6 +2304,8 @@ function subscriptionAudit(actor,action,target,details='',route='/api/admin/subs
 registerSubscriptionRoutes(app, {
   requireAdmin, requireAuth, isOwner, hasPermission, db, keyName, cleanName,
   getUser, isOwnerName, profile, withChatPersistenceTransaction, crypto,
+  rankDefinition, allPermissionKeys: ALL_PERMISSION_KEYS, higherRankTargetError,
+  io, emitMemberNotification, displayName, roleOf, isMemberNotificationsEnabled,
   saveAsync, subscriptionAudit, logger: console
 });
 
@@ -2308,7 +2321,9 @@ registerControlCenterRoutes(app, {
 });
 // Existing site settings, login history and backup endpoints.
 registerSiteSettingsRoutes(app, { requireAdmin, isOwner, hasPermission, db, DEFAULT_SITE_MODULES, withChatPersistenceTransaction, crypto, saveAsync, io, uploadImage, validateUploadedContent, removeUploadedFile, removePublicUploadIfUnreferenced, logger: console });
+registerClientAccessRoutes(app, { requireAdmin, isOwner, hasPermission, db, withChatPersistenceTransaction, saveAsync, logger: console });
 registerLoginHistoryRoutes(app, { requireAdmin, isOwner, hasPermission, db, withChatPersistenceTransaction, saveAsync, logger: console });
+registerMemberNicknameRevealRoutes(app, { requireAdmin, hasPermission, isOwner, isOwnerName, denyHigherRankTarget, higherRankTargetError, keyName, db, withChatPersistenceTransaction, saveAsync, logger: console });
 app.get('/api/admin/health',requireAdmin,(req,res)=>{if(!isOwner(req.user)&&!hasPermission(req.user,'health_view')&&!hasPermission(req.user,'site_admin'))return res.status(403).json({error:'ما عندك صلاحية فحص النظام'});const walk=(dir)=>{let files=0,bytes=0;try{for(const entry of fs.readdirSync(dir,{withFileTypes:true})){const full=path.join(dir,entry.name);if(entry.isDirectory()){const child=walk(full);files+=child.files;bytes+=child.bytes;}else if(entry.isFile()){const st=fs.statSync(full);files++;bytes+=st.size;}}}catch{}return {files,bytes};};let dbBytes=0;try{dbBytes=fs.statSync(DB_FILE).size}catch{}const uploads=walk(UP_DIR),memory=process.memoryUsage(),cgroup=readCgroupMetrics(),messageWindowCounts=chatMessagePolicy.getWindowCounts();const runtimeCounts={activeSockets:io.sockets.sockets.size,sessions:sessions.size,roomSocketGroups:roomSockets.size,roomSocketMemberships:[...roomSockets.values()].reduce((total,members)=>total+members.size,0),socketRequestCache:socketMessageRequestCache.size,pendingMessageWrites:pendingMessageWrites.length,privateMessages:(db.privateMessages||[]).length,activePrivateCalls:activeCallPairs.size,activeVoicePairs:activeVoicePairs.size,privateMediaTickets:privateMediaPlaybackTickets.size,sessionDisconnectTimers:sessionDisconnectTimers.size,privateDisconnectTimers:privateDisconnectTimers.size,restorePreviews:pendingDatabaseRestores.size,wallPosts:(db.wall||[]).length,wallMediaPosts:(db.wall||[]).filter(post=>!!post?.media?.url).length,adCampaigns:(db.adCampaigns||[]).length,subscriptions:(db.subscriptions||[]).length,subscriptionPlans:(db.subscriptionPlans||[]).length,announcements:(db.announcements||[]).length,permanentAnnouncementTimers:permanentAnnouncementTimers.size,announcementExpiryTimers:announcementExpiryTimers.size,botMessageWindows:messageWindowCounts.bot,privateMessageWindows:messageWindowCounts.private,callSignalWindows:callSignalWindows.size,voiceSignalWindows:voiceSignalWindows.size,welcomeSentSessions:welcomeSentSessions.size,adminBackupDownloadTickets:adminBackupDownloadTickets.size};res.set('Cache-Control','no-store');res.json({appVersion:require('./package.json').version||'unknown',node:process.version,uptimeSeconds:Math.floor(process.uptime()),dbBytes,uploads,databaseSaveDiagnostics:{...databaseSaveDiagnostics},chatPathDiagnostics:Object.fromEntries(Object.entries(chatPathDiagnostics).map(([name,value])=>[name,{...value,averageMs:value.count?Number((value.totalMs/value.count).toFixed(2)):0}])),eventLoopDelayMs:{mean:Number.isFinite(eventLoopDelayMonitor.mean)?Number((eventLoopDelayMonitor.mean/1e6).toFixed(2)):0,max:Number((eventLoopDelayMonitor.max/1e6).toFixed(2)),p95:Number((eventLoopDelayMonitor.percentile(95)/1e6).toFixed(2))},heapUsed:memory.heapUsed,heapTotal:memory.heapTotal,external:memory.external,arrayBuffers:memory.arrayBuffers||0,rss:memory.rss,cgroup,memorySampleIntervalSeconds:30,memoryHistory:memorySampler.snapshot(60),runtimeCounts,ipAttribution:{trustedProxyConfigured:!!process.env.TRUSTED_PROXY_CIDRS&&!!trustedProxyHeader,trustedProxyRangesCount:String(process.env.TRUSTED_PROXY_CIDRS||'').split(',').map(x=>x.trim()).filter(Boolean).length,trustedProxyHeader:trustedProxyHeader||null},online:getOnlineUsers(req.user).length,rooms:(db.rooms||[]).length,modules:{...DEFAULT_SITE_MODULES,...(db.siteSettings?.modules||{})}});});
 app.get('/api/admin/media-integrity',requireAdmin,(req,res)=>{
  if(!isOwner(req.user)&&!hasPermission(req.user,'site_admin')&&!hasPermission(req.user,'health_view'))return res.status(403).json({error:'ما عندك صلاحية فحص سلامة الوسائط'});
@@ -2545,16 +2560,16 @@ app.get('/api/admin/data',requireAdmin,(req,res)=>{
  const visibleOnline=new Map(getOnlineUsers(req.user,presence).map(x=>[keyName(x.name),x]));
  const registeredAccountKeys=new Set(Object.keys(db.users||{}).map(keyName));
  const seenAdminAccountKeys=new Set();
- const payload={users:Object.entries(db.users).filter(([name])=>{const k=keyName(name);if(seenAdminAccountKeys.has(k))return false;seenAdminAccountKeys.add(k);return true;}).filter(([name])=>!hasInvisibleActiveSession(name,req.user,presence)).sort(([a],[b])=>Number(isOwnerName(b))-Number(isOwnerName(a))).map(([name,u])=>({name,type:'member',likes:Number(u.likes)||0,points:Number(u.points)||0,level:level(Number(u.likes)||0),role:isOwnerName(name)?'owner':'member',locked:u.adminLocked===true,vip:vipActive(name),online:visibleOnline.has(keyName(name)),room:visibleOnline.get(keyName(name))?.room||'',profile:profile(name)})),guests:Object.entries(db.guests).filter(([name])=>{const k=keyName(name);if(registeredAccountKeys.has(k)||seenAdminAccountKeys.has(k))return false;seenAdminAccountKeys.add(k);return true;}).sort(([a],[b])=>Number(isOwnerName(b))-Number(isOwnerName(a))).map(([name,g])=>({name,type:'guest',likes:Number(g.likes)||0,points:Number(g.points)||0,level:level(Number(g.likes)||0),role:isOwnerName(name)?'owner':'member',online:visibleOnline.has(keyName(name)),room:visibleOnline.get(keyName(name))?.room||'',profile:profile(name)})).filter(x=>x.online),rooms:db.rooms.map(r=>{const {passwordHash,...safe}=r;return {...safe,locked:!!passwordHash,online:onlineInRoom(r.id,req.user,presence)};}),announcements:(db.announcements||[]).slice(0,100),messages:db.messages.slice(-100).reverse(),virtualAccounts:normalizeVirtualAccounts(db.virtualAccounts,db.rooms),bans:Object.entries(db.roomBans||{}).flatMap(([room,items])=>(items||[]).map(x=>({room,name:typeof x==='string'?x:x.name,until:typeof x==='string'?null:x.until}))),mutes:Object.entries(db.roomMutes||{}).flatMap(([room,items])=>(items||[]).map(name=>({room,name}))),globalBans:Object.values(db.globalBans||{}).filter(x=>Number(x.until)>Date.now()),globalIpBans:Object.values(db.globalIpBans||{}).filter(x=>Number(x.until)>Date.now()),rankAudit:(db.rankAudit||[]).slice(0,200),adminAuditLogs:projectAuditLogsForViewer((db.adminAuditLogs||[]).slice(0,200),hasPermission(req.user,'audit_details_view')),chatFilter:db.chatFilter||{enabled:false,words:[]},stats:{registeredUsers:Object.keys(db.users||{}).length,knownGuests:Object.keys(db.guests||{}).length,onlineUsers:getOnlineUsers(req.user,presence).length,rooms:(db.rooms||[]).length,publicMessages:(db.messages||[]).length,privateMessages:(db.privateMessages||[]).length,wallPosts:(db.wall||[]).length,adminOperations:(db.adminAuditLogs||[]).length,rankChanges:(db.rankAudit||[]).length},rankDefinitions:(db.rankDefinitions||[]).filter(r=>RANK_PERMISSION_PROFILES.includes(r.id)).slice().sort((a,b)=>Number(b.level)-Number(a.level)),myPermissions:Object.keys(PERMISSION_CATALOG).filter(permission=>hasPermission(req.user,permission)),wallEnabled:db.wallEnabled!==false,wallCount:(db.wall||[]).length,giftCatalog:Array.isArray(db.giftCatalog)?db.giftCatalog:[],vipGiftCatalog:Array.isArray(db.vipGiftCatalog)?db.vipGiftCatalog:[],chatShortcuts:db.chatShortcuts||[],customSmileys:db.customSmileys||[] };
+ const payload={memberActivity:hasPermission(req.user,'member_ip')?projectLatestMemberActivity(db.loginHistory,{keyName,normalizeIp,anonymizeIpAddress,includeHidden:isOwner(req.user)}):[],users:Object.entries(db.users).filter(([name])=>{const k=keyName(name);if(seenAdminAccountKeys.has(k))return false;seenAdminAccountKeys.add(k);return true;}).filter(([name])=>!hasInvisibleActiveSession(name,req.user,presence)).sort(([a],[b])=>Number(isOwnerName(b))-Number(isOwnerName(a))).map(([name,u])=>({name,type:'member',likes:Number(u.likes)||0,points:Number(u.points)||0,level:level(Number(u.likes)||0),role:isOwnerName(name)?'owner':'member',locked:u.adminLocked===true,vip:vipActive(name),online:visibleOnline.has(keyName(name)),room:visibleOnline.get(keyName(name))?.room||'',profile:profile(name)})),guests:Object.entries(db.guests).filter(([name])=>{const k=keyName(name);if(registeredAccountKeys.has(k)||seenAdminAccountKeys.has(k))return false;seenAdminAccountKeys.add(k);return true;}).sort(([a],[b])=>Number(isOwnerName(b))-Number(isOwnerName(a))).map(([name,g])=>({name,type:'guest',likes:Number(g.likes)||0,points:Number(g.points)||0,level:level(Number(g.likes)||0),role:isOwnerName(name)?'owner':'member',online:visibleOnline.has(keyName(name)),room:visibleOnline.get(keyName(name))?.room||'',profile:profile(name)})).filter(x=>x.online),rooms:db.rooms.map(r=>{const {passwordHash,pinnedBy,...safe}=r;return {...safe,locked:!!passwordHash,online:onlineInRoom(r.id,req.user,presence)};}),announcements:(db.announcements||[]).slice(0,100),messages:db.messages.slice(-100).reverse(),virtualAccounts:normalizeVirtualAccounts(db.virtualAccounts,db.rooms,getRankIds()),bans:Object.entries(db.roomBans||{}).flatMap(([room,items])=>(items||[]).map(x=>({room,name:typeof x==='string'?x:x.name,until:typeof x==='string'?null:x.until}))),mutes:Object.entries(db.roomMutes||{}).flatMap(([room,items])=>(items||[]).map(name=>({room,name}))),globalBans:Object.values(db.globalBans||{}).filter(x=>Number(x.until)>Date.now()),globalIpBans:Object.values(db.globalIpBans||{}).filter(x=>Number(x.until)>Date.now()),rankAudit:(db.rankAudit||[]).slice(0,200),adminAuditLogs:projectAuditLogsForViewer((db.adminAuditLogs||[]).slice(0,200),hasPermission(req.user,'audit_details_view')),chatFilter:db.chatFilter||{enabled:false,words:[]},stats:{registeredUsers:Object.keys(db.users||{}).length,knownGuests:Object.keys(db.guests||{}).length,onlineUsers:getOnlineUsers(req.user,presence).length,rooms:(db.rooms||[]).length,publicMessages:(db.messages||[]).length,privateMessages:(db.privateMessages||[]).length,wallPosts:(db.wall||[]).length,adminOperations:(db.adminAuditLogs||[]).length,rankChanges:(db.rankAudit||[]).length},rankDefinitions:(db.rankDefinitions||[]).slice().sort((a,b)=>Number(b.level)-Number(a.level)),myPermissions:Object.keys(PERMISSION_CATALOG).filter(permission=>hasPermission(req.user,permission)),wallEnabled:db.wallEnabled!==false,wallCount:(db.wall||[]).length,giftCatalog:Array.isArray(db.giftCatalog)?db.giftCatalog:[],vipGiftCatalog:Array.isArray(db.vipGiftCatalog)?db.vipGiftCatalog:[],chatShortcuts:db.chatShortcuts||[],customSmileys:(db.customSmileys||[]).map((item,index)=>({...item,sortOrder:Number.isSafeInteger(Number(item.sortOrder))&&Number(item.sortOrder)>0?Number(item.sortOrder):index+1})).sort((a,b)=>a.sortOrder-b.sortOrder) };
  payload.subscriptionPlans=(isOwner(req.user)||hasPermission(req.user,'subscriptions_manage'))?(db.subscriptionPlans||[]):[];payload.subscriptions=(isOwner(req.user)||hasPermission(req.user,'subscriptions_manage'))?(db.subscriptions||[]):[];payload.adCampaigns=(isOwner(req.user)||hasPermission(req.user,'ads_manage'))?(db.adCampaigns||[]):[];
  // Always shape the response by the caller's exact permissions. panel_access
  // opens the panel only; it never grants access to every dataset or button.
  const can=p=>hasPermission(req.user,p);
- const needsTargets=['kick_room','ban_room','mute_room','global_kick','global_ban','grant_likes','reset_likes','vip','gifts','rank_assign','permission_manage','profile_edit','avatar_delete','member_ip','member_status_manage','member_decoration_manage','room_move','wall_delete_user'].some(can);
+ const needsTargets=['kick_room','ban_room','mute_room','global_kick','global_ban','grant_likes','reset_likes','vip','gifts','rank_assign','permission_manage','profile_edit','avatar_delete','personal_banner','member_ip','member_nicknames_view','member_points_manage','member_account_lock','member_password_reset','member_reconnect','member_status_manage','member_decoration_manage','member_banner_manage','member_notifications_manage','private_chat_manage','room_move','wall_delete_user'].some(can);
  if(!can('virtual_accounts_manage'))payload.virtualAccounts=[];
  if(!can('users_view')){
    if(!needsTargets){payload.users=[];payload.guests=[];}
-   else {const safe=u=>({name:u.name,type:u.type,role:u.role,online:u.online,room:u.room,profile:{status:u.profile?.status,displayName:u.profile?.displayName,rank:u.profile?.rank}});payload.users=payload.users.map(safe);payload.guests=payload.guests.map(safe);}
+   else {const safe=u=>({name:u.name,type:u.type,role:u.role,online:u.online,room:u.room,profile:{status:u.profile?.status,displayName:u.profile?.displayName,rank:u.profile?.rank,banner:can('member_banner_manage')?u.profile?.banner:undefined}});payload.users=payload.users.map(safe);payload.guests=payload.guests.map(safe);}
  }
  if(!['room_create','room_edit','room_delete','room_lock','room_image_manage','room_pin','kick_room','ban_room','mute_room','global_kick','global_ban','room_move'].some(can))payload.rooms=[];
  if(!can('announcement_post')&&!can('announcement_delete'))payload.announcements=[];
@@ -2577,28 +2592,28 @@ registerRoomAdministrationRoutes(app, {
   requireAuth, requireAdmin, db, cleanName, keyName, withChatPersistenceTransaction,
   saveAsync, crypto, bcrypt, uploadImage, validateUploadedContent, removeUploadedFile,
   removePublicUploadIfUnreferenced, isOwner, hasPermission, emitState, clearDeletedRoomRuntime,
-  logger: console
+  canPinFixedRoom, logger: console
 });
 
 
 registerRoomModerationRoutes(app, {
   requireAdmin, hasPermission, db, keyName, denyHigherRankTarget, withChatPersistenceTransaction, saveAsync,
   isOwnerName, isOwner, getUser, getGuest, notifyOwnerProtectedAttempt, socketUsers,
-  socketBySession, removeSessionFromRoomRuntime, emitState, logger: console
+  socketBySession, removeSessionFromRoomRuntime, consumeDailyRankQuota, emitState, logger: console
 });
 
 registerAdminMemberProfileRoutes(app, {
   requireAdmin, accountKey, keyName, getUser, getGuest, isOwnerName, isOwner,
   denyHigherRankTarget, notifyOwnerProtectedAttempt, cleanName, profile,
   withChatPersistenceTransaction, saveAsync, io, hasPermission, level, emitState,
-  removePublicUploadIfUnreferenced, defaultStatus, roleOf, env: process.env, db,
+  removePublicUploadIfUnreferenced, uploadImage, validateUploadedContent, removeUploadedFile, defaultStatus, roleOf, env: process.env, db,
   sessions, socketUsers, socketBySession, bcrypt,
   logger: console
 });
 
 registerSelfProfileRoutes(app, {
   requireAuth, cleanName, keyName, db, withChatPersistenceTransaction, saveAsync,
-  profile, defaultStatus, isOwner, getUser, getGuest, getAvatarLikesRequired: () => getLikeThreshold('avatar'), canChangeAvatar, canEditProfile, uploadImage, validateUploadedContent,
+  profile, defaultStatus, isOwner, getUser, getGuest, getAvatarLikesRequired: () => getLikeThreshold('avatar'), canChangeAvatar, canEditProfile, canChangeNickname: user => isOwner(user) || hasPermission(user, 'nickname_change'), uploadImage, validateUploadedContent,
   removeUploadedFile, removePublicUploadIfUnreferenced, io, emitState, logger: console
 });
 registerPersonalBannerRoutes(app, {
@@ -2691,6 +2706,7 @@ io.on('connection',socket=>{
     isCurrentSessionSocket,
     sessionUser,
     getRoom: room => db.rooms.find(item => item.id === room),
+    hasPermission,
     siteModuleEnabled,
     comparePassword: (password, hash) => bcrypt.compareSync(password, hash),
     globalBanned,

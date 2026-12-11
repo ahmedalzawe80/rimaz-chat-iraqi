@@ -187,3 +187,147 @@ test('gift catalog upload rechecks permission when its persistence transaction i
   assert.deepEqual(removed, ['queued-revoked-gift.gif']);
   assert.equal(fileReads, 1);
 });
+
+
+test('gift grant rejects permission revoked while waiting for the persistence transaction', async () => {
+  const routes = [];
+  let permissionChecks = 0, saves = 0, emitted = 0;
+  const db = {
+    profiles: {}, users: { member: { name: 'member' } }, guests: {},
+    giftCatalog: [{ id: 'gift-1', name: 'هدية', icon: '🎁' }], vipGiftCatalog: []
+  };
+  const noop = () => {};
+  const app = { post(path, ...handlers) { routes.push({ path, handlers }); } };
+  registerGiftRoutes(app, {
+    requireAdmin: noop, requireAuth: noop, siteModuleEnabled: () => true,
+    hasPermission: (_user, permission) => permission === 'gifts' && ++permissionChecks === 1,
+    accountKey: value => String(value || '').toLowerCase(),
+    denyHigherRankTarget: () => false, cleanName: value => String(value || ''),
+    getUser: () => db.users.member, getGuest: () => null,
+    isOwnerName: () => false, isOwner: () => false, keyName: value => String(value || '').toLowerCase(),
+    db, crypto: { randomBytes: () => Buffer.alloc(8), randomUUID: () => 'gift-id' },
+    denyBadgeForRank: () => false,
+    withChatPersistenceTransaction: async callback => callback(),
+    profile(name) { return db.profiles[name] ||= {}; },
+    saveAsync: async () => { saves++; },
+    emitToUser: noop, displayName: String, roleOf: () => 'member',
+    io: { emit: () => { emitted++; } }, emitState: noop,
+    uploadSmallImage: { single: () => noop }, validateUploadedContent: () => noop,
+    fs: { promises: { readFile: async () => gif(2) } },
+    path: { join: (...parts) => parts.join('/') }, UP_DIR: '/tmp',
+    removeUploadedFile: noop, removePublicUploadIfUnreferenced: noop
+  });
+  const route = routes.find(item => item.path === '/api/admin/gift');
+  const result = { statusCode: 200, body: null };
+  const res = {
+    status(code) { result.statusCode = code; return this; },
+    json(body) { result.body = body; return this; }
+  };
+  await route.handlers.at(-1)({
+    user: { name: 'admin' },
+    body: { name: 'member', gift: 'هدية', giftId: 'gift-1', category: 'gift' }
+  }, res);
+  assert.equal(result.statusCode, 403);
+  assert.equal(permissionChecks, 2);
+  assert.deepEqual(db.profiles, {});
+  assert.equal(saves, 0);
+  assert.equal(emitted, 0);
+});
+
+test('gift grant rejects an exhausted daily rank quota before mutating or notifying the target', async () => {
+  const routes = []; let saves = 0, notifications = 0, stateEvents = 0;
+  const db = { profiles: { member: { gifts: [] } }, users: { member: { name: 'member' } }, guests: {}, giftCatalog: [{ id: 'gift-1', name: 'هدية', icon: '🎁' }], vipGiftCatalog: [] };
+  const app = { post(path, ...handlers) { routes.push({ path, handlers }); } };
+  const noop = () => {};
+  registerGiftRoutes(app, {
+    requireAdmin: noop, requireAuth: noop, siteModuleEnabled: () => true, hasPermission: () => true,
+    accountKey: value => String(value || '').toLowerCase(), denyHigherRankTarget: () => false, cleanName: value => String(value || ''),
+    getUser: () => db.users.member, getGuest: () => null, isOwnerName: () => false, isOwner: () => false, keyName: value => String(value || '').toLowerCase(),
+    db, crypto: { randomBytes: () => Buffer.alloc(8), randomUUID: () => 'gift-id' }, denyBadgeForRank: () => false,
+    withChatPersistenceTransaction: async fn => fn(), profile: name => db.profiles[name], saveAsync: async () => { saves++; },
+    consumeDailyRankQuota: () => ({ ok: false, quotaExceeded: true, limit: 3, used: 3 }),
+    emitToUser: () => { notifications++; }, displayName: String, roleOf: () => 'member', io: { emit: () => { stateEvents++; } }, emitState: noop,
+    uploadSmallImage: { single: () => noop }, validateUploadedContent: () => noop, fs: { promises: { readFile: async () => gif(2) } },
+    path: { join: (...parts) => parts.join('/') }, UP_DIR: '/tmp', removeUploadedFile: noop, removePublicUploadIfUnreferenced: noop
+  });
+  const route = routes.find(item => item.path === '/api/admin/gift');
+  const result = { statusCode: 200, body: null };
+  const res = { status(code) { result.statusCode = code; return this; }, json(body) { result.body = body; return this; } };
+  await route.handlers.at(-1)({ user: { name: 'admin' }, body: { name: 'member', gift: 'هدية', giftId: 'gift-1' } }, res);
+  assert.equal(result.statusCode, 429);
+  assert.equal(saves, 0);
+  assert.deepEqual(db.profiles.member.gifts, []);
+  assert.equal(notifications, 0);
+  assert.equal(stateEvents, 0);
+});
+test('gift catalog accepts a validated static PNG icon without applying animated-GIF frame rules', async () => {
+  const routes = [];
+  const db = { profiles: {}, users: {}, guests: {}, giftCatalog: [], vipGiftCatalog: [] };
+  const app = { post(path, ...handlers) { routes.push({ path, handlers }); } };
+  registerGiftRoutes(app, {
+    requireAdmin: () => {}, requireAuth: () => {}, siteModuleEnabled: () => true,
+    hasPermission: () => true, accountKey: String, denyHigherRankTarget: () => false,
+    cleanName: value => String(value || '').trim(), getUser: () => null, getGuest: () => null,
+    isOwnerName: () => false, isOwner: () => false, keyName: String, db,
+    crypto: { randomUUID: () => 'static-icon-id', randomBytes: () => Buffer.alloc(8) },
+    denyBadgeForRank: () => false, withChatPersistenceTransaction: async fn => fn(),
+    profile: () => ({}), saveAsync: async () => {}, emitToUser: () => {}, displayName: String,
+    roleOf: () => 'member', io: { emit: () => {} }, emitState: () => {},
+    uploadSmallImage: { single: () => () => {} }, validateUploadedContent: () => () => {},
+    fs: { promises: { readFile: async () => { throw new Error('static icons must not be parsed as GIF'); } } },
+    path: { join: (...parts) => parts.join('/') }, UP_DIR: '/uploads',
+    removeUploadedFile: () => {}, removePublicUploadIfUnreferenced: () => {}
+  });
+  const route = routes.find(item => item.path === '/api/admin/gifts/catalog/upload');
+  const result = { statusCode: 200, body: null };
+  const res = { status(code) { result.statusCode = code; return this; }, json(body) { result.body = body; return this; } };
+  await route.handlers.at(-1)({
+    user: { name: 'admin' }, body: { name: 'أيقونة فراشة', assetType: 'icon', category: 'gift' },
+    file: { filename: 'butterfly.png', mimetype: 'image/png' }
+  }, res);
+  assert.equal(result.statusCode, 200);
+  assert.equal(result.body.ok, true);
+  assert.equal(result.body.gift.assetType, 'icon');
+  assert.equal(result.body.gift.image, '/uploads/butterfly.png');
+  assert.equal(db.giftCatalog.length, 1);
+});
+
+
+test('VIP gift grant coexists with an active super rank without replacing it', async () => {
+  const routes = [];
+  const now = Date.now();
+  const db = {
+    profiles: { Alice: { rank: 'super-red', rankUntil: now + 30 * 86400000, gifts: [{ id: 'kept-gift' }] } },
+    users: { Alice: { name: 'Alice' } }, guests: {}, giftCatalog: [], vipGiftCatalog: []
+  };
+  const noop = () => {};
+  const app = { post(path, ...handlers) { routes.push({ path, handlers }); } };
+  registerGiftRoutes(app, {
+    requireAdmin: noop, requireAuth: noop, siteModuleEnabled: () => true,
+    hasPermission: (_user, permission) => permission === 'vip',
+    accountKey: value => String(value || ''),
+    denyHigherRankTarget: () => false, cleanName: value => String(value || ''),
+    getUser: name => db.users[name] || null, getGuest: () => null,
+    isOwnerName: () => false, isOwner: () => false, keyName: value => String(value || ''),
+    db, crypto: { randomBytes: () => Buffer.alloc(8), randomUUID: () => 'vip-gift-id' },
+    withChatPersistenceTransaction: async callback => callback(),
+    profile(name) { return db.profiles[name] ||= {}; },
+    saveAsync: async () => true, emitToUser: noop, displayName: value => value,
+    roleOf: () => 'member', io: { emit: noop }, emitState: noop,
+    uploadSmallImage: { single: () => noop }, validateUploadedContent: () => noop,
+    fs: { promises: { readFile: async () => gif(1) } },
+    path: { join: (...parts) => parts.join('/') }, UP_DIR: '/tmp',
+    removeUploadedFile: noop, removePublicUploadIfUnreferenced: noop
+  });
+  const route = routes.find(item => item.path === '/api/admin/gift-vip');
+  const result = { statusCode: 200, body: null };
+  const res = { status(code) { result.statusCode = code; return this; }, json(body) { result.body = body; return this; } };
+  await route.handlers.at(-1)({
+    user: { name: 'admin' }, body: { name: 'Alice', durationDays: 14 }
+  }, res);
+  assert.equal(result.statusCode, 200);
+  assert.equal(db.profiles.Alice.rank, 'super-red');
+  assert.equal(db.profiles.Alice.rankUntil, now + 30 * 86400000);
+  assert.equal(db.profiles.Alice.vipManualUntil, result.body.vipUntil);
+  assert.deepEqual(db.profiles.Alice.gifts, [{ id: 'kept-gift' }]);
+});

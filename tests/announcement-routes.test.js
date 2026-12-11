@@ -26,7 +26,17 @@ function setup(overrides = {}) {
     displayName: name => 'Display ' + name,
     roleOf: user => user.role || 'member',
     profile: () => ({ avatar: 'avatar' }),
-    publishAnnouncement: async (item, options) => { state.published.push({ item, options }); return [{}]; },
+    publishAnnouncement: async (item, options) => {
+      const authorize = item._rankQuotaAuthorize;
+      if (Object.prototype.hasOwnProperty.call(item, '_rankQuotaAuthorize')) delete item._rankQuotaAuthorize;
+      if (typeof authorize === 'function' && !authorize()) {
+        const error = new Error('permission revoked');
+        error.code = 'ANNOUNCEMENT_PERMISSION_REVOKED';
+        throw error;
+      }
+      state.published.push({ item, options });
+      return [{}];
+    },
     scheduleAnnouncementExpiry: item => state.expiry.push(item),
     schedulePermanentAnnouncement: item => state.permanent.push(item),
     removeAnnouncement: async id => { state.removedAnnouncements.push(id); return [{}]; },
@@ -77,7 +87,22 @@ test('temporary broadcast publishes once and schedules expiry only after publica
   assert.equal(h.state.published[0].item.duration, '15m');
   assert.equal(h.state.published[0].item.text, 'مرحباً');
   assert.deepEqual(h.state.published[0].options, { register: true });
+  assert.equal(Object.hasOwn(h.state.published[0].item, '_rankQuotaAuthorize'), false);
+  assert.deepEqual(h.state.published[0].item._rankQuotaActor, { name: 'admin', role: 'admin' });
   assert.equal(h.state.expiry.length, 1);
+  assert.equal(h.state.permanent.length, 0);
+});
+
+test('broadcast rejects permission revoked while waiting for the persistence transaction', async () => {
+  let permissionChecks = 0;
+  const h = setup({ hasPermission: () => ++permissionChecks === 1 });
+  const result = await h.call('POST', '/api/admin/broadcast', {
+    body: { text: 'لا تنشر بعد سحب الصلاحية', duration: '15m' }
+  });
+  assert.equal(permissionChecks, 2);
+  assert.equal(result.statusCode, 403);
+  assert.equal(h.state.published.length, 0);
+  assert.equal(h.state.expiry.length, 0);
   assert.equal(h.state.permanent.length, 0);
 });
 
@@ -146,4 +171,31 @@ test('broadcast, announcement deletion and message deletion enforce separate per
   assert.deepEqual(h.state.removedAnnouncements, []);
   assert.equal(h.state.saves, 0);
   assert.deepEqual(h.events, []);
+});
+
+
+test('message deletion rejects permission revoked while waiting for persistence', async () => {
+  let checks = 0;
+  const h = setup({
+    hasPermission: (_user, permission) => permission === 'messages_delete' && ++checks === 1
+  });
+  const previous = h.db.messages;
+  const result = await h.call('DELETE', '/api/admin/message/:id', { params: { id: 'message-1' } });
+  assert.equal(result.statusCode, 403);
+  assert.equal(checks, 2);
+  assert.equal(h.db.messages, previous);
+  assert.equal(h.state.saves, 0);
+  assert.deepEqual(h.removedMedia, []);
+  assert.deepEqual(h.events, []);
+});
+
+test('announcement quota rejection is returned as HTTP 429 and is never scheduled', async () => {
+  const error = new Error('Daily announcement quota exceeded');
+  error.code = 'RANK_QUOTA_EXCEEDED';
+  error.quota = { limit: 5, used: 5 };
+  const h = setup({ publishAnnouncement: async (item, options) => { assert.equal(item._rankQuotaActor.name, 'admin'); assert.deepEqual(options, { register: true }); throw error; } });
+  const result = await h.call('POST', '/api/admin/broadcast', { body: { text: 'إعلان جديد' } });
+  assert.equal(result.statusCode, 429);
+  assert.equal(result.body.limit, 5);
+  assert.equal(h.state.expiry.length + h.state.permanent.length, 0);
 });

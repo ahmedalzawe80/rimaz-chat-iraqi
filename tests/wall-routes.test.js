@@ -248,3 +248,21 @@ test('wall stop and restart persist state before broadcasting it', async () => {
     ['wall-state', { enabled: true }]
   ]);
 });
+
+
+test('wall posting returns a retryable rate-limit response when the atomic persistence policy rejects cooldown', async () => {
+  const error = new Error('cooldown');
+  error.code = 'WALL_POST_COOLDOWN';
+  error.retryAfterSeconds = 42;
+  const h = setup({ deps: { appendWallPost: async () => { throw error; } } });
+  const result = await h.call('POST', '/api/wall', {
+    user: { name: 'member' }, body: { text: 'hello' }
+  });
+  assert.equal(result.statusCode, 429);
+  assert.deepEqual(result.body, {
+    error: 'يجب الانتظار قبل نشر منشور آخر على الحائط',
+    retryAfterSeconds: 42
+  });
+  assert.equal(h.db.wall.length, 2);
+  assert.deepEqual(h.events, []);
+});

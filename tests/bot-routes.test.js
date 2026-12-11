@@ -86,3 +86,21 @@ test('failed bot settings persistence restores the previous settings and emits n
   assert.equal(h.state.events.length, 0);
   assert.equal(h.state.logs.length, 1);
 });
+
+
+test('bot settings writes reject permission revoked while waiting for persistence', async () => {
+  let checks = 0;
+  const h = harness({
+    hasPermission: (_user, permission) => permission === 'bots_manage' && ++checks === 1
+  });
+  const previous = h.db.botSettings;
+  const result = await h.invoke('PUT', '/api/admin/bots', {
+    user: { name: 'staff' },
+    body: { bots: { games: { enabled: true } } }
+  });
+  assert.equal(result.statusCode, 403);
+  assert.equal(checks, 2);
+  assert.equal(h.db.botSettings, previous);
+  assert.equal(h.state.saves, 0);
+  assert.deepEqual(h.state.events, []);
+});

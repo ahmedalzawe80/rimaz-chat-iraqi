@@ -4,7 +4,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { registerRoomMicrophoneControls } = require('../lib/chat/room-microphone-controls');
 
-function fixture({ current = true, enabled = true, allowed = true, mics = 3, roomMicLikesRequired = 25, initialSpeakers = [], members = ['sid-1', 'sid-2'] } = {}) {
+function fixture({ current = true, enabled = true, allowed = true, mics = 3, micEnabled = false, roomMicLikesRequired = 25, initialSpeakers = [], members = ['sid-1', 'sid-2'] } = {}) {
   let requiredLikes = roomMicLikesRequired;
   const handlers = new Map(), events = [], states = [];
   const socketUsers = new Map([['sid-1', { name: 'Alice' }], ['sid-2', { name: 'Bob' }]]);
@@ -16,12 +16,12 @@ function fixture({ current = true, enabled = true, allowed = true, mics = 3, roo
     on: (event, handler) => handlers.set(event, handler),
     emit: (event, payload) => events.push({ event, payload })
   };
-  let roomKind = 'voice';
+  let roomKind = 'voice', roomMicEnabled = micEnabled;
   registerRoomMicrophoneControls(socket, {
     isCurrentSessionSocket: () => current,
     siteModuleEnabled: name => name === 'voiceRooms' && enabled,
     canRaiseRoomMic: () => allowed,
-    getRoom: room => room === 'voice' && roomKind ? { id: room, kind: roomKind, mics } : null,
+    getRoom: room => room === 'voice' && roomKind ? { id: room, kind: roomKind, micEnabled: roomMicEnabled, mics } : null,
     roomMicLikesRequired: () => requiredLikes,
     socketUsers,
     voiceSpeakers,
@@ -31,7 +31,7 @@ function fixture({ current = true, enabled = true, allowed = true, mics = 3, roo
     emitVoiceState: room => states.push(room),
     now: () => 1234
   });
-  return { socket, handlers, events, states, socketUsers, voiceSpeakers, roomSockets, setRoomKind: value => { roomKind = value; }, setRequiredLikes: value => { requiredLikes = value; } };
+  return { socket, handlers, events, states, socketUsers, voiceSpeakers, roomSockets, setRoomKind: value => { roomKind = value; }, setMicEnabled: value => { roomMicEnabled = value; }, setRequiredLikes: value => { requiredLikes = value; } };
 }
 
 test('valid mic request records the chosen seat and returns the current peer roster', () => {
@@ -61,7 +61,12 @@ test('stale sessions, disabled module, wrong room and non-voice rooms are reject
   const nonVoice = fixture();
   nonVoice.setRoomKind('public');
   nonVoice.handlers.get('request-mic')({ room: 'voice', raised: true, seatIndex: 0 });
-  assert.match(nonVoice.events[0].payload.error, /الغرف الصوتية فقط/);
+  assert.match(nonVoice.events[0].payload.error, /غير مفعّل/);
+
+  const enabledOnTextRoom = fixture({ micEnabled: true });
+  enabledOnTextRoom.setRoomKind('public');
+  enabledOnTextRoom.handlers.get('request-mic')({ room: 'voice', raised: true, seatIndex: 0 });
+  assert.equal(enabledOnTextRoom.events[0].event, 'voice-mic-granted');
 });
 
 test('eligibility, seat bounds, occupied seats and room capacity produce explicit denials', () => {

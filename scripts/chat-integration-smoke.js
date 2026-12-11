@@ -214,6 +214,15 @@ async function main() {
       bootstrapToken: 'Rimaz-CI-Owner-Bootstrap-Token-2026-12-05'
     });
     const beta = await createAccount('/api/guest', 'integration-peer', undefined);
+    // The private-chat threshold is 2,000 likes by default. Seed the peer through
+    // the same owner-authorized admin action used by production instead of
+    // weakening the production threshold for the integration test.
+    const betaLikes = await requestJson('/api/admin/member-action', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-session': alpha.sid },
+      body: JSON.stringify({ name: 'integration-peer', action: 'grant-like', amount: 2000 })
+    });
+    assert.ok(betaLikes.likes >= 2000, 'private-chat peer must meet the configured likes threshold');
     const intruder = await createAccount('/api/guest', 'integration-outsider', undefined);
     const first = new SocketIoProbe(), second = new SocketIoProbe(), outsider = new SocketIoProbe();
     clients.push(first, second, outsider);

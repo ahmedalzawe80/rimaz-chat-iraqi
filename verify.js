@@ -21,6 +21,7 @@ const { syncFileAndDirectory, syncDirectory } = require('./lib/durable-file');
 const { isWithinPersistentRoot, resolveDataDirectory, canInitializeEmptyDatabase } = require('./lib/data-directory');
 const { createDailyMessageScheduler } = require('./lib/chat/daily-message-scheduler');
 const { getLikeThresholds } = require('./lib/like-thresholds');
+const { getWallPostCooldown } = require('./lib/chat/wall-post-policy');
 
 const root = __dirname;
 const giftRoutesSource = fs.readFileSync(path.join(root, 'lib/admin/gift-routes.js'), 'utf8');
@@ -484,7 +485,7 @@ try {
 
 // Full backup browser download must use a one-use ticket and native navigation, not a buffered Blob.
 try {
-  const serverText = (fs.readFileSync(server, 'utf8') + '\n' + memberDecorationRoutesSource + '\n' + chatToolsRoutesSource + '\n' + memberProfileRoutesSource);
+  const serverText = (fs.readFileSync(server, 'utf8') + '\n' + fs.readFileSync(path.join(root, 'lib/admin/permission-route-map.js'), 'utf8') + '\n' + memberDecorationRoutesSource + '\n' + chatToolsRoutesSource + '\n' + memberProfileRoutesSource);
   const wallRoutes = fs.readFileSync(path.join(root, 'lib/chat/wall-routes.js'), 'utf8');
   const htmlText = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
   const start = htmlText.indexOf('async function downloadFullBackup(){');
@@ -691,8 +692,8 @@ try {
     ['shortcut create and update share one validated persistence workflow', html.includes('async function saveShortcut()') && html.includes('await saveChatTools(updated,d.customSmileys||[])') && html.includes('duplicate shortcut') === false && html.includes('اسم الاختصار مستخدم مسبقاً')],
     ['unused saveNewShortcut wrapper removed from both synchronized browser files', !html.includes('saveNewShortcut') && fs.readFileSync(path.join(root, 'public/index.html'), 'utf8').includes('async function saveShortcut()') && !fs.readFileSync(path.join(root, 'public/index.html'), 'utf8').includes('saveNewShortcut')],
     ['shortcut editor has one canonical full-width grid and multiline RTL textarea', html.includes('.shortcutEditorGrid{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;width:100%;min-width:0;box-sizing:border-box}') && html.includes('.shortcutEditorGrid>*{grid-column:1;display:block;width:100%;min-width:0;max-width:100%;box-sizing:border-box}') && html.includes('direction:rtl;text-align:right;unicode-bidi:plaintext') && html.includes('.shortcutSavedRow{grid-template-columns:minmax(0,1fr) auto;') && html.includes('shortcutSavedText')],
-    ['admin three-column grid excludes shortcut editor instead of overriding it', html.includes('.adminPanel .adminGrid:not(.shortcutEditorGrid){grid-template-columns:repeat(3,minmax(0,1fr))}') && !html.includes('rimaz-shortcut-editor-and-arabic-message-fix')],
-    ['shortcut editor height is fixed and independent of mobile viewport or keyboard resizing', html.includes('height:160px;min-height:160px;max-height:160px') && !html.includes('window.innerHeight||600)*0.52')],
+    ['admin grids adapt to available width while shortcut editor remains single-column', html.includes('.adminPanel .adminGrid:not(.shortcutEditorGrid){grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr))}') && html.includes('.shortcutEditorGrid{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;width:100%;min-width:0;box-sizing:border-box}') && !html.includes('rimaz-shortcut-editor-and-arabic-message-fix')],
+    ['shortcut editor text field matches the compact reference height and remains fixed', html.includes('height:44px;min-height:44px;max-height:44px') && !html.includes('window.innerHeight||600)*0.52')],
     ['shortcut text is normalized to one logical line before persistence and insertion', html.includes('function normalizeShortcutText(value)') && html.includes('text=normalizeShortcutText(document.getElementById(\'shortcutText\')?.value||\'\')') && html.includes('normalizeShortcutText(shortcut.text)')],
     ['public Arabic shortcut messages stay on one RTL line with horizontal access and no forced wrap', html.includes('.msgtext{display:block;min-width:0;max-width:100%;direction:ltr;text-align:left;unicode-bidi:plaintext;white-space:nowrap;overflow-x:auto;overflow-y:hidden;word-break:normal;scrollbar-width:none;}') && !html.includes('.msg .msgtext{display:block!important;clear:both!important;white-space:pre!important;')],
     ['ghost login is restricted to owner or explicitly authorized admin', privileged.includes("mode === 'ghost' && !isOwner(account) && !hasPermission(account, 'ghost_login')")],
@@ -758,7 +759,7 @@ try {
     ['voice peers are removed on room leave and disconnect', fs.readFileSync(path.join(root,'lib/chat/room-runtime.js'),'utf8').includes("socketBySession(peerSessionId)?.emit('voice-peer-left'") && fs.readFileSync(path.join(root,'lib/chat/session-disconnect.js'),'utf8').includes("socket.on('disconnect'")],
     ['client captures microphone audio and creates room peer connections', html.includes('navigator.mediaDevices.getUserMedia({audio:') && html.includes('new RTCPeerConnection') && html.includes("'voice-peer-offer'" )],
     ['lowering a room mic removes only the outgoing audio track and preserves listening peer connections', html.includes('function stopRoomMicrophone()') && html.includes('sender.replaceTrack(null)') && html.includes('voiceRequestPending=true') && html.includes('voiceMicRequestId') && html.includes("socket.on('voice-mic-lowered',()=>stopRoomMicrophone())") && !html.includes("socket.on('voice-mic-lowered',()=>{micRaised=false;closeVoiceAudio()})")],
-    ['voice room layout uses circular mic seats and five default seats', html.includes('border-radius:50%!important') && html.includes('id="publicRoomMics" type="number" min="1" max="20" value="5"') && html.includes('id="rmics" type="number" min="1" max="20" value="5"')],
+    ['voice room layout uses circular mic seats and the reference room-create microphone toggle', html.includes('border-radius:50%!important') && html.includes('id="publicRoomMics" type="number" min="1" max="20" value="5"') && html.includes('id="rmicEnabled" type="checkbox"') && html.includes('mics:5')],
   ];
   for (const [label, ok] of checks) ok ? pass(label) : fail(label);
 } catch (error) { fail('voice-room regression checks', error.message); }
@@ -909,7 +910,7 @@ if (html) {
     let valid = true;
     scripts.forEach((source, index) => {
       try { new vm.Script(source, { filename: `index.html:inline-script-${index + 1}` }); }
-      catch (error) { valid = false; fail(`inline browser script ${index + 1} syntax`, error.message); }
+      catch (error) { valid = false; fail(`inline browser script ${index + 1} syntax`, `${error.message}\n${error.stack || ''}`); }
     });
     if (valid) pass(`${scripts.length} inline browser script(s) compile`);
   }
@@ -1010,7 +1011,7 @@ try {
     ['member likes serialize their rate-limit and count mutation before durable async commit',like.includes('withChatPersistenceTransaction(async()=>')&&like.includes('awaitsaveAsync()')&&like.includes('if(previousLastLike)db.lastLike[key]=previousLastLike')&&like.includes('if(result.error)returnres.status(500)')],
     ['admin like grants persist asynchronously and restore the previous count on failure',grant.includes('withChatPersistenceTransaction(async()=>')&&grant.includes('awaitsaveAsync()')&&grant.includes('target.likes=previous')],
     ['admin like resets restore the previous count when saving fails',reset.includes('catch(error){target.likes=previous')],
-    ['sending and deleting gifts restore the prior gift/VIP state when saving fails',gift.includes('previousGifts=p.gifts')&&gift.includes("logger.error('Admin gift send save failed:'")&&giftDelete.includes('catch(error){p.gifts=previousGifts')&&giftDelete.includes('withChatPersistenceTransaction(async()=>')&&giftDelete.includes('await saveAsync()')],
+    ['sending/deleting gifts preserve VIP membership and roll back only gift records on failed saves',gift.includes('previousGifts=p.gifts')&&!gift.includes('vipManualUntil')&&gift.includes("logger.error('Admin gift send save failed:'")&&giftDelete.includes('catch(error){p.gifts=previousGifts')&&giftDelete.includes('withChatPersistenceTransaction(async()=>')&&giftDelete.includes('await saveAsync()')],
     ['wall stop/restart/clear/delete serialize durable commits and restore previous state on failure',wall.includes('withChatPersistenceTransaction(async()=>')&&wall.includes('await saveAsync()')&&wall.includes('db.wallEnabled=previous')&&wall.includes('db.wall=previous')&&wall.includes('تعذر حفظ حالة الحائط')],
     ['member profile settings validate before mutation and restore the profile on save failure',profile.includes('constuser=req.user;constcurrent=profile(user.name);constupdates={}')&&profile.indexOf('constprevious={...current};Object.assign(current,updates)')>profile.indexOf('if(req.body.displayName!==undefined)')&&profile.includes('catch(error){for(constkeyofObject.keys(current))deletecurrent[key];Object.assign(current,previous)')]
   ];
@@ -1032,7 +1033,7 @@ try {
   const checks=[
     ['global ban restores both name/IP ban maps and notifies only after save',globalBan.includes('previousGlobalBans=db.globalBans,previousGlobalIpBans=db.globalIpBans')&&globalBan.includes('catch(error){if(previousGlobalBans===undefined)delete db.globalBans')&&globalBan.includes('withChatPersistenceTransaction(async()=>')&&globalBan.includes('await saveAsync()')&&globalBan.indexOf('await saveAsync()')<globalBan.indexOf("emitToUser(n,'admin-action-notice'")],
     ['member-card like and reset actions restore the old count after failed save',grant.includes('catch(error){target.likes=previous')&&reset.includes('catch(error){target.likes=previous')],
-    ['member-card VIP and gift actions use durable async transactions and restore prior VIP/gift fields on failure',vip.includes('withChatPersistenceTransaction(async()=>')&&vip.includes('await saveAsync()')&&vip.includes('hadGifts=Object.prototype.hasOwnProperty.call(p,\'gifts\')')&&vip.includes('catch(error){if(hadVipUntil)p.vipManualUntil=previousVipUntil')&&gift.includes('withChatPersistenceTransaction(async()=>')&&gift.includes('await saveAsync()')&&gift.includes('previousVipUntilField=p.vipUntil')&&gift.includes('catch(error){if(hadVipUntil)p.vipManualUntil=previousVipUntil')],
+    ['member-card VIP grants preserve existing gifts and catalogue gifts preserve independent VIP membership',vip.includes('withChatPersistenceTransaction(async()=>')&&vip.includes('await saveAsync()')&&vip.includes('p.vipManualUntil=until')&&!vip.includes('p.gifts=[]')&&vip.includes('catch(error){if(hadVipUntil)p.vipManualUntil=previousVipUntil')&&gift.includes('withChatPersistenceTransaction(async()=>')&&gift.includes('await saveAsync()')&&gift.includes('previousGifts=p.gifts')&&!gift.includes('delete p.vipManualUntil')&&gift.includes('catch(error){if(hadGifts)p.gifts=previousGifts')],
     ['member-card room ban/mute restore room lists and notify only after save',ban.includes('catch(error){if(hadRoom)db.roomBans[room]=previousRoom')&&ban.includes('withChatPersistenceTransaction(async()=>')&&ban.includes('await saveAsync()')&&ban.indexOf('await saveAsync()')<ban.indexOf("emitToUser(n,'admin-action-notice'")&&mute.includes('withChatPersistenceTransaction(async()=>')&&mute.includes('await saveAsync()')&&mute.includes('catch(error){if(hadRoom)db.roomMutes[room]=previousRoom')]
   ];
   for(const [label,ok] of checks)ok?pass(label):fail(label);
@@ -1137,43 +1138,44 @@ try{
 
 // Central admin route permissions and audit history must remain fail-closed and rollback-safe.
 try {
-  const source=(fs.readFileSync(server,'utf8')+'\n'+memberDecorationRoutesSource+'\n'+chatToolsRoutesSource + '\n' + memberProfileRoutesSource);
+  const permissionRouteMapSource=fs.readFileSync(path.join(root,'lib/admin/permission-route-map.js'),'utf8');
+  const source=(fs.readFileSync(server,'utf8')+'\n'+permissionRouteMapSource+'\n'+memberDecorationRoutesSource+'\n'+chatToolsRoutesSource + '\n' + memberProfileRoutesSource);
   const permissionRoutes=fs.readFileSync(path.join(root,'lib/admin/rank-permission-routes.js'),'utf8');
   const subscriptionRoutes=fs.readFileSync(path.join(root,'lib/admin/subscription-routes.js'),'utf8');
   const adRoutes=fs.readFileSync(path.join(root,'lib/admin/ad-campaign-routes.js'),'utf8');
   const controlCenterRoutes=fs.readFileSync(path.join(root,'lib/admin/control-center-routes.js'),'utf8');
   const roomModeration=fs.readFileSync(path.join(root,'lib/admin/room-moderation-routes.js'),'utf8');
   const roomModerationCompact=roomModeration.replace(/\s+/g,'');
-  const mapping=source.match(/function permissionForAdminPath\(req\)\{[\s\S]*?\n\}/)?.[0]||'';
+  const mapping=source.match(/function permissionForAdminPath\(req,ALL_PERMISSION_KEYS=\[\]\)\{[\s\S]*?\n\}/)?.[0]||'';
   const guard=source.match(/function requireAdmin\(req,res,next\)\{[\s\S]*?\n\}/)?.[0]||'';
   const checks=[
-    ['admin route permission map separates message deletion, announcement deletion, profile, avatar, and room operations',mapping.includes("if(p.startsWith('/api/admin/message/'))return 'messages_delete'")&&mapping.includes("if(p.startsWith('/api/admin/announcement/'))return 'announcement_delete'")&&mapping.includes("if(p.startsWith('/api/admin/profile/'))return 'profile_edit'")&&mapping.includes("if(p.startsWith('/api/admin/avatar/'))return 'avatar_delete'")&&mapping.includes("return 'room_delete'")&&mapping.includes("return 'room_lock'")],
+    ['admin route permission map separates message deletion, announcement deletion, profile, avatar, and room operations',mapping.includes("if(p.startsWith('/api/admin/message/'))return 'messages_delete'")&&mapping.includes("if(p.startsWith('/api/admin/announcement/'))return 'announcement_delete'")&&mapping.includes("if(p!=='/api/admin/profile/status'&&/^\\/api\\/admin\\/profile\\/[^/]+$/.test(p)&&req.method==='PATCH')return 'profile_edit'")&&mapping.includes("if(p==='/api/admin/profile/status'&&req.method==='POST')return 'member_status_manage'")&&mapping.includes("if(/^\\/api\\/admin\\/avatar\\/[^/]+$/.test(p)&&req.method==='DELETE')return 'avatar_delete'")&&mapping.includes("return 'room_delete'")&&mapping.includes("return 'room_lock'")],
     ['admin guard rejects missing route permission before calling the handler',guard.includes('acceptedPermissions.some(key=>hasPermission(req.user,key))')&&guard.includes('return next();')],
     ['room kick, mute, ban, unmute and unban resolve their exact permission through the central guard',mapping.includes("if(p==='/api/admin/kick')return 'kick_room'")&&mapping.includes("if(p==='/api/admin/mute')return 'mute_room'")&&mapping.includes("if(p==='/api/admin/ban')return 'ban_room'")&&roomModerationCompact.includes("app.post('/api/admin/kick',requireAdmin,")&&roomModerationCompact.includes("app.post('/api/admin/mute',requireAdmin,")&&roomModerationCompact.includes("app.post('/api/admin/ban',requireAdmin,")&&roomModerationCompact.includes("app.post('/api/admin/unmute',requireAdmin,")&&roomModerationCompact.includes("app.post('/api/admin/unban',requireAdmin,")],
     ['member-card action route selects the exact permission by action and uses the audited admin guard',mapping.includes("if(p==='/api/admin/member-action')return ({'global-kick':'global_kick'")&&mapping.includes("'grant-vip':'vip',gift:'gifts'")&&source.includes("registerMemberActionRoutes(app,")&&memberActionRoutesSource.includes("app.post('/api/admin/member-action',requireAdmin,")],
     ['smiley upload uses the central permission map and audited admin guard',mapping.includes("if(p==='/api/admin/chat-tools/smiley-upload')return 'smileys_manage'")&&source.includes("app.post('/api/admin/chat-tools/smiley-upload',requireAdmin,")&&!source.includes("app.post('/api/admin/chat-tools/smiley-upload',requirePermission(")],
-    ['member likes and points edits use audited field-specific permissions',mapping.includes("if(p.startsWith('/api/admin/member-stats/'))return req.body?.field==='likes'?'grant_likes'")&&memberProfileRoutesCompact.includes("app.patch('/api/admin/member-stats/:name',requireAdmin,async(req,res)=>{")],
+    ['member likes and points edits use audited field-specific permissions',mapping.includes("if(/^\\/api\\/admin\\/member-stats\\/[^/]+$/.test(p)&&req.method==='PATCH')return req.body?.field==='likes'?'grant_likes':(req.body?.field==='points'?'member_points_manage'")&&memberProfileRoutesCompact.includes("if(field==='likes'&&!hasPermission(req.user,'grant_likes'))")&&memberProfileRoutesCompact.includes("if(field==='points'&&!hasPermission(req.user,'member_points_manage'))")],
     ['member IP inspection uses the audited member_ip guard',mapping.includes("if(p.startsWith('/api/admin/member-ip/'))return 'member_ip'")&&source.includes("app.get('/api/admin/member-ip/:name' ,requireAdmin,(req,res)=>{")],
     ['direct rank assignment uses the audited rank_assign route guard',mapping.includes("if(p==='/api/admin/rank')return 'rank_assign'")&&source.includes("app.post('/api/admin/rank',requireAdmin,async(req,res)=>{")&&!source.includes("app.post('/api/admin/rank',(req,res)=>{requireAuth(req,res,()=>{")],
     ['reset-likes, gift and VIP award routes use the audited route guard',fs.readFileSync(path.join(root,'lib/profile/like-routes.js'),'utf8').includes("app.post('/api/admin/reset-likes', requireAdmin")&&giftRoutesSource.includes("app.post('/api/admin/gift',requireAdmin,")&&giftRoutesSource.includes("app.post('/api/admin/gift-vip',requireAdmin,")],
     ['member transfer and rank-permission management use audited guards',source.includes("app.post('/api/admin/move-member',requireAdmin,")&&permissionRoutes.includes("app.get('/api/admin/permissions',requireAdmin,")&&permissionRoutes.includes("app.put('/api/admin/permissions',requireAdmin,")],
     ['welcome message reads and writes use the audited welcome_manage guard',mapping.includes("if(p==='/api/admin/welcome-messages')return 'welcome_manage'")&&fs.readFileSync(path.join(root,'lib/admin/welcome-message-routes.js'),'utf8').includes("app.get('/api/admin/welcome-messages', requireAdmin,")&&fs.readFileSync(path.join(root,'lib/admin/welcome-message-routes.js'),'utf8').includes("app.put('/api/admin/welcome-messages', requireAdmin,")],
-    ['subscription management endpoints use the audited subscriptions_manage guard',mapping.includes("if(p.startsWith('/api/admin/subscriptions'))return 'subscriptions_manage'")&&subscriptionRoutes.includes("app.get('/api/admin/subscriptions', requireAdmin,")&&subscriptionRoutes.includes("app.post('/api/admin/subscriptions/plans', requireAdmin,")&&subscriptionRoutes.includes("app.delete('/api/admin/subscriptions/plans/:id', requireAdmin,")&&subscriptionRoutes.includes("app.post('/api/admin/subscriptions/assign', requireAdmin,")&&subscriptionRoutes.includes("app.post('/api/admin/subscriptions/cancel', requireAdmin,")],
-    ['ad campaign endpoints use the audited ads_manage guard',mapping.includes("if(p.startsWith('/api/admin/ads'))return 'ads_manage'")&&adRoutes.includes("app.get('/api/admin/ads', requireAdmin,")&&adRoutes.includes("app.post('/api/admin/ads', requireAdmin,")&&adRoutes.includes("app.patch('/api/admin/ads/:id', requireAdmin,")&&adRoutes.includes("app.delete('/api/admin/ads/:id', requireAdmin,")],
-    ['control center endpoints use the audited control_center_manage guard',mapping.includes("if(p.startsWith('/api/admin/control-center'))return 'control_center_manage'")&&controlCenterRoutes.includes("app.get('/api/admin/control-center', requireAdmin,")&&controlCenterRoutes.includes("app.put('/api/admin/control-center', requireAdmin,")],
+    ['subscription management endpoints use the audited subscriptions_manage guard',mapping.includes("if(p==='/api/admin/subscriptions'&&req.method==='GET')return 'subscriptions_manage'")&&mapping.includes("p==='/api/admin/subscriptions/plans'&&req.method==='POST'")&&mapping.includes("p==='/api/admin/subscriptions/assign'||p==='/api/admin/subscriptions/cancel'")&&subscriptionRoutes.includes("app.get('/api/admin/subscriptions', requireAdmin,")&&subscriptionRoutes.includes("app.post('/api/admin/subscriptions/plans', requireAdmin,")&&subscriptionRoutes.includes("app.delete('/api/admin/subscriptions/plans/:id', requireAdmin,")&&subscriptionRoutes.includes("app.post('/api/admin/subscriptions/assign', requireAdmin,")&&subscriptionRoutes.includes("app.post('/api/admin/subscriptions/cancel', requireAdmin,")],
+    ['ad campaign endpoints use the audited ads_manage guard',mapping.includes("p==='/api/admin/ads'&&['GET','POST'].includes(req.method)")&&mapping.includes("['PATCH','DELETE'].includes(req.method)")&&adRoutes.includes("app.get('/api/admin/ads', requireAdmin,")&&adRoutes.includes("app.post('/api/admin/ads', requireAdmin,")&&adRoutes.includes("app.patch('/api/admin/ads/:id', requireAdmin,")&&adRoutes.includes("app.delete('/api/admin/ads/:id', requireAdmin,")],
+    ['control center endpoints use the audited control_center_manage guard',mapping.includes("p==='/api/admin/control-center'&&['GET','PUT'].includes(req.method)")&&controlCenterRoutes.includes("app.get('/api/admin/control-center', requireAdmin,")&&controlCenterRoutes.includes("app.put('/api/admin/control-center', requireAdmin,")],
     ['announcement route registration injects the central hasPermission service and validates it as a function',/registerAnnouncementRoutes\(app,\s*\{[^}]*\bhasPermission\b/.test(source)&&announcementRoutesSource.includes("typeof hasPermission !== 'function'")],
     ['site settings route registration injects the central hasPermission service',/registerSiteSettingsRoutes\(app,\s*\{[^}]*\bhasPermission\b/.test(source)],
     ['central admin guard accepts any one of an explicitly mapped permission set',source.includes('const acceptedPermissions=Array.isArray(permission)?permission:[permission]')&&source.includes('acceptedPermissions.some(key=>hasPermission(req.user,key))')],
     ['rank artwork and rank-list reads preserve their distinct OR permissions under audited guards',mapping.includes("if(p==='/api/admin/rank-art')return ['rank_art_manage','member_decoration_manage']")&&mapping.includes("if(p==='/api/admin/ranks')return ['rank_assign','rank_art_manage','member_decoration_manage']")&&source.includes("app.get('/api/admin/rank-art',requireAdmin,")&&source.includes("app.get('/api/admin/ranks' ,requireAdmin,")],
     ['rank artwork writes and chat-banner routes use their exact audited permissions',mapping.includes("if(p.startsWith('/api/admin/rank-art/'))return 'rank_art_manage'")&&mapping.includes("if(p.startsWith('/api/admin/chat-banners'))return 'chat_banners_manage'")&&source.includes("app.post('/api/admin/rank-art/upload',requireAdmin,")&&source.includes("app.put('/api/admin/rank-art/assign',requireAdmin,")&&source.includes("app.delete('/api/admin/rank-art/:id',requireAdmin,")&&source.includes("app.get('/api/admin/chat-banners',requireAdmin,")&&source.includes("app.post('/api/admin/chat-banners/:rank',requireAdmin,")&&source.includes("app.delete('/api/admin/chat-banners/:rank',requireAdmin,")],
     ['member decoration and bot settings use their exact audited permissions',mapping.includes("if(p==='/api/admin/member-decoration')return 'member_decoration_manage'")&&mapping.includes("if(p.startsWith('/api/admin/bots'))return 'bots_manage'")&&source.includes("app.put('/api/admin/member-decoration',requireAdmin,")&&fs.readFileSync(path.join(root,'lib/admin/bot-routes.js'),'utf8').includes("app.get('/api/admin/bots', requireAdmin,")&&fs.readFileSync(path.join(root,'lib/admin/bot-routes.js'),'utf8').includes("app.put('/api/admin/bots', requireAdmin,")],
-    ['account permissions and site security settings use audited exact permission guards',mapping.includes("if(p.startsWith('/api/admin/account-permissions/'))return 'permission_manage'")&&mapping.includes("if(p==='/api/admin/site-settings'||p==='/api/admin/login-history')return 'site_admin'")&&permissionRoutes.includes("app.get('/api/admin/account-permissions/:name',requireAdmin,")&&permissionRoutes.includes("app.put('/api/admin/account-permissions/:name',requireAdmin,")&&fs.readFileSync(path.join(root,'lib/admin/site-settings-routes.js'),'utf8').includes("app.get('/api/admin/site-settings', requireAdmin,")&&fs.readFileSync(path.join(root,'lib/admin/site-settings-routes.js'),'utf8').includes("app.put('/api/admin/site-settings', requireAdmin,")&&fs.readFileSync(path.join(root,'lib/admin/login-history-routes.js'),'utf8').includes("app.get('/api/admin/login-history', requireAdmin,")&&fs.readFileSync(path.join(root,'lib/admin/login-history-routes.js'),'utf8').includes("app.delete('/api/admin/login-history', requireAdmin,")],
+    ['account permissions and site security settings use audited exact permission guards',mapping.includes("if(p.startsWith('/api/admin/account-permissions/'))return 'permission_manage'")&&mapping.includes("if(p==='/api/admin/site-settings'||p==='/api/admin/site-settings/radio'||p==='/api/admin/login-history'||p==='/api/admin/client-access')return 'site_admin'")&&permissionRoutes.includes("app.get('/api/admin/account-permissions/:name',requireAdmin,")&&permissionRoutes.includes("app.put('/api/admin/account-permissions/:name',requireAdmin,")&&fs.readFileSync(path.join(root,'lib/admin/site-settings-routes.js'),'utf8').includes("app.get('/api/admin/site-settings', requireAdmin,")&&fs.readFileSync(path.join(root,'lib/admin/site-settings-routes.js'),'utf8').includes("app.put('/api/admin/site-settings', requireAdmin,")&&fs.readFileSync(path.join(root,'lib/admin/login-history-routes.js'),'utf8').includes("app.get('/api/admin/login-history', requireAdmin,")&&fs.readFileSync(path.join(root,'lib/admin/login-history-routes.js'),'utf8').includes("app.delete('/api/admin/login-history', requireAdmin,")],
     ['health, backup and restore routes use audited single/alternative site permissions',mapping.includes("if(p==='/api/admin/health'||p==='/api/admin/media-integrity')return ['health_view','site_admin']")&&mapping.includes("if(p.startsWith('/api/admin/backup/'))return 'site_admin'")&&mapping.includes("if(p.startsWith('/api/admin/restore/database/'))return 'site_admin'")&&source.includes("app.get('/api/admin/health',requireAdmin,")&&source.includes("app.get('/api/admin/media-integrity',requireAdmin,")&&source.includes('memoryHistory:memorySampler.snapshot(60)')&&source.includes("app.get('/api/admin/backup/database',requireAdmin,")&&source.includes("app.get('/api/admin/backup/full',requireAdmin,")&&source.includes("app.post('/api/admin/restore/database/preview',requireAdmin,")&&source.includes("app.post('/api/admin/restore/database/confirm',requireAdmin,")],
     ['gift deletion and catalogue upload/deletion use audited gifts permissions',mapping.includes("if(p==='/api/admin/gift/delete')return 'gifts'")&&mapping.includes("if(p.startsWith('/api/admin/gifts/catalog/'))return 'gift_catalog_manage'")&&giftRoutesSource.includes("app.post('/api/admin/gift/delete',requireAdmin,")&&giftRoutesSource.includes("app.post('/api/admin/gifts/catalog/upload',requireAdmin,")&&giftRoutesSource.includes("app.post('/api/admin/gifts/catalog/delete',requireAdmin,")],
     ['chat tools require either management permission centrally while retaining per-section change checks',mapping.includes("if(p==='/api/admin/chat-tools')return req.method==='GET'?'shortcuts_manage':['shortcuts_manage','smileys_manage']")&&source.includes("app.put('/api/admin/chat-tools',requireAdmin,")&&source.includes("!same(shortcuts,db.chatShortcuts||[])&&!hasPermission(req.user,'shortcuts_manage')")&&source.includes("!same(smileys,db.customSmileys||[])&&!hasPermission(req.user,'smileys_manage')")],
     ['admin data read uses the same any-permission rule as its payload filter',mapping.includes("if(p==='/api/admin/data')return ALL_PERMISSION_KEYS")&&source.includes("app.get('/api/admin/data',requireAdmin,")&&source.includes('Object.keys(PERMISSION_CATALOG).some(p=>hasPermission(req.user,p))')],
     ['admin data permission mapping is reachable before other route mappings, with no shadowing conditional',mapping.indexOf("if(p==='/api/admin/data')return ALL_PERMISSION_KEYS;")>=0&&mapping.indexOf("if(p==='/api/admin/data')return ALL_PERMISSION_KEYS;")<mapping.indexOf("if(p==='/api/admin/audit-logs')")&&!mapping.includes("if(p==='/api/admin/data'){" )],
-    ['admin audit entries are appended immutably and restored when the audit save fails',guard.includes('const auditBefore=db.adminAuditLogs')&&guard.includes('if(db.adminAuditLogs!==auditBefore')&&guard.includes('const previous=db.adminAuditLogs')&&guard.includes('db.adminAuditLogs=[{id:Date.now()')&&guard.includes("catch(error){if(previous===undefined)delete db.adminAuditLogs;else db.adminAuditLogs=previous")]
+    ['admin audit entries append to the latest committed collection, preserve the clear marker, and roll back failed saves',source.includes("const { prependAdminAuditLog } = require('./lib/admin/audit-log-store')")&&source.includes("if(req.method==='DELETE'&&req.path==='/api/admin/audit-logs')return")&&source.includes('db.adminAuditLogs=prependAdminAuditLog(previous,entry)')&&source.includes("catch(error){if(previous===undefined)delete db.adminAuditLogs;else db.adminAuditLogs=previous")]
   ];
   for(const [label,ok] of checks)ok?pass(label):fail(label);
 } catch(error) { fail('admin route permission and audit tests',error.message); }
@@ -1359,17 +1361,15 @@ try {
   pass('subscription cancellation updates only the selected array record, even if corrupt duplicate IDs exist');
 } catch(error) { fail('subscription cancellation exact-record selection',error.message); }
 
-// VIP entitlement resolution combines manual grants with every valid VIP subscription.
+// VIP membership is a separate gift entitlement; subscription records never grant it.
 try {
   const source=(fs.readFileSync(server,'utf8')+'\n'+memberDecorationRoutesSource+'\n'+chatToolsRoutesSource + '\n' + memberProfileRoutesSource);
-  const start=source.indexOf('let vipSubscriptionIndexSource=null;');
+  const start=source.indexOf('function vipActive(name){');
   const end=source.indexOf('\nfunction defaultStatus',start);
   assert.ok(start>=0&&end>start,'vipActive helper must be present');
-  let now=1000,keyNameCalls=0;
+  let now=1000;
   const context={
     Date:{now:()=>now},
-    keyName:value=>{keyNameCalls++;return String(value||'').trim().toLowerCase();},
-    db:{subscriptions:[]},
     profile:name=>context.profiles[String(name).toLowerCase()]||{},
     profiles:{alice:{}}
   };
@@ -1377,48 +1377,17 @@ try {
   vm.runInContext(source.slice(start,end)+';globalThis.run=vipActive;',context);
   const run=()=>context.run('ALICE');
   assert.equal(run(),false);
+  context.profiles.alice.vipUntil=2000;
+  assert.equal(run(),false,'legacy expiry fields are normalized by startup migration, not interpreted as subscriptions');
+  context.profiles.alice.vipSubscriptionId='old-sub';
+  assert.equal(run(),false,'subscription linkage alone never grants VIP');
+  context.profiles.alice.rank='super-red';
+  context.profiles.alice.rankSubscriptionId='rank-sub';
   context.profiles.alice.vipManualUntil=2000;
-  assert.equal(run(),true,'manual VIP grant remains active');
-  context.profiles.alice.vipManualUntil=500;
-  assert.equal(run(),false,'expired manual grant is inactive');
-  context.profiles.alice.vipUntil=1800;
-  delete context.profiles.alice.vipSubscriptionId;
-  assert.equal(run(),true,'legacy manual VIP without a subscription link remains compatible');
-  context.profiles.alice.vipSubscriptionId='legacy-sub';
-  context.db.subscriptions=[
-    {id:'legacy-sub',name:'Alice',status:'active',expiresAt:1800},
-    {id:'other-sub',name:' alice ',status:'active',expiresAt:2200,grantsVip:true},
-    {id:'expired-sub',name:'Alice',status:'active',expiresAt:900,grantsVip:true},
-    {id:'cancelled-sub',name:'Alice',status:'cancelled',expiresAt:2500,grantsVip:true}
-  ];
-  assert.equal(run(),true,'another active VIP subscription preserves entitlement');
-  context.db.subscriptions=[{id:'legacy-sub',name:'Alice',status:'active',expiresAt:1800,grantsVip:false}];
-  assert.equal(run(),false,'an explicitly non-VIP linked subscription never grants VIP');
-  context.db.subscriptions=[{id:'legacy-sub',name:'Alice',status:'active',expiresAt:1800}];
-  assert.equal(run(),true,'legacy linked subscriptions without grantsVip remain compatible');
-  context.db.subscriptions=context.db.subscriptions.filter(x=>x.id!=='other-sub'&&x.id!=='legacy-sub');
-  assert.equal(run(),false,'a stale linked subscription does not grant VIP');
-  context.db.subscriptions=[
-    {id:'missing-expiry',name:'Alice',status:'active',grantsVip:true},
-    {id:'invalid-expiry',name:'Alice',status:'active',expiresAt:'not-a-date',grantsVip:true},
-    {id:'infinite-expiry',name:'Alice',status:'active',expiresAt:'Infinity',grantsVip:true}
-  ];
-  assert.equal(run(),false,'missing, malformed, and non-finite expiry values never grant VIP');
-  assert.equal(context.profiles.alice.vipSubscriptionId,'legacy-sub','read-only VIP resolution does not mutate profile data');
-  const bulkSubscriptions=Array.from({length:300},(_,index)=>({id:'bulk-'+index,name:'member-'+index,status:'active',expiresAt:5000,grantsVip:true}));
-  bulkSubscriptions.push({id:'alice-bulk',name:'Alice',status:'active',expiresAt:1800,grantsVip:true});
-  context.db.subscriptions=bulkSubscriptions;
-  const callsBeforeBulk=keyNameCalls;
-  for(let i=0;i<8;i++)assert.equal(run(),true);
-  const bulkIndexCost=keyNameCalls-callsBeforeBulk===bulkSubscriptions.length+8;
-  now=2000;
-  assert.equal(run(),false,'cached subscription candidates still expire against the current clock');
-  context.db.subscriptions=[{id:'replacement',name:'Alice',status:'active',expiresAt:3000,grantsVip:true}];
-  now=2000;
-  const replacementWorks=run()===true;
-  const replacementIndexCost=keyNameCalls-callsBeforeBulk===bulkSubscriptions.length+8+1+2;
-  assert.ok(bulkIndexCost&&replacementWorks&&replacementIndexCost,'subscription scan should happen once per array generation, with expiry checked on every lookup');
-  pass('VIP resolution preserves manual grants, indexes active subscriptions once per database generation, refreshes on replacement, checks live expiry, and never mutates profile data');
+  assert.equal(run(),true,'independent VIP gift can coexist with a super-rank subscription');
+  now=3000;
+  assert.equal(run(),false,'manual VIP gift expiry is checked on every lookup');
+  pass('VIP resolution uses only the independent gift expiry; rank subscriptions cannot grant VIP');
 } catch(error) { fail('VIP entitlement resolution',error.message); }
 
 // Private chat read cursors and hide lists must be durable, bounded, and rollback-safe.
@@ -1437,7 +1406,7 @@ try {
     ['private hide clones nested state before mutation and restores whole roots if save fails',hide.includes('const previousHidden = db.privateHidden')&&hide.includes('const previousRead = db.privateRead')&&hide.includes('hiddenRoot[me] = hiddenList')&&hide.includes("restoreRoot('privateHidden', previousHidden)")&&hide.includes("restoreRoot('privateRead', previousRead)")],
     ['private hide caps stored contacts, persists before reference-aware media cleanup, and never unlinks media directly',hide.includes('withChatPersistenceTransaction')&&hide.includes('hiddenList.length >= 500')&&hide.indexOf('await saveAsync()')<hide.indexOf('removePrivateMediaIfUnreferenced(mediaUrl)')&&hide.includes('removePrivateMediaIfUnreferenced(mediaUrl)')&&!hide.includes('fs.unlinkSync(path.join(PRIVATE_MEDIA_DIR,filename))')],
     ['disconnect cleanup uses shared reference-aware private media deletion after durable save',source.includes('for(const message of removed)removePrivateMediaIfUnreferenced(message?.media?.url);')&&source.includes("async function clearPrivateConversationForUser(name,isCleanupCurrent=()=>true){")&&!source.slice(source.indexOf('async function clearPrivateConversationForUser(name,isCleanupCurrent=()=>true){'),source.indexOf('function schedulePrivateConversationCleanup',source.indexOf('async function clearPrivateConversationForUser(name,isCleanupCurrent=()=>true){'))).includes('fs.unlinkSync(path.join(PRIVATE_MEDIA_DIR,filename))')],
-    ['rank assignment clones audit history before mutation and rank permission rollback restores updatedAt',source.includes('db.rankAudit=Array.isArray(db.rankAudit)?db.rankAudit.slice():[]')&&permissionRoutes.includes('if(hadUpdatedAt)currentDefinition.updatedAt=previousUpdatedAt;else delete currentDefinition.updatedAt')&&source.includes("app.post('/api/admin/rank',requireAdmin,async(req,res)=>{")&&source.includes('withChatPersistenceTransaction(async()=>')&&source.includes('await saveAsync()')]
+    ['rank assignment clones audit history before mutation and rank permission rollback restores updatedAt',source.includes('db.rankAudit=Array.isArray(db.rankAudit)?db.rankAudit.slice():[]')&&permissionRoutes.replace(/\s+/g,'').includes('if(hadUpdatedAt)currentDefinition.updatedAt=previousUpdatedAt;elsedeletecurrentDefinition.updatedAt')&&source.includes("app.post('/api/admin/rank',requireAdmin,async(req,res)=>{")&&source.includes('withChatPersistenceTransaction(async()=>')&&source.includes('await saveAsync()')]
   ];
   for(const [label,ok] of checks)ok?pass(label):fail(label);
 } catch(error) { fail('private chat read/hide and rank transaction checks',error.message); }
@@ -1813,21 +1782,21 @@ try {
   else fail('hiding a private conversation preserves media referenced outside retained private messages');
 } catch (error) { fail('private conversation media reference guard', error.message); }
 
-// Gift, VIP, and visual rank are mutually exclusive member distinctions.
+// VIP membership, catalogue gifts, and visual ranks are independent member distinctions.
 try {
   const source = (fs.readFileSync(server, 'utf8') + '\n' + memberDecorationRoutesSource + '\n' + chatToolsRoutesSource + '\n' + memberProfileRoutesSource);
   const giftStart=giftRoutesSource.indexOf("app.post('/api/admin/gift',"),giftEnd=giftRoutesSource.indexOf("app.post('/api/admin/gift/delete'",giftStart);const gift=giftStart>=0&&giftEnd>giftStart?giftRoutesSource.slice(giftStart,giftEnd):'';
   const vipStart=giftRoutesSource.indexOf("app.post('/api/admin/gift-vip',"),vipEnd=giftRoutesSource.indexOf("app.post('/api/admin/vip/:name/revoke'",vipStart);const vip=vipStart>=0&&vipEnd>vipStart?giftRoutesSource.slice(vipStart,vipEnd):'';
   const rank = source.match(/app\.post\('\/api\/admin\/rank',[\s\S]*?\n\}\);/);
   const css = fs.readFileSync(mainPath, 'utf8');
-  if (gift && gift.includes('denyBadgeForRank(n,nProfile,res)') && gift.includes('delete p.vipManualUntil') && gift.includes('p.gifts=[record]')) pass('new gift replaces the previous gift/VIP but never replaces an active rank');
-  else fail('new gift replaces the previous gift/VIP but never replaces an active rank');
-  if (vip && vip.includes('denyBadgeForRank(n,currentProfile,res)') && vip.includes('p.gifts=[]') && vip.includes('p.vipManualUntil=')) pass('VIP replaces a previous gift but never replaces an active rank');
-  else fail('VIP replaces a previous gift but never replaces an active rank');
-  if (css.includes('Number(x?.profile?.vipManualUntil)>Date.now()') && css.includes('!x?.profile?.vipSubscriptionId&&Number(x?.profile?.vipUntil)>Date.now()')) pass('member VIP badge uses manual expiry and never treats a stale linked subscription expiry as manual VIP');
-  else fail('member VIP badge uses manual expiry and never treats a stale linked subscription expiry as manual VIP');
-  if (rank && rank[0].includes('p.gifts=[]') && rank[0].includes('delete p.vipManualUntil')) pass('new visual rank replaces previous gift and VIP');
-  else fail('new visual rank replaces previous gift and VIP');
+  if (gift && gift.includes('p.gifts=[record]') && !gift.includes('denyBadgeForRank') && !gift.includes('delete p.vipManualUntil')) pass('catalogue gifts preserve independent VIP membership and do not block active ranks');
+  else fail('catalogue gifts preserve independent VIP membership and do not block active ranks');
+  if (vip && vip.includes('p.vipManualUntil=') && !vip.includes('denyBadgeForRank') && !vip.includes('p.gifts=[]')) pass('VIP membership is granted independently and preserves both super rank and existing gifts');
+  else fail('VIP membership is granted independently and preserves both super rank and existing gifts');
+  if (css.includes('Number(x?.profile?.vipManualUntil)>Date.now()') && !css.includes('vipSubscriptionId') && !css.includes('vipUntil')) pass('member VIP badge uses only the independent gift expiry and never subscription fields');
+  else fail('member VIP badge uses only the independent gift expiry and never subscription fields');
+  if (rank && rank[0].includes('delete p.rankSubscriptionId') && !rank[0].includes('p.gifts=[]') && !rank[0].includes('delete p.vipManualUntil')) pass('manual rank changes preserve independent VIP membership and received gifts');
+  else fail('manual rank changes preserve independent VIP membership and received gifts');
   if (css.includes('rimaz-identity-layout-canonical-v469314') && css.includes('function personalBannerIdentity') && css.includes('onlineIdentity') && css.includes('.memberNameLine') && css.includes('.memberSub')) pass('online-members panel uses one layout with name and status beside rank');
   else fail('online-members status/name/rank unified layout');
 } catch (error) { fail('badge exclusivity and online layout checks', error.message); }
@@ -1839,11 +1808,11 @@ try {
   const roomModeration = fs.readFileSync(path.join(root, 'lib/admin/room-moderation-routes.js'), 'utf8');
   const roomModerationCompact = roomModeration.replace(/\s+/g, '');
   const wallRoutes = fs.readFileSync(path.join(root, 'lib/chat/wall-routes.js'), 'utf8');
-  const expectedLevels = ["'super-red':400","'super-white':500","'super-black':600","'crown-silver':700","'crown-gold':800","'admin-shield':900","'admin-full':1000"];
+  const expectedLevels = ["id:'super-red',name:'السوبر الأحمر',level:400","id:'super-white',name:'السوبر الأبيض',level:500","id:'super-black',name:'السوبر الأسود',level:600","id:'crown-silver',name:'البنر الفضي',level:700","id:'crown-gold',name:'البنر الذهبي',level:800","id:'admin-shield',name:'الإداري',level:900","id:'admin-full',name:'ADMIN كامل الصلاحيات',level:1000"];
   const checks = [
-    ['all seven built-in ranks have a fixed ascending hierarchy', expectedLevels.every(x => source.includes(x))],
+    ['seven built-in ranks retain safe ascending default levels and saved levels drive hierarchy', expectedLevels.every(x => source.includes(x)) && source.includes('const definition=rankDefinition(rank),level=Number(definition?.level)') && source.includes('Number.isSafeInteger(savedLevel)')],
     ['only strictly higher ranked targets are protected', source.includes('targetLevel>actorLevel')],
-    ['legacy member-action VIP and gift handlers reject badge replacement on ranked accounts', memberActionRoutesSource.includes("if(action==='grant-vip')") && memberActionRoutesSource.includes("if(action==='gift')") && memberActionRoutesSource.includes('denyBadgeForRank(n,p,res)')],
+    ['legacy member-action VIP and gift handlers allow independent VIP/rank state', memberActionRoutesSource.includes("if(action==='grant-vip')") && memberActionRoutesSource.includes("if(action==='gift')") && !memberActionRoutesSource.includes('denyBadgeForRank') && !memberActionRoutesSource.includes('p.gifts=[]')],
     ['ordinary members/guests and the site owner are excluded from the new rank comparison', source.includes('if(!actor||isOwner(actor)||!targetName||isOwnerName(targetName))return false')],
     ['permission_manage does not bypass hierarchy for ordinary moderation or profile actions', !source.includes("if(hasPermission(actor,'permission_manage'))return false;")],
     ['delegated permission editing is the only explicit higher-rank exception and cannot grant permissions the actor lacks', !source.includes("if(hasPermission(actor,'permission_manage'))return false;") && permissionRoutes.includes("if(!isOwner(req.user)&&!hasPermission(req.user,'permission_manage'))") && permissionRoutes.includes('requested.some(p=>!own.has(p))')],
@@ -1853,7 +1822,7 @@ try {
     ['profile name/color edits and avatar deletion enforce hierarchy after owner-protection handling', memberProfileRoutesCompact.includes("app.patch('/api/admin/profile/:name',requireAdmin,async(req,res)=>{") && memberProfileRoutesCompact.includes("app.delete('/api/admin/avatar/:name',requireAdmin,async(req,res)=>{") && memberProfileRoutesCompact.includes('notifyOwnerProtectedAttempt(req.user,action)') && memberProfileRoutesCompact.includes('if(denyHigherRankTarget(req.user,name,res))return')],
     ['direct rank assignment enforces hierarchy and generic role route is retired', source.includes("app.post('/api/admin/rank'") && source.includes('if(denyHigherRankTarget(actor,n,res))return') && !source.includes("app.post('/api/admin/role'") && !source.includes('role_assign')],
     ['additional member edits and removals enforce hierarchy', memberProfileRoutesCompact.includes("app.patch('/api/admin/member-stats/:name',requireAdmin,async(req,res)=>{") && permissionRoutes.includes("app.put('/api/admin/account-permissions/:name'") && wallRoutes.includes("if(action==='clear'||action==='delete-user')") && roomModerationCompact.includes("app.post('/api/admin/unban'") && roomModerationCompact.includes('if(denyHigherRankTarget(req.user,name,res))return')],
-    ['rank badge cannot be replaced by gift or VIP', source.includes('function denyBadgeForRank(name,p,res)') && source.includes('if(!hasActiveVisualRank(p))return false') && source.includes('لا يمكن استبدالها بهدية أو VIP')],
+    ['VIP, gifts, and ranks have no mutual-exclusion guard', !source.includes('function denyBadgeForRank(name,p,res)') && !memberActionRoutesSource.includes('denyBadgeForRank') && !giftRoutesSource.includes('denyBadgeForRank')],
     ['member-action gifts replace rather than accumulate', memberActionRoutesSource.includes("if(action==='gift')") && memberActionRoutesSource.includes('p.gifts=[record]') && !memberActionRoutesSource.includes('p.gifts.unshift(record)')]
   ];
   for (const [label, ok] of checks) ok ? pass(label) : fail(label);
@@ -2035,13 +2004,14 @@ try {
 // v46.26 granular rank-permission regression checks
 try {
   const permissionServer = fs.readFileSync(path.join(root, 'server.js'), 'utf8');
+  const permissionMap = fs.readFileSync(path.join(root, 'lib/admin/permission-route-map.js'), 'utf8');
   const permissionHtml = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
   for (const key of ['audit_view','stats_view','chat_filter_manage','member_status_manage']) {
     if (!permissionServer.includes(key) || !permissionHtml.includes(key)) throw new Error(`missing ${key}`);
   }
-  if (!permissionServer.includes("if(p==='/api/admin/audit-logs')return req.method==='DELETE'?'audit_clear':'audit_view'")) throw new Error('audit read/clear endpoints are not independently permission-gated');
-  if (!permissionServer.includes("if(p==='/api/admin/chat-filter'||p==='/api/admin/chat-filter/monitor-log')return 'chat_filter_manage'")) throw new Error('filter settings and monitor-log endpoints are not permission-gated');
-  if (!permissionServer.includes("if(p==='/api/admin/profile/status')return 'member_status_manage'")) throw new Error('status endpoint is not permission-gated');
+  if (!permissionMap.includes("if(p==='/api/admin/audit-logs')return req.method==='DELETE'?'audit_clear':'audit_view'")) throw new Error('audit read/clear endpoints are not independently permission-gated');
+  if (!permissionMap.includes("if(p==='/api/admin/chat-filter'||p==='/api/admin/chat-filter/monitor-log')return 'chat_filter_manage'")) throw new Error('filter settings and monitor-log endpoints are not permission-gated');
+  if (!permissionMap.includes("if(p==='/api/admin/profile/status'&&req.method==='POST')return 'member_status_manage'")) throw new Error('status endpoint is not permission-gated');
   if (permissionServer.includes('إدارة الصلاحيات مخصصة لرتبة ADMIN الكاملة')) throw new Error('rank permission assignment remains locked');
   pass('v46.26 granular permissions are present in rank editor and server routes');
 } catch (error) { fail('v46.26 granular permission checks', error.message); }
@@ -2073,7 +2043,7 @@ try {
  const ui=html.slice(html.indexOf('async function adminRankPermissionEditor'),html.indexOf('function filterAdminTabs'));
  if(!src.includes("const RANK_PERMISSION_PROFILES=['admin-full','admin-shield','crown-gold','crown-silver','super-black','super-white','super-red'];"))throw new Error('the canonical seven ranks are not defined');
  if(ui.includes('المنصب الإداري العام (admin)')||ui.includes('منصب السوبر العام (super)')||ui.includes('منصب البنر العام (banner)'))throw new Error('obsolete generic role selectors remain');
- if(!api.includes("if(!RANK_PERMISSION_PROFILES.includes(rank))"))throw new Error('rank permissions API still accepts generic roles');
+ if(!api.includes("if(!rankIds().includes(rank))"))throw new Error('rank permissions API does not validate against persisted rank definitions');
  if(!block.includes('effectivePermissionsForUser(user).has(permission)'))throw new Error('permission resolver is not using a single effective set');
  if(!src.includes('if(Array.isArray(accountSet))return new Set(accountSet.filter(p=>Object.hasOwn(PERMISSION_CATALOG,p)))'))throw new Error('per-account exact permission set missing');
  if(!ui.includes('هذا التخصيص يستبدل صلاحيات الرتبة لهذا الحساب وحده'))throw new Error('per-account exact override is not explained in the UI');
@@ -2153,7 +2123,7 @@ try {
   }
   if (!permissionHtml.includes('عدم توافق نسخة الواجهة والسيرفر')) throw new Error('client compatibility preflight missing');
   const permissionRoutes = fs.readFileSync(path.join(root, 'lib/admin/rank-permission-routes.js'), 'utf8');
-  if (!(permissionServer + permissionRoutes).includes('permissionSchemaVersion:16') || !(permissionServer + permissionRoutes).includes('permissionKeys:ALL_PERMISSION_KEYS')) throw new Error('server permission schema metadata missing');
+  if (!(permissionServer + permissionRoutes).includes('permissionSchemaVersion:22') || !(permissionServer + permissionRoutes).includes('permissionKeys:ALL_PERMISSION_KEYS')) throw new Error('server permission schema metadata missing');
   if (!permissionHtml.includes("['الأدوات والإضافات الجديدة',['audit_view','audit_clear','stats_view','health_view','chat_filter_manage','member_status_manage','private_chat_override','presence_hidden_view','hidden_login','ghost_login']]")) throw new Error('custom rank editor missing new permission group');
   pass('v46.27 Arabic permission labels and client/server schema compatibility');
 } catch (error) { fail('v46.27 permission compatibility checks', error.message); }
@@ -2352,10 +2322,10 @@ try {
  const checks=[
   ['health_view is a distinct permission in the server catalogue',src.includes("health_view:'مراقبة صحة الخادم واستهلاك الذاكرة'")],
   ['health API allows only owner, site_admin or health_view',src.includes("!hasPermission(req.user,'health_view')&&!hasPermission(req.user,'site_admin')")],
-  ['health tab is shown only for owner or explicit health_view permission',html.includes("(me?.owner||hasClientPermission('health_view'))?`<button onclick=\"adminTab('health')\">🩺 صحة الخادم</button>`:''")&&html.includes("health:can('health_view')")&&html.includes("if(!canAccessAdminTab(t))")],
+  ['health monitor is nested under additions and remains owner/health_view protected',html.includes("const healthShortcut=(me?.owner||hasClientPermission('health_view'))?`<button onclick=\"adminTab('health')\">🩺 صحة الخادم</button>`:''")&&html.includes("health:can('health_view')")&&html.includes("if(!canAccessAdminTab(t))")],
   ['health monitor displays RSS, heap, external and Buffer metrics',html.includes('RAM الفعلية (RSS)')&&html.includes('Heap المستخدم')&&html.includes('ذاكرة خارج Heap')&&html.includes('Buffers')],
   ['health monitor permission is grouped in rank editor',html.includes("'stats_view','health_view','chat_filter_manage'")],
-  ['health permission is removed from automatic full-admin grants and requires opt-in',src.includes('healthViewPermissionMigrationVersion||0)<2')&&src.includes("filter(permission=>permission!=='health_view')")&&src.includes("filter(key=>key!=='health_view')")&&src.includes('db.healthViewPermissionMigrationVersion=2')],
+  ['health permission is removed from automatic full-admin grants and requires opt-in',src.includes('healthViewPermissionMigrationVersion||0)<2')&&src.includes("filter(permission=>permission!=='health_view')")&&src.includes("filter(key=>key!=='health_view'")&&src.includes('db.healthViewPermissionMigrationVersion=2')],
   ['health diagnostics expose V8 heap and external memory metrics',src.includes('heapTotal:memory.heapTotal,external:memory.external,arrayBuffers:memory.arrayBuffers||0')],
   ['health diagnostics expose wall/media, retained admin collections, and transient timer/cache counts',src.includes('wallPosts:(db.wall||[]).length')&&src.includes('wallMediaPosts:(db.wall||[]).filter(post=>!!post?.media?.url).length')&&src.includes('adCampaigns:(db.adCampaigns||[]).length')&&src.includes('subscriptions:(db.subscriptions||[]).length')&&src.includes('permanentAnnouncementTimers:permanentAnnouncementTimers.size')&&src.includes('privateMessageWindows:messageWindowCounts.private')],
  ]; for(const [label,ok] of checks)ok?pass(label):fail(label);
@@ -2377,11 +2347,11 @@ try {
     ['site settings API is owner/delegated-site-admin protected and persists only known module switches', fs.readFileSync(path.join(root,'lib/admin/site-settings-routes.js'),'utf8').includes("!isOwner(req.user) && !hasPermission(req.user, 'site_admin')") && fs.readFileSync(path.join(root,'lib/admin/site-settings-routes.js'),'utf8').includes('Object.keys(DEFAULT_SITE_MODULES)') && fs.readFileSync(path.join(root,'lib/admin/site-settings-routes.js'),'utf8').includes('modules[key] = body.modules[key] === true')],
     ['wall module is enforced on read, write, and like endpoints', wallRoutes.includes("app.get('/api/wall',requireAuth,(req,res)=>{if(!siteModuleEnabled('wall'))") && wallRoutes.includes("app.post('/api/wall',requireAuth,async(req,res)=>{if(!siteModuleEnabled('wall'))") && wallRoutes.includes("if(!siteModuleEnabled('wall'))return res.status(403)")],
     ['private chat module is enforced on history, contacts, media, and Socket.IO send', fs.readFileSync(path.join(root,'lib/chat/private-conversation-routes.js'),'utf8').includes("app.get('/api/private/history', requireAuth") && fs.readFileSync(path.join(root,'lib/chat/private-conversation-routes.js'),'utf8').includes("app.get('/api/private/contacts', requireAuth") && fs.readFileSync(path.join(root,'lib/chat/private-media-routes.js'),'utf8').includes("siteModuleEnabled('privateChat')") && fs.readFileSync(path.join(root,'lib/chat/private-message-handler.js'),'utf8').includes("socket.on('private-message'") && fs.readFileSync(path.join(root,'lib/chat/private-message-handler.js'),'utf8').includes("siteModuleEnabled('privateChat')")],
-    ['voice room module is enforced on join, mic requests, and peer signaling', fs.readFileSync(path.join(root,'lib/chat/room-membership.js'),'utf8').includes("targetRoom.kind === 'voice' && !siteModuleEnabled('voiceRooms')") && micControlSource.includes("socket.on('request-mic', ({ room, raised, seatIndex } = {}) => {") && micControlSource.includes("if (!siteModuleEnabled('voiceRooms'))") && voicePeerRoutes.includes("socket.on('voice-peer-offer',d=>{\n    if(!isCurrentSessionSocket(socket)||!siteModuleEnabled('voiceRooms'))")],
+    ['voice room module is enforced on mic-enabled rooms, mic requests, and peer signaling', fs.readFileSync(path.join(root,'lib/chat/room-membership.js'),'utf8').includes("(targetRoom.kind === 'voice' || targetRoom.micEnabled === true) && !siteModuleEnabled('voiceRooms')") && micControlSource.includes("socket.on('request-mic', ({ room, raised, seatIndex } = {}) => {") && micControlSource.includes("if (!siteModuleEnabled('voiceRooms'))") && micControlSource.includes("roomRecord.kind !== 'voice' && roomRecord.micEnabled !== true") && voicePeerRoutes.includes("socket.on('voice-peer-offer',d=>{\n    if(!isCurrentSessionSocket(socket)||!siteModuleEnabled('voiceRooms'))")],
     ['video-call module is enforced on call offer and answer', fs.readFileSync(path.join(root,'lib/chat/private-call-signaling.js'),'utf8').includes("socket.on('call-offer', d => {\n    if (!isCurrentSessionSocket(socket)) return;\n    if (!siteModuleEnabled('videoCalls'))") && fs.readFileSync(path.join(root,'lib/chat/private-call-signaling.js'),'utf8').includes("socket.on('call-answer', d => {\n    if (!isCurrentSessionSocket(socket)) return;\n    if (!siteModuleEnabled('videoCalls')) return")],
     ['gift module is enforced on send, upload, and catalogue deletion', giftRoutesSource.includes("app.post('/api/admin/gift',requireAdmin,requireAuth,async(req,res)=>{") && giftRoutesSource.includes("app.post('/api/admin/gifts/catalog/upload',requireAdmin,(req,res,next)=>requireAuth(req,res,()=>{if(!siteModuleEnabled('gifts'))") && giftRoutesSource.includes("if(!hasPermission(req.user,'gift_catalog_manage'))return res.status(403)") && giftRoutesSource.includes("}),uploadSmallImage.single('file'),validateUploadedContent('image')") && giftRoutesSource.includes("app.post('/api/admin/gifts/catalog/delete',requireAdmin,async(req,res)=>{")],
     ['admin UI exposes all five module switches and saves them', ['moduleWall','modulePrivateChat','moduleVoiceRooms','moduleVideoCalls','moduleGifts'].every(id=>htmlText.includes(id)) && htmlText.includes('saveSiteSettings()') && htmlText.includes('إدارة الإضافات والوحدات المدمجة')],
-    ['mobile admin navigation uses a vertical sidebar, bounded scrolling, and larger touch targets', htmlText.includes('.overlay.admin{display:grid!important;grid-template-columns:minmax(120px,min(36%,220px)) minmax(0,1fr)') && htmlText.includes('.admin>.tabs{grid-column:1!important;grid-row:2!important;display:flex!important;flex-direction:column!important') && htmlText.includes('min-height:36px') && htmlText.includes('overflow-y:auto')],
+    ['mobile admin navigation matches the reference single-row sidebar, bounded scrolling, and larger touch targets', htmlText.includes('.overlay.admin{position:fixed!important;display:grid!important;grid-template-columns:minmax(82px,min(23%,130px)) minmax(0,1fr)!important;grid-template-rows:minmax(0,1fr)!important') && htmlText.includes('width:100%!important;max-width:100vw!important') && htmlText.includes('@keyframes rimazAdminPanelEnterFromLeft') && htmlText.includes('animation:rimazAdminPanelEnterFromLeft') && htmlText.includes('.admin>.tabs{grid-column:1!important;grid-row:1!important;display:flex!important;flex-direction:column!important') && htmlText.includes('.admin>.tabs{') && htmlText.includes('background:#fff!important;border-right:1px solid #8c969e!important') && htmlText.includes('min-height:46px!important') && htmlText.includes('font-size:12px!important') && htmlText.includes('overflow-y:auto') && htmlText.includes('<div class="overlay admin"><div class="tabs">')],
     ['module flags are included in public settings and server health diagnostics', fs.readFileSync(path.join(root,'lib/admin/site-settings-routes.js'),'utf8').includes('modules: { ...(settings.modules || {}) }') && serverText.includes('modules:{...DEFAULT_SITE_MODULES,...(db.siteSettings?.modules||{})}')],
     ['external executable plugin loading is intentionally not introduced', !serverText.includes('eval(') && !serverText.includes('new Function(')],
   ];
@@ -2393,17 +2363,17 @@ try {
 
 // v46.70.1: room operations and gift catalogue permissions are independently enforceable.
 try {
-  const serverText = (fs.readFileSync(server, 'utf8') + '\n' + memberDecorationRoutesSource + '\n' + chatToolsRoutesSource + '\n' + memberProfileRoutesSource);
+  const serverText = (fs.readFileSync(server, 'utf8') + '\n' + fs.readFileSync(path.join(root, 'lib/admin/permission-route-map.js'), 'utf8') + '\n' + memberDecorationRoutesSource + '\n' + chatToolsRoutesSource + '\n' + memberProfileRoutesSource);
   const htmlText = fs.readFileSync(mainPath, 'utf8');
   const checks = [
     ['room create, edit, delete, lock, and image permissions are separate catalog entries', ['room_create','room_edit','room_delete','room_lock','room_image_manage'].every(k=>serverText.includes(k+':'))],
     ['legacy room umbrella migrates to all individual room permissions', serverText.includes("if(set.has('rooms_manage')){for(const key of ['room_create','room_edit','room_delete','room_lock','room_image_manage','room_pin'])set.add(key);set.delete('rooms_manage');}")],
-    ['room route permission resolver distinguishes each operation', serverText.includes("if(p==='/api/admin/room'&&req.method==='POST')return 'room_create'") && serverText.includes("if(/\\/lock$/.test(p))return 'room_lock'") && serverText.includes("if(req.method==='PATCH')return 'room_edit'") && serverText.includes("return 'room_delete'")],
+    ['room route permission resolver distinguishes each operation', serverText.includes("if(p==='/api/admin/room'&&req.method==='POST')return 'room_create'") && serverText.includes("if(/^\\/api\\/admin\\/room\\/[^/]+\\/lock$/.test(p)&&['POST','DELETE'].includes(req.method))return 'room_lock'") && serverText.includes("if(/^\\/api\\/admin\\/room\\/[^/]+$/.test(p)&&req.method==='PATCH')return 'room_edit'") && serverText.includes("if(/^\\/api\\/admin\\/room\\/[^/]+$/.test(p)&&req.method==='DELETE')return 'room_delete'")],
     ['gift catalogue upload and deletion require gift_catalog_manage separately from gift sending', giftRoutesSource.includes("hasPermission(req.user,'gift_catalog_manage')") && giftRoutesSource.includes("if(!hasPermission(req.user,'gifts'))return res.status(403)")],
     ['legacy gift permission migrates to preserve catalogue management access', serverText.includes("if(set.has('gifts'))set.add('gift_catalog_manage')")],
     ['room UI hides create/edit/delete/lock/image actions without their matching permissions', htmlText.includes("hasClientPermission('room_create')") && htmlText.includes("hasClientPermission('room_image_manage')") && htmlText.includes("hasClientPermission('room_lock')") && htmlText.includes("hasClientPermission('room_edit')") && htmlText.includes("hasClientPermission('room_delete')")],
     ['gift catalogue UI visibility uses its own permission', htmlText.includes("hasClientPermission('gift_catalog_manage')")],
-    ['role permission editor exposes all room sub-permissions and separate gift catalogue control', ['room_create','room_edit','room_delete','room_lock','room_image_manage','gift_catalog_manage'].every(k=>htmlText.includes(k)) && htmlText.includes("['الغرف والرسائل والنقل',['room_create','room_edit','room_delete','room_lock','room_image_manage','room_pin','messages_delete','room_move']]")],
+    ['role permission editor exposes all room sub-permissions and separate gift catalogue control', ['room_create','room_edit','room_delete','room_lock','room_access_restricted','room_image_manage','gift_catalog_manage'].every(k=>htmlText.includes(k)) && htmlText.includes("['الغرف والرسائل والنقل',['room_create','room_edit','room_delete','room_lock','room_access_restricted','room_image_manage','room_pin','messages_delete','room_move']]")],
     ['admin navigation filters the real tab buttons and recognizes granular room/gift access', htmlText.includes("document.querySelectorAll('.overlay.admin .tabs button')") && htmlText.includes("rooms:['room_create','room_edit','room_delete','room_lock','room_image_manage','room_pin'].some(can)") && htmlText.includes("gifts:can('gifts')||can('gift_catalog_manage')||can('vip')")],
   ];
   for (const [label, ok] of checks) ok ? pass(label) : fail(label);
@@ -2699,7 +2669,7 @@ try {
     ['rank artwork manager can read rank labels without rank-assignment permission and does not receive permission arrays',src.includes('const canAssign=isOwner(req.user)||hasPermission(req.user,\'rank_assign\');const canArt=canManageRankArt(req.user);if(!canAssign&&!canArt)')&&src.includes('if(!canAssign)delete item.permissions;')],
     ['rank art and per-member decoration are independent permission keys',src.includes("rank_art_manage:'إدارة مكتبة أشكال الرتب وربطها بالرتب'")&&src.includes("member_decoration_manage:'تخصيص وإزالة زخرفة عضو محدد'")],
     ['rank art library upload validates supported image types and stores metadata',src.includes("/api/admin/rank-art/upload")&&src.includes("['image/gif','image/png','image/jpeg','image/webp']")&&src.includes('db.rankArtCatalog=[...(previous||[]),item]')],
-    ['rank artwork assignment is permission-gated and restricted to the seven ranks',src.includes("/api/admin/rank-art/assign")&&src.includes("hasPermission(req.user,'rank_art_manage')")&&src.includes('RANK_PERMISSION_PROFILES.includes(rank)')],
+    ['rank artwork assignment is permission-gated and restricted to the seven ranks',src.includes("/api/admin/rank-art/assign")&&src.includes("hasPermission(req.user,'rank_art_manage')")&&src.includes('!rankDefinition(rank)')],
     ['rank art deletion clears references without deleting ranks or members',src.includes("app.delete('/api/admin/rank-art/:id'")&&src.includes('delete profileData.customDecorationImage')&&src.includes('delete rank.artUrl')],
     ['individual member decoration assignment is permission-gated and protects the owner',src.includes("/api/admin/member-decoration")&&src.includes("hasPermission(req.user,'member_decoration_manage')")&&src.includes('isOwnerName(n)')],
     ['rank and member artwork render beside names',html.includes('x.profile.rankArt')&&html.includes('x.profile.customDecorationImage')],
@@ -2718,11 +2688,11 @@ try {
   ['v46.76.0 one-time migration adds new permissions only to previously full-permission admin rank/accounts',src.includes('adminFeaturePermissionMigrationVersion')&&src.includes('previous.every(key=>(adminFull.permissions||[]).includes(key))')&&src.includes('previous.every(key=>permissions.includes(key))')],
   ['v46.76.0 subscription endpoints require subscriptions_manage',src.includes("subscriptions_manage:'إدارة خطط")&&fs.readFileSync(path.join(root,'lib/admin/subscription-routes.js'),'utf8').includes("app.get('/api/admin/subscriptions'")&&fs.readFileSync(path.join(root,'lib/admin/subscription-routes.js'),'utf8').includes("app.post('/api/admin/subscriptions/assign'")&&fs.readFileSync(path.join(root,'lib/admin/subscription-routes.js'),'utf8').includes("app.post('/api/admin/subscriptions/cancel'")],
   ['subscription renewal extends from the later of now or current expiry',fs.readFileSync(path.join(root,'lib/admin/subscription-routes.js'),'utf8').includes('start = Math.max(now, Number(sub.expiresAt) || now)')],
-  ['subscription plan VIP expiry is linked to the subscription and removed on cancellation',fs.readFileSync(path.join(root,'lib/admin/subscription-routes.js'),'utf8').includes('memberProfile.vipSubscriptionId = sub.id')&&fs.readFileSync(path.join(root,'lib/admin/subscription-routes.js'),'utf8').includes('memberProfile.vipSubscriptionId === sub.id')],
+   ['subscription plans grant and revoke the linked super rank without touching VIP gifts',fs.readFileSync(path.join(root,'lib/admin/subscription-routes.js'),'utf8').includes('memberProfile.rankSubscriptionId = sub.id')&&fs.readFileSync(path.join(root,'lib/admin/subscription-routes.js'),'utf8').includes("String(memberProfile.rankSubscriptionId || '') === String(sub.id || '')")&&!fs.readFileSync(path.join(root,'lib/admin/subscription-routes.js'),'utf8').includes('memberProfile.vipSubscriptionId')&&!fs.readFileSync(path.join(root,'lib/admin/subscription-routes.js'),'utf8').includes('sub.grantsVip =')],
   ['ad campaign management validates image and URL and supports scheduling',fs.readFileSync(path.join(root,'lib/admin/ad-campaign-routes.js'),'utf8').includes("app.post('/api/admin/ads'")&&fs.readFileSync(path.join(root,'lib/admin/ad-campaign-routes.js'),'utf8').includes('endsAt <= startsAt')&&fs.readFileSync(path.join(root,'lib/admin/ad-campaign-routes.js'),'utf8').includes("app.get('/api/public/ads'")],
   ['control center has independent permission-gated read/write routes',fs.readFileSync(path.join(root,'lib/admin/control-center-routes.js'),'utf8').includes("app.get('/api/admin/control-center'")&&fs.readFileSync(path.join(root,'lib/admin/control-center-routes.js'),'utf8').includes("app.put('/api/admin/control-center'")&&fs.readFileSync(path.join(root,'lib/admin/control-center-routes.js'),'utf8').includes("hasPermission(user, 'control_center_manage')")],
   ['new administration capabilities appear in rank permission editor',html.includes("'ads_manage'")&&html.includes("'subscriptions_manage'")&&html.includes("'control_center_manage'")],
-  ['new admin tabs are visible only when their matching permissions are granted',html.includes("adminTab('ads')")&&html.includes("adminTab('subscriptions')")&&html.includes("adminTab('controlcenter')")&&html.includes("subscriptions:can('subscriptions_manage')")],
+  ['secondary admin tools are nested under additions and retain matching permission gates',html.includes("siteActions.push(`<button type=\"button\" onclick=\"adminTab('ads')\">الحملات الإعلانية</button>`)")&&html.includes("siteActions.push(`<button type=\"button\" onclick=\"adminTab('controlcenter')\">مركز التحكم بوحدات الدردشة</button>`)")&&html.includes("<button onclick=\"adminTab('subscriptions')\">الاشتراكات</button>")&&html.includes("subscriptions:can('subscriptions_manage')")&&html.includes("if(!me?.owner&&!hasClientPermission('subscriptions_manage'))")],
   ['both browser entry files are identical',fs.readFileSync(mainPath,'utf8')===fs.readFileSync(path.join(root,'index.html'),'utf8')],
   ['v46.76.1 Arabic welcome editor has add/delete/enable/save controls and uses existing permission-gated API',html.includes('async function welcomeMessagesEditor()')&&html.includes('function addWelcomeMessageRow()')&&html.includes('function removeWelcomeMessageRow(')&&html.includes('async function saveWelcomeMessages()')&&html.includes("else if(t==='welcome'){b.innerHTML=await welcomeMessagesEditor()}")&&fs.readFileSync(path.join(root,'lib/admin/welcome-message-routes.js'),'utf8').includes("app.put('/api/admin/welcome-messages', requireAdmin,")],
   ['both browser entry files are identical',fs.readFileSync(mainPath,'utf8')===fs.readFileSync(path.join(root,'public','index.html'),'utf8')],
@@ -2799,7 +2769,7 @@ try {
   ['v46.93.32 personal banner upload and deletion are restricted to personal_banner server-side',bannerSource.includes("app.post('/api/profile/banner',requireAuth,(req,res,next)=>{if(!hasPermission(req.user,'personal_banner'))")&&bannerSource.includes("app.delete('/api/profile/banner',requireAuth,async(req,res)=>{")&&bannerSource.includes("if(!hasPermission(req.user,'personal_banner')){returnres.status(403)")],
   ['v46.93.2 banner images use validated image-only upload middleware',bannerSource.includes("uploadImage.single('file'),validateUploadedContent('image')")],
   ['v46.93.2 banners are separate from rank art and member decorations',bannerRoutes.includes('Personal banners remain separate from rank artwork and member decorations')&&bannerSource.includes('current.banner=')],
-  ['v46.93.32 permission editor separates personal banners and chat banners',html.includes("['الملف الشخصي',['profile_edit','avatar_delete']]")&&html.includes("['البنر الشخصي',['personal_banner']]")&&html.includes("['بنرات الدردشة',['chat_banners_manage']]")],
+  ['v46.93.32 permission editor separates personal banners and chat banners',html.includes("['الملف الشخصي',['nickname_change','profile_edit','avatar_delete']]")&&html.includes("['البنر الشخصي',['personal_banner']]")&&html.includes("['بنرات الدردشة',['chat_banners_manage']]")],
   ['v46.93.2 authorized members can manage their personal banner and oversized images are compressed',html.includes('choosePersonalBanner')&&html.includes("canvas.toBlob(resolve,'image/webp',0.84)")&&html.includes('deletePersonalBanner')],
   ['v46.93.2 member information panel renders the personal banner',html.includes('personalBannerIdentity(p,dn')&&html.includes('rimazProfileMiniAvatar')&&html.includes('profileTop')],
   ['v46.93.32 legacy banner permission migrates to personal only and full-admin migration is bounded',src.includes("set.add('personal_banner');set.delete('banner_upload')")&&src.includes('bannerPermissionsSplitMigrationVersion')&&src.includes("previous.every(key=>(adminFull.permissions||[]).includes(key))")],
@@ -2844,20 +2814,20 @@ const offerStart=callSource.indexOf("socket.on('call-offer'"), answerStart=callS
   const checks = [
     ['public, private, and wall composer inputs align left while preserving RTL direction', client.includes('font-size:14px!important;direction:ltr;text-align:left;unicode-bidi:plaintext}') && client.includes('font:inherit;line-height:1.25;text-align:left;direction:rtl;unicode-bidi:plaintext}') && ['msgInput','privateText','wallText'].every(id => client.includes(`id="${id}"`))],
     ['public composer left alignment is scoped and does not override private or wall composers', client.includes('font-size:14px!important;direction:ltr;text-align:left;unicode-bidi:plaintext}') && !client.includes('.composerRichInput{text-align:left!important;direction:ltr!important')],
-    ['private media UI uses the configured sender threshold and full-admin exemption', client.includes('function sharePrivate(){const required=Number(window.siteLikeThresholds?.privateMedia??500);if(me.likes<required&&!me.fullAdmin)')],
-    ['private calls use the configured media threshold and full-admin exemption', client.includes('async function startCall(camera){const requiredLikes=Number(window.siteLikeThresholds?.privateMedia??500);if(Number(me.likes||0)<requiredLikes&&!me.fullAdmin)')],
+    ['private media UI uses the configured sender threshold and full-admin exemption', client.includes('function sharePrivate(){const required=Number(window.siteLikeThresholds?.privateMedia??90000);if(me.likes<required&&!me.fullAdmin)')],
+    ['private calls use the configured media threshold and full-admin exemption', client.includes('async function startCall(camera){const requiredLikes=Number(window.siteLikeThresholds?.privateMedia??90000);if(Number(me.likes||0)<requiredLikes&&!me.fullAdmin)')],
     ['session payload exposes a distinct full-permission admin flag', source.includes('fullAdmin:isFullPermissionAdmin(s)')],
     ['private media endpoint uses the configured sender-side threshold', mediaUploadRoutesSource.includes('if (scope === \'private\' && !canMedia(user))') && source.includes("privateMediaLikesRequired: () => getLikeThreshold('privateMedia')") && !source.includes('canSendPrivateMedia')],
     ['notices use the configured sender-side threshold only', source.includes("getNoticeLikesRequired: () => getLikeThreshold('notice')") && source.includes("function canNotice(u){ return !!u&&(isFullPermissionAdmin(u)||userLikes(u)>=getLikeThreshold('notice')); }")],
     ['voice-room mic uses the configured threshold on the server', source.includes("roomMicLikesRequired: () => getLikeThreshold('roomMic')") && micControlSource.includes('if (!canRaiseRoomMic(user))') && micControlSource.includes('roomMicLikesRequired') && !micLine.includes('micLikesRequired') && source.includes("function canRaiseRoomMic(u){ return !!u&&(isFullPermissionAdmin(u)||userLikes(u)>=getLikeThreshold('roomMic')); }") && !source.includes('voice_mic_override')],
-    ['voice-room client blocks zero-like users before requesting microphone access', client.includes("const requiredLikes=Number(window.siteLikeThresholds?.roomMic??30);if(Number(me.likes||0)<requiredLikes&&!me.fullAdmin)return toast('رفع المايك في الغرف الصوتية يفتح عند '+requiredLikes+' إعجاب')") && client.indexOf("if(Number(me.likes||0)<30&&!me.fullAdmin)") < client.indexOf('navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true},video:false})')],
+    ['voice-room client blocks zero-like users before requesting microphone access', client.includes("const requiredLikes=Number(window.siteLikeThresholds?.roomMic??5000);if(Number(me.likes||0)<requiredLikes&&!me.fullAdmin)return toast('رفع المايك في الغرف الصوتية يفتح عند '+requiredLikes+' إعجاب')") && client.indexOf("if(Number(me.likes||0)<30&&!me.fullAdmin)") < client.indexOf('navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true},video:false})')],
     ['old per-room mic threshold controls and payloads are removed from the client', !client.includes('publicRoomLikes') && !client.includes('rmlikes') && !client.includes('micLikesRequired')],
     ['new room creation no longer stores a custom mic-like threshold', roomCreateRoutes.length===2 && roomCreateRoutes.every(line=>!line.includes('micLikesRequired'))],
     ['old persisted room mic threshold is removed at startup', source.includes('delete r.micLikesRequired')],
     ['call offer gates the caller only and does not inspect recipient likes', offerLine.includes('if (!canMedia(u))') && !offerLine.includes('canMedia(target[1])') && !offerLine.includes('500 إعجاب للطرفين')],
     ['call answer exempts the recipient and revalidates only the original caller', answerLine.includes('if (!canMedia(target[1]))') && !answerLine.includes('!canMedia(u)') && answerLine.includes('state.callee !== sid')],
     ['retired staff/media/mic bypass permissions are absent from catalog and UI', !source.includes("staff_notice:'") && !source.includes("staff_media:'") && !source.includes("voice_mic_override:'") && !client.includes("'staff_notice'") && !client.includes("'staff_media'") && !client.includes("'voice_mic_override'")],
-    ['permission schema version reflects the retired bypass capabilities', source.includes('permissionSchemaVersion:16') && client.includes('permissionSchemaVersion:compatibility.permissionSchemaVersion||16')],
+    ['permission schema version reflects the retired bypass capabilities', source.includes('permissionSchemaVersion:22') && client.includes('permissionSchemaVersion:compatibility.permissionSchemaVersion||22')],
     ['private text messages remain independent of likes restrictions', fs.readFileSync(path.join(root,'lib/chat/private-message-handler.js'),'utf8').includes("socket.on('private-message'") && !fs.readFileSync(path.join(root,'lib/chat/private-message-handler.js'),'utf8').includes('canMedia(')]
   ];
   for (const [label, ok] of checks) ok ? pass(label) : fail(label);
@@ -3455,7 +3425,7 @@ try {
   const wall=Array.from({length:300},(_,index)=>({id:'post-'+(index+1),media:index===0?{url:'/uploads/evicted-wall.mp4'}:null}));
   const db={wall,wallLikes:{'post-1':['member-a'],'post-2':['member-b']},wallComments:{'post-1':['old-comment'],'post-2':['keep-comment']}};
   const events=[];
-  const context={db,withChatPersistenceTransaction:work=>Promise.resolve().then(work),saveAsync:async()=>events.push(['save',db.wall.length]),removePublicUploadIfUnreferenced:url=>events.push(['unlink',url])};
+  const context={db,keyName:value=>String(value||'').trim().toLowerCase(),getWallPostCooldown,withChatPersistenceTransaction:work=>Promise.resolve().then(work),saveAsync:async()=>events.push(['save',db.wall.length]),removePublicUploadIfUnreferenced:url=>events.push(['unlink',url])};
   vm.createContext(context);
   vm.runInContext(helper+';globalThis.appendTestWallPost=appendWallPost;',context);
   const removed=await context.appendTestWallPost({id:'post-301',media:null});
@@ -3481,7 +3451,7 @@ try {
   const likes={'post-1':['member-a']},comments={'post-1':['comment']};
   const db={wall,wallLikes:likes,wallComments:comments};
   const events=[];
-  const context={db,withChatPersistenceTransaction:work=>Promise.resolve().then(work),saveAsync:async()=>{events.push('save');throw new Error('simulated disk failure');},removePublicUploadIfUnreferenced:url=>events.push('unlink:'+url)};
+  const context={db,keyName:value=>String(value||'').trim().toLowerCase(),getWallPostCooldown,withChatPersistenceTransaction:work=>Promise.resolve().then(work),saveAsync:async()=>{events.push('save');throw new Error('simulated disk failure');},removePublicUploadIfUnreferenced:url=>events.push('unlink:'+url)};
   vm.createContext(context);
   vm.runInContext(helper+';globalThis.appendTestWallPost=appendWallPost;',context);
   let rejected=false;
@@ -4788,4 +4758,39 @@ try {
   pass('built-in bot command parsing, permission checks, statistics, and announcements are isolated behind injected dependencies');
 } catch (error) {
   fail('built-in bot command module boundary', error.message);
+}
+
+
+// Reference-video member card: preserve actions but match the visible row order and collapse secondary tools.
+try {
+  const html = fs.readFileSync(mainPath, 'utf8');
+  const start = html.indexOf('async function openMemberProfile(name)');
+  const end = html.indexOf('\nasync function openMembers()', start);
+  const member = html.slice(start, end);
+  const primaryStart = member.indexOf('const primaryRows=[');
+  const primaryEnd = member.indexOf('];', primaryStart);
+  const primary = member.slice(primaryStart, primaryEnd);
+  const ordered = [
+    "['avatar_delete'", "['member_nicknames_view'", "['gifts'",
+    "['global_kick'", "['kick_room'", "['member_banner_manage'",
+    "['global_ban'", "['mute_room'", "['ignore_action'"
+  ];
+  const positions = ordered.map(token => primary.indexOf(token));
+  assert.ok(start >= 0 && end > start && primaryStart >= 0 && positions.every(i => i >= 0));
+  assert.deepEqual(positions, positions.slice().sort((a,b)=>a-b), 'primary card controls must retain the video row order');
+  const secondaryStart = member.indexOf('const secondaryRows=[');
+  const secondaryEnd = member.indexOf('];', secondaryStart);
+  const secondary = member.slice(secondaryStart, secondaryEnd);
+  assert.ok(secondary.includes("['wall_delete_user'") && secondary.includes("['ban_room'") && secondary.includes("['member_ip'"));
+  assert.ok(member.includes("can('rank_assign')") && member.includes('classicRankChoice'), 'rank assignment remains available inside the member tools');
+  const toolsToggle = member.indexOf('id="rimazRefToolsToggle"');
+  const secondaryRender = member.indexOf('rimazRefSecondaryGrid', toolsToggle);
+  const toolsPanel = member.indexOf('id="rimazRefForms"', toolsToggle);
+  assert.ok(toolsToggle >= 0 && toolsPanel > toolsToggle && secondaryRender > toolsPanel, 'secondary actions must stay inside the collapsed administrative tools');
+  assert.ok(member.includes("me?.staff&&key(name)!==key(me.name)?'':`<button type=\"button\" class=\"ignore\""));
+  assert.equal((member.match(/ignoreUser\(/g)||[]).length, 2, 'ignore action remains available once for staff and once for ordinary member profile rendering');
+  assert.equal(fs.readFileSync(mainPath,'utf8'), fs.readFileSync(path.join(root,'public','index.html'),'utf8'));
+  pass('reference-video member card rows match the recorded order; secondary controls remain available in collapsed tools');
+} catch (error) {
+  fail('reference-video member card layout and action retention', error.message);
 }

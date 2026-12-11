@@ -79,6 +79,18 @@ test('deleting a room evicts every member and clears room-scoped runtime state',
   assert.ok(state.peerEvents.some(event => event.event === 'kicked' && event.payload.deleted === true));
 });
 
+test('microphone-enabled ordinary rooms broadcast voice state', () => {
+  const roomEvents = [];
+  const service = createRoomRuntime({
+    roomSockets: new Map(), socketUsers: new Map(), voiceSpeakers: new Map(), activeVoicePairs: new Map(),
+    getRooms: () => [{ id: 'ordinary-mic', kind: 'public', micEnabled: true, mics: 3 }],
+    emitRoom: (room, event, payload) => roomEvents.push({ room, event, payload }),
+    socketBySession: () => null
+  });
+  assert.equal(service.emitVoiceState('ordinary-mic'), true);
+  assert.equal(roomEvents[0].payload.limit, 3);
+});
+
 test('non-voice rooms do not broadcast voice state and unknown sessions are safe', () => {
   const state = fixture();
   state.service.removeSessionFromRoom('missing', 'ordinary-room');

@@ -7,7 +7,7 @@ const { createLoginAttemptLimiter } = require('../lib/login-attempt-limiter');
 
 function createHarness(overrides = {}) {
   const routes = new Map();
-  const state = { events: [], sessionCalls: [], revokedSessions: [], permissions: new Set(), logs: [], nextMemberNumber: 1 };
+  const state = { events: [], failedLoginEvents: [], sessionCalls: [], revokedSessions: [], permissions: new Set(), logs: [], nextMemberNumber: 1 };
   const user = { hash: 'stored-hash', role: 'member' };
   const db = { users: { member: user }, guests: {}, profiles: {}, siteSettings: {}, memberNumbers: {} };
   const app = { post(path, ...handlers) { routes.set(path, handlers); } };
@@ -33,6 +33,7 @@ function createHarness(overrides = {}) {
     revokeSession: async (...args) => { state.revokedSessions.push(args); },
     sessionUser: sid => ({ sid }),
     recordLoginEvent: async (...args) => { if (state.failLoginEvent) throw new Error('login event unavailable'); state.events.push(args); },
+    recordLoginFailure: async (...args) => { if (state.failLoginFailure) throw new Error('failed login event unavailable'); state.failedLoginEvents.push(args); },
     isOwner: () => false,
     hasPermission: (_account, permission) => state.permissions.has(permission),
     loginAttemptLimiter: createLoginAttemptLimiter({ maxAttempts: 2, windowMs: 60000 }),
@@ -41,8 +42,8 @@ function createHarness(overrides = {}) {
   };
   registerEntryRoutes(app, dependencies);
 
-  async function invoke(path, body = {}) {
-    const req = { body, headers: {}, socket: { remoteAddress: '203.0.113.7' } };
+  async function invoke(path, body = {}, headers = {}) {
+    const req = { body, headers, socket: { remoteAddress: '203.0.113.7' } };
     const result = { statusCode: 200, headers: {}, body: null };
     const res = {
       setHeader(name, value) { result.headers[name] = value; return this; },
@@ -233,9 +234,21 @@ test('failed normal logins are counted and the next request is rate limited', as
   const h = createHarness();
   assert.equal((await h.invoke('/api/login', { name: 'member', password: 'wrong' })).statusCode, 401);
   assert.equal((await h.invoke('/api/login', { name: 'member', password: 'wrong' })).statusCode, 401);
+  assert.equal(h.state.failedLoginEvents.length, 2);
+  assert.deepEqual(h.state.failedLoginEvents[0].slice(1), ['member', 'member', 'normal']);
   const blocked = await h.invoke('/api/login', { name: 'member', password: 'correct' });
   assert.equal(blocked.statusCode, 429);
   assert.equal(blocked.headers['Retry-After'], '60');
+});
+
+test('failed login audit persistence failure does not reveal credentials or change the authentication response', async () => {
+  const h = createHarness({ loginAttemptLimiter: { getRemainingMs: () => 0, recordFailure: () => 0, reset: () => 0 } });
+  h.state.failLoginFailure = true;
+  const result = await h.invoke('/api/login', { name: 'member', password: 'never-store-this-secret' });
+  assert.equal(result.statusCode, 401);
+  assert.match(result.body.error, /غير صحيح/);
+  assert.equal(h.state.failedLoginEvents.length, 0);
+  assert.ok(h.state.logs.some(args => String(args[0]).includes('Failed login audit persistence failed')));
 });
 
 test('normal login binds its new session to the credential version verified before hashing completes', async () => {
@@ -296,4 +309,60 @@ test('administratively locked accounts cannot use normal or privileged login', a
   assert.match(privileged.body.error, /موقوف/);
   assert.equal(h.state.sessionCalls.length, 0);
   assert.equal(h.state.events.length, 0);
+});
+
+
+test('browser and OS allowlists are enforced server-side for guest entry', async () => {
+  const h = createHarness();
+  h.dependencies.db.siteSettings.clientAccess = {
+    browsers: { allowAll: false, allowed: { chrome: true } },
+    operatingSystems: { allowAll: true, allowed: {} }
+  };
+  const safari = await h.invoke('/api/guest', { name: 'visitor-safari' }, {
+    'user-agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 13_0) Version/17.0 Safari/605.1.15'
+  });
+  assert.equal(safari.statusCode, 403);
+  assert.equal(Object.hasOwn(h.dependencies.db.guests, 'visitor-safari'), false);
+  const chrome = await h.invoke('/api/guest', { name: 'visitor-chrome' }, {
+    'user-agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/120.0 Safari/537.36'
+  });
+  assert.equal(chrome.statusCode, 200);
+});
+
+test('browser and OS allowlists are enforced after credentials are verified but before member session creation', async () => {
+  const h = createHarness();
+  h.dependencies.db.siteSettings.clientAccess = {
+    browsers: { allowAll: false, allowed: { chrome: true } },
+    operatingSystems: { allowAll: false, allowed: { windows: true } }
+  };
+  const result = await h.invoke('/api/login', { name: 'member', password: 'correct' }, {
+    'user-agent': 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) Version/17.0 Mobile/15E148 Safari/604.1'
+  });
+  assert.equal(result.statusCode, 403);
+  assert.equal(h.state.sessionCalls.length, 0);
+});
+
+test('owner bootstrap remains available under client restrictions', async () => {
+  const bootstrap = createHarness({
+    env: { OWNER_NAME: 'owner', OWNER_BOOTSTRAP_PASSWORD: 'a-secure-bootstrap-token-123456' }
+  });
+  bootstrap.dependencies.db.siteSettings.clientAccess = {
+    browsers: { allowAll: false, allowed: {} },
+    operatingSystems: { allowAll: false, allowed: {} }
+  };
+  const created = await bootstrap.invoke('/api/register', {
+    name: 'owner', password: 'long-enough-password', bootstrapToken: 'a-secure-bootstrap-token-123456'
+  }, { 'user-agent': 'unknown-agent' });
+  assert.equal(created.statusCode, 200);
+});
+
+test('authenticated owner login remains available under client restrictions', async () => {
+  const h = createHarness({ isOwner: account => account?.name === 'member' });
+  h.dependencies.db.siteSettings.clientAccess = {
+    browsers: { allowAll: false, allowed: {} },
+    operatingSystems: { allowAll: false, allowed: {} }
+  };
+  const result = await h.invoke('/api/login', { name: 'member', password: 'correct' }, { 'user-agent': 'unknown-agent' });
+  assert.equal(result.statusCode, 200);
+  assert.equal(h.state.sessionCalls.length, 1);
 });

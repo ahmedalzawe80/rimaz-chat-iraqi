@@ -178,3 +178,80 @@ test('smiley image upload checks smileys_manage before multipart processing', as
   assert.equal(res.statusCode, 403);
   assert.equal(continued, false);
 });
+
+
+test('smiley catalog preserves and returns explicit numeric order', async () => {
+  const h = harness();
+  const route = h.routes.find(item => item.path === '/api/admin/chat-tools');
+  const res = response();
+  await route.handlers[1]({ user: {}, body: {
+    shortcuts: h.db.chatShortcuts,
+    smileys: [
+      { id: 'late', icon: '😎', name: 'متأخر', shortcut: 'م١', sortOrder: 20 },
+      { id: 'first', icon: '🙂', name: 'أول', shortcut: 'أ١', sortOrder: 2 }
+    ]
+  } }, res);
+  assert.equal(res.statusCode, 200);
+  assert.deepEqual(h.db.customSmileys.map(x => [x.id, x.sortOrder]), [['first', 2], ['late', 20]]);
+});
+
+test('smiley catalog rejects invalid order values without changing saved data', async () => {
+  const h = harness();
+  const before = h.db.customSmileys;
+  const route = h.routes.find(item => item.path === '/api/admin/chat-tools');
+  for (const sortOrder of [0, -1, 1.5, 10001, 'bad']) {
+    const res = response();
+    await route.handlers[1]({ user: {}, body: {
+      shortcuts: h.db.chatShortcuts,
+      smileys: [{ id: 'new', icon: '🙂', name: 'جديد', shortcut: 'ج١', sortOrder }]
+    } }, res);
+    assert.equal(res.statusCode, 400);
+    assert.equal(h.db.customSmileys, before);
+  }
+});
+
+
+test('chat-tools read returns smileys in their persisted numeric order', () => {
+  const h = harness();
+  h.db.customSmileys = [
+    { id: 'later', icon: '😎', name: 'لاحق', sortOrder: 9 },
+    { id: 'legacy', icon: '🙂', name: 'قديم' },
+    { id: 'first', icon: '😄', name: 'أول', sortOrder: 2 }
+  ];
+  const route = h.routes.find(item => item.path === '/api/chat-tools');
+  const res = response();
+  route.handlers[1]({ user: {} }, res);
+  assert.deepEqual(res.body.smileys.map(item => [item.id, item.sortOrder]), [
+    ['legacy', 2], ['first', 2], ['later', 9]
+  ]);
+});
+
+
+test('concurrent smiley uploads allocate unique increasing order inside the persistence transaction', async () => {
+  let queue = Promise.resolve();
+  let id = 0;
+  const h = harness({
+    crypto: { randomUUID: () => 'upload-' + (++id) },
+    withChatPersistenceTransaction: async fn => {
+      const current = queue.then(fn);
+      queue = current.catch(() => {});
+      return current;
+    },
+    saveAsync: async () => new Promise(resolve => setImmediate(resolve))
+  });
+  const route = h.routes.find(item => item.path === '/api/admin/chat-tools/smiley-upload');
+  const makeRequest = (filename, shortcut) => ({
+    user: {}, body: { name: filename, shortcut },
+    file: { filename, mimetype: 'image/png' }
+  });
+  const first = response(), second = response();
+  await Promise.all([
+    runHandlers(route.handlers, 1, makeRequest('first.png', 'ف١'), first),
+    runHandlers(route.handlers, 1, makeRequest('second.png', 'ف٢'), second)
+  ]);
+  assert.equal(first.statusCode, 200);
+  assert.equal(second.statusCode, 200);
+  const uploaded = h.db.customSmileys.filter(item => item.id.startsWith('upload-'));
+  assert.deepEqual(uploaded.map(item => item.sortOrder).sort((a, b) => a - b), [2, 3]);
+  assert.equal(new Set(uploaded.map(item => item.sortOrder)).size, 2);
+});
