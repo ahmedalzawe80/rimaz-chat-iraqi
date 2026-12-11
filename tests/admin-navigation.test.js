@@ -1240,3 +1240,34 @@ test('rank permission screen saves owner quotas with permissions and scopes bulk
   assert.ok(html.includes('if(quotas)payload.quotas=quotas'));
   assert.equal(fs.readFileSync(path.join(__dirname, '..', 'public', 'index.html'), 'utf8'), html);
 });
+
+test('rank artwork picker contains only owner-uploaded catalog items and follows the current rank definitions', () => {
+  const managerStart = html.indexOf('async function adminRankArtManager()');
+  const managerEnd = html.indexOf('async function uploadRankArtwork()', managerStart);
+  const manager = html.slice(managerStart, managerEnd);
+  assert.ok(managerStart >= 0 && managerEnd > managerStart);
+  assert.match(manager, /api\('\/api\/admin\/rank-art'\)/);
+  assert.match(manager, /window\.rankArtCatalog=Array\.isArray\(data\.items\)\?data\.items:\[\]/);
+  assert.match(manager, /\(window\.rankArtCatalog\|\|\[\]\)\.map\(item=>/);
+  assert.match(manager, /مكتبة الأيقونات فارغة حالياً/);
+  assert.match(manager, /accept="image\/gif,image\/png,image\/jpeg,image\/webp"/);
+  assert.match(manager, /onclick="uploadRankArtwork\(\)"/);
+
+  const permissionStart = html.indexOf('async function adminRankPermissionEditor()');
+  const permissionEnd = html.indexOf('function setAllRankPermissions', permissionStart);
+  const editor = html.slice(permissionStart, permissionEnd);
+  assert.ok(permissionStart >= 0 && permissionEnd > permissionStart);
+  assert.match(editor, /window\.rankArtRankBindings/);
+  assert.match(html, /const rankArtOptions=\(window\.rankArtCatalog\|\|\[\]\)\.map\(item=>item\)\.filter\(Boolean\)/);
+  assert.match(html, /rankArtOptions\.map\(item=>/);
+  assert.match(html, /\(window\.rankDefinitions\|\|\[\]\)\.map\(r=>/);
+  assert.doesNotMatch(editor, /rankArtOptions\s*=\s*\[[^\]]*(?:👑|♛|★|crown|super-black)/i);
+
+  const server = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
+  assert.match(server, /rankArtCatalog:\[\]/);
+  const routes = fs.readFileSync(path.join(__dirname, '..', 'lib', 'admin', 'member-decoration-routes.js'), 'utf8');
+  assert.match(routes, /db\.rankArtCatalog=\[\.\.\.\(previous\|\|\[\]\),item\]/);
+  assert.match(routes, /const item=artId\?rankArtItem\(artId\):null/);
+  assert.match(routes, /if\(artId&&!item\)return res\.status\(404\)/);
+  assert.equal(fs.readFileSync(path.join(__dirname, '..', 'public', 'index.html'), 'utf8'), html);
+});
