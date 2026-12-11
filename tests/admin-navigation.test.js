@@ -193,14 +193,14 @@ test('legacy Phone Host core sections keep their recorded vertical order', () =>
 });
 
 
-test('reference Extensions screen shows rank art, static gift icons, smileys, then Maintenance in one scroll', () => {
+test('reference Extensions screen keeps static gift icons, smileys, then Maintenance in one scroll', () => {
   const start = html.indexOf("else if(t==='smileys'){");
   const end = html.indexOf("else if(t==='rooms')", start);
   const section = html.slice(start, end);
   assert.ok(start >= 0 && end > start);
   const render = section.slice(section.indexOf('b.innerHTML='));
   assert.ok(render.startsWith('b.innerHTML=giftIconPanel+smileySection+maintenanceNavigation+extraTools'));
-  assert.ok(section.includes('await adminRankArtManager()'));
+  assert.doesNotMatch(section, /adminRankArtManager\(\)/);
   assert.ok(section.includes('adminReferenceGiftIconGrid(d)'));
   assert.ok(section.includes('adminSmileys(d)'));
   assert.ok(section.includes("adminTab('bots')"));
