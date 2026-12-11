@@ -1347,3 +1347,14 @@ The route regression suite covers custom creation, permission-catalog inclusion,
 The remaining reference-screen mismatch was placement: the red «حذف» action was available in the separate rank-management page, not beside the rank selector in «الصلاحيات». This follow-up adds that owner-only action beside the selector and reveals a replacement-rank chooser only after it is clicked. Built-in ranks never receive the delete action. The existing transactional server route remains the sole deletion path; no direct member-rank reset or destructive fallback was added.
 
 The four quota controls and their server enforcement remain unchanged by this presentation correction. Root `index.html` and `public/index.html` are updated identically.
+
+
+## PR37 follow-up — room/private conversation isolation and admin content sizing (2026-12-11)
+
+- Root cause found in the browser client: `joinRoom()` changed `currentRoom` and requested the new room without clearing the previous room's `#msgs` transcript. The server already scopes room history and live public messages by room, but stale DOM entries remained visible after navigation, making rooms appear mixed.
+- `joinRoom()` now clears the visible transcript and resets scroll position before requesting a different room. `exitRoom()` also clears the transcript. Rejoining the same room does not clear it unnecessarily.
+- Added a render-boundary guard in `addMessage()` so a room-scoped message cannot be appended unless its `room` matches the currently selected room (global announcements remain exempt).
+- Private text and media event handlers now reject events unless the authenticated client account is actually the sender or recipient, and render only when the active private peer is the other participant. This is defense in depth in addition to the server's pair-filtered history and recipient delivery.
+- Admin content sizing now overrides fixed/minimum table widths inside the right pane: tables use the available width and fixed layout with wrapped cells; forms, grids, fields, and images are constrained to the panel; the left vertical navigation remains distinct and the right pane owns its own scroll.
+- `index.html` and `public/index.html` are synchronized. Added `tests/client-chat-isolation.test.js` and expanded `tests/admin-navigation.test.js` with regression assertions.
+- These changes are in PR #37 only. They have not been merged or deployed. Exact-head GitHub validation is running; no success is claimed until both Node.js verification and the full Validate Rimaz Project workflow finish successfully.
