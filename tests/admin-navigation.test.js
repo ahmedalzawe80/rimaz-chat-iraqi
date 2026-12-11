@@ -739,7 +739,7 @@ test('virtual speaking-account form uses responsive fields and the reference cir
 test('admin tables fit narrow mobile content panes without a fixed desktop minimum width', () => {
   assert.match(html, /\.admin>\.adminPanel \.adminCard table\{[^}]*display:table;width:100%;min-width:0;max-width:100%;overflow:visible/);
   assert.match(html, /\.overlay\.admin>\.adminPanel table\{[^}]*table-layout:fixed!important/);
-  assert.doesNotMatch(html, /\.admin>\.adminPanel \.adminCard table\{min-width:560px/);
+  assert.doesNotMatch(html, /min-width:(?:560|620)px/);
   assert.match(html, /\.admin>\.adminPanel \.adminCard table th,\.admin>\.adminPanel \.adminCard table td\{border:1px solid/);
 });
 
