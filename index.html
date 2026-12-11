@@ -2415,7 +2415,7 @@ async function saveRankPermissions(){
   const payload={rank,permissions,permissionSchemaVersion:compatibility.permissionSchemaVersion||22};
   if(me?.owner||me?.role==='owner'){
    const quotaIds=['rankQuotaKick-','rankQuotaAnnouncements-','rankQuotaFixedRooms-','rankQuotaGifts-'];
-   const quotaElements=quotaIds.map(prefix=>editor.querySelector('#'+prefix+CSS.escape(rank)));
+   const quotaElements=quotaIds.map(prefix=>{const element=document.getElementById(prefix+rank);return element&&editor.contains(element)?element:null;});
    if(quotaElements.every(Boolean)){
     const values=quotaElements.map(input=>Number(input.value));
     if(values.some(value=>!Number.isSafeInteger(value)||value<0||value>999999))return toast('حدود الرتبة يجب أن تكون أعداداً صحيحة بين 0 و999999');
@@ -2526,12 +2526,11 @@ async function saveRankDefinition(id,returnTab='roles'){
  const name=document.getElementById('rankName-'+id)?.value;
  const level=Number(document.getElementById('rankLevel-'+id)?.value);
  const icon=document.getElementById('rankIcon-'+id)?.value||'';
- const existingDefinition=(window.rankDefinitions||window.adminCachedData?.rankDefinitions||[]).find(item=>item.id===id)||{};
  const quotaInputs=['rankQuotaKick-','rankQuotaAnnouncements-','rankQuotaFixedRooms-','rankQuotaGifts-'].map(prefix=>document.getElementById(prefix+id));
- const quotas=quotaInputs.every(Boolean)?{kickDaily:Number(quotaInputs[0].value),announcementsDaily:Number(quotaInputs[1].value),fixedRooms:Number(quotaInputs[2].value),giftsDaily:Number(quotaInputs[3].value)}:{kickDaily:Number(existingDefinition.quotas?.kickDaily??1000),announcementsDaily:Number(existingDefinition.quotas?.announcementsDaily??1000),fixedRooms:Number(existingDefinition.quotas?.fixedRooms??1000),giftsDaily:Number(existingDefinition.quotas?.giftsDaily??1000)};
- if(Object.values(quotas).some(value=>!Number.isSafeInteger(value)||value<0||value>999999))return toast('حدود الرتبة يجب أن تكون أعداداً صحيحة بين 0 و999999');
+ const quotas=quotaInputs.every(Boolean)?{kickDaily:Number(quotaInputs[0].value),announcementsDaily:Number(quotaInputs[1].value),fixedRooms:Number(quotaInputs[2].value),giftsDaily:Number(quotaInputs[3].value)}:null;
+ if(quotas&&Object.values(quotas).some(value=>!Number.isSafeInteger(value)||value<0||value>999999))return toast('حدود الرتبة يجب أن تكون أعداداً صحيحة بين 0 و999999');
  try{
-  await api('/api/admin/ranks/'+encodeURIComponent(id),{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({name,level,icon,quotas})});
+  const payload={name,level,icon};if(quotas)payload.quotas=quotas;await api('/api/admin/ranks/'+encodeURIComponent(id),{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
   toast('تم حفظ اسم الرتبة وترتيبها وأيقونتها');
   window.adminCacheValid=false;
   await adminTab(returnTab);
