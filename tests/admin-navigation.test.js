@@ -662,7 +662,7 @@ test('left administration navigation preserves the exact reference-video order a
 });
 
 test('admin reference tables share readable bordered headers, cell spacing, and alternating rows', () => {
-  assert.match(html, /\.admin>\.adminPanel \.adminCard table\{display:block;width:100%;max-width:100%;overflow-x:auto;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch;border-collapse:collapse/);
+  assert.match(html, /\.admin>\.adminPanel \.adminCard table\{display:table;width:100%;min-width:0;max-width:100%;overflow:visible;border-collapse:collapse;table-layout:fixed/);
   assert.match(html, /\.admin>\.adminPanel \.adminCard table th,\.admin>\.adminPanel \.adminCard table td\{border:1px solid/);
   assert.match(html, /table tbody tr:nth-child\(even\)\{background:#f4f6f8\}/);
 });
@@ -736,9 +736,10 @@ test('virtual speaking-account form uses responsive fields and the reference cir
   assert.match(html, /\.virtualAccountAvatar\{position:relative;width:104px;height:104px/);
 });
 
-test('admin tables remain horizontally scrollable on narrow mobile content panes', () => {
-  assert.match(html, /\.admin>\.adminPanel \.adminCard table\{[^}]*overflow-x:auto/);
-  assert.match(html, /\.admin>\.adminPanel \.adminCard table\{[^}]*-webkit-overflow-scrolling:touch/);
+test('admin tables fit narrow mobile content panes without a fixed desktop minimum width', () => {
+  assert.match(html, /\.admin>\.adminPanel \.adminCard table\{[^}]*display:table;width:100%;min-width:0;max-width:100%;overflow:visible/);
+  assert.match(html, /\.overlay\.admin>\.adminPanel table\{[^}]*table-layout:fixed!important/);
+  assert.doesNotMatch(html, /\.admin>\.adminPanel \.adminCard table\{min-width:560px/);
   assert.match(html, /\.admin>\.adminPanel \.adminCard table th,\.admin>\.adminPanel \.adminCard table td\{border:1px solid/);
 });
 
