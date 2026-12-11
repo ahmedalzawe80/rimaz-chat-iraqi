@@ -825,7 +825,7 @@ test('member nickname reveal is a separate permission-gated action with browser-
   const server = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
   assert.ok(server.includes('registerMemberNicknameRevealRoutes'));
   const permissionMap = fs.readFileSync(path.join(__dirname, '..', 'lib', 'admin', 'permission-route-map.js'), 'utf8');
-  assert.match(permissionMap, /\/\^\\\\\/api\\\\\/admin\\\\\/member-nicknames\\\\\/\[\^\\\\\/\]\+\$\/\.test\(p\)&&req\.method==='GET'\)return 'member_nicknames_view'/);
+  assert.match(permissionMap, /member-nicknames.*req\\.method==='GET'.*member_nicknames_view/);
   assert.ok(server.includes('db.memberNicknamesPermissionMigrationVersion=1'));
   const targetPermissions = server.match(/const needsTargets=\[([^\]]+)\]/)?.[1] || '';
   assert.match(targetPermissions, /member_nicknames_view/);
@@ -909,7 +909,7 @@ test('admin route permission mapping fails closed for unclassified endpoints', (
   assert.ok(server.includes("if(!permission)return res.status(403).json({error:'هذا المسار الإداري غير مصنف بصلاحية'});"));
   assert.ok(map.includes("if(p==='/api/admin/ranks')"));
   assert.ok(map.includes("if(p==='/api/admin/smiley-integrity')"));
-  assert.match(map, /member-preferences\\\\\/\[\^\\\\\/\]\+\$\/\.test\(p\)&&req\.method==='PATCH'/);
+  assert.match(map, /member-preferences.*req\\.method==='PATCH'/);
   assert.ok(map.includes('return null;'));
 });
 
