@@ -391,3 +391,81 @@ test('member banner permission is independently assignable to a rank', async () 
   assert.deepEqual(result.body.permissions, ['kick_room', 'member_banner_manage']);
   assert.deepEqual(h.db.rankDefinitions[0].permissions, ['kick_room', 'member_banner_manage']);
 });
+
+
+test('rank permission save persists permissions and all four quotas in one atomic transaction', async () => {
+  const h = harness({ db: { rankDefinitions: [{
+    id: 'admin-full', name: 'مدير', permissions: ['kick_room'],
+    quotas: { kickDaily: 1000, announcementsDaily: 1000, fixedRooms: 1000, giftsDaily: 1000 }
+  }] } });
+  const result = await h.invoke('PUT', '/api/admin/permissions', {
+    user: { owner: true },
+    body: {
+      rank: 'admin-full',
+      permissions: ['ban_room', 'kick_room'],
+      quotas: { kickDaily: 25, announcementsDaily: 10, fixedRooms: 2, giftsDaily: 5 }
+    }
+  });
+  assert.equal(result.statusCode, 200);
+  assert.deepEqual(h.db.rankDefinitions[0].permissions, ['ban_room', 'kick_room']);
+  assert.deepEqual(h.db.rankDefinitions[0].quotas, { kickDaily: 25, announcementsDaily: 10, fixedRooms: 2, giftsDaily: 5 });
+  assert.deepEqual(result.body.quotas, h.db.rankDefinitions[0].quotas);
+  assert.equal(h.state.transactions, 1);
+  assert.equal(h.state.saves, 1);
+  assert.deepEqual(h.state.events, [
+    ['permissions-updated', { rank: 'admin-full' }],
+    ['rank-definitions-updated', { rank: 'admin-full' }]
+  ]);
+});
+
+test('delegated permission managers cannot change owner-only rank quotas', async () => {
+  const h = harness();
+  const before = structuredClone(h.db.rankDefinitions[0]);
+  const result = await h.invoke('PUT', '/api/admin/permissions', {
+    user: { name: 'member' },
+    body: {
+      rank: 'admin-full', permissions: ['kick_room'],
+      quotas: { kickDaily: 1, announcementsDaily: 1, fixedRooms: 1, giftsDaily: 1 }
+    }
+  });
+  assert.equal(result.statusCode, 403);
+  assert.deepEqual(h.db.rankDefinitions[0], before);
+  assert.equal(h.state.saves, 0);
+});
+
+test('invalid rank quotas reject the entire permission save without changing either field', async () => {
+  for (const quotas of [
+    { kickDaily: -1, announcementsDaily: 1, fixedRooms: 1, giftsDaily: 1 },
+    { kickDaily: 1, announcementsDaily: 1, fixedRooms: 1 },
+    { kickDaily: 1.5, announcementsDaily: 1, fixedRooms: 1, giftsDaily: 1 }
+  ]) {
+    const h = harness();
+    const before = structuredClone(h.db.rankDefinitions[0]);
+    const result = await h.invoke('PUT', '/api/admin/permissions', {
+      user: { owner: true },
+      body: { rank: 'admin-full', permissions: ['ban_room'], quotas }
+    });
+    assert.equal(result.statusCode, 400);
+    assert.deepEqual(h.db.rankDefinitions[0], before);
+    assert.equal(h.state.saves, 0);
+  }
+});
+
+test('failed combined rank permission and quota save restores both values and update timestamp', async () => {
+  const h = harness({ db: { rankDefinitions: [{
+    id: 'admin-full', name: 'مدير', permissions: ['kick_room'], updatedAt: 123,
+    quotas: { kickDaily: 1000, announcementsDaily: 900, fixedRooms: 8, giftsDaily: 700 }
+  }] } });
+  const before = structuredClone(h.db.rankDefinitions[0]);
+  h.state.failSave = true;
+  const result = await h.invoke('PUT', '/api/admin/permissions', {
+    user: { owner: true },
+    body: {
+      rank: 'admin-full', permissions: ['ban_room'],
+      quotas: { kickDaily: 1, announcementsDaily: 2, fixedRooms: 3, giftsDaily: 4 }
+    }
+  });
+  assert.equal(result.statusCode, 500);
+  assert.deepEqual(h.db.rankDefinitions[0], before);
+  assert.equal(h.state.events.length, 0);
+});
