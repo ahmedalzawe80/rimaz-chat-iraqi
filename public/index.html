@@ -1092,25 +1092,49 @@ html,body,.rimazLogin{font-family:Tahoma,Arial,sans-serif!important}
 </style>
 
 <style id="admin-reference-layout-contract">
-/* Keep the reference's fixed left navigation and give every selected section
-   the full remaining viewport. Wide data must wrap to the panel, not overlap it. */
-.overlay.admin{grid-template-columns:minmax(110px,min(37%,220px)) minmax(0,1fr)!important}
-.overlay.admin>.tabs{width:100%;min-width:0;max-width:100%;overflow-x:hidden}
-.overlay.admin>.adminPanel{width:100%;min-width:0;max-width:100%;overflow-x:hidden!important;overflow-y:auto!important;overscroll-behavior:contain}
-.overlay.admin>.adminPanel :is(.adminCard,.adminGrid,form,fieldset,section,details){min-width:0;max-width:100%;box-sizing:border-box}
-.overlay.admin>.adminPanel .adminGrid{grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr))}
-.overlay.admin>.adminPanel :is(table,.adminLoginHistoryTable,.adminFilterReferenceTable){display:table!important;width:100%!important;min-width:0!important;max-width:100%!important;table-layout:fixed!important;border-collapse:collapse;overflow:visible!important}
-.overlay.admin>.adminPanel :is(th,td){min-width:0!important;max-width:100%;padding:4px 2px!important;white-space:normal!important;overflow-wrap:anywhere!important;word-break:normal;font-size:clamp(9px,2.2vw,12px);line-height:1.35}
-.overlay.admin>.adminPanel :is(th,td) :is(button,input,select){min-width:0;max-width:100%;box-sizing:border-box}
-.overlay.admin>.adminPanel :is([style*="overflow-x:auto"],.table-responsive){max-width:100%;overflow-x:hidden!important;overscroll-behavior-x:contain}
+/* Reference layout: compact fixed left navigation, maximum practical right workspace. */
+.overlay.admin{
+ grid-template-columns:minmax(100px,min(28%,190px)) minmax(0,1fr)!important;
+}
+.overlay.admin>.tabs{
+ width:100%;min-width:0;max-width:100%;overflow-x:hidden;overflow-y:auto;
+}
+.overlay.admin>.adminPanel{
+ width:100%;min-width:0;max-width:100%;overflow-x:hidden!important;overflow-y:auto!important;
+ overscroll-behavior:contain;
+}
+.overlay.admin>.adminPanel :is(.adminCard,.adminGrid,form,fieldset,section,details){
+ min-width:0;max-width:100%;box-sizing:border-box;
+}
+.overlay.admin>.adminPanel .adminGrid{
+ grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));
+}
+.overlay.admin>.adminPanel table{
+ display:table!important;width:max-content!important;min-width:100%!important;
+ max-width:none!important;table-layout:auto!important;border-collapse:collapse;
+}
+.overlay.admin>.adminPanel :is(th,td){
+ min-width:64px!important;max-width:220px;padding:5px 4px!important;
+ white-space:normal!important;overflow-wrap:anywhere!important;word-break:normal;
+ font-size:clamp(10px,2.4vw,13px);line-height:1.4;
+}
+.overlay.admin>.adminPanel :is(th,td) :is(button,input,select){
+ min-width:0;max-width:100%;box-sizing:border-box;
+}
+.overlay.admin>.adminPanel :is([style*="overflow-x:auto"],.table-responsive){
+ width:100%;max-width:100%;overflow-x:auto!important;overflow-y:visible!important;
+ overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch;
+}
 .overlay.admin>.adminPanel img{max-width:100%;height:auto}
-.overlay.admin>.adminPanel :is(input,select,textarea){min-width:0;max-width:100%;box-sizing:border-box}
+.overlay.admin>.adminPanel :is(input,select,textarea){
+ min-width:0;max-width:100%;box-sizing:border-box;
+}
 @media(max-width:420px){
- .overlay.admin{grid-template-columns:minmax(105px,37%) minmax(0,1fr)!important}
- .overlay.admin .tabs button{padding-inline:8px!important;font-size:12px!important}
+ .overlay.admin{grid-template-columns:minmax(96px,28%) minmax(0,1fr)!important}
+ .overlay.admin .tabs button{padding-inline:7px!important;font-size:12px!important}
  .overlay.admin>.adminPanel{padding:4px!important}
  .overlay.admin>.adminPanel .adminCard{padding:6px!important}
- .overlay.admin>.adminPanel :is(th,td){padding:3px 1px!important;font-size:9px}
+ .overlay.admin>.adminPanel :is(th,td){min-width:58px!important;padding:4px 3px!important;font-size:10px}
 }
 </style></head><body><div id="app"></div>
 <script>
