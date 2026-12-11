@@ -268,3 +268,54 @@ test('decoration mutations reject permissions revoked while waiting for persiste
     assert.equal(h.definition.bannerUrl, previousBanner, scenario.path);
   }
 });
+
+test('rank-art upload appends only the uploaded asset to the existing catalog', async () => {
+  const h = createHarness();
+  const route = h.routes.find(item => item.path === '/api/admin/rank-art/upload');
+  const res = response();
+  await runHandlers(route.handlers, 1, {
+    user: { name: 'owner' }, body: { name: 'شارة جديدة' },
+    file: { filename: 'new-art.png', mimetype: 'image/png' }
+  }, res);
+  assert.equal(res.statusCode, 200);
+  assert.equal(h.db.rankArtCatalog.length, 2);
+  assert.equal(h.db.rankArtCatalog[0].id, 'art-1');
+  assert.equal(h.db.rankArtCatalog[1].id, 'new-id');
+  assert.equal(h.db.rankArtCatalog[1].name, 'شارة جديدة');
+  assert.equal(h.db.rankArtCatalog[1].image, '/uploads/new-art.png');
+  assert.deepEqual(h.state.removed, []);
+});
+
+test('rank-art upload rolls back the catalog and removes the uploaded file when persistence fails', async () => {
+  const h = createHarness({ saveAsync: async () => { throw new Error('disk full'); } });
+  const before = structuredClone(h.db.rankArtCatalog);
+  const route = h.routes.find(item => item.path === '/api/admin/rank-art/upload');
+  const res = response();
+  await runHandlers(route.handlers, 1, {
+    user: { name: 'owner' }, body: { name: 'غير محفوظ' },
+    file: { filename: 'failed-art.png', mimetype: 'image/png' }
+  }, res);
+  assert.equal(res.statusCode, 500);
+  assert.deepEqual(h.db.rankArtCatalog, before);
+  assert.deepEqual(h.state.removed, ['failed-art.png']);
+});
+
+test('rank-art deletion rolls back catalog, rank and member references when persistence fails', async () => {
+  const h = createHarness({ saveAsync: async () => { throw new Error('disk full'); } });
+  h.definition.artId = 'art-1';
+  h.definition.artUrl = '/uploads/art.png';
+  h.db.profiles.target = {
+    rank: 'member', customDecorationId: 'art-1', customDecorationImage: '/uploads/art.png',
+    customDecorationName: 'شارة', rankGrantedArt: '/uploads/art.png'
+  };
+  const beforeCatalog = structuredClone(h.db.rankArtCatalog);
+  const beforeProfile = structuredClone(h.db.profiles.target);
+  const route = h.routes.find(item => item.method === 'delete' && item.path === '/api/admin/rank-art/:id');
+  const res = response();
+  await route.handlers[1]({ user: {}, params: { id: 'art-1' } }, res);
+  assert.equal(res.statusCode, 500);
+  assert.deepEqual(h.db.rankArtCatalog, beforeCatalog);
+  assert.equal(h.definition.artId, 'art-1');
+  assert.equal(h.definition.artUrl, '/uploads/art.png');
+  assert.deepEqual(h.db.profiles.target, beforeProfile);
+});
