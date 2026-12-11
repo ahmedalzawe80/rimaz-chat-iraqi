@@ -1091,7 +1091,28 @@ html,body,.rimazLogin{font-family:Tahoma,Arial,sans-serif!important}
 @media(max-width:600px){.privateInlineMedia,.wallInlineMedia{width:min(100%,320px)!important;max-width:320px!important;max-height:210px!important}}
 </style>
 
-</head><body><div id="app"></div>
+<style id="admin-reference-layout-contract">
+/* Keep the reference's fixed left navigation and give every selected section
+   the full remaining viewport. Wide data must wrap to the panel, not overlap it. */
+.overlay.admin{grid-template-columns:minmax(110px,min(37%,220px)) minmax(0,1fr)!important}
+.overlay.admin>.tabs{width:100%;min-width:0;max-width:100%;overflow-x:hidden}
+.overlay.admin>.adminPanel{width:100%;min-width:0;max-width:100%;overflow-x:hidden!important;overflow-y:auto!important;overscroll-behavior:contain}
+.overlay.admin>.adminPanel :is(.adminCard,.adminGrid,form,fieldset,section,details){min-width:0;max-width:100%;box-sizing:border-box}
+.overlay.admin>.adminPanel .adminGrid{grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr))}
+.overlay.admin>.adminPanel :is(table,.adminLoginHistoryTable,.adminFilterReferenceTable){display:table!important;width:100%!important;min-width:0!important;max-width:100%!important;table-layout:fixed!important;border-collapse:collapse;overflow:visible!important}
+.overlay.admin>.adminPanel :is(th,td){min-width:0!important;max-width:100%;padding:4px 2px!important;white-space:normal!important;overflow-wrap:anywhere!important;word-break:normal;font-size:clamp(9px,2.2vw,12px);line-height:1.35}
+.overlay.admin>.adminPanel :is(th,td) :is(button,input,select){min-width:0;max-width:100%;box-sizing:border-box}
+.overlay.admin>.adminPanel :is([style*="overflow-x:auto"],.table-responsive){max-width:100%;overflow-x:hidden!important;overscroll-behavior-x:contain}
+.overlay.admin>.adminPanel img{max-width:100%;height:auto}
+.overlay.admin>.adminPanel :is(input,select,textarea){min-width:0;max-width:100%;box-sizing:border-box}
+@media(max-width:420px){
+ .overlay.admin{grid-template-columns:minmax(105px,37%) minmax(0,1fr)!important}
+ .overlay.admin .tabs button{padding-inline:8px!important;font-size:12px!important}
+ .overlay.admin>.adminPanel{padding:4px!important}
+ .overlay.admin>.adminPanel .adminCard{padding:6px!important}
+ .overlay.admin>.adminPanel :is(th,td){padding:3px 1px!important;font-size:9px}
+}
+</style></head><body><div id="app"></div>
 <script>
 const app=document.getElementById('app');sessionStorage.removeItem('rimaz_sid');localStorage.removeItem('rimaz_sid');let sid='',me=null,rooms=[],currentRoom='public',currentRoomPassword='',socket=null,activeOverlay=null,privateTo='',privateOpen=false,notifications=[],privateUnread={},wallUnread=0,wallOpenRequest=0,privateListRequest=0,privatePeerProfile={},privatePeerUser=null,privateMinimizedPeer=null,privateMessageBuffer=new Map(),privateHistoryLoadGeneration=0;const privateMediaObjectUrls=new Set();function clearPrivateMediaObjectUrls(){document.querySelectorAll('#layer audio,#layer video,.privateMediaViewer audio,.privateMediaViewer video').forEach(media=>{try{media.pause();media.removeAttribute('src');media.load?.()}catch{}});for(const url of privateMediaObjectUrls){try{URL.revokeObjectURL(url)}catch{}}privateMediaObjectUrls.clear();document.querySelectorAll('.privateMediaViewer').forEach(viewer=>viewer.remove());}
 const EMOJIS='😀 😃 😄 😁 😆 😅 😂 🤣 😊 😇 🙂 🙃 😉 😌 😍 🥰 😘 😗 😙 😚 😋 😛 😝 😜 🤪 🤨 🧐 🤓 😎 🤩 🥳 😏 😒 😞 😔 😟 😕 🙁 ☹️ 😣 😖 😫 😩 🥺 😢 😭 😤 😠 😡 🤬 🤯 😳 🥵 🥶 😱 😨 😰 😥 😓 🤗 🤔 🫡 🤭 🤫 🤥 😶 😐 😑 😬 🙄 😯 😦 😧 😮 😲 🥱 😴 🤤 😪 😵 🤐 🤑 🤠 😈 👿 👹 👺 🤡 💩 👻 💀 ☠️ 👽 👾 🤖 🎃 😺 😸 😹 😻 😼 😽 🙀 😿 😾 ❤️ 🧡 💛 💚 💙 💜 🖤 🤍 🤎 💔 ❤️‍🔥 💕 💞 💓 💗 💖 💘 💝 💟 💋 👍 👎 👌 ✌️ 🤞 🤟 🤘 🤙 👈 👉 👆 👇 ☝️ ✋ 🤚 🖐️ 🖖 👋 🤏 💪 🙏 👏 🙌 🫶 🤝 💅 👀 👁️ 🧠 🔥 ⭐ 🌟 ✨ 💫 💥 🎉 🎊 🌹 🌷 🌸 🌺 🌻 🦋 🕊️ ☀️ 🌙 ⚡ 💎 👑 🥀 🥰'.split(' ');
