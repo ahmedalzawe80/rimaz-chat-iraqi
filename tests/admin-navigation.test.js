@@ -149,7 +149,7 @@ test('admin room action declarations remain valid after editor refactors', () =>
 });
 
 test('admin navigation is a left vertical sidebar with the selected section on the right', () => {
-  assert.match(html, /\.overlay\.admin\{position:fixed!important;display:grid!important;grid-template-columns:minmax\(110px,min\(37%,220px\)\) minmax\(0,1fr\)/);
+  assert.match(html, /\.overlay\.admin\{position:fixed!important;display:grid!important;grid-template-columns:minmax\\(82px,min\\(23%,130px)\\) minmax\\(0,1fr)/);
   assert.match(html, /\.admin>\.tabs\{grid-column:1!important;grid-row:1!important;display:flex!important;flex-direction:column!important/);
   assert.match(html, /\.admin>\.tabs\{[^}]*background:#fff!important;border-right:1px solid #8c969e!important/);
   assert.match(html, /\.admin \.tabs button\{[^}]*min-height:46px!important[^}]*padding:10px 18px!important[^}]*font-size:14px!important/);
@@ -1198,7 +1198,7 @@ test('rank permission editor exposes the reference delete control for custom ran
 });
 
 test('admin keeps the left navigation compact and gives right-pane forms a responsive full-width column', () => {
-  assert.match(html, /grid-template-columns:minmax\(110px,min\(37%,220px\)\) minmax\(0,1fr\)/);
+  assert.match(html, /grid-template-columns:minmax\\(82px,min\\(23%,130px)\\) minmax\\(0,1fr)/);
   assert.match(html, /\.admin>\.adminPanel \.adminCard \.adminGrid\{grid-template-columns:repeat\(auto-fit,minmax\(min\(100%,280px\),1fr\)\);gap:5px\}/);
 });
 
@@ -1206,7 +1206,7 @@ test('admin keeps the left navigation compact and gives right-pane forms a respo
 
 test('admin reference layout keeps tables, forms and grids inside the right pane without horizontal clipping', () => {
   assert.ok(html.includes('id="admin-reference-layout-contract"'));
-  assert.match(html, /grid-template-columns:minmax\(92px,min\(25%,180px\)\) minmax\(0,1fr\)!important/);
+  assert.match(html, /grid-template-columns:minmax\\(82px,min\\(23%,130px)\\) minmax\\(0,1fr\\)!important/);
   assert.match(html, /\.overlay\.admin>\.adminPanel\{[^}]*overflow-x:hidden!important;overflow-y:auto!important/);
   assert.match(html, /\.overlay\.admin>\.adminPanel table\{[^}]*width:max-content!important;min-width:100%!important;max-width:none!important;\s*table-layout:auto!important/);
   assert.match(html, /\.overlay\.admin>\.adminPanel :is\(\[style\*="overflow-x:auto"\],\.table-responsive,\.table-wrap,\.adminTableWrap\)\{[^}]*overflow-x:auto!important/);
