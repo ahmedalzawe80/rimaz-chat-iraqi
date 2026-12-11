@@ -1076,6 +1076,13 @@ test('rank permissions page exposes the existing rank catalog manager instead of
   assert.ok(html.includes("else if(t==='roles'){b.innerHTML=await adminRankManager(d)}"));
 });
 
+test('member rank assignment shows the current expiry state alongside the current rank', () => {
+  assert.match(html, /const currentRankUntil=Number\(uAdmin\.profile\?\.rankUntil\)\|\|0/);
+  assert.match(html, /currentRankDurationLabel=!currentAssignedRank\?'—':currentRankUntil\?/);
+  assert.ok(html.includes('مدة الرتبة الحالية:'));
+  assert.ok(html.includes("new Date(currentRankUntil).toLocaleDateString('ar-IQ')"));
+});
+
 test('member admin rank assignment is visible in the member profile while other admin tools remain available', () => {
   const rankStart = html.indexOf('aria-label="إدارة رتبة العضو"');
   const toolsToggle = html.indexOf('id="rimazRefToolsToggle"');
