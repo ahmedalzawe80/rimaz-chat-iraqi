@@ -737,9 +737,9 @@ test('virtual speaking-account form uses responsive fields and the reference cir
 });
 
 test('rank permission editor styles are centralized and not injected into rendered markup', () => {
-  assert.match(html, /\.overlay\.admin>\.adminPanel \.rankPermissionSelectorRow\\?\{/);
+  assert.ok(html.includes('.overlay.admin>.adminPanel .rankPermissionSelectorRow{'));
+  assert.ok(html.includes('.overlay.admin>.adminPanel .rankPermissionDeletePanel[hidden]'));
   assert.doesNotMatch(html, /<style id="rankPermissionSelectorStyles">/);
-  assert.match(html, /\.rankPermissionDeletePanel\\?\[hidden\\?\]/);
 });
 test('admin tables fit narrow mobile content panes without a fixed desktop minimum width', () => {
   assert.match(html, /\.admin>\.adminPanel \.adminCard table\{[^}]*display:table;width:100%;min-width:0;max-width:100%;overflow:visible/);
