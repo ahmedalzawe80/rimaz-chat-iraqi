@@ -149,10 +149,10 @@ test('admin room action declarations remain valid after editor refactors', () =>
 });
 
 test('admin navigation is a left vertical sidebar with the selected section on the right', () => {
-  assert.match(html, /\.overlay\.admin\{position:fixed!important;display:grid!important;grid-template-columns:minmax\\(82px,min\\(23%,130px)\\) minmax\\(0,1fr)/);
+  assert.match(html, /\.overlay\.admin\{position:fixed!important;display:grid!important;grid-template-columns:minmax\\(82px,min\\(23%,130px\\)\\) minmax\\(0,1fr)/);
   assert.match(html, /\.admin>\.tabs\{grid-column:1!important;grid-row:1!important;display:flex!important;flex-direction:column!important/);
   assert.match(html, /\.admin>\.tabs\{[^}]*background:#fff!important;border-right:1px solid #8c969e!important/);
-  assert.match(html, /\.admin \.tabs button\{[^}]*min-height:46px!important[^}]*padding:10px 18px!important[^}]*font-size:14px!important/);
+  assert.match(html, /\.admin \.tabs button\{[^}]*min-height:46px!important[^}]*padding:9px 7px!important[^}]*font-size:12px!important/);
   assert.match(html, /\.admin \.tabs button:last-child\{[^}]*background:#080808!important;color:#fff!important/);
   assert.match(html, /\.admin>\.adminPanel \.adminCard h3,.admin>\.adminPanel \.adminCard h4\{[^}]*background:#356f96;color:#fff/);
   assert.match(html, /\.admin>\.adminPanel \.adminCard button:not\(\.plain\)\{[^}]*background:linear-gradient\(#61b8d3,#238eaf\)/);
@@ -332,7 +332,7 @@ test('admin panel is fixed to the full viewport and section content enters from 
 
 test('admin content grids adapt to available width while preserving the single-column phone reference', () => {
   assert.ok(html.includes('.adminPanel .adminGrid:not(.shortcutEditorGrid){grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr))}'));
-  assert.ok(html.includes('.admin>.adminPanel #permissionChecks{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:0 12px;align-items:start}'));
+  assert.ok(html.includes('.admin>.adminPanel #permissionChecks{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:0 8px;align-items:start}'));
   assert.ok(html.includes('.admin>.adminPanel .rankQuotaRows{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:5px;margin:8px 0}'));
   assert.ok(html.includes('.admin>.adminPanel .adminCard .virtualAccountForm{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:7px;width:100%;max-width:100%;margin:8px 0}'));
   assert.ok(html.includes('.admin>.adminPanel .siteSettingsFields>.adminGrid{grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:6px}'));
@@ -814,7 +814,7 @@ test('member nickname reveal is a separate permission-gated action with browser-
   const authHandlers = html.slice(authStart, authEnd);
   assert.equal((authHandlers.match(/deviceId:getRimazDeviceId\(\)/g)||[]).length, 3);
   assert.ok(html.includes('mode,deviceId:getRimazDeviceId()'));
-  assert.ok(html.includes('معرّفاً عشوائياً لهذا المتصفح'));
+  assert.doesNotMatch(html, /لأغراض الحماية من تعدد الحسابات|معرّفاً عشوائياً لهذا المتصفح/);
   const server = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
   assert.ok(server.includes('registerMemberNicknameRevealRoutes'));
   const permissionMap = fs.readFileSync(path.join(__dirname, '..', 'lib', 'admin', 'permission-route-map.js'), 'utf8');
