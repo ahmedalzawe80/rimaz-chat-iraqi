@@ -99,3 +99,30 @@ test('rank definition route requires the registered mutation method and one id s
   assert.equal(permissionForAdminPath(request('GET', '/api/admin/ranks/regular')), null);
   assert.equal(permissionForAdminPath(request('PUT', '/api/admin/ranks/regular/extra')), null);
 });
+
+test('member and room authorization maps only registered methods and exact route shapes', () => {
+  assert.equal(permissionForAdminPath(request('GET', '/api/admin/member-nicknames/alice')), 'member_nicknames_view');
+  assert.equal(permissionForAdminPath(request('DELETE', '/api/admin/member-nicknames/alice')), null);
+  assert.equal(permissionForAdminPath(request('GET', '/api/admin/member-nicknames/alice/extra')), null);
+  assert.equal(permissionForAdminPath(request('PATCH', '/api/admin/profile/alice')), 'profile_edit');
+  assert.equal(permissionForAdminPath(request('POST', '/api/admin/profile/alice')), null);
+  assert.equal(permissionForAdminPath(request('POST', '/api/admin/profile/status')), 'member_status_manage');
+  assert.equal(permissionForAdminPath(request('PATCH', '/api/admin/profile/status')), null);
+  assert.equal(permissionForAdminPath(request('PATCH', '/api/admin/member-account/alice')), 'member_account_lock');
+  assert.equal(permissionForAdminPath(request('POST', '/api/admin/member-account/alice')), null);
+  assert.equal(permissionForAdminPath(request('PATCH', '/api/admin/member-password/alice')), 'member_password_reset');
+  assert.equal(permissionForAdminPath(request('PATCH', '/api/admin/member-stats/alice', { field: 'points' })), 'member_points_manage');
+  assert.equal(permissionForAdminPath(request('GET', '/api/admin/member-stats/alice', { field: 'points' })), null);
+  assert.equal(permissionForAdminPath(request('POST', '/api/admin/member-reconnect/alice')), 'member_reconnect');
+  assert.equal(permissionForAdminPath(request('GET', '/api/admin/member-reconnect/alice')), null);
+  assert.equal(permissionForAdminPath(request('POST', '/api/admin/room/room-a/pin')), 'room_pin');
+  assert.equal(permissionForAdminPath(request('DELETE', '/api/admin/room/room-a/pin')), 'room_pin');
+  assert.equal(permissionForAdminPath(request('PATCH', '/api/admin/room/room-a/pin')), null);
+  assert.equal(permissionForAdminPath(request('POST', '/api/admin/room/room-a/lock')), 'room_lock');
+  assert.equal(permissionForAdminPath(request('POST', '/api/admin/room/room-a/image')), 'room_image_manage');
+  assert.equal(permissionForAdminPath(request('DELETE', '/api/admin/room/room-a/image')), 'room_image_manage');
+  assert.equal(permissionForAdminPath(request('POST', '/api/admin/room/room-a/image/delete')), 'room_image_manage');
+  assert.equal(permissionForAdminPath(request('GET', '/api/admin/room/room-a/image')), null);
+  assert.equal(permissionForAdminPath(request('DELETE', '/api/admin/room/room-a/extra')), null);
+  assert.equal(permissionForAdminPath(request('PATCH', '/api/admin/member-banner/alice')), null);
+});
