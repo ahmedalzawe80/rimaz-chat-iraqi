@@ -1255,7 +1255,7 @@ test('rank artwork grid is located in rank permissions and still uses the owner-
   const permissionEnd = html.indexOf('function setAllRankPermissions', permissionStart);
   const permission = html.slice(permissionStart, permissionEnd);
   assert.match(permission, /window\.rankArtReturnTab='rankpermissions'/);
-  assert.match(permission, /return permissionHtml\+rankArtPanel/);
+  assert.match(permission, /return rankArtPanel\+permissionHtml/);
   const additionsStart = html.indexOf("else if(t==='smileys'){");
   const additionsEnd = html.indexOf("else if(t==='rooms')", additionsStart);
   const additions = html.slice(additionsStart, additionsEnd);
