@@ -1057,25 +1057,31 @@ test('chat filter editor exposes the persisted enable switch and monitored-term 
 });
 
 
-test('member admin tools follow the reference field order while retaining non-reference tools in a collapsed extras section', () => {
-  const start = html.indexOf('id="rimazRefForms" style="display:none">');
-  const end = html.indexOf('class="rimazRefExtraTools"', start);
-  const core = html.slice(start, end);
+test('member admin rank assignment is visible in the member profile while other admin tools remain available', () => {
+  const rankStart = html.indexOf('aria-label="إدارة رتبة العضو"');
+  const toolsToggle = html.indexOf('id="rimazRefToolsToggle"');
+  const formsStart = html.indexOf('id="rimazRefForms" style="display:none">');
+  const extrasStart = html.indexOf('class="rimazRefExtraTools"');
+  assert.ok(rankStart >= 0 && rankStart < toolsToggle && rankStart < formsStart,
+    'rank assignment must be visible before the collapsed administrative tools');
+  const rankSection = html.slice(rankStart, toolsToggle);
+  for (const token of ['classicRankChoice','classicRankDuration','saveClassicSelectedRank(','الرتبة الحالية','اختيار الرتبة الجديدة','المدة بالأيام']) {
+    assert.ok(rankSection.includes(token), 'video rank workflow field/action is missing: '+token);
+  }
+  const core = html.slice(formsStart, extrasStart);
   const order = [
     'for="classicDecorName"',
     'for="classicLikeAmount"',
     'for="classicMemberStatus"',
-    'for="classicRankChoice"',
-    'for="classicRankDuration"',
     'for="classicRoomChoice"',
     'for="classicRoomPassword"',
     'moveClassicMember('
   ].map(token => core.indexOf(token));
-  assert.ok(order.every(index => index >= 0), 'all video-confirmed fields and actions must remain present');
-  assert.deepEqual(order, order.slice().sort((a,b) => a-b), 'video-confirmed fields must appear in reference order');
+  assert.ok(order.every(index => index >= 0), 'all remaining video-confirmed fields and actions must remain present');
+  assert.deepEqual(order, order.slice().sort((a,b) => a-b), 'remaining video-confirmed fields must appear in reference order');
   assert.ok(html.includes('class="rimazRefExtraTools"><summary>أدوات إضافية</summary>'));
   for (const token of ['classicPointsAmount','openMemberDecorationPicker','memberPasswordReset','classicRoomSearch','rimazRefSecondaryGrid']) {
-    const extras = html.slice(end, html.indexOf('</details>', end));
+    const extras = html.slice(extrasStart, html.indexOf('</details>', extrasStart));
     assert.ok(extras.includes(token), 'extra capability moved, not removed: '+token);
   }
 });
