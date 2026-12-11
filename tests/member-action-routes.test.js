@@ -279,3 +279,127 @@ test('member-action VIP grant and catalog gift coexist with a super rank and pre
   assert.equal(db.profiles.Alice.gifts[0].category, 'gift');
   assert.equal(db.profiles.Alice.gifts[0].from, 'admin');
 });
+
+
+test('member-card room kick does not consume quota for offline or wrong-room targets', async () => {
+  for (const socketEntries of [
+    [],
+    [['sid-member', { name: 'member', room: 'another-room' }]],
+    [['sid-member', { name: 'member', room: 'public' }]]
+  ]) {
+    const routes = [];
+    const socketUsers = new Map(socketEntries);
+    const liveSockets = new Map();
+    let quotaCalls = 0, saves = 0, removals = 0, notices = 0;
+    const noop = () => {};
+    registerMemberActionRoutes({ post(path, ...handlers) { routes.push({ path, handlers }); } }, {
+      requireAdmin: noop,
+      accountKey: value => String(value || '').toLowerCase(),
+      keyName: value => String(value || '').toLowerCase(),
+      hasPermission: (_actor, permission) => permission === 'kick_room',
+      getUser: () => ({ name: 'member', role: 'member' }),
+      getGuest: () => null,
+      isOwnerName: () => false,
+      isOwner: () => false,
+      notifyOwnerProtectedAttempt: noop,
+      denyHigherRankTarget: () => false,
+      emitToUser: () => { notices++; },
+      removeFromChat: noop,
+      withChatPersistenceTransaction: async fn => fn(),
+      db: { globalBans: {}, globalIpBans: {}, roomBans: {}, roomMutes: {}, profiles: {} },
+      io: { sockets: { sockets: new Map() }, emit: noop },
+      socketUsers,
+      socketClientIp: () => '',
+      saveAsync: async () => { saves++; },
+      profile: () => ({}),
+      level: () => 1,
+      notify: async () => {},
+      displayName: String,
+      roleOf: () => 'member',
+      emitState: noop,
+      crypto: require('node:crypto'),
+      cleanName: String,
+      socketBySession: sid => liveSockets.get(sid) || null,
+      removeSessionFromRoomRuntime: () => { removals++; },
+      consumeDailyRankQuota: () => { quotaCalls++; return { ok: true, unlimited: false, rollback() {} }; }
+    });
+    // The third case has a matching socketUsers entry but no live socket.
+    if (socketEntries.length && socketEntries[0][1].room === 'public') {
+      // Deliberately leave liveSockets empty to verify stale sessions are ignored.
+    }
+    const result = { statusCode: 200, body: null };
+    const res = { status(code) { result.statusCode = code; return this; }, json(body) { result.body = body; return this; } };
+    await routes[0].handlers.at(-1)({
+      user: { name: 'admin' },
+      body: { name: 'member', action: 'kick', room: 'public' }
+    }, res);
+    assert.equal(result.statusCode, 404);
+    assert.equal(quotaCalls, 0);
+    assert.equal(saves, 0);
+    assert.equal(removals, 0);
+    assert.equal(notices, 0);
+  }
+});
+
+test('member-card room kick processes every live session for the target in the requested room', async () => {
+  const routes = [];
+  const socketUsers = new Map([
+    ['sid-one', { name: 'Member', room: 'public' }],
+    ['sid-two', { name: 'member', room: 'public' }],
+    ['sid-other-room', { name: 'member', room: 'private-room' }]
+  ]);
+  const removed = [];
+  const sockets = new Map();
+  for (const sid of ['sid-one', 'sid-two', 'sid-other-room']) {
+    sockets.set(sid, {
+      data: { user: { name: 'member', room: sid === 'sid-other-room' ? 'private-room' : 'public' } },
+      leave() {},
+      emit(event) { if (event === 'kicked') removed.push(sid); }
+    });
+  }
+  let quotaCalls = 0, saves = 0;
+  const noop = () => {};
+  registerMemberActionRoutes({ post(path, ...handlers) { routes.push({ path, handlers }); } }, {
+    requireAdmin: noop,
+    accountKey: value => String(value || '').toLowerCase(),
+    keyName: value => String(value || '').toLowerCase(),
+    hasPermission: (_actor, permission) => permission === 'kick_room',
+    getUser: () => ({ name: 'member', role: 'member' }),
+    getGuest: () => null,
+    isOwnerName: () => false,
+    isOwner: () => false,
+    notifyOwnerProtectedAttempt: noop,
+    denyHigherRankTarget: () => false,
+    emitToUser: noop,
+    removeFromChat: noop,
+    withChatPersistenceTransaction: async fn => fn(),
+    db: { globalBans: {}, globalIpBans: {}, roomBans: {}, roomMutes: {}, profiles: {} },
+    io: { sockets: { sockets: new Map() }, emit: noop },
+    socketUsers,
+    socketClientIp: () => '',
+    saveAsync: async () => { saves++; },
+    profile: () => ({}),
+    level: () => 1,
+    notify: async () => {},
+    displayName: String,
+    roleOf: () => 'member',
+    emitState: noop,
+    crypto: require('node:crypto'),
+    cleanName: String,
+    socketBySession: sid => sockets.get(sid) || null,
+    removeSessionFromRoomRuntime: sid => removed.push('runtime:' + sid),
+    consumeDailyRankQuota: () => { quotaCalls++; return { ok: true, unlimited: false, used: 1, rollback() {} }; }
+  });
+  const result = { statusCode: 200, body: null };
+  const res = { status(code) { result.statusCode = code; return this; }, json(body) { result.body = body; return this; } };
+  await routes[0].handlers.at(-1)({
+    user: { name: 'admin' },
+    body: { name: 'member', action: 'kick', room: 'public' }
+  }, res);
+  assert.equal(result.statusCode, 200);
+  assert.equal(result.body.kicked, 2);
+  assert.equal(quotaCalls, 1);
+  assert.equal(saves, 1);
+  assert.deepEqual(removed, ['runtime:sid-one', 'sid-one', 'runtime:sid-two', 'sid-two']);
+  assert.equal(socketUsers.get('sid-other-room').room, 'private-room');
+});
