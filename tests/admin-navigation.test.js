@@ -1198,7 +1198,7 @@ test('rank permission editor exposes the reference delete control for custom ran
 });
 
 test('admin keeps the left navigation compact and gives right-pane forms a responsive full-width column', () => {
-  assert.match(html, /grid-template-columns:minmax\\(82px,min\\(23%,130px)\\) minmax\\(0,1fr)/);
+  assert.match(html, /grid-template-columns:minmax\(82px,min\(23%,130px\)\) minmax\(0,1fr\)/);
   assert.match(html, /\.admin>\.adminPanel \.adminCard \.adminGrid\{grid-template-columns:repeat\(auto-fit,minmax\(min\(100%,280px\),1fr\)\);gap:5px\}/);
 });
 
