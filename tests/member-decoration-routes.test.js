@@ -341,3 +341,14 @@ test('rank-art deletion removes only the selected catalog asset and its referenc
   assert.equal(h.db.profiles.target.customDecorationId, undefined);
   assert.deepEqual(removed, ['/uploads/art.png']);
 });
+
+
+test('member decoration rejects a target promoted above the actor while queued', async () => {
+  const h = createHarness({ higherRankTargetError: () => true });
+  const before = { ...h.db.profiles.target };
+  const route = h.routes.find(item => item.path === '/api/admin/member-decoration');
+  const res = response();
+  await route.handlers.at(-1)({ user: { name: 'admin' }, body: { name: 'target', artId: 'art-1' } }, res);
+  assert.equal(res.statusCode, 403);
+  assert.deepEqual(h.db.profiles.target, before);
+});
