@@ -859,7 +859,8 @@ test('member profile admin tools match the reference form and open only on deman
   assert.ok(html.includes('id="rimazRefRankAssignment"'));
   assert.ok(html.indexOf('id="rimazRefRankAssignment"') < html.indexOf('id="rimazRefToolsToggle"'), 'rank selector must be visible before the collapsed tools section');
   const hiddenToolsStart = html.indexOf('id="rimazRefForms" style="display:none"');
-  const hiddenToolsEnd = html.indexOf('</div>', hiddenToolsStart);
+  const hiddenToolsEnd = html.indexOf('`; ', hiddenToolsStart) >= 0 ? html.indexOf('`; ', hiddenToolsStart) : html.indexOf('`;', hiddenToolsStart);
+  assert.ok(hiddenToolsEnd > hiddenToolsStart);
   assert.doesNotMatch(html.slice(hiddenToolsStart, hiddenToolsEnd), /classicRankChoice|classicRankDuration/);
   assert.ok(html.includes('function toggleMemberAdminTools()'));
   assert.ok(html.includes('>[${esc(r.id)}] ${esc(r.name)}</option>'));
