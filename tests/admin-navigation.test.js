@@ -1396,6 +1396,21 @@ test('rank permissions show the icon library beside the permission editor on wid
 });
 
 
+test('member admin popup is rendered in an independent overlay host and preserves the admin panel', () => {
+  assert.ok(html.includes('function memberAdminLayer(html){'));
+  assert.ok(html.includes("document.querySelector('#layer>.overlay.admin')"));
+  assert.ok(html.includes("host.id='memberAdminLayer'"));
+  assert.ok(html.includes("window.memberAdminOverlayParent='admin'"));
+  assert.ok(html.includes("if(activeOverlay==='memberAdmin'&&window.memberAdminOverlayParent==='admin'){clearMemberAdminOverlay();activeOverlay='admin';return;}"));
+  assert.ok(html.includes('#memberAdminLayer .memberAdminReferenceShade{position:fixed'));
+  assert.ok(html.includes('memberAdminReferenceAvatar'));
+  const menuStart = html.indexOf('function memberAdminMenu(n){');
+  const menuEnd = html.indexOf('async function saveClassicMemberStats', menuStart);
+  const menu = html.slice(menuStart, menuEnd);
+  assert.ok(menu.includes('avatarFor(u.profile)'));
+  assert.ok(menu.includes('memberAdminLayer(html)'));
+});
+
 test('admin members use a reference table settings gear to open the compact rank and likes admin popup', () => {
   const rowsStart = html.indexOf('function adminUserRows(a){');
   const rowsEnd = html.indexOf('async function refreshMemberAdminMenu', rowsStart);
