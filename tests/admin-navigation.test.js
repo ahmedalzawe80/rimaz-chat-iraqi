@@ -1395,3 +1395,25 @@ test('rank permissions show the icon library beside the permission editor on wid
   assert.match(editor, /adminRankArtColumn/);
   assert.match(editor, /adminRankPermissionColumn/);
 });
+
+
+test('admin members use a reference table settings gear to open the compact rank and likes admin popup', () => {
+  const rowsStart = html.indexOf('function adminUserRows(a){');
+  const rowsEnd = html.indexOf('async function refreshMemberAdminMenu', rowsStart);
+  const rows = html.slice(rowsStart, rowsEnd);
+  assert.ok(rowsStart >= 0 && rowsEnd > rowsStart);
+  assert.match(rows, /adminMembersReferenceTable/);
+  assert.match(rows, /onclick="memberAdminMenu\(/);
+  assert.match(rows, /adminMemberSettings/);
+  assert.doesNotMatch(rows, /openMemberProfile\(/);
+  const menuStart = html.indexOf('function memberAdminMenu(n){');
+  const menuEnd = html.indexOf('async function saveClassicMemberStats', menuStart);
+  const menu = html.slice(menuStart, menuEnd);
+  assert.match(menu, /memberAdminReferencePopup/);
+  assert.match(menu, /aria-label="تعديل لايكات العضو"/);
+  assert.ok(menu.indexOf('memberClassicRankGroup') < menu.indexOf('aria-label="تعديل لايكات العضو"'));
+  assert.match(menu, /saveClassicMemberStats\(/);
+  assert.match(menu, /saveClassicSelectedRank\(/);
+  assert.match(html, /adminMembersReferenceTableWrap/);
+  assert.equal(fs.readFileSync(path.join(__dirname, '..', 'public', 'index.html'), 'utf8'), html);
+});
