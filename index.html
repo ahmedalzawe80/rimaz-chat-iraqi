@@ -551,6 +551,26 @@ html,body,.rimazLogin{font-family:Tahoma,Arial,sans-serif!important}
 @media(max-width:420px){.roombar{grid-template-columns:46px minmax(0,1fr)!important;grid-template-rows:46px!important}.roomStatus{width:46px!important;height:46px!important;min-height:46px!important}.voiceMicSlots,.voiceMicSlot{height:46px!important;min-height:46px!important}.voiceMicName{font-size:8px!important}}
 </style>
 
+<style id="rimaz-admin-members-table-reference">
+.adminMembersReferenceTableWrap{width:100%;overflow-x:auto;background:#fff;border:1px solid #b8c5d2}
+.adminMembersReferenceTable{width:100%;min-width:540px;border-collapse:collapse;table-layout:auto;direction:ltr;background:#fff;color:#222;font:12px Tahoma,Arial,sans-serif}
+.adminMembersReferenceTable th{padding:7px 5px;background:#477fc5;color:#fff;border:1px solid #d0d8e2;white-space:nowrap;text-align:center}
+.adminMembersReferenceTable td,.adminMembersReferenceTable th{direction:rtl}.adminMembersReferenceTable td{padding:6px 5px;border:1px solid #d7d7d7;text-align:center;vertical-align:middle}
+.adminMembersReferenceTable tbody tr:nth-child(even){background:#f6f8fb}
+.adminMembersReferenceTable .adminMemberNameCell{text-align:right;min-width:120px}
+.adminMembersReferenceTable .adminMemberNameCell small{display:block;margin-top:3px;color:#666;font-size:10px}
+.adminMembersReferenceTable .adminMemberSettingsCell{width:38px}
+.adminMembersReferenceTable .adminMemberSettings{width:29px;height:27px;min-height:27px;padding:0;border:1px solid #284d72;border-radius:3px;background:#315f88;color:#fff;font-size:16px;line-height:25px}
+#layer .memberClassicShade.memberAdminReferenceShade{position:absolute;inset:0;z-index:120;background:#0005;display:flex;justify-content:center;align-items:flex-start;padding:5vh 10px;direction:rtl;box-sizing:border-box}
+#layer .memberClassicPanel.memberAdminReferencePopup{width:min(262px,92vw);max-width:262px;height:auto;max-height:88vh;overflow:auto;border:1px solid #aaa;box-shadow:0 2px 8px #0004;background:#fff}
+#layer .memberAdminReferencePopup .memberClassicTitle{height:34px;padding:7px 8px;background:#477fc5;color:#fff;border-bottom:1px solid #315f88}
+#layer .memberAdminReferencePopup .memberClassicRow{grid-template-columns:58px minmax(0,1fr) 58px;min-height:38px;padding:4px}
+#layer .memberAdminReferencePopup .memberClassicRow label{color:#477fc5;font-weight:700}
+#layer .memberAdminReferencePopup .memberClassicBtn{background:#4c8b61;border-color:#39734c}
+#layer .memberAdminReferencePopup .memberClassicGroup{padding:6px}
+@media(max-width:520px){#layer .memberClassicPanel.memberAdminReferencePopup{width:min(262px,92vw);max-width:262px}#layer .memberClassicPanel.memberAdminReferencePopup{width:min(262px,92vw);max-width:262px}}
+</style>
+
 <style id="rimaz-member-profile-admin-reference">
 #layer .memberClassicShade{position:absolute;inset:0;z-index:80;background:#0005;display:flex;justify-content:flex-start;align-items:stretch;direction:rtl}
 #layer .memberClassicPanel{width:min(72%,390px);height:100%;overflow:auto;background:#fff;border-left:1px solid #aaa;color:#222;font-family:Tahoma,Arial,sans-serif;font-size:13px;box-shadow:2px 0 8px #0003}
@@ -573,7 +593,7 @@ html,body,.rimazLogin{font-family:Tahoma,Arial,sans-serif!important}
 
 
 <style id="rimaz-admin-replica-v6">
-#layer .rimazAdminReplica{width:min(92%,600px)!important;max-width:600px!important;height:94%!important;margin:auto!important;border:1px solid #ddd!important;box-shadow:0 3px 18px #0003!important;font-size:14px!important}
+#layer .rimazAdminReplica{width:min(92%,360px)!important;max-width:360px!important;height:auto!important;max-height:88vh!important;overflow-y:auto!important;margin:auto!important;border:1px solid #ddd!important;box-shadow:0 3px 18px #0003!important;font-size:14px!important}
 #layer .memberClassicTopActions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3px;padding:5px;background:#fff;border-bottom:1px solid #ddd}
 #layer .memberClassicTopActions button{min-height:38px;border:1px solid #eee;background:#fff;color:#222;font-weight:700;font-size:13px}
 #layer .rimazMainActions{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:4px!important;padding:6px!important;border-bottom:1px solid #ddd}
@@ -581,7 +601,7 @@ html,body,.rimazLogin{font-family:Tahoma,Arial,sans-serif!important}
 #layer .rimazAdminReplica .memberClassicRow{grid-template-columns:75px minmax(0,1fr) 68px!important}
 #layer .rimazAdminReplica .memberClassicGrid{grid-template-columns:repeat(5,minmax(0,1fr))!important}
 #layer .rimazAdminReplica .memberClassicGroup{padding:6px!important}
-@media(max-width:520px){#layer .rimazAdminReplica{width:92%!important;height:94%!important}#layer .rimazMainActions button{font-size:11px!important;min-height:36px!important}}
+@media(max-width:520px){#layer .rimazAdminReplica{width:92%!important;max-width:360px!important;max-height:88vh!important}#layer .rimazMainActions button{font-size:11px!important;min-height:36px!important}}
 </style>
 
 <style id="rimaz-profile-admin-reference-precision-v7">
@@ -1399,7 +1419,9 @@ async function openMemberProfileAdminReference(n){
 async function openMemberProfile(name){
  const a=await api('/api/members');const u=a.find(x=>key(x.name)===key(name));if(!u)return;const p=u.profile||{};const dn=displayFor(u)||name;const profileRoom=rooms.find(r=>String(r.id)===String(u.room));
  let inlineAdmin='';
- if((me?.staff||hasClientPermission('member_banner_manage'))&&key(name)!==key(me.name)){
+ const memberAdminPermissions=['rank_assign','grant_likes','member_banner_manage','avatar_delete','member_nicknames_view','gifts','global_kick','kick_room','global_ban','mute_room','wall_delete_user','ban_room','reset_likes','vip','profile_edit','private_chat_manage','member_notifications_manage','member_account_lock','member_reconnect','member_ip','member_status_manage','room_move','member_points_manage','member_decoration_manage','member_password_reset'];
+ const hasMemberAdminAccess=!!me?.staff||memberAdminPermissions.some(permission=>hasClientPermission(permission));
+ if(hasMemberAdminAccess&&key(name)!==key(me.name)){
   try{
    const d=await api('/api/admin/data');window.adminCachedData=d;syncRankDefinitions(d);window.adminCachedUsers=[...(d.users||[]),...(d.guests||[])];
    const can=perm=>hasClientPermission(perm);
@@ -1431,30 +1453,41 @@ async function openMemberProfile(name){
     ['member_notifications_manage','تشغيل تنبيهات العضو 🔔',`adminSetMemberPreference(${jsq(name)},'notificationsOpen',true)`],
     ['member_ip','عرض IP 🔎',`showMemberIp(${jsq(name)})`],
    ];
-   const renderAction=([perm,label,action])=>((perm==='ignore_action'||can(perm))?`<button type="button" class="${perm==='ignore_action'?'ignore':''}" onclick="${action}">${label}</button>`:'');
-   const mainHtml=primaryRows.map(renderAction).filter(Boolean).join('');
-   const roomOptions=(d.rooms||[]).map(r=>`<option value="${esc(r.id)}">[${esc(r.id)}] ${esc(r.name)}</option>`).join('');
-   // Resolve the admin-side member record before reading its profile. Keeping this
-   // declaration first avoids the temporal-dead-zone ReferenceError (uAdmin).
+   // Resolve the admin-side member record before rendering any action that reads it.
    const uAdmin=(window.adminCachedUsers||[]).find(x=>key(x.name)===key(name))||u;
+   const renderAction=([perm,label,action])=>((perm==='ignore_action'||can(perm))?`<button type="button" class="${perm==='ignore_action'?'ignore':''}" onclick="${action}">${label}</button>`:'');
+   const likeAction=can('grant_likes')?'<button type="button" class="rimazRefLikeAction" onclick="grantLikeFromProfile('+jsq(name)+')">♥ '+Number(u.likes??uAdmin.likes??0).toLocaleString('en-US')+'</button>':'';
+   const mainHtml=primaryRows.map(renderAction).filter(Boolean).join('')+likeAction;
+   const roomOptions=(d.rooms||[]).map(r=>`<option value="${esc(r.id)}">[${esc(r.id)}] ${esc(r.name)}</option>`).join('');
    if(can('member_account_lock')&&uAdmin.type==='member'&&uAdmin.role!=='owner')secondaryRows.push(uAdmin.locked?['member_account_lock','فتح حساب العضو 🔓',`adminSetMemberAccountLock(${jsq(name)},false)`]:['member_account_lock','قفل حساب العضو 🔒',`adminSetMemberAccountLock(${jsq(name)},true)`]);
    if(can('member_reconnect')&&uAdmin.role!=='owner'&&uAdmin.online)secondaryRows.push(['member_reconnect','إعادة اتصال العضو 🔄',`adminReconnectMember(${jsq(name)})`]);
    const secondaryHtml=secondaryRows.map(renderAction).filter(Boolean).join('');
    const currentAssignedRank=String(uAdmin.profile?.rank||'');
    const currentRankDefinition=(window.rankDefinitions||[]).find(r=>String(r.id)===currentAssignedRank);
    const currentRankLabel=currentRankDefinition?((Number(currentRankDefinition.level)>0?'['+Number(currentRankDefinition.level)+'] ':'')+currentRankDefinition.name):rankLabel(currentAssignedRank);
+   const currentRankUntil=Number(uAdmin.profile?.rankUntil)||0;
+   const currentRankDurationLabel=!currentAssignedRank?'—':currentRankUntil?(currentRankUntil>Date.now()?'تنتهي في '+new Date(currentRankUntil).toLocaleDateString('ar-IQ'):'منتهية منذ '+new Date(currentRankUntil).toLocaleDateString('ar-IQ')):'دائمة';
    const rankOptions=(window.rankDefinitions||RIMAZ_RANKS.map(r=>({id:r[0],name:r[1],icon:''})))
     .slice().sort((a,b)=>Number(b.level||0)-Number(a.level||0))
     .filter(()=>can('rank_assign'))
     .map(r=>{const id=String(r.id);const label=(Number(r.level)>0?'['+Number(r.level)+'] ':'')+String(r.name||r.label||id);return `<option value="${esc(id)}" ${id===currentAssignedRank?'selected':''}>${esc(label)}</option>`}).join('');
    inlineAdmin=`<div class="memberProfileAdminInline" style="grid-column:1/-1;display:block;background:#fff;direction:rtl;border-top:0">
     <div class="rimazRefActionGrid">${mainHtml}</div>
+    ${can('rank_assign')?`<section class="rimazRefGroup" aria-label="إدارة رتبة العضو" style="margin:8px 0;padding:10px;border:1px solid #c9cdd2;border-radius:6px;background:#f7f8fa">
+     <div style="font-weight:900;margin-bottom:7px">رتبة العضو</div>
+     <div style="font-size:12px;color:#555;margin-bottom:4px">الرتبة الحالية: <b>${esc(currentRankLabel||'بدون رتبة')}</b></div><div style="font-size:11px;color:#666;margin-bottom:7px">مدة الرتبة الحالية: <b>${esc(currentRankDurationLabel)}</b></div>
+     <label for="classicRankChoice">المجموعة</label>
+     <select id="classicRankChoice" style="width:100%;min-width:0"><option value="">اختر المجموعة</option>${rankOptions}</select>
+     <label for="classicRankDuration" style="display:block;margin-top:8px">المدة بالأيام</label>
+     <input id="classicRankDuration" type="number" min="0" max="36500" value="0" placeholder="0 = دائمة" style="width:100%;box-sizing:border-box">
+     <button type="button" onclick="saveClassicSelectedRank(${jsq(name)})" style="width:100%;margin-top:8px;background:#176b38;color:#fff;border:1px solid #10552c;border-radius:4px;padding:8px 10px;font-weight:900">حفظ</button>
+    </section>`:''}
     <button type="button" id="rimazRefToolsToggle" aria-expanded="false" onclick="toggleMemberAdminTools()" style="width:100%;margin:8px 0;background:#b51d26;color:#fff;border:1px solid #8d1118;border-radius:5px;padding:8px;font-weight:900">أدوات إدارية</button>
     <div class="rimazRefForms" id="rimazRefForms" style="display:none"><div class="rimazRefToolsTitle" style="margin:-2px -2px 8px;background:#a9161d;color:#fff;text-align:center;padding:8px;font-weight:900">أدوات أخرى</div>
      ${can('profile_edit')?'<div class="rimazRefFormRow"><label for="classicDecorName">الزخرفة</label><input id="classicDecorName" value="'+esc(displayFor(uAdmin)||name)+'" aria-label="زخرفة الاسم"><button type="button" onclick="saveClassicMemberName('+jsq(name)+')">تغيير</button></div>':''}
-     ${can('grant_likes')?'<div class="rimazRefFormRow"><label for="classicLikeAmount">♥ اللايكات</label><input id="classicLikeAmount" type="number" min="0" max="1000000" value="'+(Number(uAdmin.likes)||0)+'" aria-label="عدد اللايكات"><button type="button" onclick="saveClassicMemberStats('+jsq(name)+',\'likes\')">✔ حفظ</button></div>':''}
+     
      ${can('member_status_manage')?'<div class="rimazRefFormRow"><label for="classicMemberStatus">الحالة</label><input id="classicMemberStatus" maxlength="100" value="'+esc(uAdmin.profile?.status||uAdmin.status||(uAdmin.type==='guest'?'(غير مسجل)':'(عضو جديد)'))+'" placeholder="اكتب حالة العضو"><button type="button" onclick="saveClassicMemberStatus('+jsq(name)+')">✔ حفظ</button></div>':''}
-     ${can('rank_assign')?'<div class="rimazRefGroup"><label for="classicRankChoice">المجموعة</label><select id="classicRankChoice"><option value="">اختر الرتبة</option>'+rankOptions+'</select><label for="classicRankDuration">المدة بالأيام</label><input id="classicRankDuration" type="number" min="0" max="36500" value="0" placeholder="0 = دائمة"><button type="button" onclick="saveClassicSelectedRank('+jsq(name)+')">✔ حفظ</button><small>المجموعة الحالية: '+esc(currentRankLabel||'بدون مجموعة')+' · 0 = رتبة دائمة</small></div>':''}
+     
      ${can('room_move')?'<div class="rimazRefGroup"><label for="classicRoomChoice">الغرفة</label><select id="classicRoomChoice"><option value="">[اختر الغرفة]</option>'+roomOptions+'</select><label for="classicRoomPassword">كلمة المرور (اختياري)</label><input id="classicRoomPassword" type="password" placeholder="كلمة المرور (اختياري)"><button type="button" onclick="moveClassicMember('+jsq(name)+')">نقل</button></div>':''}
      <details class="rimazRefExtraTools"><summary>أدوات إضافية</summary>
       ${can('member_points_manage')?'<div class="rimazRefFormRow"><label for="classicPointsAmount">النقاط</label><input id="classicPointsAmount" type="number" min="0" max="1000000" value="'+(Number(uAdmin.points)||0)+'" aria-label="النقاط"><button type="button" onclick="saveClassicMemberStats('+jsq(name)+',\'points\')">✔ حفظ</button></div>':''}
@@ -1754,25 +1787,50 @@ function updatePrivateButton(){const n=Object.values(privateUnread).reduce((sum,
 function updateWallButton(){const b=document.getElementById('wallCount');if(b)b.textContent=wallUnread?` ${wallUnread}`:'';}
 
 function jsq(s){return JSON.stringify(String(s)).replace(/&/g,'&amp;').replace(/</g,'\\u003c').replace(/"/g,'&quot;')}
-function adminUserRows(a){return (a||[]).map(u=>{const label=u.type==='guest'?'زائر':(u.role==='owner'?'صاحب الموقع':u.profile?.rank?rankLabel(u.profile.rank):'عضو');const can=p=>!!(me?.owner||hasClientPermission(p));return `<div class="adminUser"><div><b>${esc(u.name)}</b><br><small>${label} · ${u.likes||0} لايك · مستوى ${u.level||1} · ${u.online?'متصل':'غير متصل'}${u.locked?' · 🔒 الحساب موقوف':''}</small></div>${can('users_view')?`<button onclick="memberAdminMenu(${jsq(u.name)})">إدارة</button>`:''}${can('room_move')?`<button onclick="moveMemberToRoom(${jsq(u.name)})">نقل إلى غرفة</button>`:''}${can('profile_edit')?`<button onclick="adminDecorateName(${jsq(u.name)})">زخرفة الاسم</button>`:''}${can('avatar_delete')?`<button onclick="adminDeleteAvatar(${jsq(u.name)})">حذف الصورة</button>`:''}${can('grant_likes')?`<button onclick="grantLike(${jsq(u.name)},10)">+10 لايك</button>`:''}${can('vip')?`<button onclick="grantVip(${jsq(u.name)})">VIP</button>`:''}</div>`}).join('')||'<p>ماكو أعضاء لحد الآن.</p>'}
+function adminUserRows(a){
+ const dateLabel=value=>{if(!value)return '—';const date=new Date(value);return Number.isNaN(date.getTime())?'—':date.toLocaleDateString('ar-IQ')};
+ const rows=(a||[]).map(u=>{
+  const label=u.type==='guest'?'زائر':(u.role==='owner'?'صاحب الموقع':u.profile?.rank?rankLabel(u.profile.rank):'عضو');
+  const canManage=!!(me?.owner||hasClientPermission('users_view'));
+  const lastSeen=u.lastSeenAt||u.lastSeen||u.lastLoginAt||u.lastLogin;
+  const registered=u.createdAt||u.registeredAt||u.joinedAt;
+  const permissions=Array.isArray(u.permissions)?u.permissions.length:(u.permissions&&typeof u.permissions==='object'?Object.values(u.permissions).filter(Boolean).length:'—');
+  return `<tr>
+   <td class="adminMemberNameCell"><b>${esc(u.name)}</b><small>${u.type==='guest'?'زائر':u.online?'متصل':'غير متصل'} · ${Number(u.likes)||0} لايك</small></td>
+   <td>${esc(label)}</td><td>${permissions}</td><td>${dateLabel(lastSeen)}</td><td>${dateLabel(registered)}</td>
+   <td class="adminMemberSettingsCell">${canManage?`<button type="button" class="adminMemberSettings" aria-label="إدارة ${esc(u.name)}" title="إدارة العضو" onclick="memberAdminMenu(${jsq(u.name)})">⚙</button>`:''}</td>
+  </tr>`;
+ }).join('');
+ return `<div class="adminMembersReferenceTableWrap"><table class="adminMembersReferenceTable" aria-label="جدول الأعضاء"><thead><tr><th>العضو</th><th>الرتبة</th><th>الصلاحيات</th><th>آخر تواجد</th><th>التسجيل</th><th>إدارة</th></tr></thead><tbody>${rows||'<tr><td colspan="6">ماكو أعضاء لحد الآن.</td></tr>'}</tbody></table></div>`;
+}
+async function refreshMemberAdminMenu(n){
+ try{
+  const data=await api('/api/admin/data');
+  window.adminCachedData=data;
+  syncRankDefinitions(data);
+  window.adminCachedUsers=[...(data.users||[]),...(data.guests||[])];
+  memberAdminMenu(n);
+ }catch(error){toast(error.message||'تعذر تحديث بيانات العضو')}
+}
 function memberAdminMenu(n){
- const can=p=>hasClientPermission(p);const u=(window.adminCachedUsers||[]).find(x=>key(x.name)===key(n))||{};
- const ranks=rankChoices().filter(()=>can('rank_assign'));const gifts=Array.isArray(window.giftPickerCatalog)?window.giftPickerCatalog:[];
- const rankSelectOptions=ranks.map(r=>`<option value="${esc(r.id)}">${esc((r.icon||'★')+' '+r.name)}</option>`).join('');
- const giftGrid=can('gifts')?gifts.map(g=>`<button type="button" title="${esc(g[1])}" aria-label="${esc(g[1])}" onclick="sendGiftDirect(${jsq(n)},${jsq(g[0]+' '+g[1])},${jsq(giftIconForEntry(g))},${jsq(giftIdForEntry(g))},${jsq(giftImageForEntry(g))},${jsq(g.category||'gift')})">${giftVisual(g)}</button>`).join(''):'';
- const actions=[['member_nicknames_view',`<button type="button" onclick="showMemberNicknames(${jsq(n)})">كشف النكات 🔎</button>`],['mute_room',`<button onclick="modUser('mute',${jsq(n)})">إسكات 🔇</button>`],['avatar_delete',`<button onclick="adminDeleteAvatar(${jsq(n)})">حذف صورة 🖼️</button>`],['profile_edit',`<button onclick="adminChangeColor(${jsq(n)})">تغيير لون العضو 🎨</button>`],['wall_delete_user',`<button onclick="adminDeleteWallUser(${jsq(n)})">حذف رسائل الحائط 🧱</button>`],['kick_room',`<button onclick="modUser('kick',${jsq(n)})">طرد من الغرفة 🚪</button>`],['ban_room',`<button onclick="modUser('ban',${jsq(n)})">باند ⛔</button><button onclick="modUser('unban',${jsq(n)})">رفع الحظر ↩</button>`],['global_kick',`<button onclick="modUser('global-kick',${jsq(n)})">طرد 🚪</button>`],['global_ban',`<button onclick="modUser('global-ban',${jsq(n)})">باند 🚫</button>`],['reset_likes',`<button onclick="resetLikes(${jsq(n)})">تصفير اللايكات 🧹</button>`],['member_ip',`<button onclick="showMemberIp(${jsq(n)})">عرض IP 🔎</button>`],['room_move',`<button onclick="moveMemberToRoom(${jsq(n)})">نقل إلى غرفة 🏠</button>`],['vip',`<button onclick="grantVip(${jsq(n)})">منح VIP 👑</button>`]];
- const actionHtml=actions.filter(([p])=>can(p)).map(([,h])=>h).join('');
- const html=`<div class="memberClassicShade" onclick="if(event.target===this)closeLayer()"><section class="memberClassicPanel rimazAdminReplica" role="dialog" aria-modal="true" aria-label="بروفايل العضو وإدارته">
- <div class="memberClassicTitle">إدارة العضو <button type="button" onclick="closeLayer()" style="float:left;border:0;background:#df5555;color:white;width:25px;height:23px">×</button></div>
- <div class="memberClassicTopActions">${can('grant_likes')?`<button onclick="grantLike(${jsq(n)},10)">♥ اللايكات</button>`:''}<button onclick="notifyUser(${jsq(n)})">✉ تنبيه</button><button onclick="openPrivate(${jsq(n)})">💬 محادثة خاصة</button></div>
- <div class="memberClassicActions rimazMainActions">${can('gifts')?`<button type="button" onclick="sendGift(${jsq(n)})">💎 إرسال هدية</button>`:''}${actionHtml}<button class="ignore" onclick="ignoreUser(${jsq(n)})">⛔ تجاهل</button></div>
- ${can('profile_edit')?`<div class="memberClassicRow"><label>الزخرفة</label><input id="classicDecorName" value="${esc(displayFor(u)||n)}" aria-label="زخرفة الاسم"><button class="memberClassicBtn" onclick="saveClassicMemberName(${jsq(n)})">تغيير</button></div>`:''}
- ${can('grant_likes')?`<div class="memberClassicRow"><label>♥ اللايكات</label><input id="classicLikeAmount" type="number" min="0" max="1000000" value="${Number(u.likes)||0}" aria-label="عدد اللايكات"><button class="memberClassicBtn" onclick="saveClassicMemberStats(${jsq(n)},'likes')">✔ حفظ</button></div>`:''}
- ${can('member_points_manage')?`<div class="memberClassicRow"><label>النقاط</label><input id="classicPointsAmount" type="number" min="0" max="1000000" value="${Number(u.points)||0}" aria-label="النقاط"><button class="memberClassicBtn" onclick="saveClassicMemberStats(${jsq(n)},'points')">✔ حفظ</button></div>`:''}
- ${can('rank_assign')?`<div class="memberClassicGroup"><label for="classicRankChoice">المجموعة</label><select id="classicRankChoice"><option value="">اختر الرتبة</option>${rankSelectOptions}</select><div class="memberClassicRow"><label>المدة بالأيام</label><input id="classicRankDuration" type="number" min="0" max="36500" value="0" aria-label="مدة الرتبة بالأيام"><span style="font-size:11px">0 = دائمة</span></div><button type="button" class="memberClassicBtn" onclick="saveClassicSelectedRank(${jsq(n)})">✔ حفظ</button></div>`:''}
- <div class="memberClassicTitle">إرسال هدية</div><div class="memberClassicGrid">${giftGrid||'<span style="grid-column:1/-1;color:#888">لا توجد صلاحية لإرسال الهدايا</span>'}</div>
- <div class="memberClassicGroup"><label>المجموعة / الغرفة</label><input id="classicRoomSearch" placeholder="البحث في الغرف" oninput="filterClassicRooms()"><select id="classicRoomChoice" style="width:100%;height:29px;margin-top:4px;border:1px solid #aaa;background:#fff"><option value="">اختر الغرفة</option>${(window.adminCachedData?.rooms||[]).map(r=>`<option value="${esc(r.id)}">${esc(r.name)}</option>`).join('')}</select><label style="margin-top:8px">كلمة المرور (اختياري)</label><input id="classicRoomPassword" type="password" placeholder="كلمة المرور إن وجدت"><button class="memberClassicBtn" style="width:100%;margin-top:4px" onclick="moveClassicMember(${jsq(n)})">نقل إلى غرفة</button></div>
- </section></div>`;layer(html,'memberAdmin');
+ const can=p=>!!(me?.owner||hasClientPermission(p));
+ const u=(window.adminCachedUsers||[]).find(x=>key(x.name)===key(n))||{};
+ const currentRank=String(u.profile?.rank||'');
+ const currentRankUntil=Number(u.profile?.rankUntil)||0;
+ const currentRankLabel=currentRank?rankLabel(currentRank):'بدون رتبة';
+ const currentRankDuration=currentRankUntil?(currentRankUntil>Date.now()?'تنتهي في '+new Date(currentRankUntil).toLocaleDateString('ar-IQ'):'منتهية منذ '+new Date(currentRankUntil).toLocaleDateString('ar-IQ')):(currentRank?'دائمة':'—');
+ const rankOptions=rankChoices().filter(()=>can('rank_assign')).map(r=>{const id=String(r.id);return `<option value="${esc(id)}" ${id===currentRank?'selected':''}>${esc((r.icon||'★')+' '+r.name)}</option>`}).join('');
+ const html=`<div class="memberClassicShade memberAdminReferenceShade" onclick="if(event.target===this)closeLayer()"><section class="memberClassicPanel memberAdminReferencePopup" role="dialog" aria-modal="true" aria-label="إدارة لايكات ورتبة العضو">
+  <div class="memberClassicTitle">${esc(n)} <button type="button" onclick="closeLayer()" style="float:left;border:0;background:#df5555;color:white;width:24px;height:22px">×</button></div>
+  ${can('rank_assign')?`<div class="memberClassicGroup memberClassicRankGroup" aria-label="منح رتبة للعضو">
+   <div style="font-size:11px;margin-bottom:5px">الرتبة الحالية: <b>${esc(currentRankLabel)}</b><br><span>مدة الرتبة: <b>${esc(currentRankDuration)}</b></span></div>
+   <div class="memberClassicRow"><label for="classicRankChoice">الصلاحية</label><select id="classicRankChoice"><option value="">اختر الرتبة</option>${rankOptions}</select><span></span></div>
+   <div class="memberClassicRow"><label for="classicRankDuration">المدة</label><input id="classicRankDuration" type="number" min="0" max="36500" value="0" aria-label="مدة الرتبة بالأيام"><button type="button" class="memberClassicBtn" onclick="saveClassicSelectedRank(${jsq(n)})">حفظ</button></div>
+  </div>`:''}
+  ${can('grant_likes')?`<div class="memberClassicRow" aria-label="تعديل لايكات العضو"><label for="classicLikeAmount">الايكات</label><input id="classicLikeAmount" type="number" min="0" max="1000000" value="${Number(u.likes)||0}" aria-label="عدد اللايكات"><button type="button" class="memberClassicBtn" onclick="saveClassicMemberStats(${jsq(n)},'likes')">حفظ</button></div>`:''}
+  ${can('member_password_reset')?`<div class="memberClassicRow"><label for="memberPasswordReset">تغيير كلمة السر</label><input id="memberPasswordReset" type="password" minlength="8" maxlength="72" autocomplete="new-password" placeholder="كلمة السر الجديدة"><button type="button" class="memberClassicBtn" onclick="adminResetMemberPassword(${jsq(n)})">حفظ</button></div>`:''}
+ </section></div>`;
+ layer(html,'memberAdmin');
 }
 async function saveClassicMemberStats(n,field){
  if(field==='likes'&&!(me?.owner||hasClientPermission('grant_likes')))return toast('ما عندك صلاحية تعديل اللايكات');
@@ -1780,7 +1838,7 @@ async function saveClassicMemberStats(n,field){
  const el=document.getElementById(field==='likes'?'classicLikeAmount':'classicPointsAmount');
  const value=Number(el?.value);
  if(!Number.isInteger(value)||value<0||value>1000000)return toast('أدخل عدداً صحيحاً بين 0 و1000000');
- try{const j=await api('/api/admin/member-stats/'+encodeURIComponent(n),{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({field,value})});toast(field==='likes'?'تم حفظ عدد اللايكات: '+j.likes:'تم حفظ النقاط: '+j.points);await openMemberProfile(n)}catch(e){toast(e.message)}
+ try{const j=await api('/api/admin/member-stats/'+encodeURIComponent(n),{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({field,value})});toast(field==='likes'?'تم حفظ عدد اللايكات: '+j.likes:'تم حفظ النقاط: '+j.points);if(activeOverlay==='memberAdmin')await refreshMemberAdminMenu(n);else await openMemberProfile(n)}catch(e){toast(e.message)}
 }
 async function saveClassicSelectedRank(n){
  const rank=document.getElementById('classicRankChoice')?.value;
@@ -1789,11 +1847,11 @@ async function saveClassicSelectedRank(n){
  if(!Number.isInteger(days)||days<0||days>36500)return toast('المدة يجب أن تكون 0 أو عدد أيام صحيح');
  const selected=rankChoices().find(r=>r.id===rank);const label=selected?((selected.icon?selected.icon+' ':'')+selected.name):rank;
  if(!confirm('تأكيد منح '+label+' للعضو '+n+' لمدة '+(days===0?'دائمة':days+' يوم')+'؟'))return;
- try{await api('/api/admin/rank',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:n,rank,durationDays:days})});toast('تم حفظ الرتبة والمدة');await openMemberProfile(n)}catch(e){toast(e.message)}
+ try{await api('/api/admin/rank',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:n,rank,durationDays:days})});toast('تم حفظ الرتبة والمدة');if(activeOverlay==='memberAdmin')await refreshMemberAdminMenu(n);else await openMemberProfile(n)}catch(e){toast(e.message)}
 }
 async function adminSetMemberAccountLock(n,locked){if(!hasClientPermission('member_account_lock'))return toast('ما عندك صلاحية قفل حسابات الأعضاء');const action=locked?'قفل':'فتح';if(!confirm(action+' حساب العضو '+n+'؟ '+(locked?'سيتم إنهاء جلساته الحالية ومنعه من تسجيل الدخول.':'سيتمكن من تسجيل الدخول مجدداً.')))return;try{const result=await api('/api/admin/member-account/'+encodeURIComponent(n),{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({locked})});const user=(window.adminCachedUsers||[]).find(x=>key(x.name)===key(n));if(user)user.locked=locked;toast(locked?'تم قفل الحساب وإنهاء جلساته':'تم فتح الحساب');await openMemberProfile(n)}catch(e){toast(e.message||'تعذر تغيير حالة الحساب')}}
 async function adminReconnectMember(n){if(!hasClientPermission('member_reconnect'))return toast('ما عندك صلاحية إعادة اتصال الأعضاء');if(!confirm('إعادة اتصال العضو '+n+'؟'))return;try{const result=await api('/api/admin/member-reconnect/'+encodeURIComponent(n),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:n})});toast('تم إرسال طلب إعادة الاتصال إلى '+result.requested+' جلسة');}catch(e){toast(e.message||'تعذر إرسال طلب إعادة الاتصال')}}
-async function adminResetMemberPassword(n){if(!hasClientPermission('member_password_reset'))return toast('ما عندك صلاحية تغيير كلمات المرور');const field=document.getElementById('memberPasswordReset'),newPassword=String(field?.value||'');if(newPassword.length<8||newPassword.length>72)return toast('كلمة المرور لازم تكون بين 8 و72 حرفاً');if(!confirm('تغيير كلمة مرور العضو '+n+'؟ سيتم إنهاء جميع جلساته الحالية.'))return;try{await api('/api/admin/member-password/'+encodeURIComponent(n),{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({newPassword})});if(field)field.value='';toast('تم تغيير كلمة المرور وإنهاء الجلسات الحالية');await openMemberProfile(n)}catch(e){toast(e.message||'تعذر تغيير كلمة المرور')}}
+async function adminResetMemberPassword(n){if(!hasClientPermission('member_password_reset'))return toast('ما عندك صلاحية تغيير كلمات المرور');const field=document.getElementById('memberPasswordReset'),newPassword=String(field?.value||'');if(newPassword.length<8||newPassword.length>72)return toast('كلمة المرور لازم تكون بين 8 و72 حرفاً');if(!confirm('تغيير كلمة مرور العضو '+n+'؟ سيتم إنهاء جميع جلساته الحالية.'))return;try{await api('/api/admin/member-password/'+encodeURIComponent(n),{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({newPassword})});if(field)field.value='';toast('تم تغيير كلمة المرور وإنهاء الجلسات الحالية');if(activeOverlay==='memberAdmin')await refreshMemberAdminMenu(n);else await openMemberProfile(n)}catch(e){toast(e.message||'تعذر تغيير كلمة المرور')}}
 async function adminSetMemberPreference(n,field,value){if(!['privateOpen','notificationsOpen'].includes(field))return toast('إعداد غير معروف');const permission=field==='privateOpen'?'private_chat_manage':'member_notifications_manage';if(!hasClientPermission(permission))return toast('ما عندك صلاحية لهذا الإجراء');if(!confirm((value?'تفعيل ':'إيقاف ')+(field==='privateOpen'?'المحادثات الخاصة':'التنبيهات')+' للعضو '+n+'؟'))return;try{await api('/api/admin/member-preferences/'+encodeURIComponent(n),{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({[field]:value})});const u=(window.adminCachedUsers||[]).find(x=>key(x.name)===key(n));if(u){u.profile=u.profile||{};u.profile[field]=value}toast('تم حفظ إعداد العضو');await openMemberProfile(n)}catch(e){toast(e.message||'تعذر حفظ إعداد العضو')}}
 async function saveClassicMemberName(n){const value=(document.getElementById('classicDecorName')?.value||'').trim();if(!value)return toast('الزخرفة لا يمكن أن تكون فارغة');try{await api('/api/admin/profile/'+encodeURIComponent(n),{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({displayName:value})});toast('تم حفظ زخرفة الاسم');const u=(window.adminCachedUsers||[]).find(x=>key(x.name)===key(n));if(u){u.displayName=value;u.profile=u.profile||{};u.profile.displayName=value}}catch(e){toast(e.message)}}
 function filterClassicRooms(){const q=(document.getElementById('classicRoomSearch')?.value||'').trim().toLowerCase();const select=document.getElementById('classicRoomChoice');if(!select)return;Array.from(select.options).forEach((o,i)=>{if(i===0)return;o.hidden=!!q&&!o.text.toLowerCase().includes(q)})}
@@ -2116,7 +2174,7 @@ function changeMemberActivityPage(delta){
  window.adminMemberActivityPage=Math.min(max,Math.max(0,(Number(window.adminMemberActivityPage)||0)+Number(delta||0)));
  const box=document.getElementById('adminMemberActivityRows');if(box)box.innerHTML=adminMemberActivityRows(rows);
 }
-function adminUsers(d){const all=[...(d.users||[]),...(d.guests||[])];window.adminCachedUsers=all;window.adminMemberActivity=Array.isArray(d.memberActivity)?d.memberActivity:[];window.adminMemberActivityFiltered=window.adminMemberActivity;window.adminMemberActivityPage=0;const activityPanel=(me?.owner||me?.role==='owner'||hasClientPermission('member_ip'))?`<div class="adminCard"><h3>الأعضاء والأجهزة وآخر دخول</h3><p class="muted">يعرض آخر دخول ناجح لكل عضوية مسجلة. عناوين IP مخفية جزئياً، ولا يتم عرض محاولات الدخول الفاشلة في هذه القائمة.</p><input id="adminMemberActivitySearch" placeholder="ابحث باسم العضو أو IP أو الجهاز" oninput="filterMemberActivity()"><div id="adminMemberActivityRows">${adminMemberActivityRows(window.adminMemberActivity)}</div></div>`:'';return `<div class="adminCard"><h3>إدارة اللايكات</h3><div class="adminGrid"><input id="grantName" placeholder="اسم الحساب"><input id="grantAmount" type="number" min="1" value="10"><button onclick="grantLike(grantName.value,grantAmount.value)">منح لايكات</button><button class="red" onclick="resetLikes(grantName.value)">تصفير</button></div></div><div class="adminCard"><h3>بحث عن حساب</h3><input id="adminUserSearch" placeholder="اكتب الاسم للبحث" oninput="filterAdminUsers()"><div id="adminUserRows">${adminUserRows(all)}</div></div>${activityPanel}`}
+function adminUsers(d){const all=[...(d.users||[]),...(d.guests||[])];window.adminCachedUsers=all;window.adminMemberActivity=Array.isArray(d.memberActivity)?d.memberActivity:[];window.adminMemberActivityFiltered=window.adminMemberActivity;window.adminMemberActivityPage=0;const activityPanel=(me?.owner||me?.role==='owner'||hasClientPermission('member_ip'))?`<div class="adminCard"><h3>الأعضاء والأجهزة وآخر دخول</h3><p class="muted">يعرض آخر دخول ناجح لكل عضوية مسجلة. عناوين IP مخفية جزئياً، ولا يتم عرض محاولات الدخول الفاشلة في هذه القائمة.</p><input id="adminMemberActivitySearch" placeholder="ابحث باسم العضو أو IP أو الجهاز" oninput="filterMemberActivity()"><div id="adminMemberActivityRows">${adminMemberActivityRows(window.adminMemberActivity)}</div></div>`:'';return `<div class="adminCard"><h3>بحث عن حساب</h3><input id="adminUserSearch" placeholder="اكتب الاسم للبحث" oninput="filterAdminUsers()"><div id="adminUserRows">${adminUserRows(all)}</div></div>${activityPanel}`}
 function adminLikes(d){const all=[...(d.users||[]),...(d.guests||[])].sort((a,b)=>(Number(b.likes)||0)-(Number(a.likes)||0));return `<div class="adminCard"><h3>❤️ إدارة اللايكات</h3><p>امنح العضو العدد الذي تحدده، أو صفّر رصيده. التغيير ينعكس مباشرة على رصيد العضو ومستواه.</p><div class="adminGrid"><select id="likesTarget"><option value="">— اختر العضو —</option>${all.map(u=>`<option value="${esc(u.name)}">${esc(u.name)} — ${u.type==='guest'?'زائر':'عضو'} · ${Number(u.likes)||0} لايك</option>`).join('')}</select><input id="likesAmount" type="number" min="1" max="100000" value="10" placeholder="عدد اللايكات"><button ${!(me?.owner||hasClientPermission('grant_likes'))?'style="display:none"':''} onclick="grantLike(document.getElementById('likesTarget').value,document.getElementById('likesAmount').value)">❤️ منح اللايكات</button><button class="red" ${!(me?.owner||hasClientPermission('reset_likes'))?'style="display:none"':''} onclick="resetLikes(document.getElementById('likesTarget').value)">تصفير الرصيد</button></div><div class="adminGrid" style="margin-top:8px">${[10,50,100,500,1000].map(n=>`<button class="plain" onclick="document.getElementById('likesAmount').value=${n}">+${n}</button>`).join('')}</div></div><div class="adminCard"><h3>أرصدة الأعضاء</h3><input id="likesSearch" placeholder="بحث باسم العضو" oninput="filterLikesTable()"><div id="likesRows">${likesRows(all)}</div></div>`}
 function likesRows(rows){return rows.map(u=>`<div class="adminUser"><div><b>${esc(u.name)}</b><br><small>${u.type==='guest'?'زائر':'عضو'} · ${u.online?'متصل':'غير متصل'} · المستوى ${Number(u.level)||1}</small></div><b>❤️ ${Number(u.likes)||0}</b></div>`).join('')||'<p>لا توجد حسابات.</p>'}
 function filterLikesTable(){const q=key(document.getElementById('likesSearch')?.value||''),all=[...(window.adminCachedData?.users||[]),...(window.adminCachedData?.guests||[])];const box=document.getElementById('likesRows');if(box)box.innerHTML=likesRows(all.filter(u=>key(u.name).includes(q)).sort((a,b)=>(Number(b.likes)||0)-(Number(a.likes)||0)))}
@@ -2342,14 +2400,14 @@ async function adminRankArtManager(){
  return `<style>
 .rankArtAdminHeading{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
 .rankArtAdminHeading h3{margin:0!important}
-.rankArtAdminGrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;padding:4px;border:1px solid #c8cdd3;background:#fff}
-.rankArtAdminTile{display:grid;grid-template-columns:minmax(0,1fr) 26px;grid-template-rows:42px;align-items:center;gap:2px;padding:3px;border:1px solid #777;background:#fff;min-width:0}
-.rankArtAdminTile img{grid-column:1;grid-row:1;width:100%;height:34px;object-fit:contain}
-.rankArtAdminTile span{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
-.rankArtAdminTile button{grid-column:2;grid-row:1;min-width:24px!important;min-height:28px!important;padding:2px!important}
+.rankArtAdminGrid{display:grid;grid-template-columns:minmax(0,1fr);gap:2px;padding:4px;border:1px solid #c8cdd3;background:#fff;max-height:58vh;overflow-y:auto;overscroll-behavior:contain}
+.rankArtAdminTile{display:grid;grid-template-columns:36px minmax(0,1fr) 26px;grid-template-rows:38px;align-items:center;gap:5px;padding:2px 4px;border:1px solid #b8bec5;background:#fff;min-width:0}
+.rankArtAdminTile img{grid-column:1;grid-row:1;width:32px;height:32px;object-fit:contain}
+.rankArtAdminTile span{grid-column:2;grid-row:1;position:static;width:auto;height:auto;padding:0;margin:0;overflow:hidden;clip:auto;white-space:nowrap;text-overflow:ellipsis;border:0;color:#222;font:12px Tahoma,Arial,sans-serif;text-align:right;direction:ltr}
+.rankArtAdminTile button{grid-column:3;grid-row:1;min-width:24px!important;min-height:28px!important;padding:2px!important}
 .rankArtAdminAdd{width:36px!important;height:30px!important;min-height:30px!important;font-size:20px!important}
 .rankArtAdminUpload{display:grid;gap:5px;margin-top:8px}
-@media(max-width:420px){.rankArtAdminGrid{grid-template-columns:repeat(4,minmax(0,1fr));gap:2px;padding:2px}.rankArtAdminTile{grid-template-columns:minmax(0,1fr) 22px;grid-template-rows:38px;padding:2px}.rankArtAdminTile img{height:30px}.rankArtAdminTile button{min-width:21px!important;min-height:25px!important}}
+@media(max-width:420px){.rankArtAdminGrid{max-height:42vh;gap:2px;padding:2px}.rankArtAdminTile{grid-template-columns:34px minmax(0,1fr) 22px;grid-template-rows:36px;padding:2px}.rankArtAdminTile img{width:30px;height:30px}.rankArtAdminTile span{font-size:11px}.rankArtAdminTile button{min-width:21px!important;min-height:25px!important}}
 </style><div class="adminCard" id="rankArtworkManager"><div class="rankArtAdminHeading"><h3>أيقونات الرتب والسوبر</h3>${canArt?`<button type="button" class="rankArtAdminAdd" aria-label="إضافة أيقونة رتبة" onclick="document.getElementById('rankArtFile')?.click()">＋</button>`:''}</div><p>مكتبة مستقلة لأيقونات الرتب والسوبر. رفع وحذف الأيقونات يحتاج صلاحية «إدارة مكتبة أشكال الرتب»، وتخصيص زخرفة عضو يحتاج صلاحية «تخصيص زخرفة عضو».</p><div class="rankArtAdminGrid">${artRows}</div>${canArt?`<div class="rankArtAdminUpload"><input id="rankArtName" maxlength="50" placeholder="اسم الأيقونة (اختياري)"><input id="rankArtFile" type="file" accept="image/gif,image/png,image/jpeg,image/webp"><button type="button" onclick="uploadRankArtwork()">＋ رفع الأيقونة إلى المكتبة</button></div>`:''}</div>`;
 }
 async function uploadRankArtwork(){if(!hasClientPermission('rank_art_manage'))return toast('ما عندك صلاحية إدارة مكتبة أشكال الرتب');const file=document.getElementById('rankArtFile')?.files?.[0];if(!file)return toast('اختر صورة GIF أو PNG أولاً');const form=new FormData();form.append('file',file);form.append('name',document.getElementById('rankArtName')?.value||file.name);try{await api('/api/admin/rank-art/upload',{method:'POST',body:form});toast('تمت إضافة الشكل إلى المكتبة');adminTab(window.rankArtReturnTab||'roles')}catch(e){toast(e.message)}}
@@ -2399,7 +2457,7 @@ for(const id of permissionOrder){
  if(selectedRankDefinition&&(me?.owner||me?.role==='owner')&&id==='room_create')permissionRows.push(quotaRows.fixedRooms);
  if(selectedRankDefinition&&(me?.owner||me?.role==='owner')&&id==='gifts')permissionRows.push(quotaRows.giftsDaily);
 }
-const permissionHtml = `<div class="adminCard" id="permissionEditor"><h3>صلاحيات الرتب</h3><p>كل رتبة لها مجموعة صلاحيات مستقلة. إذا فعّلت كل الصلاحيات لرتبة ADMIN أو السوبر الأحمر فكل حساب يحملها يرث هذه الصلاحيات، ويمكنك تخصيص حساب واحد بشكل منفصل من القسم أدناه.</p><div class="rankPermissionSelectorRow"><label>اختر الرتبة<select id="permissionRank" onchange="window.permissionRankSelected=this.value;adminTab('rankpermissions')">${rankOptions}</select></label>${selectedIsCustomRank&&(me?.owner||me?.role==='owner')?'<button type="button" class="red rankPermissionDeleteButton" onclick="openPermissionRankDelete()">حذف</button>':''}</div>${deleteRankPanel}${(me?.owner||me?.role==='owner')&&selectedRankDefinition?'<div class="adminCard" id="permissionRankMetadata"><h4>بيانات المجموعة</h4><div class="adminGrid"><label>الترتيب<input id="rankLevel-'+esc(rank)+'" type="number" min="0" max="9999" step="1" value="'+Number(selectedRankDefinition.level||0)+'"></label><label>اسم المجموعة<input id="rankName-'+esc(rank)+'" maxlength="48" value="'+esc(selectedRankDefinition.name||'')+'"></label><label>الأيقونة<input id="rankIcon-'+esc(rank)+'" maxlength="16" value="'+esc(selectedRankDefinition.icon||'')+'"></label></div><button type="button" onclick="saveRankDefinition('+jsq(rank)+',\'rankpermissions\')">حفظ بيانات المجموعة</button></div>':''}<div class="adminGrid" style="margin:8px 0"><button type="button" class="plain" onclick="setAllRankPermissions(true)">تحديد كل الصلاحيات</button><button type="button" class="plain" onclick="setAllRankPermissions(false)">إلغاء تحديد الكل</button></div><div id="permissionChecks">${permissionRows.join('')}</div><button onclick="saveRankPermissions()">حفظ صلاحيات الرتبة</button><p class="muted">الصلاحيات تُفحص بالخادم عند تنفيذ الإجراء، وليس فقط بإخفاء الزر.</p></div>${(me?.owner||canManageRolePermissions())?`<div class="adminCard" id="accountPermissionEditor"><h3>تخصيص صلاحيات حساب واحد</h3><p>هذا التخصيص يستبدل صلاحيات الرتبة لهذا الحساب وحده. إذا أزلت علامة صلاحية تختفي أزرارها عنه فقط، ولا تتأثر بقية الحسابات التي تحمل الرتبة نفسها. يمكنك إرجاعه إلى صلاحيات رتبته في أي وقت.</p><select id="accountPermissionTarget"><option value="">— اختر العضو —</option>${(window.adminCachedUsers||[]).filter(u=>u.type==='member'&&u.role!=='owner').map(u=>`<option value="${esc(u.name)}">${esc(u.name)}${u.profile?.rank?' — '+esc(u.profile.rank):''}</option>`).join('')}</select><button onclick="loadAccountPermissions()">عرض صلاحيات العضو</button><div id="accountPermissionChecks"></div><button id="accountPermissionSave" style="display:none" onclick="saveAccountPermissions()">حفظ صلاحيات هذا الحساب</button><button id="accountPermissionReset" class="plain" style="display:none" onclick="resetAccountPermissions()">إرجاع صلاحيات الرتبة</button></div>`:''}`;window.rankArtReturnTab='rankpermissions';const rankArtPanel=(me?.owner||hasClientPermission('rank_art_manage')||hasClientPermission('member_decoration_manage'))?await adminRankArtManager():'';return rankArtPanel+permissionHtml}
+const permissionHtml = `<div class="adminCard" id="permissionEditor"><h3>صلاحيات الرتب</h3><p>كل رتبة لها مجموعة صلاحيات مستقلة. إذا فعّلت كل الصلاحيات لرتبة ADMIN أو السوبر الأحمر فكل حساب يحملها يرث هذه الصلاحيات، ويمكنك تخصيص حساب واحد بشكل منفصل من القسم أدناه.</p><div class="rankPermissionSelectorRow"><label>اختر الرتبة<select id="permissionRank" onchange="window.permissionRankSelected=this.value;adminTab('rankpermissions')">${rankOptions}</select></label>${selectedIsCustomRank&&(me?.owner||me?.role==='owner')?'<button type="button" class="red rankPermissionDeleteButton" onclick="openPermissionRankDelete()">حذف</button>':''}</div>${deleteRankPanel}${(me?.owner||me?.role==='owner')&&selectedRankDefinition?'<div class="adminCard" id="permissionRankMetadata"><h4>بيانات المجموعة</h4><div class="adminGrid"><label>الترتيب<input id="rankLevel-'+esc(rank)+'" type="number" min="0" max="9999" step="1" value="'+Number(selectedRankDefinition.level||0)+'"></label><label>اسم المجموعة<input id="rankName-'+esc(rank)+'" maxlength="48" value="'+esc(selectedRankDefinition.name||'')+'"></label><label>الأيقونة<input id="rankIcon-'+esc(rank)+'" maxlength="16" value="'+esc(selectedRankDefinition.icon||'')+'"></label></div><button type="button" onclick="saveRankDefinition('+jsq(rank)+',\'rankpermissions\')">حفظ بيانات المجموعة</button></div>':''}<div class="adminGrid" style="margin:8px 0"><button type="button" class="plain" onclick="setAllRankPermissions(true)">تحديد كل الصلاحيات</button><button type="button" class="plain" onclick="setAllRankPermissions(false)">إلغاء تحديد الكل</button></div><div id="permissionChecks">${permissionRows.join('')}</div><button onclick="saveRankPermissions()">حفظ صلاحيات الرتبة</button><p class="muted">الصلاحيات تُفحص بالخادم عند تنفيذ الإجراء، وليس فقط بإخفاء الزر.</p></div>${(me?.owner||canManageRolePermissions())?`<div class="adminCard" id="accountPermissionEditor"><h3>تخصيص صلاحيات حساب واحد</h3><p>هذا التخصيص يستبدل صلاحيات الرتبة لهذا الحساب وحده. إذا أزلت علامة صلاحية تختفي أزرارها عنه فقط، ولا تتأثر بقية الحسابات التي تحمل الرتبة نفسها. يمكنك إرجاعه إلى صلاحيات رتبته في أي وقت.</p><select id="accountPermissionTarget"><option value="">— اختر العضو —</option>${(window.adminCachedUsers||[]).filter(u=>u.type==='member'&&u.role!=='owner').map(u=>`<option value="${esc(u.name)}">${esc(u.name)}${u.profile?.rank?' — '+esc(u.profile.rank):''}</option>`).join('')}</select><button onclick="loadAccountPermissions()">عرض صلاحيات العضو</button><div id="accountPermissionChecks"></div><button id="accountPermissionSave" style="display:none" onclick="saveAccountPermissions()">حفظ صلاحيات هذا الحساب</button><button id="accountPermissionReset" class="plain" style="display:none" onclick="resetAccountPermissions()">إرجاع صلاحيات الرتبة</button></div>`:''}`;window.rankArtReturnTab='rankpermissions';const rankArtPanel=(me?.owner||hasClientPermission('rank_art_manage')||hasClientPermission('member_decoration_manage'))?await adminRankArtManager():'';return '<style>.adminRankPermissionWorkspace{display:grid;grid-template-columns:minmax(190px,.82fr) minmax(0,1.18fr);gap:8px;align-items:start;direction:rtl}.adminRankPermissionWorkspace>*{min-width:0}.adminRankPermissionWorkspace .adminCard{max-width:100%;margin-left:0;margin-right:0}.adminRankArtColumn,.adminRankPermissionColumn{min-width:0;direction:rtl}@media(max-width:700px){.adminRankPermissionWorkspace{display:flex;flex-direction:column}.adminRankPermissionColumn{order:1;width:100%}.adminRankArtColumn{order:2;width:100%}}</style><div class="adminRankPermissionWorkspace">'+(rankArtPanel?'<aside class="adminRankArtColumn">'+rankArtPanel+'</aside>':'')+'<section class="adminRankPermissionColumn">'+permissionHtml+'</section></div>'}
 function setAllRankPermissions(checked){const editor=document.getElementById('permissionEditor');if(!editor)return;editor.querySelectorAll('#permissionChecks [data-permission]').forEach(el=>{if(!el.disabled)el.checked=!!checked;});}
 async function saveRankPermissions(){
  if(!canManageRolePermissions())return toast('ما عندك صلاحية إدارة الصلاحيات');
@@ -2450,7 +2508,7 @@ async function deleteSelectedPermissionRank(){
   await adminTab('rankpermissions');
  }catch(e){toast(e.message)}
 }
-function adminRankPermissions(){return `<div class="adminCard"><h3>صلاحيات الرتب</h3><p>تقدر تخصص صلاحيات كل رتبة من المحرر الموجود أسفل هذه الصفحة. كل صلاحية تُفحص من الخادم قبل تنفيذ الإجراء، وإخفاء الزر بالواجهة وحده لا يعتبر حماية.</p><div class="adminUser"><div><b>صاحب الموقع (owner)</b><br><small>كل الصلاحيات، بما فيها إعدادات الموقع والنسخ الاحتياطي وإدارة الوحدات. لا يمكن لأي رتبة استهداف حساب المالك.</small></div><span>👑</span></div><div class="adminUser"><div><b>الرتب الأساسية والمخصصة</b><br><small>كل حساب يأخذ صلاحيات رتبته، ويمكن استبدالها بتخصيص مستقل للحساب نفسه.</small></div><span>⚙️</span></div><h4>صلاحيات مستقلة تمت إضافتها</h4><p>إنشاء غرفة · تعديل غرفة · حذف غرفة · تعيين كلمة مرور الغرفة · إدارة صور الغرف · إضافة وحذف كتالوج الهدايا · إرسال الهدايا · نشر الإعلانات · حذف الإعلانات · إيقاف الحائط وتشغيله وحذف منشوراته.</p><p class="muted">تم ترحيل الصلاحيات الشاملة القديمة إلى الصلاحيات الفرعية المقابلة حتى لا يفقد أي مشرف وصوله السابق. تقدر بعدها تقلل أو تزيد الصلاحيات من المحرر.</p></div>`}
+function adminRankPermissions(){const rankCatalogShortcut=canAccessAdminTab('roles')?'<div class="adminCard"><h3>إدارة مجموعات الرتب</h3><p>إضافة الرتب المخصصة، ترتيبها، تعديل بياناتها، وربط أيقوناتها من صفحة مستقلة.</p><button type="button" onclick="adminTab(\'roles\')">فتح إدارة مجموعات الرتب والأيقونات</button></div>':'';return rankCatalogShortcut+`<div class="adminCard"><h3>صلاحيات الرتب</h3><p>تقدر تخصص صلاحيات كل رتبة من المحرر الموجود أسفل هذه الصفحة. كل صلاحية تُفحص من الخادم قبل تنفيذ الإجراء، وإخفاء الزر بالواجهة وحده لا يعتبر حماية.</p><div class="adminUser"><div><b>صاحب الموقع (owner)</b><br><small>كل الصلاحيات، بما فيها إعدادات الموقع والنسخ الاحتياطي وإدارة الوحدات. لا يمكن لأي رتبة استهداف حساب المالك.</small></div><span>👑</span></div><div class="adminUser"><div><b>الرتب الأساسية والمخصصة</b><br><small>كل حساب يأخذ صلاحيات رتبته، ويمكن استبدالها بتخصيص مستقل للحساب نفسه.</small></div><span>⚙️</span></div><h4>صلاحيات مستقلة تمت إضافتها</h4><p>إنشاء غرفة · تعديل غرفة · حذف غرفة · تعيين كلمة مرور الغرفة · إدارة صور الغرف · إضافة وحذف كتالوج الهدايا · إرسال الهدايا · نشر الإعلانات · حذف الإعلانات · إيقاف الحائط وتشغيله وحذف منشوراته.</p><p class="muted">تم ترحيل الصلاحيات الشاملة القديمة إلى الصلاحيات الفرعية المقابلة حتى لا يفقد أي مشرف وصوله السابق. تقدر بعدها تقلل أو تزيد الصلاحيات من المحرر.</p></div>`}
 function canAccessAdminTab(tab){
  const owner=!!(me?.owner||me?.role==='owner');
  if(owner)return true;
@@ -2777,11 +2835,12 @@ if(siteAddonPanels.length)b.insertAdjacentHTML('beforeend','<div class="siteRefe
  const maintenanceExtras=[memberCard,...maintenanceCards].filter(Boolean);
  const maintenanceNavigation=maintenanceSequence.length||maintenanceExtras.length?'<style>.adminMaintenanceSequence{display:flex;flex-direction:column;gap:0;background:#fff}.adminMaintenanceSequence>.adminCard{margin:0!important;padding:7px 5px!important;border:0!important;border-bottom:1px solid #aaa!important;border-radius:0!important;box-shadow:none!important;background:#fff!important}.adminMaintenanceSequence>.adminCard>h3,.adminMaintenanceExtras>.adminCard>h3{margin:0 0 6px!important;padding:4px 7px!important;background:#5d91e8!important;color:#fff!important;font-size:13px!important}.adminMaintenanceSequence>.adminCard>p{margin:3px 0!important;font-size:11px!important}.adminMaintenanceSequence .adminGrid{display:flex!important;flex-direction:column!important;gap:4px!important}.adminMaintenanceSequence button{width:100%!important;min-height:32px!important;border-radius:2px!important}.adminMaintenanceExtras{margin-top:12px;padding-top:8px;border-top:2px solid #5d91e8}</style><div class="adminMaintenanceSequence"><div class="adminCard"><h3>إدارة وصيانة الموقع</h3></div>'+maintenanceSequence.join('')+(maintenanceExtras.length?'<div class="adminMaintenanceExtras"><div class="adminCard"><h3>أدوات إدارية إضافية</h3><p>وظائف إضافية موجودة في ريماز، محفوظة دون حذف أو تغيير ربطها.</p></div>'+maintenanceExtras.join('')+'</div>':'')+'</div>':'';
  window.rankArtReturnTab='smileys';window.giftCatalogReturnTab='smileys';
+ const rankArtPanel=await adminRankArtManager();
  const giftIconPanel=adminReferenceGiftIconGrid(d);
  const smileyEditor=(me?.owner||hasClientPermission('smileys_manage'))?adminSmileys(d):'';
  const smileySection=smileyEditor?'<div id="smileyEditor">'+smileyEditor+'</div>':'';
  const extraTools=(me?.owner||hasClientPermission('bots_manage'))?`<details class="adminCard"><summary>إضافات إدارية أخرى</summary><button type="button" onclick="adminTab('bots')">إدارة البوتات</button></details>`:'';
- b.innerHTML=giftIconPanel+smileySection+maintenanceNavigation+extraTools||'<div class="adminCard">لا توجد إضافات متاحة حسب صلاحيات حسابك.</div>';
+ b.innerHTML=rankArtPanel+giftIconPanel+smileySection+maintenanceNavigation+extraTools||'<div class="adminCard">لا توجد إضافات متاحة حسب صلاحيات حسابك.</div>';
  if(me?.owner||hasClientPermission('bots_manage'))loadAntiSpamRepeatLimit();
 }else if(t==='rooms')b.innerHTML=`<style>
 .adminRoomsReferenceTable{width:100%;border-collapse:collapse;table-layout:fixed;background:#fff;color:#222;font-size:13px}
@@ -2864,6 +2923,12 @@ async function saveControlCenter(){const modules={};document.querySelectorAll('[
 async function adminWallControl(action){const labels={stop:'إيقاف الحائط مؤقتاً؟ لن يستطيع أحد نشر نصوص أو وسائط حتى تعيد تشغيله.',restart:'إعادة تشغيل الحائط والسماح بالنشر من جديد؟',clear:me?.owner?'حذف جميع منشورات الحائط نهائياً؟ هذا لا يحذف رسائل الدردشة أو حسابات الأعضاء.':'حذف منشورات الأعضاء من الحائط؟ منشورات صاحب الموقع تبقى محمية. لن تُحذف رسائل الدردشة أو حسابات الأعضاء.'};if(!confirm(labels[action]||'تأكيد الإجراء؟'))return;try{const r=await api('/api/admin/wall/control',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action})});toast(action==='stop'?'تم إيقاف الحائط':action==='restart'?'تمت إعادة تشغيل الحائط':'تم حذف الحائط بالكامل ('+(r.removed||0)+' منشور)');await adminTab('wall')}catch(e){toast(e.message)}}
 async function adminDeleteWallUser(name){name=String(name||'').trim();if(!name)return toast('حدد العضو أولاً');if(!confirm('حذف جميع منشورات الحائط الخاصة بـ '+name+' فقط؟ لن تتأثر منشورات بقية الأعضاء.'))return;try{const r=await api('/api/admin/wall/control',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'delete-user',name})});toast('تم حذف '+r.removed+' منشور من الحائط للعضو '+name);if(activeOverlay==='wall')openWall()}catch(e){toast(e.message)}}
 async function adminDeleteWallUserSelected(){const n=document.getElementById('wallDeleteTarget')?.value;if(!n)return toast('اختر العضو أولاً');return adminDeleteWallUser(n)}
+async function grantLikeFromProfile(n){
+ if(!hasClientPermission('grant_likes')&&!(me?.owner||me?.staff))return toast('ما عندك صلاحية منح اللايكات');
+ const raw=prompt('كم لايك تريد تضيف؟','10');if(raw===null)return;
+ const amount=Number(raw);if(!Number.isSafeInteger(amount)||amount<1||amount>100000)return toast('أدخل عدداً صحيحاً بين 1 و100000');
+ try{const result=await api('/api/admin/grant-like',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:n,amount})});toast('تمت إضافة اللايكات: '+result.likes);await openMemberProfile(n)}catch(e){toast(e.message||'تعذر منح اللايكات')}
+}
 async function grantLike(n,a){n=String(n||'').trim();if(!n)return toast('اكتب اسم الحساب');try{const j=await api('/api/admin/grant-like',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:n,amount:Number(a)})});toast('تمت إضافة اللايكات: '+j.likes);adminTab('users')}catch(e){toast(e.message)}}
 async function resetLikes(n){n=String(n||'').trim();if(!n)return toast('اكتب اسم الحساب');if(!confirm('متأكد تريد تصفير لايكات '+n+'؟'))return;try{await api('/api/admin/reset-likes',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:n})});toast('تم تصفير اللايكات');adminTab('users')}catch(e){toast(e.message)}}
 function previewRoomImage(input){const file=input?.files?.[0],preview=document.getElementById('roomImagePreview'),label=document.getElementById('roomImageFileName');if(label)label.textContent=file?file.name:'ما مختار صورة بعد';if(!preview)return;if(!file){preview.style.display='none';preview.removeAttribute('src');return}if(!file.type.startsWith('image/')){toast('اختار ملف صورة فقط');input.value='';preview.style.display='none';return}preview.src=URL.createObjectURL(file);preview.style.display='block'}
@@ -3927,6 +3992,23 @@ img[src*="rimaz-default-avatar.png"]{object-fit:contain!important;object-positio
   font-weight:var(--rimaz-chat-body-weight)!important;
   line-height:var(--rimaz-chat-body-line)!important;
 }
+</style>
+
+<style id="rimaz-video-reference-profile-desktop-v1">
+@media(min-width:651px){
+ #layer .profileOverlay{position:absolute!important;top:15px!important;left:50%!important;right:auto!important;transform:translateX(-50%)!important;width:260px!important;max-width:260px!important;min-width:260px!important;max-height:calc(100dvh - 30px)!important;overflow-x:hidden!important;overflow-y:auto!important}
+ #layer .profileOverlay .profileTop{height:30px!important;min-height:30px!important;max-height:30px!important;padding:2px 4px!important;gap:4px!important}
+ #layer .profileOverlay .profileTop .close{width:22px!important;height:22px!important;min-width:22px!important;min-height:22px!important;flex:0 0 22px!important;font-size:17px!important}
+ #layer .profileOverlay .profilePhoto{width:156px!important;height:156px!important;max-width:100%!important;max-height:156px!important;aspect-ratio:1/1!important;margin:0 auto!important;object-fit:cover!important}
+ #layer .profileOverlay .profileInfo{padding:4px 6px!important;font-size:12px!important}
+ #layer .profileOverlay .profileGrid>button{min-height:36px!important;height:auto!important;padding:4px 2px!important;font-size:11px!important}
+ #layer .profileOverlay .rimazRefActionGrid button{min-height:36px!important;font-size:11px!important}
+}
+</style>
+
+<style id="rimaz-video-reference-like-action-v1">
+#layer .rimazRefLikeAction{min-width:0;min-height:38px;padding:4px 2px;border:1px solid #eee;border-radius:0;background:#fff;color:#c62828;font:900 12px Tahoma,Arial,sans-serif;white-space:normal;overflow-wrap:anywhere}
+#layer .rimazRefLikeAction:active{background:#fff0f0}
 </style>
 </body></html>
 

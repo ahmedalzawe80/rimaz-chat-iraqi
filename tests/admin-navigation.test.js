@@ -16,7 +16,7 @@ test('built-in bot settings are nested under additions, not a first-level sideba
   assert.doesNotMatch(html, /adminTab\('bots'\)">الوهمي الناطق/);
 });
 test('bot tab is permission-filtered and the rendered maintenance navigation is included under additions', () => {
-  assert.ok(html.includes('b.innerHTML=giftIconPanel+smileySection+maintenanceNavigation+extraTools'));
+  assert.ok(html.includes('b.innerHTML=rankArtPanel+giftIconPanel+smileySection+maintenanceNavigation+extraTools'));
   assert.match(html, /t==='bots'\)\{if\(!me\?\.owner&&!hasClientPermission\('bots_manage'\)\)/);
 });
 
@@ -59,7 +59,7 @@ test('saving bot toggles preserves the repeat limit configured in Maintenance', 
 
 test('bot editor is rendered inside the admin panel and saves back to that tab', () => {
   assert.match(html, /function adminBotsPanel\(settings\)/);
-  assert.ok(html.includes('b.innerHTML=giftIconPanel+smileySection+maintenanceNavigation+extraTools'));
+  assert.ok(html.includes('b.innerHTML=rankArtPanel+giftIconPanel+smileySection+maintenanceNavigation+extraTools'));
   assert.match(html, /await adminTab\('bots'\)/);
   assert.doesNotMatch(html, /openBotsPanel/);
 });
@@ -67,9 +67,9 @@ test('bot editor is rendered inside the admin panel and saves back to that tab',
 
 test('bot permission follows the existing rank-permission editor flow', () => {
   assert.match(html, /\['البوتات',\['bots_manage'\]\]/);
-  assert.ok(html.includes('b.innerHTML=giftIconPanel+smileySection+maintenanceNavigation+extraTools'));
-  assert.ok(html.includes('b.innerHTML=giftIconPanel+smileySection+maintenanceNavigation+extraTools'));
-  assert.ok(html.includes('b.innerHTML=giftIconPanel+smileySection+maintenanceNavigation+extraTools'));
+  assert.ok(html.includes('b.innerHTML=rankArtPanel+giftIconPanel+smileySection+maintenanceNavigation+extraTools'));
+  assert.ok(html.includes('b.innerHTML=rankArtPanel+giftIconPanel+smileySection+maintenanceNavigation+extraTools'));
+  assert.ok(html.includes('b.innerHTML=rankArtPanel+giftIconPanel+smileySection+maintenanceNavigation+extraTools'));
 });
 
 test('bot API independently enforces the rank permission for reads and writes', () => {
@@ -101,8 +101,8 @@ test('site asset routes enforce their dedicated rank permission', () => {
 
 test('managed backup snapshots use a dedicated rank permission and visible tab', () => {
   assert.match(html, /adminTab\('backups'\)/);
-  assert.ok(html.includes('b.innerHTML=giftIconPanel+smileySection+maintenanceNavigation+extraTools'));
-  assert.ok(html.includes('b.innerHTML=giftIconPanel+smileySection+maintenanceNavigation+extraTools'));
+  assert.ok(html.includes('b.innerHTML=rankArtPanel+giftIconPanel+smileySection+maintenanceNavigation+extraTools'));
+  assert.ok(html.includes('b.innerHTML=rankArtPanel+giftIconPanel+smileySection+maintenanceNavigation+extraTools'));
   assert.match(html, /\['النسخ الاحتياطية',\['backup_manage'\]\]/);
   const server = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
   const routes = fs.readFileSync(path.join(__dirname, '..', 'lib', 'admin', 'backup-snapshot-routes.js'), 'utf8');
@@ -199,8 +199,8 @@ test('reference Extensions screen keeps static gift icons, smileys, then Mainten
   const section = html.slice(start, end);
   assert.ok(start >= 0 && end > start);
   const render = section.slice(section.indexOf('b.innerHTML='));
-  assert.ok(render.startsWith('b.innerHTML=giftIconPanel+smileySection+maintenanceNavigation+extraTools'));
-  assert.doesNotMatch(section, /adminRankArtManager\(\)/);
+  assert.ok(render.startsWith('b.innerHTML=rankArtPanel+giftIconPanel+smileySection+maintenanceNavigation+extraTools'));
+  assert.ok(section.includes('const rankArtPanel=await adminRankArtManager()'));
   assert.ok(section.includes('adminReferenceGiftIconGrid(d)'));
   assert.ok(section.includes('adminSmileys(d)'));
   assert.ok(section.includes("adminTab('bots')"));
@@ -522,7 +522,7 @@ test('backup administration exposes existing download and two-stage restore flow
   assert.match(html, /onclick="previewDatabaseRestore\(\)"/);
   assert.match(html, /id="fullBackupRestoreFile" type="file"/);
   assert.match(html, /onclick="previewFullBackupRestore\(\)"/);
-  assert.ok(html.includes('b.innerHTML=giftIconPanel+smileySection+maintenanceNavigation+extraTools'));
+  assert.ok(html.includes('b.innerHTML=rankArtPanel+giftIconPanel+smileySection+maintenanceNavigation+extraTools'));
   assert.match(html, /if\(t==='backups'\)\{b\.innerHTML=await backupAdministrationEditor\(\);return;\}/);
   const editor = html.slice(html.indexOf('async function backupAdministrationEditor'), html.indexOf('async function createManagedDatabaseSnapshot'));
   assert.match(editor, /hasClientPermission\('site_admin'\)/);
@@ -710,11 +710,11 @@ test('rank permission rows use the reference blue permission labels and compact 
   assert.match(html, /data-permission=/);
 });
 
-test('rank and super artwork grid uses the four-column reference layout on phone and desktop', () => {
-  assert.ok(html.includes('.rankArtAdminGrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;padding:4px;border:1px solid #c8cdd3;background:#fff}'));
-  assert.ok(html.includes('@media(max-width:420px){.rankArtAdminGrid{grid-template-columns:repeat(4,minmax(0,1fr));gap:2px;padding:2px}'));
+test('rank artwork manager uses the vertical reference list while gift and smiley grids remain separate', () => {
+  assert.ok(html.includes('.rankArtAdminGrid{display:grid;grid-template-columns:minmax(0,1fr);gap:2px;padding:4px;border:1px solid #c8cdd3;background:#fff;max-height:58vh;overflow-y:auto;overscroll-behavior:contain}'));
+  assert.ok(html.includes('@media(max-width:420px){.rankArtAdminGrid{max-height:42vh;gap:2px;padding:2px}'));
   assert.ok(html.includes('<h3>أيقونات الرتب والسوبر</h3>'));
-  assert.ok(html.includes('b.innerHTML=giftIconPanel+smileySection+maintenanceNavigation+extraTools'));
+  assert.ok(html.includes('b.innerHTML=rankArtPanel+giftIconPanel+smileySection+maintenanceNavigation+extraTools'));
 });
 
 test('virtual speaking-account form uses responsive fields and the reference circular image control', () => {
@@ -783,6 +783,55 @@ test('site settings use responsive scoped fields while preserving original contr
   assert.ok(html.includes('.admin>.adminPanel .siteSettingsFields>.adminGrid{grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:6px}'));
 });
 
+
+test('member profile admin controls open for any relevant rank or likes permission, not only banner permission', () => {
+  assert.ok(html.includes("const memberAdminPermissions=['rank_assign','grant_likes','member_banner_manage'"));
+  assert.ok(html.includes('memberAdminPermissions.some(permission=>hasClientPermission(permission))'));
+  assert.ok(html.includes('if(hasMemberAdminAccess&&key(name)!==key(me.name))'));
+});
+
+test('member profile exposes the live like total as a primary reference-style action', () => {
+  assert.ok(html.includes('rimazRefLikeAction'));
+  assert.ok(html.includes('grantLikeFromProfile'));
+  assert.ok(html.includes("toLocaleString('en-US')"));
+  assert.ok(html.includes("api('/api/admin/grant-like'"));
+});
+
+test('member profile resolves the admin user before rendering the likes action', () => {
+  const profileStart = html.indexOf('async function openMemberProfile(name)');
+  const likesAction = html.indexOf('const likeAction=can(\'grant_likes\')', profileStart);
+  const adminUser = html.indexOf('const uAdmin=(window.adminCachedUsers||[]).find', profileStart);
+  assert.ok(profileStart >= 0 && adminUser > profileStart && likesAction > adminUser,
+    'uAdmin must be initialized before the likes action reads its current balance');
+});
+
+test('member profile displays likes from the authenticated member projection when admin data is permission-redacted', () => {
+  assert.ok(html.includes("Number(u.likes??uAdmin.likes??0).toLocaleString('en-US')"),
+    'the /api/members projection includes likes even when /api/admin/data redacts them');
+});
+
+test('members tab uses the reference table gear to open the compact admin popup without duplicate likes controls', () => {
+  const usersStart = html.indexOf('function adminUsers(d){');
+  const likesStart = html.indexOf('function adminLikes(d){', usersStart);
+  const usersPanel = html.slice(usersStart, likesStart);
+  const rowsStart = html.indexOf('function adminUserRows(a){');
+  const rowsEnd = html.indexOf('async function refreshMemberAdminMenu', rowsStart);
+  const memberRows = html.slice(rowsStart, rowsEnd);
+  assert.ok(usersStart >= 0 && likesStart > usersStart);
+  assert.doesNotMatch(usersPanel, /إدارة اللايكات|grantName|grantAmount|grantLike\(/,
+    'the members tab must not duplicate the dedicated likes-management tab');
+  assert.match(memberRows, /adminMembersReferenceTable/);
+  assert.match(memberRows, /onclick="memberAdminMenu\(/,
+    'the end-of-row settings gear must open the compact member admin popup');
+  assert.doesNotMatch(memberRows, /openMemberProfile\(|\+10 لايك|grantLike\(/,
+    'member rows must not open the profile or expose duplicate quick likes actions');
+});
+test('desktop member profile uses the centered narrow reference card and compact portrait', () => {
+  assert.ok(html.includes('id="rimaz-video-reference-profile-desktop-v1"'));
+  assert.ok(html.includes('#layer .profileOverlay{position:absolute!important;top:15px!important;left:50%!important;right:auto!important;transform:translateX(-50%)!important;width:260px!important;max-width:260px!important;min-width:260px!important'));
+  assert.ok(html.includes('#layer .profileOverlay .profilePhoto{width:156px!important;height:156px!important'));
+  assert.ok(html.includes('@media(min-width:651px)'));
+});
 
 test('member profile admin tools label the rank selector as the group like the reference video', () => {
   assert.ok(html.includes('<label for="classicRankChoice">المجموعة</label>'));
@@ -871,7 +920,7 @@ test('member profile has one room-mute action and does not fake wall mute with t
   const legacyEnd = html.indexOf('function ', legacyStart + 20);
   const legacy = html.slice(legacyStart, legacyEnd);
   assert.ok(legacyStart >= 0 && legacyEnd > legacyStart);
-  assert.equal(legacy.split("modUser('mute'").length - 1, 1, 'legacy member menu must expose only one room-mute action');
+  assert.equal(legacy.split("modUser('mute'").length - 1, 0, 'compact reference popup must not mix unrelated room-moderation actions');
   assert.doesNotMatch(legacy, /إسكات ح/);
 });
 
@@ -898,7 +947,7 @@ test('rank permissions screen includes the reference rank metadata editor and sa
 
 test('member profile wall deletion is gated by wall_delete_user, never panel_access', () => {
   const bindings = [...html.matchAll(/\['wall_delete_user',[^\]]{0,260}adminDeleteWallUser/g)];
-  assert.equal(bindings.length, 3);
+  assert.equal(bindings.length, 2);
   assert.equal((html.match(/\['panel_access',[^\]]{0,260}adminDeleteWallUser/g)||[]).length, 0);
   assert.ok(html.includes("['wall_delete_user'"));
 });
@@ -929,7 +978,7 @@ test('maintenance presentation follows the reference control sequence and preser
   assert.match(html, /const maintenanceExtras=\[memberCard,\.\.\.maintenanceCards\]\.filter\(Boolean\)/);
   assert.doesNotMatch(html, /const maintenanceExtras=\[auditCard,memberCard/);
   assert.match(html, /const maintenanceNavigation=maintenanceSequence\.length\|\|maintenanceExtras\.length/);
-  assert.ok(html.includes('b.innerHTML=giftIconPanel+smileySection+maintenanceNavigation+extraTools'));
+  assert.ok(html.includes('b.innerHTML=rankArtPanel+giftIconPanel+smileySection+maintenanceNavigation+extraTools'));
   assert.doesNotMatch(html, /b\.innerHTML=maintenanceNavigation\+backupPanel/);
 });
 
@@ -1030,8 +1079,8 @@ test('reference Extensions page is one continuous rank-art, gift-icon and smiley
   const end = html.indexOf("else if(t==='rooms')", start);
   const section = html.slice(start, end);
   assert.ok(start >= 0 && end > start);
-  assert.ok(html.includes('b.innerHTML=giftIconPanel+smileySection+maintenanceNavigation+extraTools'));
-  assert.ok(section.indexOf('await adminRankArtManager()') < 0, 'rank artwork grid is managed from rank permissions, not Additions');
+  assert.ok(html.includes('b.innerHTML=rankArtPanel+giftIconPanel+smileySection+maintenanceNavigation+extraTools'));
+  assert.ok(section.indexOf('await adminRankArtManager()') >= 0, 'rank artwork library is part of the reference Additions sequence');
   assert.ok(section.indexOf('adminReferenceGiftIconGrid(d)') >= 0);
   assert.ok(section.indexOf('adminSmileys(d)') >= 0);
   assert.ok(!section.includes('adminGiftCatalogManager(d)'), 'animated gifts and VIP assignment stay on the dedicated gifts page');
@@ -1057,25 +1106,63 @@ test('chat filter editor exposes the persisted enable switch and monitored-term 
 });
 
 
-test('member admin tools follow the reference field order while retaining non-reference tools in a collapsed extras section', () => {
-  const start = html.indexOf('id="rimazRefForms" style="display:none">');
-  const end = html.indexOf('class="rimazRefExtraTools"', start);
-  const core = html.slice(start, end);
+test('extensions page shows the separate rank and super artwork library before gift icons and smileys', () => {
+  const start = html.indexOf("else if(t==='smileys'){");
+  const end = html.indexOf("else if(t==='rooms')", start);
+  const panel = html.slice(start, end);
+  assert.ok(panel.includes("const rankArtPanel=await adminRankArtManager()"));
+  assert.ok(panel.includes("b.innerHTML=rankArtPanel+giftIconPanel+smileySection"));
+  assert.ok(panel.includes("window.rankArtReturnTab='smileys'"));
+});
+
+test('rank permissions page exposes the existing rank catalog manager instead of leaving rank creation unreachable', () => {
+  const start = html.indexOf('function adminRankPermissions()');
+  const end = html.indexOf('function canAccessAdminTab', start);
+  const panel = html.slice(start, end);
+  assert.ok(panel.includes("canAccessAdminTab('roles')"));
+  assert.ok(panel.includes("onclick=\"adminTab(\\'roles\\')\""));
+  assert.ok(panel.includes('إدارة مجموعات الرتب والأيقونات'));
+  assert.ok(html.includes("else if(t==='roles'){b.innerHTML=await adminRankManager(d)}"));
+});
+
+test('admin member target projection exposes rank expiry only to rank assigners', () => {
+  const server = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
+  assert.ok(server.includes("rankUntil:can('rank_assign')?u.profile?.rankUntil:undefined"));
+  assert.match(server, /const safe=u=>\(\{name:u\.name,type:u\.type,role:u\.role,online:u\.online,room:u\.room,profile:\{status:u\.profile\?\.status,displayName:u\.profile\?\.displayName,rank:u\.profile\?\.rank,rankUntil:can\('rank_assign'\)\?u\.profile\?\.rankUntil:undefined/);
+});
+
+test('member rank assignment shows the current expiry state alongside the current rank', () => {
+  assert.match(html, /const currentRankUntil=Number\(uAdmin\.profile\?\.rankUntil\)\|\|0/);
+  assert.match(html, /currentRankDurationLabel=!currentAssignedRank\?'—':currentRankUntil\?/);
+  assert.ok(html.includes('مدة الرتبة الحالية:'));
+  assert.ok(html.includes("new Date(currentRankUntil).toLocaleDateString('ar-IQ')"));
+});
+
+test('member admin rank assignment is visible in the member profile while other admin tools remain available', () => {
+  const rankStart = html.indexOf('aria-label="إدارة رتبة العضو"');
+  const toolsToggle = html.indexOf('id="rimazRefToolsToggle"');
+  const formsStart = html.indexOf('id="rimazRefForms" style="display:none">');
+  const extrasStart = html.indexOf('class="rimazRefExtraTools"');
+  assert.ok(rankStart >= 0 && rankStart < toolsToggle && rankStart < formsStart,
+    'rank assignment must be visible before the collapsed administrative tools');
+  const rankSection = html.slice(rankStart, toolsToggle);
+  for (const token of ['classicRankChoice','classicRankDuration','saveClassicSelectedRank(','الرتبة الحالية','المجموعة','اختر المجموعة','المدة بالأيام','>حفظ</button>']) {
+    assert.ok(rankSection.includes(token), 'video rank workflow field/action is missing: '+token);
+  }
+  const core = html.slice(formsStart, extrasStart);
+  assert.ok(html.includes('rimazRefLikeAction') && html.includes('grantLikeFromProfile'), 'likes must be a primary profile action, not hidden in collapsed tools');
   const order = [
     'for="classicDecorName"',
-    'for="classicLikeAmount"',
     'for="classicMemberStatus"',
-    'for="classicRankChoice"',
-    'for="classicRankDuration"',
     'for="classicRoomChoice"',
     'for="classicRoomPassword"',
     'moveClassicMember('
   ].map(token => core.indexOf(token));
-  assert.ok(order.every(index => index >= 0), 'all video-confirmed fields and actions must remain present');
-  assert.deepEqual(order, order.slice().sort((a,b) => a-b), 'video-confirmed fields must appear in reference order');
+  assert.ok(order.every(index => index >= 0), 'all remaining video-confirmed fields and actions must remain present');
+  assert.deepEqual(order, order.slice().sort((a,b) => a-b), 'remaining video-confirmed fields must appear in reference order');
   assert.ok(html.includes('class="rimazRefExtraTools"><summary>أدوات إضافية</summary>'));
   for (const token of ['classicPointsAmount','openMemberDecorationPicker','memberPasswordReset','classicRoomSearch','rimazRefSecondaryGrid']) {
-    const extras = html.slice(end, html.indexOf('</details>', end));
+    const extras = html.slice(extrasStart, html.indexOf('</details>', extrasStart));
     assert.ok(extras.includes(token), 'extra capability moved, not removed: '+token);
   }
 });
@@ -1186,7 +1273,8 @@ test('member banner managers can reach target cards and receive only the banner 
   assert.doesNotMatch(server.match(/function isStaff\(u\)[^\n]+/)?.[0]||'', /member_banner_manage/);
   assert.match(server, /member_decoration_manage','member_banner_manage','member_notifications_manage'/);
   assert.match(server, /banner:can\('member_banner_manage'\)\?u\.profile\?\.banner:undefined/);
-  assert.ok(html.includes("me?.staff||hasClientPermission('member_banner_manage')"));
+  assert.ok(html.includes("const memberAdminPermissions=['rank_assign','grant_likes','member_banner_manage'"));
+  assert.ok(html.includes("memberAdminPermissions.some(permission=>hasClientPermission(permission))"));
 });
 
 
@@ -1249,17 +1337,21 @@ test('rank artwork grid is located in rank permissions and still uses the owner-
   assert.match(manager, /api\('\/api\/admin\/rank-art'\)/);
   assert.match(manager, /window\.rankArtCatalog=Array\.isArray\(data\.items\)\?data\.items:\[\]/);
   assert.match(manager, /\(window\.rankArtCatalog\|\|\[\]\)\.map\(item=>/);
+  assert.match(manager, /grid-template-columns:minmax\(0,1fr\);gap:2px;padding:4px/);
+  assert.match(manager, /grid-template-columns:36px minmax\(0,1fr\) 26px/);
+  assert.match(manager, /position:static;width:auto;height:auto/);
+  assert.match(manager, /max-height:58vh;overflow-y:auto/);
   assert.match(manager, /accept="image\/gif,image\/png,image\/jpeg,image\/webp"/);
   assert.match(manager, /onclick="uploadRankArtwork\(\)"/);
   const permissionStart = html.indexOf('async function adminRankPermissionEditor()');
   const permissionEnd = html.indexOf('function setAllRankPermissions', permissionStart);
   const permission = html.slice(permissionStart, permissionEnd);
   assert.match(permission, /window\.rankArtReturnTab='rankpermissions'/);
-  assert.match(permission, /return rankArtPanel\+permissionHtml/);
+  assert.match(permission, /adminRankPermissionWorkspace/);
   const additionsStart = html.indexOf("else if(t==='smileys'){");
   const additionsEnd = html.indexOf("else if(t==='rooms')", additionsStart);
   const additions = html.slice(additionsStart, additionsEnd);
-  assert.doesNotMatch(additions, /adminRankArtManager\(\)/);
+  assert.match(additions, /const rankArtPanel=await adminRankArtManager\(\)/);
   const rankManagerStart = html.indexOf('async function adminRankManager(d)');
   const rankManagerEnd = html.indexOf('async function adminTab(', rankManagerStart);
   const rankManager = html.slice(rankManagerStart, rankManagerEnd);
@@ -1271,5 +1363,56 @@ test('rank artwork grid is located in rank permissions and still uses the owner-
   assert.match(server, /rankArtCatalog:\[\]/);
   const routes = fs.readFileSync(path.join(__dirname, '..', 'lib', 'admin', 'member-decoration-routes.js'), 'utf8');
   assert.match(routes, /db\.rankArtCatalog=\[\.\.\.\(previous\|\|\[\]\),item\]/);
+  assert.equal(fs.readFileSync(path.join(__dirname, '..', 'public', 'index.html'), 'utf8'), html);
+});
+
+test('compact member admin popup matches the reference rank and likes workflow and refreshes in place', () => {
+  const start = html.indexOf('function memberAdminMenu(n){');
+  const end = html.indexOf('async function saveClassicMemberStats', start);
+  const menu = html.slice(start, end);
+  assert.ok(start >= 0 && end > start);
+  const rank = menu.indexOf('memberClassicRankGroup');
+  const likes = menu.indexOf('aria-label="تعديل لايكات العضو"');
+  const password = menu.indexOf('memberPasswordReset');
+  assert.ok(rank >= 0 && likes > rank, 'rank controls must appear before likes controls');
+  assert.ok(menu.includes('currentRankLabel') && menu.includes('currentRankDuration'));
+  assert.ok(menu.includes("id===currentRank?'selected':''"));
+  assert.ok(menu.includes('saveClassicSelectedRank(') && menu.includes("saveClassicMemberStats("));
+  assert.ok(password > likes, 'password reset remains after the core rank and likes controls');
+  assert.match(menu, /memberAdminReferencePopup/);
+  assert.ok(html.includes('async function refreshMemberAdminMenu(n)'));
+  assert.ok(html.includes("if(activeOverlay==='memberAdmin')await refreshMemberAdminMenu(n);else await openMemberProfile(n)"));
+});
+test('rank permissions show the icon library beside the permission editor on wide screens and stack on phones', () => {
+  const start = html.indexOf('async function adminRankPermissionEditor()');
+  const end = html.indexOf('function setAllRankPermissions', start);
+  const editor = html.slice(start, end);
+  assert.ok(start >= 0 && end > start);
+  assert.match(editor, /adminRankPermissionWorkspace/);
+  assert.match(editor, /grid-template-columns:minmax\(190px,\.82fr\) minmax\(0,1\.18fr\)/);
+  assert.match(editor, /@media\(max-width:700px\)/);
+  assert.match(editor, /adminRankArtColumn/);
+  assert.match(editor, /adminRankPermissionColumn/);
+});
+
+
+test('admin members use a reference table settings gear to open the compact rank and likes admin popup', () => {
+  const rowsStart = html.indexOf('function adminUserRows(a){');
+  const rowsEnd = html.indexOf('async function refreshMemberAdminMenu', rowsStart);
+  const rows = html.slice(rowsStart, rowsEnd);
+  assert.ok(rowsStart >= 0 && rowsEnd > rowsStart);
+  assert.match(rows, /adminMembersReferenceTable/);
+  assert.match(rows, /onclick="memberAdminMenu\(/);
+  assert.match(rows, /adminMemberSettings/);
+  assert.doesNotMatch(rows, /openMemberProfile\(/);
+  const menuStart = html.indexOf('function memberAdminMenu(n){');
+  const menuEnd = html.indexOf('async function saveClassicMemberStats', menuStart);
+  const menu = html.slice(menuStart, menuEnd);
+  assert.match(menu, /memberAdminReferencePopup/);
+  assert.match(menu, /aria-label="تعديل لايكات العضو"/);
+  assert.ok(menu.indexOf('memberClassicRankGroup') < menu.indexOf('aria-label="تعديل لايكات العضو"'));
+  assert.match(menu, /saveClassicMemberStats\(/);
+  assert.match(menu, /saveClassicSelectedRank\(/);
+  assert.match(html, /adminMembersReferenceTableWrap/);
   assert.equal(fs.readFileSync(path.join(__dirname, '..', 'public', 'index.html'), 'utf8'), html);
 });
