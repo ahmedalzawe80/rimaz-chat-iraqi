@@ -810,6 +810,22 @@ test('member profile displays likes from the authenticated member projection whe
     'the /api/members projection includes likes even when /api/admin/data redacts them');
 });
 
+test('members tab routes all member actions through the reference profile instead of duplicate likes controls', () => {
+  const usersStart = html.indexOf('function adminUsers(d){');
+  const likesStart = html.indexOf('function adminLikes(d){', usersStart);
+  const usersPanel = html.slice(usersStart, likesStart);
+  const rowsStart = html.indexOf('function adminUserRows(a){');
+  const rowsEnd = html.indexOf('async function refreshMemberAdminMenu', rowsStart);
+  const memberRows = html.slice(rowsStart, rowsEnd);
+  assert.ok(usersStart >= 0 && likesStart > usersStart);
+  assert.doesNotMatch(usersPanel, /إدارة اللايكات|grantName|grantAmount|grantLike\(/,
+    'the members tab must not duplicate the dedicated likes-management tab');
+  assert.ok(memberRows.includes('openMemberProfile('),
+    'the member Manage action must open the reference profile workflow');
+  assert.doesNotMatch(memberRows, /\+10 لايك|grantLike\(/,
+    'member cards must not expose a second quick-grant path');
+});
+
 test('desktop member profile uses the centered narrow reference card and compact portrait', () => {
   assert.ok(html.includes('id="rimaz-video-reference-profile-desktop-v1"'));
   assert.ok(html.includes('#layer .profileOverlay{position:absolute!important;top:15px!important;left:50%!important;right:auto!important;transform:translateX(-50%)!important;width:260px!important;max-width:260px!important;min-width:260px!important'));
