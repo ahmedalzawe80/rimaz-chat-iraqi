@@ -43,7 +43,7 @@ function harness(options = {}) {
     denyHigherRankTarget: () => false,
     notifyOwnerProtectedAttempt: (_user, action) => state.ownerProtected.push(action),
     profile(name) { return db.profiles[name] ||= {}; },
-    withChatPersistenceTransaction: work => work(),
+    withChatPersistenceTransaction: work => { if (options.revokePermissionOnQueue) permissions.delete(options.revokePermissionOnQueue); return work(); },
     saveAsync: async () => { state.saves++; if (state.failSave) throw new Error('disk unavailable'); },
     io: { emit: (...args) => events.push(args), sockets: { sockets } },
     hasPermission: (_user, permission) => permissions.has(permission),
@@ -173,6 +173,18 @@ test('member stats enforce permission and range before saving', async () => {
   });
   assert.equal(invalid.status, 400);
   assert.equal(h.state.saves, 0);
+});
+
+test('member stats revalidate the exact permission after waiting for persistence', async () => {
+  const h = harness({ permissions: ['grant_likes'], revokePermissionOnQueue: 'grant_likes' });
+  const result = await h.invoke('PATCH', '/api/admin/member-stats/:name', {
+    params: { name: 'alice' }, body: { field: 'likes', value: 99 }
+  });
+  assert.equal(result.status, 403);
+  assert.equal(h.db.users.alice.likes, 12);
+  assert.equal(h.state.saves, 0);
+  assert.deepEqual(h.events, []);
+  assert.equal(h.state.stateEmits, 0);
 });
 
 test('member stats rollback failed saves and emit only after commit', async () => {
