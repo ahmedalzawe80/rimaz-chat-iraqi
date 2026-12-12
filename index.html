@@ -1399,7 +1399,9 @@ async function openMemberProfileAdminReference(n){
 async function openMemberProfile(name){
  const a=await api('/api/members');const u=a.find(x=>key(x.name)===key(name));if(!u)return;const p=u.profile||{};const dn=displayFor(u)||name;const profileRoom=rooms.find(r=>String(r.id)===String(u.room));
  let inlineAdmin='';
- if((me?.staff||hasClientPermission('member_banner_manage'))&&key(name)!==key(me.name)){
+ const memberAdminPermissions=['rank_assign','grant_likes','member_banner_manage','avatar_delete','member_nicknames_view','gifts','global_kick','kick_room','global_ban','mute_room','wall_delete_user','ban_room','reset_likes','vip','profile_edit','private_chat_manage','member_notifications_manage','member_account_lock','member_reconnect','member_ip','member_status_manage','room_move','member_points_manage','member_decoration_manage','member_password_reset'];
+ const hasMemberAdminAccess=!!me?.staff||memberAdminPermissions.some(permission=>hasClientPermission(permission));
+ if(hasMemberAdminAccess&&key(name)!==key(me.name)){
   try{
    const d=await api('/api/admin/data');window.adminCachedData=d;syncRankDefinitions(d);window.adminCachedUsers=[...(d.users||[]),...(d.guests||[])];
    const can=perm=>hasClientPermission(perm);
