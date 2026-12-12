@@ -818,12 +818,12 @@ test('members tab uses the reference table gear to open the compact admin popup 
   const rowsEnd = html.indexOf('async function refreshMemberAdminMenu', rowsStart);
   const memberRows = html.slice(rowsStart, rowsEnd);
   assert.ok(usersStart >= 0 && likesStart > usersStart);
-  assert.doesNotMatch(usersPanel, /إدارة اللايكات|grantName|grantAmount|grantLike\\(/,
+  assert.doesNotMatch(usersPanel, /إدارة اللايكات|grantName|grantAmount|grantLike\(/,
     'the members tab must not duplicate the dedicated likes-management tab');
   assert.match(memberRows, /adminMembersReferenceTable/);
-  assert.match(memberRows, /onclick="memberAdminMenu\\(/,
+  assert.match(memberRows, /onclick="memberAdminMenu\(/,
     'the end-of-row settings gear must open the compact member admin popup');
-  assert.doesNotMatch(memberRows, /openMemberProfile\\(|\\+10 لايك|grantLike\\(/,
+  assert.doesNotMatch(memberRows, /openMemberProfile\(|\\+10 لايك|grantLike\(/,
     'member rows must not open the profile or expose duplicate quick likes actions');
 });
 test('desktop member profile uses the centered narrow reference card and compact portrait', () => {
@@ -1380,8 +1380,8 @@ test('compact member admin popup matches the reference rank and likes workflow a
   assert.ok(menu.includes('saveClassicSelectedRank(') && menu.includes("saveClassicMemberStats("));
   assert.ok(password > likes, 'password reset remains after the core rank and likes controls');
   assert.match(menu, /memberAdminReferencePopup/);
-  assert.match(html, /async function refreshMemberAdminMenu\\(n\\)/);
-  assert.match(html, /if\\(activeOverlay==='memberAdmin'\\)await refreshMemberAdminMenu\\(n\\);else await openMemberProfile\\(n\\)/);
+  assert.match(html, /async function refreshMemberAdminMenu\(n\\)/);
+  assert.match(html, /if\(activeOverlay==='memberAdmin'\\)await refreshMemberAdminMenu\(n\\);else await openMemberProfile\(n\\)/);
 });
 test('rank permissions show the icon library beside the permission editor on wide screens and stack on phones', () => {
   const start = html.indexOf('async function adminRankPermissionEditor()');
