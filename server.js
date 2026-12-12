@@ -2078,7 +2078,7 @@ registerLikeRoutes(app, {
 });
 registerGiftRoutes(app, {
   requireAdmin, requireAuth, siteModuleEnabled, hasPermission, accountKey,
-  denyHigherRankTarget, cleanName, getUser, getGuest, isOwnerName, isOwner, keyName,
+  denyHigherRankTarget, higherRankTargetError, cleanName, getUser, getGuest, isOwnerName, isOwner, keyName,
   db, crypto, withChatPersistenceTransaction, profile,
   saveAsync, emitToUser: emitMemberNotification, displayName, roleOf, io, emitState,
   uploadSmallImage, validateUploadedContent, fs, path, UP_DIR,
