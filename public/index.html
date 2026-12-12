@@ -568,6 +568,19 @@ html,body,.rimazLogin{font-family:Tahoma,Arial,sans-serif!important}
 #layer .memberAdminReferencePopup .memberClassicRow label{color:#477fc5;font-weight:700}
 #layer .memberAdminReferencePopup .memberClassicBtn{background:#4c8b61;border-color:#39734c}
 #layer .memberAdminReferencePopup .memberClassicGroup{padding:6px}
+#memberAdminLayer{position:fixed;inset:0;z-index:10001;pointer-events:none}
+#memberAdminLayer>*{pointer-events:auto}
+#memberAdminLayer .memberAdminReferenceShade{position:fixed;inset:0 0 39px;z-index:1;background:#0005;display:flex;justify-content:center;align-items:flex-start;padding:5vh 10px;direction:rtl;box-sizing:border-box}
+#memberAdminLayer .memberClassicPanel.memberAdminReferencePopup{width:min(300px,92vw);max-width:300px;height:auto;max-height:88vh;overflow:auto;border:1px solid #aaa;box-shadow:0 2px 8px #0004;background:#fff;color:#222;font-family:Tahoma,Arial,sans-serif;font-size:13px}
+#memberAdminLayer .memberClassicTitle{height:auto;min-height:48px;padding:6px 8px;background:#477fc5;color:#fff;border-bottom:1px solid #315f88;display:flex;align-items:center;justify-content:space-between;gap:8px}
+#memberAdminLayer .memberAdminReferenceIdentity{display:flex;align-items:center;gap:9px;min-width:0;font-weight:900}
+#memberAdminLayer .memberAdminReferenceAvatar{width:42px;height:42px;flex:0 0 42px;object-fit:cover;border:1px solid #fff;border-radius:50%;background:#eee}
+#memberAdminLayer .memberClassicRow{display:grid;grid-template-columns:58px minmax(0,1fr) 58px;gap:3px;align-items:center;min-height:38px;padding:4px;border-bottom:1px solid #bbb;background:#fff}
+#memberAdminLayer .memberClassicRow label{font-size:12px;color:#477fc5;font-weight:700;white-space:nowrap}
+#memberAdminLayer .memberClassicRow input,#memberAdminLayer .memberClassicRow select{height:28px;min-width:0;width:100%;box-sizing:border-box;border:1px solid #aaa;background:#fff;padding:2px 4px;font-size:13px;border-radius:0}
+#memberAdminLayer .memberClassicBtn{height:29px;border:1px solid #39734c;background:#4c8b61;color:#fff;padding:2px 5px;font-size:12px;font-weight:700;border-radius:0;white-space:nowrap}
+#memberAdminLayer .memberClassicGroup{padding:6px;border-bottom:1px solid #bbb;background:#fff}
+@media(max-width:520px){#memberAdminLayer .memberClassicPanel.memberAdminReferencePopup{width:min(300px,92vw);max-width:300px}}
 @media(max-width:520px){#layer .memberClassicPanel.memberAdminReferencePopup{width:min(262px,92vw);max-width:262px}#layer .memberClassicPanel.memberAdminReferencePopup{width:min(262px,92vw);max-width:262px}}
 </style>
 
@@ -1382,8 +1395,30 @@ async function sendPublic(){
  }catch(error){toast(error.message||'لم يصل تأكيد الخادم؛ احتفظنا برسالتك ويمكنك إعادة المحاولة');}
  finally{input.dataset.sending='0';}
 }
-function layer(html,name){if(activeOverlay==='private'&&name!=='private')clearPrivateMediaObjectUrls();activeOverlay=name;document.getElementById('layer').innerHTML=html}
-function closeLayer(){const wasPrivateList=activeOverlay==='privateList';if(activeOverlay==='private')clearPrivateMediaObjectUrls();activeOverlay=null;document.getElementById('layer').innerHTML='';if(wasPrivateList)refreshPrivateUnread()}
+function clearMemberAdminOverlay(){const host=document.getElementById('memberAdminLayer');if(host)host.innerHTML='';window.memberAdminOverlayParent=null;}
+function memberAdminLayer(html){
+ const adminPanel=document.querySelector('#layer>.overlay.admin');
+ if(!adminPanel){layer(html,'memberAdmin');return;}
+ let host=document.getElementById('memberAdminLayer');
+ if(!host){host=document.createElement('div');host.id='memberAdminLayer';document.body.appendChild(host);}
+ host.innerHTML=html;
+ window.memberAdminOverlayParent='admin';
+ activeOverlay='memberAdmin';
+}
+function layer(html,name){
+ if(activeOverlay==='memberAdmin'&&window.memberAdminOverlayParent==='admin'){clearMemberAdminOverlay();activeOverlay='admin';}
+ if(activeOverlay==='private'&&name!=='private')clearPrivateMediaObjectUrls();
+ activeOverlay=name;
+ document.getElementById('layer').innerHTML=html;
+}
+function closeLayer(){
+ if(activeOverlay==='memberAdmin'&&window.memberAdminOverlayParent==='admin'){clearMemberAdminOverlay();activeOverlay='admin';return;}
+ const wasPrivateList=activeOverlay==='privateList';
+ if(activeOverlay==='private')clearPrivateMediaObjectUrls();
+ activeOverlay=null;
+ document.getElementById('layer').innerHTML='';
+ if(wasPrivateList)refreshPrivateUnread();
+}
 async function refreshPrivateUnread(){try{const contacts=await api('/api/private/contacts');privateUnread={};contacts.forEach(x=>{privateUnread[key(x.name)]=Number(x.unread)||0});updatePrivateButton()}catch(e){console.warn('تعذر تحديث عداد الخاص',e)}}
 function head(t){return `<div class="overlayHead"><span>${t}</span><button class="close" onclick="closeLayer()">×</button></div>`}
 
@@ -1821,7 +1856,7 @@ function memberAdminMenu(n){
  const currentRankDuration=currentRankUntil?(currentRankUntil>Date.now()?'تنتهي في '+new Date(currentRankUntil).toLocaleDateString('ar-IQ'):'منتهية منذ '+new Date(currentRankUntil).toLocaleDateString('ar-IQ')):(currentRank?'دائمة':'—');
  const rankOptions=rankChoices().filter(()=>can('rank_assign')).map(r=>{const id=String(r.id);return `<option value="${esc(id)}" ${id===currentRank?'selected':''}>${esc((r.icon||'★')+' '+r.name)}</option>`}).join('');
  const html=`<div class="memberClassicShade memberAdminReferenceShade" onclick="if(event.target===this)closeLayer()"><section class="memberClassicPanel memberAdminReferencePopup" role="dialog" aria-modal="true" aria-label="إدارة لايكات ورتبة العضو">
-  <div class="memberClassicTitle">${esc(n)} <button type="button" onclick="closeLayer()" style="float:left;border:0;background:#df5555;color:white;width:24px;height:22px">×</button></div>
+  <div class="memberClassicTitle"><div class="memberAdminReferenceIdentity"><img class="memberAdminReferenceAvatar" src="${esc(avatarFor(u.profile))}" alt="صورة ${esc(n)}" onerror="this.onerror=null;this.src=DEFAULT_AVATAR_URL"><span>${esc(n)}</span></div><button type="button" onclick="closeLayer()" aria-label="إغلاق بطاقة العضو" style="border:0;background:#df5555;color:white;width:24px;height:22px;flex:0 0 24px">×</button></div>
   ${can('rank_assign')?`<div class="memberClassicGroup memberClassicRankGroup" aria-label="منح رتبة للعضو">
    <div style="font-size:11px;margin-bottom:5px">الرتبة الحالية: <b>${esc(currentRankLabel)}</b><br><span>مدة الرتبة: <b>${esc(currentRankDuration)}</b></span></div>
    <div class="memberClassicRow"><label for="classicRankChoice">الصلاحية</label><select id="classicRankChoice"><option value="">اختر الرتبة</option>${rankOptions}</select><span></span></div>
@@ -1830,7 +1865,7 @@ function memberAdminMenu(n){
   ${can('grant_likes')?`<div class="memberClassicRow" aria-label="تعديل لايكات العضو"><label for="classicLikeAmount">الايكات</label><input id="classicLikeAmount" type="number" min="0" max="1000000" value="${Number(u.likes)||0}" aria-label="عدد اللايكات"><button type="button" class="memberClassicBtn" onclick="saveClassicMemberStats(${jsq(n)},'likes')">حفظ</button></div>`:''}
   ${can('member_password_reset')?`<div class="memberClassicRow"><label for="memberPasswordReset">تغيير كلمة السر</label><input id="memberPasswordReset" type="password" minlength="8" maxlength="72" autocomplete="new-password" placeholder="كلمة السر الجديدة"><button type="button" class="memberClassicBtn" onclick="adminResetMemberPassword(${jsq(n)})">حفظ</button></div>`:''}
  </section></div>`;
- layer(html,'memberAdmin');
+ memberAdminLayer(html);
 }
 async function saveClassicMemberStats(n,field){
  if(field==='likes'&&!(me?.owner||hasClientPermission('grant_likes')))return toast('ما عندك صلاحية تعديل اللايكات');
