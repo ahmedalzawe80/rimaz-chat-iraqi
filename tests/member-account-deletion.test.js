@@ -36,7 +36,7 @@ function fixture() {
     roomMutes: { public: ['membera', 'memberb'] },
     roomKicks: { public: ['MemberA'] },
     globalBans: { membera: { until: 999 } },
-    globalIpBans: { '203.0.113.1': { until: 999 } },
+    globalIpBans: { '203.0.113.1': { until: 999 }, '203.0.113.2': { name: 'membera', until: 999 } },
     privateMessages: [{ from: 'MemberA', to: 'MemberB', media: { url: '/api/private/media/private-a.mp4' } }],
     privateRead: { membera: { memberb: 1 }, memberb: { membera: 2, memberc: 3 } },
     privateHidden: { membera: ['memberb'], memberb: ['membera', 'memberc'] },
