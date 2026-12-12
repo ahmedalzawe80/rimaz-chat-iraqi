@@ -823,7 +823,7 @@ test('members tab uses the reference table gear to open the compact admin popup 
   assert.match(memberRows, /adminMembersReferenceTable/);
   assert.match(memberRows, /onclick="memberAdminMenu\(/,
     'the end-of-row settings gear must open the compact member admin popup');
-  assert.doesNotMatch(memberRows, /openMemberProfile\(|\\+10 لايك|grantLike\(/,
+  assert.doesNotMatch(memberRows, /openMemberProfile\(|\+10 لايك|grantLike\(/,
     'member rows must not open the profile or expose duplicate quick likes actions');
 });
 test('desktop member profile uses the centered narrow reference card and compact portrait', () => {
