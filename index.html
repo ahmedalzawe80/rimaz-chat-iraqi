@@ -1434,7 +1434,8 @@ async function openMemberProfile(name){
     ['member_ip','عرض IP 🔎',`showMemberIp(${jsq(name)})`],
    ];
    const renderAction=([perm,label,action])=>((perm==='ignore_action'||can(perm))?`<button type="button" class="${perm==='ignore_action'?'ignore':''}" onclick="${action}">${label}</button>`:'');
-   const mainHtml=primaryRows.map(renderAction).filter(Boolean).join('');
+   const likeAction=can('grant_likes')?'<button type="button" class="rimazRefLikeAction" onclick="grantLikeFromProfile('+jsq(name)+')">♥ '+Number(uAdmin.likes||0).toLocaleString('en-US')+'</button>':'';
+   const mainHtml=primaryRows.map(renderAction).filter(Boolean).join('')+likeAction;
    const roomOptions=(d.rooms||[]).map(r=>`<option value="${esc(r.id)}">[${esc(r.id)}] ${esc(r.name)}</option>`).join('');
    // Resolve the admin-side member record before reading its profile. Keeping this
    // declaration first avoids the temporal-dead-zone ReferenceError (uAdmin).
@@ -1465,7 +1466,7 @@ async function openMemberProfile(name){
     <button type="button" id="rimazRefToolsToggle" aria-expanded="false" onclick="toggleMemberAdminTools()" style="width:100%;margin:8px 0;background:#b51d26;color:#fff;border:1px solid #8d1118;border-radius:5px;padding:8px;font-weight:900">أدوات إدارية</button>
     <div class="rimazRefForms" id="rimazRefForms" style="display:none"><div class="rimazRefToolsTitle" style="margin:-2px -2px 8px;background:#a9161d;color:#fff;text-align:center;padding:8px;font-weight:900">أدوات أخرى</div>
      ${can('profile_edit')?'<div class="rimazRefFormRow"><label for="classicDecorName">الزخرفة</label><input id="classicDecorName" value="'+esc(displayFor(uAdmin)||name)+'" aria-label="زخرفة الاسم"><button type="button" onclick="saveClassicMemberName('+jsq(name)+')">تغيير</button></div>':''}
-     ${can('grant_likes')?'<div class="rimazRefFormRow"><label for="classicLikeAmount">♥ اللايكات</label><input id="classicLikeAmount" type="number" min="0" max="1000000" value="'+(Number(uAdmin.likes)||0)+'" aria-label="عدد اللايكات"><button type="button" onclick="saveClassicMemberStats('+jsq(name)+',\'likes\')">✔ حفظ</button></div>':''}
+     
      ${can('member_status_manage')?'<div class="rimazRefFormRow"><label for="classicMemberStatus">الحالة</label><input id="classicMemberStatus" maxlength="100" value="'+esc(uAdmin.profile?.status||uAdmin.status||(uAdmin.type==='guest'?'(غير مسجل)':'(عضو جديد)'))+'" placeholder="اكتب حالة العضو"><button type="button" onclick="saveClassicMemberStatus('+jsq(name)+')">✔ حفظ</button></div>':''}
      
      ${can('room_move')?'<div class="rimazRefGroup"><label for="classicRoomChoice">الغرفة</label><select id="classicRoomChoice"><option value="">[اختر الغرفة]</option>'+roomOptions+'</select><label for="classicRoomPassword">كلمة المرور (اختياري)</label><input id="classicRoomPassword" type="password" placeholder="كلمة المرور (اختياري)"><button type="button" onclick="moveClassicMember('+jsq(name)+')">نقل</button></div>':''}
@@ -2900,6 +2901,12 @@ async function saveControlCenter(){const modules={};document.querySelectorAll('[
 async function adminWallControl(action){const labels={stop:'إيقاف الحائط مؤقتاً؟ لن يستطيع أحد نشر نصوص أو وسائط حتى تعيد تشغيله.',restart:'إعادة تشغيل الحائط والسماح بالنشر من جديد؟',clear:me?.owner?'حذف جميع منشورات الحائط نهائياً؟ هذا لا يحذف رسائل الدردشة أو حسابات الأعضاء.':'حذف منشورات الأعضاء من الحائط؟ منشورات صاحب الموقع تبقى محمية. لن تُحذف رسائل الدردشة أو حسابات الأعضاء.'};if(!confirm(labels[action]||'تأكيد الإجراء؟'))return;try{const r=await api('/api/admin/wall/control',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action})});toast(action==='stop'?'تم إيقاف الحائط':action==='restart'?'تمت إعادة تشغيل الحائط':'تم حذف الحائط بالكامل ('+(r.removed||0)+' منشور)');await adminTab('wall')}catch(e){toast(e.message)}}
 async function adminDeleteWallUser(name){name=String(name||'').trim();if(!name)return toast('حدد العضو أولاً');if(!confirm('حذف جميع منشورات الحائط الخاصة بـ '+name+' فقط؟ لن تتأثر منشورات بقية الأعضاء.'))return;try{const r=await api('/api/admin/wall/control',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'delete-user',name})});toast('تم حذف '+r.removed+' منشور من الحائط للعضو '+name);if(activeOverlay==='wall')openWall()}catch(e){toast(e.message)}}
 async function adminDeleteWallUserSelected(){const n=document.getElementById('wallDeleteTarget')?.value;if(!n)return toast('اختر العضو أولاً');return adminDeleteWallUser(n)}
+async function grantLikeFromProfile(n){
+ if(!hasClientPermission('grant_likes')&&!(me?.owner||me?.staff))return toast('ما عندك صلاحية منح اللايكات');
+ const raw=prompt('كم لايك تريد تضيف؟','10');if(raw===null)return;
+ const amount=Number(raw);if(!Number.isSafeInteger(amount)||amount<1||amount>100000)return toast('أدخل عدداً صحيحاً بين 1 و100000');
+ try{const result=await api('/api/admin/grant-like',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:n,amount})});toast('تمت إضافة اللايكات: '+result.likes);await openMemberProfile(n)}catch(e){toast(e.message||'تعذر منح اللايكات')}
+}
 async function grantLike(n,a){n=String(n||'').trim();if(!n)return toast('اكتب اسم الحساب');try{const j=await api('/api/admin/grant-like',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:n,amount:Number(a)})});toast('تمت إضافة اللايكات: '+j.likes);adminTab('users')}catch(e){toast(e.message)}}
 async function resetLikes(n){n=String(n||'').trim();if(!n)return toast('اكتب اسم الحساب');if(!confirm('متأكد تريد تصفير لايكات '+n+'؟'))return;try{await api('/api/admin/reset-likes',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:n})});toast('تم تصفير اللايكات');adminTab('users')}catch(e){toast(e.message)}}
 function previewRoomImage(input){const file=input?.files?.[0],preview=document.getElementById('roomImagePreview'),label=document.getElementById('roomImageFileName');if(label)label.textContent=file?file.name:'ما مختار صورة بعد';if(!preview)return;if(!file){preview.style.display='none';preview.removeAttribute('src');return}if(!file.type.startsWith('image/')){toast('اختار ملف صورة فقط');input.value='';preview.style.display='none';return}preview.src=URL.createObjectURL(file);preview.style.display='block'}
@@ -3975,6 +3982,11 @@ img[src*="rimaz-default-avatar.png"]{object-fit:contain!important;object-positio
  #layer .profileOverlay .profileGrid>button{min-height:36px!important;height:auto!important;padding:4px 2px!important;font-size:11px!important}
  #layer .profileOverlay .rimazRefActionGrid button{min-height:36px!important;font-size:11px!important}
 }
+</style>
+
+<style id="rimaz-video-reference-like-action-v1">
+#layer .rimazRefLikeAction{min-width:0;min-height:38px;padding:4px 2px;border:1px solid #eee;border-radius:0;background:#fff;color:#c62828;font:900 12px Tahoma,Arial,sans-serif;white-space:normal;overflow-wrap:anywhere}
+#layer .rimazRefLikeAction:active{background:#fff0f0}
 </style>
 </body></html>
 
