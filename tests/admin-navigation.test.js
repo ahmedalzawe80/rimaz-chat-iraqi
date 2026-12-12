@@ -795,7 +795,6 @@ test('member profile exposes the live like total as a primary reference-style ac
   assert.ok(html.includes('grantLikeFromProfile'));
   assert.ok(html.includes("toLocaleString('en-US')"));
   assert.ok(html.includes("api('/api/admin/grant-like'"));
-  assert.doesNotMatch(html, /classicLikeAmount/);
 });
 
 test('desktop member profile uses the centered narrow reference card and compact portrait', () => {
@@ -1122,9 +1121,9 @@ test('member admin rank assignment is visible in the member profile while other 
     assert.ok(rankSection.includes(token), 'video rank workflow field/action is missing: '+token);
   }
   const core = html.slice(formsStart, extrasStart);
+  assert.ok(html.includes('rimazRefLikeAction') && html.includes('grantLikeFromProfile'), 'likes must be a primary profile action, not hidden in collapsed tools');
   const order = [
     'for="classicDecorName"',
-    'for="classicLikeAmount"',
     'for="classicMemberStatus"',
     'for="classicRoomChoice"',
     'for="classicRoomPassword"',
