@@ -32,6 +32,7 @@ function setup({ failSave = false, accountName = 'MemberA', accountType = 'membe
   const sessions = new Map([['sidA', { name: accountName, type: accountType }]]);
   const socket = { events: [], disconnected: false, emit(event, payload) { this.events.push([event, payload]); }, disconnect() { this.disconnected = true; } };
   const socketUsers = new Map([['sidA', { name: accountName, type: accountType, room: 'public' }]]);
+  const pendingMessageWrites = [{ message: { from: accountName, text: 'pending', media: { url: '/uploads/pending.png' } } }, { message: { from: 'MemberB', text: 'keep pending' } }];
   const privateMediaTicketStore = { tickets: new Map([['ticket-a', { account: accountName.toLowerCase(), filename: 'a.mp4' }]]), delete(token) { return this.tickets.delete(token); } };
   const calls = { events: [], removedPublic: [], removedPrivate: [], clearedSessions: [], clearedCalls: [], removedRooms: [], cancelledSessions: [], cancelledPrivate: [] };
   const app = {
@@ -72,6 +73,7 @@ function setup({ failSave = false, accountName = 'MemberA', accountType = 'membe
     socketUsers,
     socketBySession: sid => sid === 'sidA' ? socket : null,
     privateMediaTicketStore,
+    pendingMessageWrites,
     clearSessionTransientState(sid) { calls.clearedSessions.push(sid); },
     clearActiveCallPairsForSession(sid) { calls.clearedCalls.push(sid); },
     removeSessionFromRoomRuntime(sid, room) { calls.removedRooms.push([sid, room]); },
@@ -80,7 +82,7 @@ function setup({ failSave = false, accountName = 'MemberA', accountType = 'membe
     env: {},
     logger: { error() {} }
   });
-  return { app, db, sessions, socketUsers, socket, privateMediaTicketStore, calls, accountName };
+  return { app, db, sessions, socketUsers, socket, privateMediaTicketStore, pendingMessageWrites, calls, accountName };
 }
 
 function response() {
@@ -123,7 +125,8 @@ test('full account deletion commits all references, revokes sessions and removes
   assert.deepEqual(state.calls.removedRooms, [['sidA', 'public']]);
   assert.deepEqual(state.calls.cancelledSessions, ['sidA']);
   assert.deepEqual(state.calls.cancelledPrivate, ['MemberA']);
-  assert.deepEqual(state.calls.removedPublic, ['/uploads/member.png']);
+  assert.deepEqual(state.calls.removedPublic.sort(), ['/uploads/member.png', '/uploads/pending.png'].sort());
+  assert.deepEqual(state.pendingMessageWrites, [{ message: { from: 'MemberB', text: 'keep pending' } }]);
   assert.equal(state.calls.events.some(item => item[0] === 'member-account-deleted'), true);
 });
 
@@ -134,6 +137,7 @@ test('failed persistence restores the complete database and session map without 
   assert.equal(res.statusCode, 500);
   assert.deepEqual(state.db, before);
   assert.deepEqual([...state.sessions], [['sidA', { name: 'MemberA', type: 'member' }]]);
+  assert.equal(state.pendingMessageWrites.length, 2);
   assert.equal(state.socket.disconnected, false);
   assert.deepEqual(state.calls.removedPublic, []);
   assert.deepEqual(state.calls.removedPrivate, []);
