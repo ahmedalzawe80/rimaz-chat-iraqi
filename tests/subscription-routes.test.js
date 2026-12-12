@@ -42,7 +42,7 @@ function setup(overrides = {}) {
     displayName: name => name,
     roleOf: () => 'member',
     isMemberNotificationsEnabled: () => true,
-    withChatPersistenceTransaction: work => work(),
+    withChatPersistenceTransaction: async work => { if (typeof overrides.beforeTransaction === 'function') overrides.beforeTransaction(db); return work(); },
     crypto: { randomUUID: () => 'generated-subscription', randomBytes: () => Buffer.from('123456') },
     saveAsync: async () => true,
     subscriptionAudit(actor, action, target, details) {
@@ -212,12 +212,7 @@ test('rank assignment rechecks that the recipient still exists and is not the ow
     db: {
       subscriptionPlans: [{ id: 'plan-1', name: 'Monthly', rankId: 'super-red', days: 30, enabled: true }]
     },
-    deps: {
-      withChatPersistenceTransaction: async work => {
-        db.users.Alice.role = 'owner';
-        return work();
-      }
-    }
+    beforeTransaction: state => { state.users.Alice.role = 'owner'; }
   });
   const denied = await ownerTransition.call('POST', '/api/admin/subscriptions/assign', {
     user: { name: 'admin', permissions: ['subscriptions_manage', 'panel_access'] },
@@ -231,12 +226,7 @@ test('rank assignment rechecks that the recipient still exists and is not the ow
     db: {
       subscriptionPlans: [{ id: 'plan-1', name: 'Monthly', rankId: 'super-red', days: 30, enabled: true }]
     },
-    deps: {
-      withChatPersistenceTransaction: async work => {
-        delete db.users.Alice;
-        return work();
-      }
-    }
+    beforeTransaction: state => { delete state.users.Alice; }
   });
   const missing = await removed.call('POST', '/api/admin/subscriptions/assign', {
     user: { name: 'admin', permissions: ['subscriptions_manage', 'panel_access'] },
