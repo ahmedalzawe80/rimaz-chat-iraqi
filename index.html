@@ -553,12 +553,17 @@ html,body,.rimazLogin{font-family:Tahoma,Arial,sans-serif!important}
 
 <style id="rimaz-admin-members-table-reference">
 .adminMembersReferenceTableWrap{width:100%;overflow-x:auto;background:#fff;border:1px solid #b8c5d2}
-.adminMembersReferenceTable{width:100%;min-width:540px;border-collapse:collapse;table-layout:auto;direction:ltr;background:#fff;color:#222;font:12px Tahoma,Arial,sans-serif}
+.adminMembersReferenceTable{width:100%;min-width:1120px;border-collapse:collapse;table-layout:auto;direction:ltr;background:#fff;color:#222;font:12px Tahoma,Arial,sans-serif}
 .adminMembersReferenceTable th{padding:7px 5px;background:#477fc5;color:#fff;border:1px solid #d0d8e2;white-space:nowrap;text-align:center}
 .adminMembersReferenceTable td,.adminMembersReferenceTable th{direction:rtl}.adminMembersReferenceTable td{padding:6px 5px;border:1px solid #d7d7d7;text-align:center;vertical-align:middle}
 .adminMembersReferenceTable tbody tr:nth-child(even){background:#f6f8fb}
 .adminMembersReferenceTable .adminMemberNameCell{text-align:right;min-width:120px}
 .adminMembersReferenceTable .adminMemberNameCell small{display:block;margin-top:3px;color:#666;font-size:10px}
+.adminMembersReferenceTable .adminMemberDeviceCell{min-width:280px;max-width:420px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left;direction:ltr}
+.adminMembersReferenceTable td:nth-child(2){min-width:110px}
+.adminMembersReferenceTable td:nth-child(3){min-width:105px;direction:ltr;text-align:left}
+.adminMembersReferenceTable td:nth-child(4){min-width:280px}
+.adminMembersReferenceTable td:nth-child(5),.adminMembersReferenceTable td:nth-child(6),.adminMembersReferenceTable td:nth-child(7){white-space:nowrap}
 .adminMembersReferenceTable .adminMemberSettingsCell{width:38px}
 .adminMembersReferenceTable .adminMemberSettings{width:29px;height:27px;min-height:27px;padding:0;border:1px solid #284d72;border-radius:3px;background:#315f88;color:#fff;font-size:16px;line-height:25px}
 #layer .memberClassicShade.memberAdminReferenceShade{position:absolute;inset:0;z-index:120;background:#0005;display:flex;justify-content:center;align-items:flex-start;padding:5vh 10px;direction:rtl;box-sizing:border-box}
@@ -1823,20 +1828,28 @@ function updateWallButton(){const b=document.getElementById('wallCount');if(b)b.
 
 function jsq(s){return JSON.stringify(String(s)).replace(/&/g,'&amp;').replace(/</g,'\\u003c').replace(/"/g,'&quot;')}
 function adminUserRows(a){
- const dateLabel=value=>{if(!value)return '—';const date=new Date(value);return Number.isNaN(date.getTime())?'—':date.toLocaleDateString('ar-IQ')};
+ const dateLabel=value=>{if(!value)return '—';const date=new Date(value);return Number.isNaN(date.getTime())?'—':date.toLocaleString('ar-IQ')};
+ const activityByName=new Map((window.adminMemberActivity||[]).map(item=>[key(item.name),item]));
+ const canOpenMemberCard=!!(me?.owner||['rank_assign','grant_likes','member_password_reset'].some(hasClientPermission));
  const rows=(a||[]).map(u=>{
-  const label=u.type==='guest'?'زائر':(u.role==='owner'?'صاحب الموقع':u.profile?.rank?rankLabel(u.profile.rank):'عضو');
-  const canManage=!!(me?.owner||hasClientPermission('users_view'));
-  const lastSeen=u.lastSeenAt||u.lastSeen||u.lastLoginAt||u.lastLogin;
-  const registered=u.createdAt||u.registeredAt||u.joinedAt;
-  const permissions=Array.isArray(u.permissions)?u.permissions.length:(u.permissions&&typeof u.permissions==='object'?Object.values(u.permissions).filter(Boolean).length:'—');
+  const profile=u.profile||{};
+  const activity=activityByName.get(key(u.name))||{};
+  const decoration=String(profile.displayName||u.name||'');
+  const rank=profile.rank?rankLabel(profile.rank):'—';
+  const lastSeen=activity.at||u.lastLoginAt||u.lastSeenAt||u.lastSeen||0;
+  const registered=u.createdAt||u.created||u.registeredAt||u.joinedAt||0;
   return `<tr>
-   <td class="adminMemberNameCell"><b>${esc(u.name)}</b><small>${u.type==='guest'?'زائر':u.online?'متصل':'غير متصل'} · ${Number(u.likes)||0} لايك</small></td>
-   <td>${esc(label)}</td><td>${permissions}</td><td>${dateLabel(lastSeen)}</td><td>${dateLabel(registered)}</td>
-   <td class="adminMemberSettingsCell">${canManage?`<button type="button" class="adminMemberSettings" aria-label="إدارة ${esc(u.name)}" title="إدارة العضو" onclick="memberAdminMenu(${jsq(u.name)})">⚙</button>`:''}</td>
+   <td class="adminMemberNameCell"><b>${esc(u.name)}</b><small>${u.type==='guest'?'زائر':u.online?'متصل':'غير متصل'}</small></td>
+   <td>${esc(decoration)}</td>
+   <td>${esc(activity.ip||'—')}</td>
+   <td class="adminMemberDeviceCell" title="${esc(activity.agent||'')}">${esc(activity.agent||'—')}</td>
+   <td>${esc(rank)}</td>
+   <td>${dateLabel(lastSeen)}</td>
+   <td>${dateLabel(registered)}</td>
+   <td class="adminMemberSettingsCell">${canOpenMemberCard?`<button type="button" class="adminMemberSettings" aria-label="إدارة ${esc(u.name)}" title="إدارة العضو" onclick="memberAdminMenu(${jsq(u.name)})">⚙</button>`:''}</td>
   </tr>`;
  }).join('');
- return `<div class="adminMembersReferenceTableWrap"><table class="adminMembersReferenceTable" aria-label="جدول الأعضاء"><thead><tr><th>العضو</th><th>الرتبة</th><th>الصلاحيات</th><th>آخر تواجد</th><th>التسجيل</th><th>إدارة</th></tr></thead><tbody>${rows||'<tr><td colspan="6">ماكو أعضاء لحد الآن.</td></tr>'}</tbody></table></div>`;
+ return `<div class="adminMembersReferenceTableWrap"><table class="adminMembersReferenceTable" aria-label="جدول الأعضاء"><thead><tr><th>العضو</th><th>الزخرفة</th><th>الآي بي</th><th>الجهاز</th><th>الصلاحيات</th><th>آخر تواجد</th><th>السجل</th><th>إدارة</th></tr></thead><tbody>${rows||'<tr><td colspan="8">ماكو أعضاء لحد الآن.</td></tr>'}</tbody></table></div>`;
 }
 async function refreshMemberAdminMenu(n){
  try{
@@ -2209,7 +2222,7 @@ function changeMemberActivityPage(delta){
  window.adminMemberActivityPage=Math.min(max,Math.max(0,(Number(window.adminMemberActivityPage)||0)+Number(delta||0)));
  const box=document.getElementById('adminMemberActivityRows');if(box)box.innerHTML=adminMemberActivityRows(rows);
 }
-function adminUsers(d){const all=[...(d.users||[]),...(d.guests||[])];window.adminCachedUsers=all;window.adminMemberActivity=Array.isArray(d.memberActivity)?d.memberActivity:[];window.adminMemberActivityFiltered=window.adminMemberActivity;window.adminMemberActivityPage=0;const activityPanel=(me?.owner||me?.role==='owner'||hasClientPermission('member_ip'))?`<div class="adminCard"><h3>الأعضاء والأجهزة وآخر دخول</h3><p class="muted">يعرض آخر دخول ناجح لكل عضوية مسجلة. عناوين IP مخفية جزئياً، ولا يتم عرض محاولات الدخول الفاشلة في هذه القائمة.</p><input id="adminMemberActivitySearch" placeholder="ابحث باسم العضو أو IP أو الجهاز" oninput="filterMemberActivity()"><div id="adminMemberActivityRows">${adminMemberActivityRows(window.adminMemberActivity)}</div></div>`:'';return `<div class="adminCard"><h3>بحث عن حساب</h3><input id="adminUserSearch" placeholder="اكتب الاسم للبحث" oninput="filterAdminUsers()"><div id="adminUserRows">${adminUserRows(all)}</div></div>${activityPanel}`}
+function adminUsers(d){const all=[...(d.users||[]),...(d.guests||[])];window.adminCachedUsers=all;window.adminMemberActivity=Array.isArray(d.memberActivity)?d.memberActivity:[];window.adminMemberActivityFiltered=window.adminMemberActivity;window.adminMemberActivityPage=0;return `<div class="adminCard"><h3>بحث عن حساب</h3><input id="adminUserSearch" placeholder="اكتب الاسم للبحث" oninput="filterAdminUsers()"><div id="adminUserRows">${adminUserRows(all)}</div></div>`}
 function adminLikes(d){const all=[...(d.users||[]),...(d.guests||[])].sort((a,b)=>(Number(b.likes)||0)-(Number(a.likes)||0));return `<div class="adminCard"><h3>❤️ إدارة اللايكات</h3><p>امنح العضو العدد الذي تحدده، أو صفّر رصيده. التغيير ينعكس مباشرة على رصيد العضو ومستواه.</p><div class="adminGrid"><select id="likesTarget"><option value="">— اختر العضو —</option>${all.map(u=>`<option value="${esc(u.name)}">${esc(u.name)} — ${u.type==='guest'?'زائر':'عضو'} · ${Number(u.likes)||0} لايك</option>`).join('')}</select><input id="likesAmount" type="number" min="1" max="100000" value="10" placeholder="عدد اللايكات"><button ${!(me?.owner||hasClientPermission('grant_likes'))?'style="display:none"':''} onclick="grantLike(document.getElementById('likesTarget').value,document.getElementById('likesAmount').value)">❤️ منح اللايكات</button><button class="red" ${!(me?.owner||hasClientPermission('reset_likes'))?'style="display:none"':''} onclick="resetLikes(document.getElementById('likesTarget').value)">تصفير الرصيد</button></div><div class="adminGrid" style="margin-top:8px">${[10,50,100,500,1000].map(n=>`<button class="plain" onclick="document.getElementById('likesAmount').value=${n}">+${n}</button>`).join('')}</div></div><div class="adminCard"><h3>أرصدة الأعضاء</h3><input id="likesSearch" placeholder="بحث باسم العضو" oninput="filterLikesTable()"><div id="likesRows">${likesRows(all)}</div></div>`}
 function likesRows(rows){return rows.map(u=>`<div class="adminUser"><div><b>${esc(u.name)}</b><br><small>${u.type==='guest'?'زائر':'عضو'} · ${u.online?'متصل':'غير متصل'} · المستوى ${Number(u.level)||1}</small></div><b>❤️ ${Number(u.likes)||0}</b></div>`).join('')||'<p>لا توجد حسابات.</p>'}
 function filterLikesTable(){const q=key(document.getElementById('likesSearch')?.value||''),all=[...(window.adminCachedData?.users||[]),...(window.adminCachedData?.guests||[])];const box=document.getElementById('likesRows');if(box)box.innerHTML=likesRows(all.filter(u=>key(u.name).includes(q)).sort((a,b)=>(Number(b.likes)||0)-(Number(a.likes)||0)))}
