@@ -331,3 +331,58 @@ test('VIP gift grant coexists with an active super rank without replacing it', a
   assert.equal(db.profiles.Alice.vipManualUntil, result.body.vipUntil);
   assert.deepEqual(db.profiles.Alice.gifts, [{ id: 'kept-gift' }]);
 });
+
+
+test('gift and VIP actions recheck target hierarchy inside the persistence transaction', async () => {
+  for (const routePath of ['/api/admin/gift', '/api/admin/gift-vip', '/api/admin/vip/:name/revoke']) {
+    const routes = [];
+    let hierarchyChecks = 0, saves = 0, emits = 0;
+    const originalProfile = routePath === '/api/admin/vip/:name/revoke'
+      ? { vipManualUntil: Date.now() + 86400000, vipGrantedBy: 'owner' }
+      : {};
+    const db = {
+      profiles: { member: originalProfile },
+      users: { member: { name: 'member', role: 'member' } }, guests: {},
+      giftCatalog: [{ id: 'gift-1', name: 'هدية', icon: '🎁' }], vipGiftCatalog: []
+    };
+    const noop = () => {};
+    registerGiftRoutes({ post(path, ...handlers) { routes.push({ path, handlers }); } }, {
+      requireAdmin: noop, requireAuth: noop, siteModuleEnabled: () => true,
+      hasPermission: () => true, accountKey: value => String(value || ''),
+      denyHigherRankTarget: () => false,
+      higherRankTargetError: () => ++hierarchyChecks > 1,
+      cleanName: value => String(value || ''), getUser: name => db.users[name] || null,
+      getGuest: () => null, isOwnerName: () => false, isOwner: () => false,
+      keyName: value => String(value || ''), db,
+      crypto: { randomBytes: () => Buffer.alloc(8), randomUUID: () => 'gift-id' },
+      withChatPersistenceTransaction: async callback => callback(),
+      profile(name) { return db.profiles[name] ||= {}; },
+      saveAsync: async () => { saves++; }, emitToUser: () => { emits++; },
+      displayName: value => value, roleOf: () => 'member',
+      io: { emit: () => { emits++; } }, emitState: () => { emits++; },
+      uploadSmallImage: { single: () => noop }, validateUploadedContent: () => noop,
+      fs: { promises: { readFile: async () => gif(2) } },
+      path: { join: (...parts) => parts.join('/') }, UP_DIR: '/tmp',
+      removeUploadedFile: noop, removePublicUploadIfUnreferenced: noop
+    });
+    const route = routes.find(item => item.path === routePath);
+    const result = { statusCode: 200, body: null };
+    const res = {
+      status(code) { result.statusCode = code; return this; },
+      json(body) { result.body = body; return this; }
+    };
+    const req = {
+      user: { name: 'admin' }, body: { name: 'member', gift: 'هدية', giftId: 'gift-1', durationDays: 7 },
+      params: { name: 'member' }
+    };
+    await route.handlers.at(-1)(req, res);
+    assert.equal(result.statusCode, 403, routePath);
+    assert.equal(saves, 0, routePath);
+    assert.equal(emits, 0, routePath);
+    if (routePath === '/api/admin/vip/:name/revoke') {
+      assert.ok(db.profiles.member.vipManualUntil);
+    } else {
+      assert.deepEqual(db.profiles.member, originalProfile);
+    }
+  }
+});
