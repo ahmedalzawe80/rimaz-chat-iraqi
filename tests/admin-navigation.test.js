@@ -790,6 +790,13 @@ test('member profile admin controls open for any relevant rank or likes permissi
   assert.ok(html.includes('if(hasMemberAdminAccess&&key(name)!==key(me.name))'));
 });
 
+test('desktop member profile uses the centered narrow reference card and compact portrait', () => {
+  assert.ok(html.includes('id="rimaz-video-reference-profile-desktop-v1"'));
+  assert.ok(html.includes('#layer .profileOverlay{position:absolute!important;top:15px!important;left:50%!important;right:auto!important;transform:translateX(-50%)!important;width:260px!important;max-width:260px!important;min-width:260px!important'));
+  assert.ok(html.includes('#layer .profileOverlay .profilePhoto{width:156px!important;height:156px!important'));
+  assert.ok(html.includes('@media(min-width:651px)'));
+});
+
 test('member profile admin tools label the rank selector as the group like the reference video', () => {
   assert.ok(html.includes('<label for="classicRankChoice">المجموعة</label>'));
   assert.ok(html.includes('id="classicRankDuration"'));
