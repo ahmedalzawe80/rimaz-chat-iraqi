@@ -1225,6 +1225,22 @@ test('admin reference layout keeps tables, forms and grids inside the right pane
 });
 
 
+test('direct member rank grants revalidate recipient, rank and delegated authority inside the persistence transaction', () => {
+  const server = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
+  const start = server.indexOf("app.post('/api/admin/rank'");
+  const end = server.indexOf("app.get('/api/admin/member-ip/:name'", start);
+  const route = server.slice(start, end);
+  assert.ok(start >= 0 && end > start);
+  assert.match(route, /withChatPersistenceTransaction\(async\(\)=>\{[\s\S]*?if\(!hasPermission\(actor,'rank_assign'\)\)return \{forbidden:true\}/);
+  assert.match(route, /const currentTarget=getUser\(n\)\|\|getGuest\(n\)/);
+  assert.match(route, /if\(!n\|\|!currentTarget\)return \{missingTarget:true\}/);
+  assert.match(route, /roleOf\(\{name:n,role:currentTarget\.role\}\)==='owner'/);
+  assert.match(route, /const currentDefinition=rank==='none'\?null:rankDefinition\(rank\)/);
+  assert.match(route, /currentDefinition\.permissions\.some\(k=>!currentActorPermissions\.includes\(k\)\)/);
+  assert.match(route, /rankName:currentDefinition\?\.name/);
+  assert.match(route, /type:result\.type/);
+});
+
 test('rank permission screen saves owner quotas with permissions and scopes bulk selection to its own editor', () => {
   const start = html.indexOf('async function adminRankPermissionEditor()');
   const end = html.indexOf('function setAllRankPermissions', start);
