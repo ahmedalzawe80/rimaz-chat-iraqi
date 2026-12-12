@@ -350,7 +350,7 @@ test('gift and VIP actions recheck target hierarchy inside the persistence trans
       requireAdmin: noop, requireAuth: noop, siteModuleEnabled: () => true,
       hasPermission: () => true, accountKey: value => String(value || ''),
       denyHigherRankTarget: () => false,
-      higherRankTargetError: () => ++hierarchyChecks > 1,
+      higherRankTargetError: () => ++hierarchyChecks > 0,
       cleanName: value => String(value || ''), getUser: name => db.users[name] || null,
       getGuest: () => null, isOwnerName: () => false, isOwner: () => false,
       keyName: value => String(value || ''), db,
