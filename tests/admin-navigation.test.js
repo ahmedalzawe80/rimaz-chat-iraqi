@@ -790,6 +790,14 @@ test('member profile admin controls open for any relevant rank or likes permissi
   assert.ok(html.includes('if(hasMemberAdminAccess&&key(name)!==key(me.name))'));
 });
 
+test('member profile exposes the live like total as a primary reference-style action', () => {
+  assert.ok(html.includes('rimazRefLikeAction'));
+  assert.ok(html.includes('grantLikeFromProfile'));
+  assert.ok(html.includes("toLocaleString('en-US')"));
+  assert.ok(html.includes("api('/api/admin/grant-like'"));
+  assert.doesNotMatch(html, /classicLikeAmount/);
+});
+
 test('desktop member profile uses the centered narrow reference card and compact portrait', () => {
   assert.ok(html.includes('id="rimaz-video-reference-profile-desktop-v1"'));
   assert.ok(html.includes('#layer .profileOverlay{position:absolute!important;top:15px!important;left:50%!important;right:auto!important;transform:translateX(-50%)!important;width:260px!important;max-width:260px!important;min-width:260px!important'));
