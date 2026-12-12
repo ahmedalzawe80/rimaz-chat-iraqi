@@ -710,9 +710,9 @@ test('rank permission rows use the reference blue permission labels and compact 
   assert.match(html, /data-permission=/);
 });
 
-test('rank and super artwork grid uses the four-column reference layout on phone and desktop', () => {
-  assert.ok(html.includes('.rankArtAdminGrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;padding:4px;border:1px solid #c8cdd3;background:#fff}'));
-  assert.ok(html.includes('@media(max-width:420px){.rankArtAdminGrid{grid-template-columns:repeat(4,minmax(0,1fr));gap:2px;padding:2px}'));
+test('rank artwork manager uses the vertical reference list while gift and smiley grids remain separate', () => {
+  assert.ok(html.includes('.rankArtAdminGrid{display:grid;grid-template-columns:minmax(0,1fr);gap:2px;padding:4px;border:1px solid #c8cdd3;background:#fff;max-height:58vh;overflow-y:auto;overscroll-behavior:contain}'));
+  assert.ok(html.includes('@media(max-width:420px){.rankArtAdminGrid{max-height:42vh;gap:2px;padding:2px}'));
   assert.ok(html.includes('<h3>أيقونات الرتب والسوبر</h3>'));
   assert.ok(html.includes('b.innerHTML=rankArtPanel+giftIconPanel+smileySection+maintenanceNavigation+extraTools'));
 });
