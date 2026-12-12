@@ -2152,14 +2152,14 @@ app.post('/api/admin/rank',requireAdmin,async(req,res)=>{
     delete p.rankSubscriptionId;
     p.rank=rank;p.rankGrantedBy=cleanName(actor.name);p.rankGrantedAt=grantedAt;p.rankGrantedName=currentDefinition?.name||'بدون رتبة إضافية';if(currentDefinition){p.rankGrantedIcon=currentDefinition.icon||'★';p.rankGrantedArt=currentDefinition.artUrl||'';}else{delete p.rankGrantedIcon;delete p.rankGrantedArt;}
     const until=(currentDefinition&&days>0)?grantedAt+days*86400000:null;
-    db.rankAudit.unshift({id:crypto.randomUUID(),member:n,rank,rankName:definition?.name||'بدون رتبة إضافية',by:cleanName(actor.name),at:grantedAt,durationDays:days,until});
-    db.rankAudit=db.rankAudit.slice(0,1000);p.rankDurationDays=definition?days:0;
+    db.rankAudit.unshift({id:crypto.randomUUID(),member:n,rank,rankName:currentDefinition?.name||'بدون رتبة إضافية',by:cleanName(actor.name),at:grantedAt,durationDays:days,until});
+    db.rankAudit=db.rankAudit.slice(0,1000);p.rankDurationDays=currentDefinition?days:0;
     if(until)p.rankUntil=until;else delete p.rankUntil;
     const durationText=!currentDefinition?'':days===0?'دائمة':'لمدة '+days+' يوم';
     const noticeText='لقد منحك '+actor.name+' رتبة '+(currentDefinition?.name||'بدون رتبة إضافية')+(durationText?' · '+durationText:'');
     const inboxItem=isMemberNotificationsEnabled(p)?{id:crypto.randomUUID(),type:'rank-granted',title:'🏅 تم منحك رتبة',from:actor.name,text:noticeText,rank,rankUntil:p.rankUntil||null,at:grantedAt}:null;
     if(inboxItem){db.notifications=db.notifications||{};db.notifications[n]=[inboxItem,...(Array.isArray(db.notifications[n])?db.notifications[n]:[])].slice(0,100);}
-    try{await saveAsync();return {profile:p,inboxItem,until,durationText,definition:currentDefinition};}
+    try{await saveAsync();return {profile:p,inboxItem,until,durationText,definition:currentDefinition,type:getGuest(n)&&!getUser(n)?'guest':'member'};}
     catch(error){
       if(hadProfile)db.profiles[n]=previousProfile;else delete db.profiles[n];
       if(hadRankAudit)db.rankAudit=previousRankAudit;else delete db.rankAudit;
@@ -2179,7 +2179,7 @@ app.post('/api/admin/rank',requireAdmin,async(req,res)=>{
     id:result.inboxItem.id,name:n,rank,rankName:result.definition.name,durationText:result.durationText,
     from:actor.name,fromDisplayName:displayName(actor.name),fromProfile:{...profile(actor.name)},fromRole:roleOf(actor),awardedAt:result.inboxItem.at
   });
-  return res.json({ok:true,rank,rankName:definition?.name||'بدون رتبة إضافية',rankUntil:result.profile.rankUntil||null,name:n,type:guest?'guest':'member',cardQueued:!!result.definition,notificationId:result.inboxItem?.id||null});
+  return res.json({ok:true,rank,rankName:result.definition?.name||'بدون رتبة إضافية',rankUntil:result.profile.rankUntil||null,name:n,type:result.type,cardQueued:!!result.definition,notificationId:result.inboxItem?.id||null});
 });
 app.get('/api/admin/member-ip/:name' ,requireAdmin,(req,res)=>{if(!hasPermission(req.user,'member_ip'))return res.status(403).json({error:'ما عندك صلاحية عرض معلومات الاتصال'});const n=keyName(req.params.name);if(isOwnerName(n))return res.status(403).json({error:'معلومات اتصال صاحب الموقع محمية'});if(denyHigherRankTarget(req.user,n,res))return;const matches=[];for(const so of io.sockets.sockets.values()){const sid2=so.data?.sid,u2=so.data?.user||socketUsers.get(sid2);if(u2&&keyName(u2.name)===n){matches.push({ip:socketClientIp(so),room:u2.room||'',connected:true});}}res.json({name:req.params.name,connections:matches});});
 function canManageRankArt(user){return isOwner(user)||hasPermission(user,'rank_art_manage')||hasPermission(user,'member_decoration_manage');}
