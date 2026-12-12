@@ -2623,7 +2623,7 @@ registerRoomModerationRoutes(app, {
 
 registerAdminMemberProfileRoutes(app, {
   requireAdmin, accountKey, keyName, getUser, getGuest, isOwnerName, isOwner,
-  denyHigherRankTarget, notifyOwnerProtectedAttempt, cleanName, profile,
+  denyHigherRankTarget, higherRankTargetError, notifyOwnerProtectedAttempt, cleanName, profile,
   withChatPersistenceTransaction, saveAsync, io, hasPermission, level, emitState,
   removePublicUploadIfUnreferenced, uploadImage, validateUploadedContent, removeUploadedFile, defaultStatus, roleOf, env: process.env, db,
   sessions, socketUsers, socketBySession, bcrypt,
