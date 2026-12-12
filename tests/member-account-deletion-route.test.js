@@ -148,6 +148,8 @@ test('failed persistence restores the complete database and session map without 
   const res = await invokeDelete(state);
   assert.equal(res.statusCode, 500);
   assert.deepEqual(state.db, before);
+  assert.equal(typeof Object.getOwnPropertyDescriptor(state.db, 'users')?.get, 'function');
+  assert.equal(typeof Object.getOwnPropertyDescriptor(state.db, 'guests')?.get, 'function');
   assert.deepEqual([...state.sessions], [['sidA', { name: 'MemberA', type: 'member' }]]);
   assert.equal(state.pendingMessageWrites.length, 2);
   assert.equal(state.socket.disconnected, false);
