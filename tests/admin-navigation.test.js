@@ -920,7 +920,7 @@ test('member profile has one room-mute action and does not fake wall mute with t
   const legacyEnd = html.indexOf('function ', legacyStart + 20);
   const legacy = html.slice(legacyStart, legacyEnd);
   assert.ok(legacyStart >= 0 && legacyEnd > legacyStart);
-  assert.equal(legacy.split("modUser('mute'").length - 1, 1, 'legacy member menu must expose only one room-mute action');
+  assert.equal(legacy.split("modUser('mute'").length - 1, 0, 'compact reference popup must not mix unrelated room-moderation actions');
   assert.doesNotMatch(legacy, /إسكات ح/);
 });
 
