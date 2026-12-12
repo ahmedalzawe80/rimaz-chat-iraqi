@@ -1441,14 +1441,14 @@ if(Number(db.roomAccessPermissionMigrationVersion||0)<1){
 }
 
 // Preserve the existing full-admin intent when the member account lock control is introduced.
-if(Number(db.memberAccountPermissionMigrationVersion||0)<3){
- const introduced=['member_account_lock','member_password_reset','member_reconnect'];
+if(Number(db.memberAccountPermissionMigrationVersion||0)<4){
+ const introduced=['member_account_lock','member_password_reset','member_reconnect','member_account_delete'];
  const previous=ALL_PERMISSION_KEYS.filter(key=>!introduced.includes(key)&&key!=='room_access_restricted'&&key!=='nickname_change'&&key!=='member_nicknames_view');
  const adminFull=rankDefinition('admin-full');
  if(adminFull&&previous.every(key=>(adminFull.permissions||[]).includes(key)))adminFull.permissions=[...new Set([...(adminFull.permissions||[]),...introduced])];
  for(const permissions of Object.values(db.accountPermissions||{}))if(Array.isArray(permissions)&&previous.every(key=>permissions.includes(key)))for(const key of introduced)if(!permissions.includes(key))permissions.push(key);
- db.memberAccountPermissionMigrationVersion=3;
- try{save();}catch(error){console.error('Could not persist member-account-lock permission migration:',error.message);}
+ db.memberAccountPermissionMigrationVersion=4;
+ try{save();}catch(error){console.error('Could not persist member-account permission migration:',error.message);}
 }
 
 // Preserve full-admin intent when browser-linked nickname reveal is introduced.
