@@ -1380,8 +1380,8 @@ test('compact member admin popup matches the reference rank and likes workflow a
   assert.ok(menu.includes('saveClassicSelectedRank(') && menu.includes("saveClassicMemberStats("));
   assert.ok(password > likes, 'password reset remains after the core rank and likes controls');
   assert.match(menu, /memberAdminReferencePopup/);
-  assert.match(html, /async function refreshMemberAdminMenu\(n\\)/);
-  assert.match(html, /if\(activeOverlay==='memberAdmin'\\)await refreshMemberAdminMenu\(n\\);else await openMemberProfile\(n\\)/);
+  assert.ok(html.includes('async function refreshMemberAdminMenu(n)'));
+  assert.ok(html.includes("if(activeOverlay==='memberAdmin')await refreshMemberAdminMenu(n);else await openMemberProfile(n)"));
 });
 test('rank permissions show the icon library beside the permission editor on wide screens and stack on phones', () => {
   const start = html.indexOf('async function adminRankPermissionEditor()');
