@@ -7,7 +7,7 @@ const { registerRankPermissionRoutes } = require('../lib/admin/rank-permission-r
 function harness(overrides = {}) {
   const { db: dbOverrides = {}, ...routeOverrides } = overrides;
   const routes = new Map();
-  const state = { allowed: true, ownPermissions: ['kick_room'], revokeDuringQueue: false, saves: 0, transactions: 0, emitStateCalls: 0, events: [], logs: [] };
+  const state = { allowed: true, ownPermissions: ['kick_room'], revokeDuringQueue: false, higherRankTarget: false, becomeHigherRankOnQueue: !!routeOverrides.becomeHigherRankOnQueue, saves: 0, transactions: 0, emitStateCalls: 0, events: [], logs: [] };
   const db = {
     rankDefinitions: [{ id: 'admin-full', name: 'مدير', permissions: ['kick_room'] }],
     accountPermissions: {},
@@ -28,6 +28,7 @@ function harness(overrides = {}) {
     isOwnerName: name => name === 'site-owner',
     hasPermission: (_user, permission) => permission === 'permission_manage' && state.allowed,
     effectivePermissionsForUser: () => new Set(state.ownPermissions),
+    higherRankTargetError: () => state.higherRankTarget,
     RANK_PERMISSION_PROFILES: ['admin-full', 'crown-gold'],
     getRankIds: () => db.rankDefinitions.map(rank => rank.id),
     rankDefinition,
@@ -42,7 +43,7 @@ function harness(overrides = {}) {
     keyName: name => String(name).toLowerCase(),
     accountKey: name => String(name).toLowerCase(),
     isOwnerName: name => name === 'site-owner',
-    withChatPersistenceTransaction: async callback => { state.transactions++; if (state.revokeDuringQueue) { state.allowed = false; state.ownPermissions = []; } return callback(); },
+    withChatPersistenceTransaction: async callback => { state.transactions++; if (state.revokeDuringQueue) { state.allowed = false; state.ownPermissions = []; } if (state.becomeHigherRankOnQueue) state.higherRankTarget = true; return callback(); },
     saveAsync: async () => { state.saves++; if (state.failSave) throw new Error('disk unavailable'); },
     emitState: () => { state.emitStateCalls++; },
     io: { emit: (...args) => state.events.push(args) },
@@ -249,6 +250,19 @@ test('rank and account permission writes revalidate delegated authority after wa
   assert.equal(account.db.accountPermissions, originalAccountMap);
   assert.equal(account.state.saves, 0);
   assert.equal(account.state.events.length, 0);
+});
+
+test('delegated account permission changes reject a member who becomes higher-ranked while queued', async () => {
+  const h = harness({ becomeHigherRankOnQueue: true });
+  const result = await h.invoke('PUT', '/api/admin/account-permissions/:name', {
+    user: { name: 'manager' },
+    params: { name: 'member' },
+    body: { permissions: ['kick_room'] }
+  });
+  assert.equal(result.statusCode, 403);
+  assert.deepEqual(h.db.accountPermissions, {});
+  assert.equal(h.state.saves, 0);
+  assert.deepEqual(h.state.events, []);
 });
 
 test('account permissions protect the owner and allow exact overrides or inheritance reset', async () => {
