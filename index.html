@@ -551,6 +551,26 @@ html,body,.rimazLogin{font-family:Tahoma,Arial,sans-serif!important}
 @media(max-width:420px){.roombar{grid-template-columns:46px minmax(0,1fr)!important;grid-template-rows:46px!important}.roomStatus{width:46px!important;height:46px!important;min-height:46px!important}.voiceMicSlots,.voiceMicSlot{height:46px!important;min-height:46px!important}.voiceMicName{font-size:8px!important}}
 </style>
 
+<style id="rimaz-admin-members-table-reference">
+.adminMembersReferenceTableWrap{width:100%;overflow-x:auto;background:#fff;border:1px solid #b8c5d2}
+.adminMembersReferenceTable{width:100%;min-width:680px;border-collapse:collapse;table-layout:auto;direction:rtl;background:#fff;color:#222;font:12px Tahoma,Arial,sans-serif}
+.adminMembersReferenceTable th{padding:7px 5px;background:#477fc5;color:#fff;border:1px solid #d0d8e2;white-space:nowrap;text-align:center}
+.adminMembersReferenceTable td{padding:6px 5px;border:1px solid #d7d7d7;text-align:center;vertical-align:middle}
+.adminMembersReferenceTable tbody tr:nth-child(even){background:#f6f8fb}
+.adminMembersReferenceTable .adminMemberNameCell{text-align:right;min-width:120px}
+.adminMembersReferenceTable .adminMemberNameCell small{display:block;margin-top:3px;color:#666;font-size:10px}
+.adminMembersReferenceTable .adminMemberSettingsCell{width:38px}
+.adminMembersReferenceTable .adminMemberSettings{width:29px;height:27px;min-height:27px;padding:0;border:1px solid #284d72;border-radius:3px;background:#315f88;color:#fff;font-size:16px;line-height:25px}
+#layer .memberClassicShade.memberAdminReferenceShade{position:absolute;inset:0;z-index:120;background:#0005;display:flex;justify-content:center;align-items:flex-start;padding:5vh 10px;direction:rtl;box-sizing:border-box}
+#layer .memberClassicPanel.memberAdminReferencePopup{width:min(262px,92vw);max-width:262px;height:auto;max-height:88vh;overflow:auto;border:1px solid #aaa;box-shadow:0 2px 8px #0004;background:#fff}
+#layer .memberAdminReferencePopup .memberClassicTitle{height:34px;padding:7px 8px;background:#477fc5;color:#fff;border-bottom:1px solid #315f88}
+#layer .memberAdminReferencePopup .memberClassicRow{grid-template-columns:58px minmax(0,1fr) 58px;min-height:38px;padding:4px}
+#layer .memberAdminReferencePopup .memberClassicRow label{color:#477fc5;font-weight:700}
+#layer .memberAdminReferencePopup .memberClassicBtn{background:#4c8b61;border-color:#39734c}
+#layer .memberAdminReferencePopup .memberClassicGroup{padding:6px}
+@media(max-width:520px){.adminMembersReferenceTable{min-width:620px}#layer .memberClassicPanel.memberAdminReferencePopup{width:min(262px,92vw);max-width:262px}}
+</style>
+
 <style id="rimaz-member-profile-admin-reference">
 #layer .memberClassicShade{position:absolute;inset:0;z-index:80;background:#0005;display:flex;justify-content:flex-start;align-items:stretch;direction:rtl}
 #layer .memberClassicPanel{width:min(72%,390px);height:100%;overflow:auto;background:#fff;border-left:1px solid #aaa;color:#222;font-family:Tahoma,Arial,sans-serif;font-size:13px;box-shadow:2px 0 8px #0003}
@@ -1767,7 +1787,22 @@ function updatePrivateButton(){const n=Object.values(privateUnread).reduce((sum,
 function updateWallButton(){const b=document.getElementById('wallCount');if(b)b.textContent=wallUnread?` ${wallUnread}`:'';}
 
 function jsq(s){return JSON.stringify(String(s)).replace(/&/g,'&amp;').replace(/</g,'\\u003c').replace(/"/g,'&quot;')}
-function adminUserRows(a){return (a||[]).map(u=>{const label=u.type==='guest'?'زائر':(u.role==='owner'?'صاحب الموقع':u.profile?.rank?rankLabel(u.profile.rank):'عضو');const can=p=>!!(me?.owner||hasClientPermission(p));return `<div class="adminUser"><div><b>${esc(u.name)}</b><br><small>${label} · ${u.likes||0} لايك · مستوى ${u.level||1} · ${u.online?'متصل':'غير متصل'}${u.locked?' · 🔒 الحساب موقوف':''}</small></div>${can('users_view')?`<button type="button" onclick="openMemberProfile(${jsq(u.name)})">إدارة</button>`:''}</div>`}).join('')||'<p>ماكو أعضاء لحد الآن.</p>'}
+function adminUserRows(a){
+ const dateLabel=value=>{if(!value)return '—';const date=new Date(value);return Number.isNaN(date.getTime())?'—':date.toLocaleDateString('ar-IQ')};
+ const rows=(a||[]).map(u=>{
+  const label=u.type==='guest'?'زائر':(u.role==='owner'?'صاحب الموقع':u.profile?.rank?rankLabel(u.profile.rank):'عضو');
+  const canManage=!!(me?.owner||hasClientPermission('users_view'));
+  const lastSeen=u.lastSeenAt||u.lastSeen||u.lastLoginAt||u.lastLogin;
+  const registered=u.createdAt||u.registeredAt||u.joinedAt;
+  const permissions=Array.isArray(u.permissions)?u.permissions.length:(u.permissions&&typeof u.permissions==='object'?Object.values(u.permissions).filter(Boolean).length:'—');
+  return `<tr>
+   <td class="adminMemberNameCell"><b>${esc(u.name)}</b><small>${u.type==='guest'?'زائر':u.online?'متصل':'غير متصل'} · ${Number(u.likes)||0} لايك</small></td>
+   <td>${esc(label)}</td><td>${permissions}</td><td>${dateLabel(lastSeen)}</td><td>${dateLabel(registered)}</td>
+   <td class="adminMemberSettingsCell">${canManage?`<button type="button" class="adminMemberSettings" aria-label="إدارة ${esc(u.name)}" title="إدارة العضو" onclick="memberAdminMenu(${jsq(u.name)})">⚙</button>`:''}</td>
+  </tr>`;
+ }).join('');
+ return `<div class="adminMembersReferenceTableWrap"><table class="adminMembersReferenceTable" aria-label="جدول الأعضاء"><thead><tr><th>العضو</th><th>الرتبة</th><th>الصلاحيات</th><th>آخر تواجد</th><th>التسجيل</th><th>إدارة</th></tr></thead><tbody>${rows||'<tr><td colspan="6">ماكو أعضاء لحد الآن.</td></tr>'}</tbody></table></div>`;
+}
 async function refreshMemberAdminMenu(n){
  try{
   const data=await api('/api/admin/data');
@@ -1778,34 +1813,22 @@ async function refreshMemberAdminMenu(n){
  }catch(error){toast(error.message||'تعذر تحديث بيانات العضو')}
 }
 function memberAdminMenu(n){
- const can=p=>hasClientPermission(p);
+ const can=p=>!!(me?.owner||hasClientPermission(p));
  const u=(window.adminCachedUsers||[]).find(x=>key(x.name)===key(n))||{};
- const ranks=rankChoices().filter(()=>can('rank_assign'));
  const currentRank=String(u.profile?.rank||'');
  const currentRankUntil=Number(u.profile?.rankUntil)||0;
  const currentRankLabel=currentRank?rankLabel(currentRank):'بدون رتبة';
  const currentRankDuration=currentRankUntil?(currentRankUntil>Date.now()?'تنتهي في '+new Date(currentRankUntil).toLocaleDateString('ar-IQ'):'منتهية منذ '+new Date(currentRankUntil).toLocaleDateString('ar-IQ')):(currentRank?'دائمة':'—');
- const gifts=Array.isArray(window.giftPickerCatalog)?window.giftPickerCatalog:[];
- const rankSelectOptions=ranks.map(r=>{const id=String(r.id);return `<option value="${esc(id)}" ${id===currentRank?'selected':''}>${esc((r.icon||'★')+' '+r.name)}</option>`}).join('');
- const giftGrid=can('gifts')?gifts.map(g=>`<button type="button" title="${esc(g[1])}" aria-label="${esc(g[1])}" onclick="sendGiftDirect(${jsq(n)},${jsq(g[0]+' '+g[1])},${jsq(giftIconForEntry(g))},${jsq(giftIdForEntry(g))},${jsq(giftImageForEntry(g))},${jsq(g.category||'gift')})">${giftVisual(g)}</button>`).join(''):'';
- const actions=[['member_nicknames_view',`<button type="button" onclick="showMemberNicknames(${jsq(n)})">كشف النكات 🔎</button>`],['mute_room',`<button onclick="modUser('mute',${jsq(n)})">إسكات 🔇</button>`],['avatar_delete',`<button onclick="adminDeleteAvatar(${jsq(n)})">حذف صورة 🖼️</button>`],['profile_edit',`<button onclick="adminChangeColor(${jsq(n)})">تغيير لون العضو 🎨</button>`],['wall_delete_user',`<button onclick="adminDeleteWallUser(${jsq(n)})">حذف رسائل الحائط 🧱</button>`],['kick_room',`<button onclick="modUser('kick',${jsq(n)})">طرد من الغرفة 🚪</button>`],['ban_room',`<button onclick="modUser('ban',${jsq(n)})">باند ⛔</button><button onclick="modUser('unban',${jsq(n)})">رفع الحظر ↩</button>`],['global_kick',`<button onclick="modUser('global-kick',${jsq(n)})">طرد 🚪</button>`],['global_ban',`<button onclick="modUser('global-ban',${jsq(n)})">باند 🚫</button>`],['reset_likes',`<button onclick="resetLikes(${jsq(n)})">تصفير اللايكات 🧹</button>`],['member_ip',`<button onclick="showMemberIp(${jsq(n)})">عرض IP 🔎</button>`],['room_move',`<button onclick="moveMemberToRoom(${jsq(n)})">نقل إلى غرفة 🏠</button>`],['vip',`<button onclick="grantVip(${jsq(n)})">منح VIP 👑</button>`]];
- const actionHtml=actions.filter(([permission])=>can(permission)).map(([,markup])=>markup).join('');
- const html=`<div class="memberClassicShade" onclick="if(event.target===this)closeLayer()"><section class="memberClassicPanel rimazAdminReplica" role="dialog" aria-modal="true" aria-label="إدارة العضو">
- <div class="memberClassicTitle">إدارة العضو · ${esc(n)} <button type="button" onclick="closeLayer()" style="float:left;border:0;background:#df5555;color:white;width:25px;height:23px">×</button></div>
- ${can('rank_assign')?`<div class="memberClassicGroup memberClassicRankGroup" aria-label="منح رتبة للعضو">
-  <div style="font-size:12px;margin-bottom:6px">الرتبة الحالية: <b>${esc(currentRankLabel)}</b><br><span>مدة الرتبة: <b>${esc(currentRankDuration)}</b></span></div>
-  <label for="classicRankChoice">المجموعة</label><select id="classicRankChoice"><option value="">اختر الرتبة</option>${rankSelectOptions}</select>
-  <div class="memberClassicRow"><label for="classicRankDuration">المدة</label><input id="classicRankDuration" type="number" min="0" max="36500" value="0" aria-label="مدة الرتبة بالأيام"><span style="font-size:11px;white-space:nowrap">0 = دائمة</span></div>
-  <button type="button" class="memberClassicBtn" style="width:100%;margin-top:5px" onclick="saveClassicSelectedRank(${jsq(n)})">✔ حفظ الرتبة</button>
- </div>`:''}
- ${can('grant_likes')?`<div class="memberClassicRow" aria-label="تعديل لايكات العضو"><label>♥ اللايكات</label><input id="classicLikeAmount" type="number" min="0" max="1000000" value="${Number(u.likes)||0}" aria-label="عدد اللايكات"><button class="memberClassicBtn" onclick="saveClassicMemberStats(${jsq(n)},'likes')">✔ حفظ</button></div>`:''}
- ${can('member_password_reset')?`<div class="memberClassicRow"><label>كلمة المرور</label><input id="memberPasswordReset" type="password" minlength="8" maxlength="72" autocomplete="new-password" placeholder="كلمة المرور الجديدة"><button class="memberClassicBtn" onclick="adminResetMemberPassword(${jsq(n)})">تغيير</button></div>`:''}
- ${can('member_points_manage')?`<div class="memberClassicRow"><label>النقاط</label><input id="classicPointsAmount" type="number" min="0" max="1000000" value="${Number(u.points)||0}" aria-label="النقاط"><button class="memberClassicBtn" onclick="saveClassicMemberStats(${jsq(n)},'points')">✔ حفظ</button></div>`:''}
- ${can('profile_edit')?`<div class="memberClassicRow"><label>الزخرفة</label><input id="classicDecorName" value="${esc(displayFor(u)||n)}" aria-label="زخرفة الاسم"><button class="memberClassicBtn" onclick="saveClassicMemberName(${jsq(n)})">تغيير</button></div>`:''}
- <div class="memberClassicTopActions"><button onclick="notifyUser(${jsq(n)})">✉ تنبيه</button><button onclick="openPrivate(${jsq(n)})">💬 محادثة خاصة</button></div>
- <div class="memberClassicActions rimazMainActions">${can('gifts')?`<button type="button" onclick="sendGift(${jsq(n)})">💎 إرسال هدية</button>`:''}${actionHtml}<button class="ignore" onclick="ignoreUser(${jsq(n)})">⛔ تجاهل</button></div>
- <div class="memberClassicTitle">إرسال هدية</div><div class="memberClassicGrid">${giftGrid||'<span style="grid-column:1/-1;color:#888">لا توجد صلاحية لإرسال الهدايا</span>'}</div>
- <div class="memberClassicGroup"><label>المجموعة / الغرفة</label><input id="classicRoomSearch" placeholder="البحث في الغرف" oninput="filterClassicRooms()"><select id="classicRoomChoice" style="width:100%;height:29px;margin-top:4px;border:1px solid #aaa;background:#fff"><option value="">اختر الغرفة</option>${(window.adminCachedData?.rooms||[]).map(r=>`<option value="${esc(r.id)}">${esc(r.name)}</option>`).join('')}</select><label style="margin-top:8px">كلمة المرور (اختياري)</label><input id="classicRoomPassword" type="password" placeholder="كلمة المرور إن وجدت"><button class="memberClassicBtn" style="width:100%;margin-top:4px" onclick="moveClassicMember(${jsq(n)})">نقل إلى غرفة</button></div>
+ const rankOptions=rankChoices().filter(()=>can('rank_assign')).map(r=>{const id=String(r.id);return `<option value="${esc(id)}" ${id===currentRank?'selected':''}>${esc((r.icon||'★')+' '+r.name)}</option>`}).join('');
+ const html=`<div class="memberClassicShade memberAdminReferenceShade" onclick="if(event.target===this)closeLayer()"><section class="memberClassicPanel memberAdminReferencePopup" role="dialog" aria-modal="true" aria-label="إدارة لايكات ورتبة العضو">
+  <div class="memberClassicTitle">${esc(n)} <button type="button" onclick="closeLayer()" style="float:left;border:0;background:#df5555;color:white;width:24px;height:22px">×</button></div>
+  ${can('rank_assign')?`<div class="memberClassicGroup memberClassicRankGroup" aria-label="منح رتبة للعضو">
+   <div style="font-size:11px;margin-bottom:5px">الرتبة الحالية: <b>${esc(currentRankLabel)}</b><br><span>مدة الرتبة: <b>${esc(currentRankDuration)}</b></span></div>
+   <div class="memberClassicRow"><label for="classicRankChoice">الصلاحية</label><select id="classicRankChoice"><option value="">اختر الرتبة</option>${rankOptions}</select><span></span></div>
+   <div class="memberClassicRow"><label for="classicRankDuration">المدة</label><input id="classicRankDuration" type="number" min="0" max="36500" value="0" aria-label="مدة الرتبة بالأيام"><button type="button" class="memberClassicBtn" onclick="saveClassicSelectedRank(${jsq(n)})">حفظ</button></div>
+  </div>`:''}
+  ${can('grant_likes')?`<div class="memberClassicRow" aria-label="تعديل لايكات العضو"><label for="classicLikeAmount">الايكات</label><input id="classicLikeAmount" type="number" min="0" max="1000000" value="${Number(u.likes)||0}" aria-label="عدد اللايكات"><button type="button" class="memberClassicBtn" onclick="saveClassicMemberStats(${jsq(n)},'likes')">حفظ</button></div>`:''}
+  ${can('member_password_reset')?`<div class="memberClassicRow"><label for="memberPasswordReset">تغيير كلمة السر</label><input id="memberPasswordReset" type="password" minlength="8" maxlength="72" autocomplete="new-password" placeholder="كلمة السر الجديدة"><button type="button" class="memberClassicBtn" onclick="adminResetMemberPassword(${jsq(n)})">حفظ</button></div>`:''}
  </section></div>`;
  layer(html,'memberAdmin');
 }
