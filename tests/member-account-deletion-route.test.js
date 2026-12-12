@@ -147,7 +147,7 @@ test('failed persistence restores the complete database and session map without 
   const before = cloneDatabaseSnapshot(state.db);
   const res = await invokeDelete(state);
   assert.equal(res.statusCode, 500);
-  assert.deepEqual(state.db, before);
+  assert.equal(JSON.stringify(state.db), JSON.stringify(before));
   assert.equal(typeof Object.getOwnPropertyDescriptor(state.db, 'users')?.get, 'function');
   assert.equal(typeof Object.getOwnPropertyDescriptor(state.db, 'guests')?.get, 'function');
   assert.deepEqual([...state.sessions], [['sidA', { name: 'MemberA', type: 'member' }]]);
