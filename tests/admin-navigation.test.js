@@ -810,7 +810,7 @@ test('member profile displays likes from the authenticated member projection whe
     'the /api/members projection includes likes even when /api/admin/data redacts them');
 });
 
-test('members tab routes all member actions through the reference profile instead of duplicate likes controls', () => {
+test('members tab uses the reference table gear to open the compact admin popup without duplicate likes controls', () => {
   const usersStart = html.indexOf('function adminUsers(d){');
   const likesStart = html.indexOf('function adminLikes(d){', usersStart);
   const usersPanel = html.slice(usersStart, likesStart);
@@ -818,14 +818,14 @@ test('members tab routes all member actions through the reference profile instea
   const rowsEnd = html.indexOf('async function refreshMemberAdminMenu', rowsStart);
   const memberRows = html.slice(rowsStart, rowsEnd);
   assert.ok(usersStart >= 0 && likesStart > usersStart);
-  assert.doesNotMatch(usersPanel, /إدارة اللايكات|grantName|grantAmount|grantLike\(/,
+  assert.doesNotMatch(usersPanel, /إدارة اللايكات|grantName|grantAmount|grantLike\\(/,
     'the members tab must not duplicate the dedicated likes-management tab');
-  assert.ok(memberRows.includes('openMemberProfile('),
-    'the member Manage action must open the reference profile workflow');
-  assert.doesNotMatch(memberRows, /\+10 لايك|grantLike\(/,
-    'member cards must not expose a second quick-grant path');
+  assert.match(memberRows, /adminMembersReferenceTable/);
+  assert.match(memberRows, /onclick="memberAdminMenu\\(/,
+    'the end-of-row settings gear must open the compact member admin popup');
+  assert.doesNotMatch(memberRows, /openMemberProfile\\(|\\+10 لايك|grantLike\\(/,
+    'member rows must not open the profile or expose duplicate quick likes actions');
 });
-
 test('desktop member profile uses the centered narrow reference card and compact portrait', () => {
   assert.ok(html.includes('id="rimaz-video-reference-profile-desktop-v1"'));
   assert.ok(html.includes('#layer .profileOverlay{position:absolute!important;top:15px!important;left:50%!important;right:auto!important;transform:translateX(-50%)!important;width:260px!important;max-width:260px!important;min-width:260px!important'));
@@ -1366,7 +1366,7 @@ test('rank artwork grid is located in rank permissions and still uses the owner-
   assert.equal(fs.readFileSync(path.join(__dirname, '..', 'public', 'index.html'), 'utf8'), html);
 });
 
-test('admin member action modal matches the reference rank and likes workflow and refreshes in place', () => {
+test('compact member admin popup matches the reference rank and likes workflow and refreshes in place', () => {
   const start = html.indexOf('function memberAdminMenu(n){');
   const end = html.indexOf('async function saveClassicMemberStats', start);
   const menu = html.slice(start, end);
@@ -1374,16 +1374,15 @@ test('admin member action modal matches the reference rank and likes workflow an
   const rank = menu.indexOf('memberClassicRankGroup');
   const likes = menu.indexOf('aria-label="تعديل لايكات العضو"');
   const password = menu.indexOf('memberPasswordReset');
-  const gifts = menu.indexOf('memberClassicTitle">إرسال هدية');
-  assert.ok(rank >= 0 && likes > rank && gifts > likes, 'rank and likes must appear before secondary gift tools');
+  assert.ok(rank >= 0 && likes > rank, 'rank controls must appear before likes controls');
   assert.ok(menu.includes('currentRankLabel') && menu.includes('currentRankDuration'));
   assert.ok(menu.includes("id===currentRank?'selected':''"));
   assert.ok(menu.includes('saveClassicSelectedRank(') && menu.includes("saveClassicMemberStats("));
-  assert.ok(password > likes, 'password reset remains available after the core rank/likes controls');
-  assert.match(html, /async function refreshMemberAdminMenu\(n\)/);
-  assert.match(html, /if\(activeOverlay==='memberAdmin'\)await refreshMemberAdminMenu\(n\);else await openMemberProfile\(n\)/);
+  assert.ok(password > likes, 'password reset remains after the core rank and likes controls');
+  assert.match(menu, /memberAdminReferencePopup/);
+  assert.match(html, /async function refreshMemberAdminMenu\\(n\\)/);
+  assert.match(html, /if\\(activeOverlay==='memberAdmin'\\)await refreshMemberAdminMenu\\(n\\);else await openMemberProfile\\(n\\)/);
 });
-
 test('rank permissions show the icon library beside the permission editor on wide screens and stack on phones', () => {
   const start = html.indexOf('async function adminRankPermissionEditor()');
   const end = html.indexOf('function setAllRankPermissions', start);
