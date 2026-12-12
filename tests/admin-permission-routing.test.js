@@ -109,6 +109,7 @@ test('member and room authorization maps only registered methods and exact route
   assert.equal(permissionForAdminPath(request('POST', '/api/admin/profile/status')), 'member_status_manage');
   assert.equal(permissionForAdminPath(request('PATCH', '/api/admin/profile/status')), null);
   assert.equal(permissionForAdminPath(request('PATCH', '/api/admin/member-account/alice')), 'member_account_lock');
+  assert.equal(permissionForAdminPath(request('DELETE', '/api/admin/member-account/alice')), 'member_account_delete');
   assert.equal(permissionForAdminPath(request('POST', '/api/admin/member-account/alice')), null);
   assert.equal(permissionForAdminPath(request('PATCH', '/api/admin/member-password/alice')), 'member_password_reset');
   assert.equal(permissionForAdminPath(request('PATCH', '/api/admin/member-stats/alice', { field: 'points' })), 'member_points_manage');
