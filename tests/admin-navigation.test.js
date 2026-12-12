@@ -784,6 +784,12 @@ test('site settings use responsive scoped fields while preserving original contr
 });
 
 
+test('member profile admin controls open for any relevant rank or likes permission, not only banner permission', () => {
+  assert.ok(html.includes("const memberAdminPermissions=['rank_assign','grant_likes','member_banner_manage'"));
+  assert.ok(html.includes('memberAdminPermissions.some(permission=>hasClientPermission(permission))'));
+  assert.ok(html.includes('if(hasMemberAdminAccess&&key(name)!==key(me.name))'));
+});
+
 test('member profile admin tools label the rank selector as the group like the reference video', () => {
   assert.ok(html.includes('<label for="classicRankChoice">المجموعة</label>'));
   assert.ok(html.includes('id="classicRankDuration"'));
