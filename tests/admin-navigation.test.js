@@ -805,6 +805,11 @@ test('member profile resolves the admin user before rendering the likes action',
     'uAdmin must be initialized before the likes action reads its current balance');
 });
 
+test('member profile displays likes from the authenticated member projection when admin data is permission-redacted', () => {
+  assert.ok(html.includes("Number(u.likes??uAdmin.likes??0).toLocaleString('en-US')"),
+    'the /api/members projection includes likes even when /api/admin/data redacts them');
+});
+
 test('desktop member profile uses the centered narrow reference card and compact portrait', () => {
   assert.ok(html.includes('id="rimaz-video-reference-profile-desktop-v1"'));
   assert.ok(html.includes('#layer .profileOverlay{position:absolute!important;top:15px!important;left:50%!important;right:auto!important;transform:translateX(-50%)!important;width:260px!important;max-width:260px!important;min-width:260px!important'));
