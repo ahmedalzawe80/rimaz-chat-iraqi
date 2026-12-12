@@ -1288,7 +1288,7 @@ test('rank artwork grid is located in rank permissions and still uses the owner-
   assert.match(manager, /window\.rankArtCatalog=Array\.isArray\(data\.items\)\?data\.items:\[\]/);
   assert.match(manager, /\(window\.rankArtCatalog\|\|\[\]\)\.map\(item=>/);
   assert.match(manager, /grid-template-columns:minmax\(0,1fr\);gap:2px;padding:4px/);
-  assert.match(manager, /grid-template-columns:36px minmax\\(0,1fr\\) 26px/);
+  assert.match(manager, /grid-template-columns:36px minmax\(0,1fr\) 26px/);
   assert.match(manager, /position:static;width:auto;height:auto/);
   assert.match(manager, /max-height:58vh;overflow-y:auto/);
   assert.match(manager, /accept="image\/gif,image\/png,image\/jpeg,image\/webp"/);
