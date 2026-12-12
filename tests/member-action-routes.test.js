@@ -403,3 +403,44 @@ test('member-card room kick processes every live session for the target in the r
   assert.deepEqual(removed, ['runtime:sid-one', 'sid-one', 'runtime:sid-two', 'sid-two']);
   assert.equal(socketUsers.get('sid-other-room').room, 'private-room');
 });
+
+
+test('member-card likes, VIP and gift actions reject a higher-ranked target at commit time', async () => {
+  for (const action of ['grant-like', 'grant-vip', 'gift']) {
+    const routes = [];
+    let saves = 0, emits = 0;
+    const originalProfile = { vipManualUntil: 12345, gifts: [{ id: 'existing' }] };
+    const target = { name: 'member', role: 'member', likes: 9 };
+    const db = {
+      globalBans: {}, globalIpBans: {}, roomBans: {}, roomMutes: {},
+      profiles: { member: structuredClone(originalProfile) },
+      giftCatalog: [{ id: 'gift-1', name: 'هدية', icon: '🎁' }], vipGiftCatalog: []
+    };
+    const noop = () => {};
+    registerMemberActionRoutes({ post(path, ...handlers) { routes.push({ path, handlers }); } }, {
+      requireAdmin: noop, accountKey: value => String(value || ''), keyName: value => String(value || ''),
+      hasPermission: () => true, getUser: () => target, getGuest: () => null,
+      isOwnerName: () => false, isOwner: () => false, notifyOwnerProtectedAttempt: noop,
+      denyHigherRankTarget: () => false, higherRankTargetError: () => true,
+      emitToUser: () => { emits++; }, removeFromChat: noop,
+      withChatPersistenceTransaction: async callback => callback(), db,
+      io: { sockets: { sockets: new Map() }, emit: () => { emits++; } },
+      socketUsers: new Map(), socketClientIp: () => '', saveAsync: async () => { saves++; },
+      profile(name) { return db.profiles[name] ||= {}; }, level: () => 1, notify: async () => {},
+      displayName: String, roleOf: () => 'member', emitState: () => { emits++; },
+      crypto: require('node:crypto'), cleanName: String,
+      socketBySession: () => null, removeSessionFromRoomRuntime: noop
+    });
+    const result = { statusCode: 200, body: null };
+    const res = { status(code) { result.statusCode = code; return this; }, json(body) { result.body = body; return this; } };
+    await routes[0].handlers.at(-1)({
+      user: { name: 'admin' },
+      body: { name: 'member', action, amount: 4, giftId: 'gift-1' }
+    }, res);
+    assert.equal(result.statusCode, 403, action);
+    assert.equal(target.likes, 9, action);
+    assert.deepEqual(db.profiles.member, originalProfile, action);
+    assert.equal(saves, 0, action);
+    assert.equal(emits, 0, action);
+  }
+});
