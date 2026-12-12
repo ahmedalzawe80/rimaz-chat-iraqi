@@ -1436,7 +1436,7 @@ async function openMemberProfile(name){
    // Resolve the admin-side member record before rendering any action that reads it.
    const uAdmin=(window.adminCachedUsers||[]).find(x=>key(x.name)===key(name))||u;
    const renderAction=([perm,label,action])=>((perm==='ignore_action'||can(perm))?`<button type="button" class="${perm==='ignore_action'?'ignore':''}" onclick="${action}">${label}</button>`:'');
-   const likeAction=can('grant_likes')?'<button type="button" class="rimazRefLikeAction" onclick="grantLikeFromProfile('+jsq(name)+')">♥ '+Number(uAdmin.likes||0).toLocaleString('en-US')+'</button>':'';
+   const likeAction=can('grant_likes')?'<button type="button" class="rimazRefLikeAction" onclick="grantLikeFromProfile('+jsq(name)+')">♥ '+Number(u.likes??uAdmin.likes??0).toLocaleString('en-US')+'</button>':'';
    const mainHtml=primaryRows.map(renderAction).filter(Boolean).join('')+likeAction;
    const roomOptions=(d.rooms||[]).map(r=>`<option value="${esc(r.id)}">[${esc(r.id)}] ${esc(r.name)}</option>`).join('');
    if(can('member_account_lock')&&uAdmin.type==='member'&&uAdmin.role!=='owner')secondaryRows.push(uAdmin.locked?['member_account_lock','فتح حساب العضو 🔓',`adminSetMemberAccountLock(${jsq(name)},false)`]:['member_account_lock','قفل حساب العضو 🔒',`adminSetMemberAccountLock(${jsq(name)},true)`]);
