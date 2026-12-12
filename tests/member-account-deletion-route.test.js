@@ -3,8 +3,9 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { registerAdminMemberProfileRoutes } = require('../lib/admin/member-profile-routes');
+const { cloneDatabaseSnapshot } = require('../lib/persistence/database-snapshot');
 
-function setup({ failSave = false, accountName = 'MemberA', accountType = 'member' } = {}) {
+function setup({ failSave = false, accountName = 'MemberA', accountType = 'member', proxyAccounts = false } = {}) {
   const account = { hash: 'hash', role: 'member', likes: 17 };
   const db = {
     users: accountType === 'member' ? { [accountName]: account } : {},
@@ -29,6 +30,17 @@ function setup({ failSave = false, accountName = 'MemberA', accountType = 'membe
     ignored: { [accountName.toLowerCase()]: ['MemberB'] },
     lastLike: { '["membera","memberb"]': 100 }
   };
+  if (proxyAccounts) {
+    for (const field of ['users', 'guests']) {
+      let records = db[field];
+      Object.defineProperty(db, field, {
+        enumerable: true,
+        configurable: true,
+        get() { return new Proxy(records, { deleteProperty: (target, key) => Reflect.deleteProperty(target, key) }); },
+        set(value) { records = value; }
+      });
+    }
+  }
   const sessions = new Map([['sidA', { name: accountName, type: accountType }]]);
   const socket = { events: [], disconnected: false, emit(event, payload) { this.events.push([event, payload]); }, disconnect() { this.disconnected = true; } };
   const socketUsers = new Map([['sidA', { name: accountName, type: accountType, room: 'public' }]]);
@@ -131,8 +143,8 @@ test('full account deletion commits all references, revokes sessions and removes
 });
 
 test('failed persistence restores the complete database and session map without disconnecting', async () => {
-  const state = setup({ failSave: true });
-  const before = structuredClone(state.db);
+  const state = setup({ failSave: true, proxyAccounts: true });
+  const before = cloneDatabaseSnapshot(state.db);
   const res = await invokeDelete(state);
   assert.equal(res.statusCode, 500);
   assert.deepEqual(state.db, before);
