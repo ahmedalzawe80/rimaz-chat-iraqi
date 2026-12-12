@@ -2189,7 +2189,7 @@ registerMemberDecorationRoutes(app, {
   uploadSmallImage, validateUploadedContent, crypto, withChatPersistenceTransaction,
   saveAsync, logger: console, io, removePublicUploadIfUnreferenced, emitState,
   uploadImage, accountKey, getUser, getGuest, isOwnerName,
-  notifyOwnerProtectedAttempt, denyHigherRankTarget, profile
+  notifyOwnerProtectedAttempt, denyHigherRankTarget, higherRankTargetError, profile
 });
 // Built-in chat bots: durable settings, normalized defaults and permission-checked writes.
 const BOT_DEFAULTS=Object.freeze({welcome:{enabled:false,text:'أهلاً وسهلاً بك في دردشة رماز ❤️'},antiSpam:{enabled:true},games:{enabled:false},stats:{enabled:false},adminCommands:{enabled:false}});
