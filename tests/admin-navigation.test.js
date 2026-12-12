@@ -1230,7 +1230,8 @@ test('member banner managers can reach target cards and receive only the banner 
   assert.doesNotMatch(server.match(/function isStaff\(u\)[^\n]+/)?.[0]||'', /member_banner_manage/);
   assert.match(server, /member_decoration_manage','member_banner_manage','member_notifications_manage'/);
   assert.match(server, /banner:can\('member_banner_manage'\)\?u\.profile\?\.banner:undefined/);
-  assert.ok(html.includes("me?.staff||hasClientPermission('member_banner_manage')"));
+  assert.ok(html.includes("const memberAdminPermissions=['rank_assign','grant_likes','member_banner_manage'"));
+  assert.ok(html.includes("memberAdminPermissions.some(permission=>hasClientPermission(permission))"));
 });
 
 
