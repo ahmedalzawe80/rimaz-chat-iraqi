@@ -2103,7 +2103,7 @@ app.post('/api/admin/move-member',requireAdmin,async(req,res)=>{
 });
 registerMemberActionRoutes(app, {
   requireAdmin, accountKey, keyName, hasPermission, getUser, getGuest,
-  isOwnerName, isOwner, notifyOwnerProtectedAttempt, denyHigherRankTarget,
+  isOwnerName, isOwner, notifyOwnerProtectedAttempt, denyHigherRankTarget, higherRankTargetError,
   emitToUser: emitMemberNotification, removeFromChat, withChatPersistenceTransaction, db, io,
   socketUsers, socketClientIp, saveAsync, profile, level, notify,
   displayName, roleOf, emitState, crypto, cleanName,
