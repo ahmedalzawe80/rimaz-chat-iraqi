@@ -797,6 +797,14 @@ test('member profile exposes the live like total as a primary reference-style ac
   assert.ok(html.includes("api('/api/admin/grant-like'"));
 });
 
+test('member profile resolves the admin user before rendering the likes action', () => {
+  const profileStart = html.indexOf('async function openMemberProfile(name)');
+  const likesAction = html.indexOf('const likeAction=can(\'grant_likes\')', profileStart);
+  const adminUser = html.indexOf('const uAdmin=(window.adminCachedUsers||[]).find', profileStart);
+  assert.ok(profileStart >= 0 && adminUser > profileStart && likesAction > adminUser,
+    'uAdmin must be initialized before the likes action reads its current balance');
+});
+
 test('desktop member profile uses the centered narrow reference card and compact portrait', () => {
   assert.ok(html.includes('id="rimaz-video-reference-profile-desktop-v1"'));
   assert.ok(html.includes('#layer .profileOverlay{position:absolute!important;top:15px!important;left:50%!important;right:auto!important;transform:translateX(-50%)!important;width:260px!important;max-width:260px!important;min-width:260px!important'));
