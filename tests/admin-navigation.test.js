@@ -821,6 +821,13 @@ test('members tab uses the reference table gear to open the compact admin popup 
   assert.doesNotMatch(usersPanel, /إدارة اللايكات|grantName|grantAmount|grantLike\(/,
     'the members tab must not duplicate the dedicated likes-management tab');
   assert.match(memberRows, /adminMembersReferenceTable/);
+  assert.match(memberRows, /<th>العضو<\/th><th>الزخرفة<\/th><th>الآي بي<\/th><th>الجهاز<\/th><th>الصلاحيات<\/th><th>آخر تواجد<\/th><th>السجل<\/th><th>إدارة<\/th>/,
+    'the members table must follow the reference video column order');
+  assert.match(memberRows, /activityByName/);
+  assert.match(memberRows, /activity\.agent/);
+  assert.match(memberRows, /activity\.ip/);
+  assert.match(memberRows, /profile\.displayName/);
+  assert.match(memberRows, /createdAt/);
   assert.match(memberRows, /onclick="memberAdminMenu\(/,
     'the end-of-row settings gear must open the compact member admin popup');
   assert.doesNotMatch(memberRows, /openMemberProfile\(|\+10 لايك|grantLike\(/,
