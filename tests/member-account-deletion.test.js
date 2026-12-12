@@ -23,15 +23,15 @@ function fixture() {
       { id: 'w2', from: 'MemberB', text: 'keep post', likedBy: ['MemberA', 'MemberC'] }
     ],
     wallLikes: { w1: ['MemberB'], w2: ['MemberA', 'MemberC'] },
-    wallComments: { w1: [{ from: 'MemberB', text: 'on removed post' }], w2: [{ from: 'MemberA', text: 'owned comment' }, { from: 'MemberC', text: 'keep' }] },
+    wallComments: { w1: [{ from: 'MemberB', text: 'on removed post' }], w2: [{ from: 'MemberA', text: 'owned comment', media: { url: '/uploads/comment-a.png' } }, { from: 'MemberC', text: 'keep' }] },
     wallReadAt: { membera: 100, memberb: 200 },
     notifications: { membera: [{ from: 'MemberB', type: 'notice' }], memberb: [{ from: 'MemberA', type: 'notice' }, { from: 'MemberC', type: 'notice' }] },
     loginHistory: [{ name: 'MemberA' }, { name: 'MemberB' }],
     rankAudit: [{ member: 'MemberA', by: 'Owner' }, { member: 'MemberB', by: 'MemberA' }, { member: 'MemberC', by: 'Owner' }],
     adminAuditLogs: [{ actor: 'MemberA' }, { actor: 'Owner', target: 'MemberA' }, { actor: 'Owner', target: 'MemberC', details: 'عضو: MemberA' }],
     subscriptions: [{ name: 'MemberA' }, { name: 'MemberB' }],
-    announcements: [{ id: 'a1', createdBy: 'MemberA' }, { id: 'a2', createdBy: 'MemberB' }],
-    adCampaigns: [{ id: 'c1', owner: 'MemberA' }, { id: 'c2', owner: 'MemberB' }],
+    announcements: [{ id: 'a1', createdBy: 'MemberA', image: '/uploads/announcement-a.png' }, { id: 'a2', createdBy: 'MemberB' }],
+    adCampaigns: [{ id: 'c1', owner: 'MemberA', media: { url: '/uploads/campaign-a.png' } }, { id: 'c2', owner: 'MemberB' }],
     roomBans: { public: [{ name: 'MemberA' }, { name: 'MemberB' }] },
     roomMutes: { public: ['membera', 'memberb'] },
     roomKicks: { public: ['MemberA'] },
@@ -82,6 +82,9 @@ test('removes the account and every owned or incoming identity reference while p
     '/api/private/media/private-a.mp4',
     '/uploads/avatar-a.png',
     '/uploads/banner-a.png',
+    '/uploads/campaign-a.png',
+    '/uploads/comment-a.png',
+    '/uploads/announcement-a.png',
     '/uploads/message-a.png',
     '/uploads/wall-a.png'
   ].sort());
