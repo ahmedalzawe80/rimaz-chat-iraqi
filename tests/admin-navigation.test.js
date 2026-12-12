@@ -1311,3 +1311,33 @@ test('rank artwork grid is located in rank permissions and still uses the owner-
   assert.match(routes, /db\.rankArtCatalog=\[\.\.\.\(previous\|\|\[\]\),item\]/);
   assert.equal(fs.readFileSync(path.join(__dirname, '..', 'public', 'index.html'), 'utf8'), html);
 });
+
+test('admin member action modal matches the reference rank and likes workflow and refreshes in place', () => {
+  const start = html.indexOf('function memberAdminMenu(n){');
+  const end = html.indexOf('async function saveClassicMemberStats', start);
+  const menu = html.slice(start, end);
+  assert.ok(start >= 0 && end > start);
+  const rank = menu.indexOf('memberClassicRankGroup');
+  const likes = menu.indexOf('aria-label="تعديل لايكات العضو"');
+  const password = menu.indexOf('memberPasswordReset');
+  const gifts = menu.indexOf('memberClassicTitle">إرسال هدية');
+  assert.ok(rank >= 0 && likes > rank && gifts > likes, 'rank and likes must appear before secondary gift tools');
+  assert.ok(menu.includes('currentRankLabel') && menu.includes('currentRankDuration'));
+  assert.ok(menu.includes("id===currentRank?'selected':''"));
+  assert.ok(menu.includes('saveClassicSelectedRank(') && menu.includes("saveClassicMemberStats("));
+  assert.ok(password > likes, 'password reset remains available after the core rank/likes controls');
+  assert.match(html, /async function refreshMemberAdminMenu\(n\)/);
+  assert.match(html, /if\(activeOverlay==='memberAdmin'\)await refreshMemberAdminMenu\(n\);else await openMemberProfile\(n\)/);
+});
+
+test('rank permissions show the icon library beside the permission editor on wide screens and stack on phones', () => {
+  const start = html.indexOf('async function adminRankPermissionEditor()');
+  const end = html.indexOf('function setAllRankPermissions', start);
+  const editor = html.slice(start, end);
+  assert.ok(start >= 0 && end > start);
+  assert.match(editor, /adminRankPermissionWorkspace/);
+  assert.match(editor, /grid-template-columns:minmax\(190px,\.82fr\) minmax\(0,1\.18fr\)/);
+  assert.match(editor, /@media\(max-width:700px\)/);
+  assert.match(editor, /adminRankArtColumn/);
+  assert.match(editor, /adminRankPermissionColumn/);
+});
