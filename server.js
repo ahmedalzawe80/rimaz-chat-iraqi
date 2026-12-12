@@ -2611,7 +2611,7 @@ registerAdminMemberProfileRoutes(app, {
   removePublicUploadIfUnreferenced, uploadImage, validateUploadedContent, removeUploadedFile, defaultStatus, roleOf, env: process.env, db,
   sessions, socketUsers, socketBySession, bcrypt,
   privateMediaTicketStore, removePrivateMediaIfUnreferenced, clearSessionTransientState,
-  clearActiveCallPairsForSession, removeSessionFromRoomRuntime, cancelSessionDisconnectCleanup,
+  clearActiveCallPairsForSession, removeSessionFromRoomRuntime, roomSockets, activeVoicePairs, cancelSessionDisconnectCleanup,
   cancelPrivateConversationCleanup: name => disconnectCleanupScheduler.cancelPrivate(name),
   logger: console
 });
