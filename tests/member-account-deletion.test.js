@@ -27,7 +27,7 @@ function fixture() {
       { id: 'w2', from: 'MemberB', text: 'keep post', likedBy: ['MemberA', 'MemberC'] }
     ],
     wallLikes: { w1: ['MemberB'], w2: ['MemberA', 'MemberC'] },
-    wallComments: { w1: [{ from: 'MemberB', text: 'on removed post' }], w2: [{ from: 'MemberA', text: 'owned comment', media: { url: '/uploads/comment-a.png' } }, { from: 'MemberC', text: 'keep' }] },
+    wallComments: { w1: [{ from: 'MemberB', text: 'on removed post', media: { url: '/uploads/comment-on-deleted-post.png' } }], w2: [{ from: 'MemberA', text: 'owned comment', media: { url: '/uploads/comment-a.png' } }, { from: 'MemberC', text: 'keep' }] },
     wallReadAt: { membera: 100, memberb: 200 },
     notifications: { membera: [{ from: 'MemberB', type: 'notice' }], memberb: [{ from: 'MemberA', type: 'notice' }, { from: 'MemberC', type: 'notice' }] },
     loginHistory: [{ name: 'MemberA' }, { name: 'MemberB' }],
@@ -93,6 +93,7 @@ test('removes the account and every owned or incoming identity reference while p
     '/uploads/banner-a.png',
     '/uploads/campaign-a.png',
     '/uploads/comment-a.png',
+    '/uploads/comment-on-deleted-post.png',
     '/uploads/announcement-a.png',
     '/uploads/message-a.png',
     '/uploads/wall-a.png'
