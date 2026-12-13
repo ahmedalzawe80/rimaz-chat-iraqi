@@ -1285,7 +1285,7 @@ const PERMISSION_CATALOG = {
   messages_delete:'حذف الرسائل', announcement_post:'نشر الإعلانات', announcement_delete:'حذف الإعلانات',
   gifts:'إرسال الهدايا', vip:'منح VIP', nickname_change:'تغيير النك', profile_edit:'تغيير النكات',
   avatar_delete:'حذف الصور', member_banner_manage:'إدارة بنر عضو محدد من بطاقة العضو', grant_likes:'منح اللايكات',
-  rank_assign:'منح الشارات ومدتها', personal_banner:'إدارة البنر الشخصي — رفع وحذف بنر الحساب نفسه', chat_banners_manage:'إدارة بنرات الدردشة للرتب السبع', rank_art_manage:'إدارة مكتبة أشكال الرتب وربطها بالرتب', member_decoration_manage:'تخصيص وإزالة زخرفة عضو محدد', permission_manage:'تعديل صلاحيات الرتب', member_ip:'عرض IP', member_nicknames_view:'كشف النكات', member_points_manage:'تعديل نقاط الأعضاء', member_nicknames_log_clear:'مسح سجل كشف الأسماء', member_account_lock:'قفل وفتح حساب العضو وإلغاء جلساته الحالية', member_password_reset:'تغيير كلمة مرور عضو مسجل وإلغاء جلساته الحالية', member_reconnect:'طلب إعادة اتصال عضو متصل', private_chat_manage:'إدارة فتح وإغلاق الخاص لعضو محدد', member_notifications_manage:'إدارة فتح وإغلاق التنبيهات لعضو محدد', site_identity_manage:'رفع واستبدال شعار الموقع وبنر الدخول والصورة الافتراضية',
+  rank_assign:'منح الشارات ومدتها', personal_banner:'إدارة البنر الشخصي — رفع وحذف بنر الحساب نفسه', chat_banners_manage:'إدارة بنرات الدردشة للرتب السبع', rank_art_manage:'إدارة مكتبة أشكال الرتب وربطها بالرتب', member_decoration_manage:'تخصيص وإزالة زخرفة عضو محدد', permission_manage:'تعديل صلاحيات الرتب', member_ip:'عرض IP', member_nicknames_view:'كشف النكات', member_points_manage:'تعديل نقاط الأعضاء', member_nicknames_log_clear:'مسح سجل كشف الأسماء', member_account_lock:'قفل وفتح حساب العضو وإلغاء جلساته الحالية', member_account_delete:'حذف الحساب نهائياً مع جميع بياناته ومحتواه وجلساته', member_password_reset:'تغيير كلمة مرور عضو مسجل وإلغاء جلساته الحالية', member_reconnect:'طلب إعادة اتصال عضو متصل', private_chat_manage:'إدارة فتح وإغلاق الخاص لعضو محدد', member_notifications_manage:'إدارة فتح وإغلاق التنبيهات لعضو محدد', site_identity_manage:'رفع واستبدال شعار الموقع وبنر الدخول والصورة الافتراضية',
   reset_likes:'تصفير اللايكات', shortcuts_manage:'إدارة الاختصارات', smileys_manage:'إدارة السميلات', room_move:'نقل عضو بين الغرف', room_create:'إنشاء غرفة', room_edit:'تعديل بيانات الغرفة', room_delete:'حذف غرفة', room_lock:'تعيين أو إزالة كلمة مرور الغرفة', room_access_restricted:'الدخول إلى الغرف الممتلئة والمغلقة', room_image_manage:'إدارة صور الغرف', room_pin:'تثبيت الغرف وإلغاء تثبيتها', gift_catalog_manage:'إضافة وحذف هدايا الكتالوج', wall_stop:'إيقاف الحائط', wall_restart:'تشغيل الحائط', wall_clear:'حذف جميع منشورات الحائط', wall_delete_user:'حذف منشورات عضو محدد من الحائط', welcome_manage:'إدارة رسائل الترحيب',
   audit_view:'عرض سجل العمليات وتصديره', audit_clear:'مسح سجل العمليات مع الاحتفاظ بأثر المسح', stats_view:'عرض إحصائيات الموقع', chat_filter_manage:'إدارة فلتر الكلمات', member_status_manage:'إدارة حالات الأعضاء', private_chat_override:'تجاوز إغلاق المحادثات الخاصة', presence_hidden_view:'مشاهدة الأعضاء المخفيين', hidden_login:'الدخول المخفي', ghost_login:'دخول الشبح', bots_manage:'إدارة وتشغيل بوتات الدردشة', virtual_accounts_manage:'إدارة الحسابات الوهمية الناطقة', site_admin:'إدارة الموقع الكاملة (الإعدادات والسجلات والنسخ والاستعادة)', backup_manage:'إنشاء وعرض وتنزيل وحذف نسخ قاعدة البيانات المحفوظة', subscriptions_manage:'إدارة خطط واشتراكات الأعضاء وتجديدها وإلغاؤها', ads_manage:'إدارة الحملات الإعلانية والصور والروابط والمدد', control_center_manage:'التحكم بتشغيل وإيقاف وحدات الدردشة', audit_details_view:'عرض تفاصيل الأهداف والإجراءات في سجل العمليات', health_view:'مراقبة صحة الخادم واستهلاك الذاكرة'
 };
@@ -1441,14 +1441,14 @@ if(Number(db.roomAccessPermissionMigrationVersion||0)<1){
 }
 
 // Preserve the existing full-admin intent when the member account lock control is introduced.
-if(Number(db.memberAccountPermissionMigrationVersion||0)<3){
- const introduced=['member_account_lock','member_password_reset','member_reconnect'];
+if(Number(db.memberAccountPermissionMigrationVersion||0)<4){
+ const introduced=['member_account_lock','member_password_reset','member_reconnect','member_account_delete'];
  const previous=ALL_PERMISSION_KEYS.filter(key=>!introduced.includes(key)&&key!=='room_access_restricted'&&key!=='nickname_change'&&key!=='member_nicknames_view');
  const adminFull=rankDefinition('admin-full');
  if(adminFull&&previous.every(key=>(adminFull.permissions||[]).includes(key)))adminFull.permissions=[...new Set([...(adminFull.permissions||[]),...introduced])];
  for(const permissions of Object.values(db.accountPermissions||{}))if(Array.isArray(permissions)&&previous.every(key=>permissions.includes(key)))for(const key of introduced)if(!permissions.includes(key))permissions.push(key);
- db.memberAccountPermissionMigrationVersion=3;
- try{save();}catch(error){console.error('Could not persist member-account-lock permission migration:',error.message);}
+ db.memberAccountPermissionMigrationVersion=4;
+ try{save();}catch(error){console.error('Could not persist member-account permission migration:',error.message);}
 }
 
 // Preserve full-admin intent when browser-linked nickname reveal is introduced.
@@ -1496,6 +1496,8 @@ function requireAdmin(req,res,next){
       if(res.statusCode<200||res.statusCode>=300)return;
       // The clear endpoint writes its own durable marker inside its transaction.
       if(req.method==='DELETE'&&req.path==='/api/admin/audit-logs')return;
+      // Account deletion must not recreate a personal audit trace after the deletion transaction.
+      if(req.method==='DELETE'&&/^\\/api\\/admin\\/member-account\\/[^/]+$/.test(req.path))return;
       withChatPersistenceTransaction(async()=>{
         const previous=db.adminAuditLogs;
         const body=req.body&&typeof req.body==='object'?req.body:{};
@@ -2565,7 +2567,7 @@ app.get('/api/admin/data',requireAdmin,(req,res)=>{
  // Always shape the response by the caller's exact permissions. panel_access
  // opens the panel only; it never grants access to every dataset or button.
  const can=p=>hasPermission(req.user,p);
- const needsTargets=['kick_room','ban_room','mute_room','global_kick','global_ban','grant_likes','reset_likes','vip','gifts','rank_assign','permission_manage','profile_edit','avatar_delete','personal_banner','member_ip','member_nicknames_view','member_points_manage','member_account_lock','member_password_reset','member_reconnect','member_status_manage','member_decoration_manage','member_banner_manage','member_notifications_manage','private_chat_manage','room_move','wall_delete_user'].some(can);
+ const needsTargets=['kick_room','ban_room','mute_room','global_kick','global_ban','grant_likes','reset_likes','vip','gifts','rank_assign','permission_manage','profile_edit','avatar_delete','personal_banner','member_ip','member_nicknames_view','member_points_manage','member_account_lock','member_account_delete','member_password_reset','member_reconnect','member_status_manage','member_decoration_manage','member_banner_manage','member_notifications_manage','private_chat_manage','room_move','wall_delete_user'].some(can);
  if(!can('virtual_accounts_manage'))payload.virtualAccounts=[];
  if(!can('users_view')){
    if(!needsTargets){payload.users=[];payload.guests=[];}
@@ -2604,10 +2606,13 @@ registerRoomModerationRoutes(app, {
 
 registerAdminMemberProfileRoutes(app, {
   requireAdmin, accountKey, keyName, getUser, getGuest, isOwnerName, isOwner,
-  denyHigherRankTarget, notifyOwnerProtectedAttempt, cleanName, profile,
+  denyHigherRankTarget, higherRankTargetError, notifyOwnerProtectedAttempt, cleanName, profile,
   withChatPersistenceTransaction, saveAsync, io, hasPermission, level, emitState,
   removePublicUploadIfUnreferenced, uploadImage, validateUploadedContent, removeUploadedFile, defaultStatus, roleOf, env: process.env, db,
   sessions, socketUsers, socketBySession, bcrypt,
+  privateMediaTicketStore, removePrivateMediaIfUnreferenced, clearSessionTransientState,
+  clearActiveCallPairsForSession, removeSessionFromRoomRuntime, roomSockets, activeVoicePairs, pendingMessageWrites, cancelSessionDisconnectCleanup,
+  cancelPrivateConversationCleanup: name => disconnectCleanupScheduler.cancelPrivate(name),
   logger: console
 });
 
