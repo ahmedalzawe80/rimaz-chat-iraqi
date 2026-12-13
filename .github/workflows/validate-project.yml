@@ -14,6 +14,7 @@ on:
       - review/rimaz-clean-integration-2026-11-27
       - refactor/professional-two-phase
       - fix/admin-health-site-settings
+      - work/pr41-next-phase-audit
   pull_request:
     # Push validation runs on every candidate commit. Only validate PR lifecycle
     # events here; bot archive commits must not trigger approval-gated sync runs.
