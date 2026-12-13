@@ -37,6 +37,7 @@ function createHarness(overrides = {}) {
     isOwner: () => false,
     hasPermission: (_account, permission) => state.permissions.has(permission),
     loginAttemptLimiter: createLoginAttemptLimiter({ maxAttempts: 2, windowMs: 60000 }),
+    withChatPersistenceTransaction: async work => { if (state.beforeTransaction) state.beforeTransaction(); return work(); },
     logger: { error: (...args) => state.logs.push(args) },
     ...overrides
   };
@@ -365,4 +366,15 @@ test('authenticated owner login remains available under client restrictions', as
   const result = await h.invoke('/api/login', { name: 'member', password: 'correct' }, { 'user-agent': 'unknown-agent' });
   assert.equal(result.statusCode, 200);
   assert.equal(h.state.sessionCalls.length, 1);
+});
+
+test('login cannot create a session for a replacement account after credential verification', async () => {
+  const h = createHarness();
+  h.state.beforeTransaction = () => {
+    h.dependencies.db.users.member = { hash: 'replacement-hash', role: 'member' };
+  };
+  const result = await h.invoke('/api/login', { name: 'member', password: 'correct' });
+  assert.equal(result.statusCode, 500);
+  assert.equal(h.state.sessionCalls.length, 0);
+  assert.equal(h.state.events.length, 0);
 });
