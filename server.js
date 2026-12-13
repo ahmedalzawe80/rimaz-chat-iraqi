@@ -1935,7 +1935,8 @@ registerEntryRoutes(app, {
   recordLoginFailure,
   isOwner,
   hasPermission,
-  loginAttemptLimiter
+  loginAttemptLimiter,
+  withChatPersistenceTransaction
 });
 registerLogoutRoute(app, {
   requireAuth,
