@@ -1431,3 +1431,17 @@ test('admin members use a reference table settings gear to open the compact rank
   assert.match(html, /adminMembersReferenceTableWrap/);
   assert.equal(fs.readFileSync(path.join(__dirname, '..', 'public', 'index.html'), 'utf8'), html);
 });
+
+test('member tools expose permanent account deletion behind its dedicated permission and confirmation', () => {
+  const start = html.indexOf('async function adminDeleteMemberAccount(n){');
+  const end = html.indexOf('async function adminReconnectMember(n){', start);
+  const action = html.slice(start, end);
+  assert.ok(start >= 0 && end > start);
+  assert.ok(html.includes("'member_account_delete'"));
+  assert.ok(html.includes("can('member_account_delete')&&uAdmin.role!=='owner'"));
+  assert.ok(action.includes("if(!hasClientPermission('member_account_delete'))"));
+  assert.ok(action.includes("body:JSON.stringify({confirm:true})"));
+  assert.ok(action.includes("window.adminCacheValid=false"));
+  assert.ok(action.includes("adminTab('members')"));
+  assert.equal(fs.readFileSync(path.join(__dirname, '..', 'public', 'index.html'), 'utf8'), html);
+});
