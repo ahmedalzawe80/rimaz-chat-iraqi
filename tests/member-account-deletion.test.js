@@ -9,6 +9,10 @@ const keyName = value => String(value || '').trim().toLowerCase();
 function fixture() {
   return {
     users: { MemberA: { hash: 'secret', likes: 44, memberNumber: 8 } },
+    rooms: [
+      { id: 'owned-room', owner: 'MemberA', pinned: true, pinnedBy: 'MemberA', image: '/uploads/room-a.png' },
+      { id: 'other-room', owner: 'MemberB', pinned: true, pinnedBy: 'MemberB' }
+    ],
     guests: {},
     profiles: { membera: { avatar: '/uploads/avatar-a.png', banner: '/uploads/banner-a.png', rank: 'admin-full' }, memberb: { avatar: '/uploads/shared.png' } },
     accountPermissions: { membera: ['panel_access'], memberb: ['users_view'] },
@@ -55,6 +59,11 @@ test('removes the account and every owned or incoming identity reference while p
   assert.equal(Object.hasOwn(db.accountPermissions, 'membera'), false);
   assert.equal(Object.hasOwn(db.memberNumbers, 'member:membera'), false);
   assert.equal(Object.hasOwn(db.sessions, 'sidA'), false);
+  assert.equal(db.rooms[0].owner, '');
+  assert.equal(db.rooms[0].pinned, false);
+  assert.equal(Object.hasOwn(db.rooms[0], 'pinnedBy'), false);
+  assert.equal(db.rooms[0].image, '/uploads/room-a.png');
+  assert.deepEqual(db.rooms[1], { id: 'other-room', owner: 'MemberB', pinned: true, pinnedBy: 'MemberB' });
   assert.deepEqual(db.messages.map(item => item.id), ['m2']);
   assert.deepEqual(db.wall.map(item => item.id), ['w2']);
   assert.deepEqual(db.wall[0].likedBy, ['MemberC']);
