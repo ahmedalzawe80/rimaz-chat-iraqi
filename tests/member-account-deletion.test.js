@@ -124,3 +124,20 @@ test('removes a guest identity using the guest member-number namespace', () => {
   assert.deepEqual(db.profiles, {});
   assert.deepEqual(db.sessions, { memberSid: { name: 'member', type: 'member' } });
 });
+
+test('the same name can be registered again with a clean identity and no inherited privileges', () => {
+  const db = fixture();
+  removeAccountReferences(db, 'MemberA', 'member', keyName);
+
+  db.users.MemberA = { hash: 'new-secret', likes: 0, created: 200 };
+  db.memberNumbers['member:membera'] = 12;
+  db.profiles.membera = { status: '(عضو جديد)' };
+
+  assert.deepEqual(db.users.MemberA, { hash: 'new-secret', likes: 0, created: 200 });
+  assert.deepEqual(db.profiles.membera, { status: '(عضو جديد)' });
+  assert.equal(db.accountPermissions.membera, undefined);
+  assert.equal(db.sessions.sidA, undefined);
+  assert.equal(db.memberNumbers['member:membera'], 12);
+  assert.equal(db.profiles.membera.rank, undefined);
+  assert.equal(db.profiles.membera.vipUntil, undefined);
+});
