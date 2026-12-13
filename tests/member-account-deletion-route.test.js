@@ -17,7 +17,7 @@ function setup({ failSave = false, accountName = 'MemberA', accountType = 'membe
     messages: [{ id: 'owned', from: accountName, text: 'owned message' }],
     wall: [{ id: 'owned-post', from: accountName, text: 'owned post' }],
     wallLikes: { 'owned-post': ['MemberB'] },
-    wallComments: { 'owned-post': [{ from: 'MemberB', text: 'comment' }] },
+    wallComments: { 'owned-post': [{ from: 'MemberB', text: 'comment', media: { url: '/uploads/comment-on-deleted-post.png' } }] },
     wallReadAt: { [accountName.toLowerCase()]: 123 },
     notifications: { [accountName.toLowerCase()]: [{ from: 'MemberB', type: 'notice' }] },
     loginHistory: [{ name: accountName }],
@@ -137,7 +137,7 @@ test('full account deletion commits all references, revokes sessions and removes
   assert.deepEqual(state.calls.removedRooms, [['sidA', 'public']]);
   assert.deepEqual(state.calls.cancelledSessions, ['sidA']);
   assert.deepEqual(state.calls.cancelledPrivate, ['MemberA']);
-  assert.deepEqual(state.calls.removedPublic.sort(), ['/uploads/member.png', '/uploads/pending.png'].sort());
+  assert.deepEqual(state.calls.removedPublic.sort(), ['/uploads/member.png', '/uploads/pending.png', '/uploads/comment-on-deleted-post.png'].sort());
   assert.deepEqual(state.pendingMessageWrites, [{ message: { from: 'MemberB', text: 'keep pending' } }]);
   assert.equal(state.calls.events.some(item => item[0] === 'member-account-deleted'), true);
 });
