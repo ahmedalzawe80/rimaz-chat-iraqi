@@ -1497,7 +1497,7 @@ function requireAdmin(req,res,next){
       // The clear endpoint writes its own durable marker inside its transaction.
       if(req.method==='DELETE'&&req.path==='/api/admin/audit-logs')return;
       // Account deletion must not recreate a personal audit trace after the deletion transaction.
-      if(req.method==='DELETE'&&/^\\/api\\/admin\\/member-account\\/[^/]+$/.test(req.path))return;
+      if(req.method==='DELETE'&&/^\/api\/admin\/member-account\/[^/]+$/.test(req.path))return;
       withChatPersistenceTransaction(async()=>{
         const previous=db.adminAuditLogs;
         const body=req.body&&typeof req.body==='object'?req.body:{};
