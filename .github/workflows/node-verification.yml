@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - admin-panel-structural-refactor
+      - feature/admin-rank-assignment-video-match
       - integration/pr41-deploy-restoration
   pull_request:
     branches:
