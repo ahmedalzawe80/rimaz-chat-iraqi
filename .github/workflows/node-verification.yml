@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - admin-panel-structural-refactor
+      - work/pr41-next-phase-audit
   pull_request:
     branches:
       - main
