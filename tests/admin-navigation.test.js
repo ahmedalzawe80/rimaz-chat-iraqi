@@ -1439,6 +1439,10 @@ test('member tools expose permanent account deletion behind its dedicated permis
   assert.ok(start >= 0 && end > start);
   assert.ok(html.includes("'member_account_delete'"));
   assert.ok(html.includes("can('member_account_delete')&&uAdmin.role!=='owner'"));
+  const groupsStart = html.indexOf('const groups=');
+  const groupsEnd = html.indexOf('const videoPermissionOrder', groupsStart);
+  assert.ok(groupsStart >= 0 && groupsEnd > groupsStart);
+  assert.ok(html.slice(groupsStart, groupsEnd).includes("'member_account_delete'"));
   assert.ok(action.includes("if(!hasClientPermission('member_account_delete'))"));
   assert.ok(action.includes("body:JSON.stringify({confirm:true})"));
   assert.ok(action.includes("window.adminCacheValid=false"));
