@@ -1454,7 +1454,7 @@ async function openMemberProfileAdminReference(n){
 async function openMemberProfile(name){
  const a=await api('/api/members');const u=a.find(x=>key(x.name)===key(name));if(!u)return;const p=u.profile||{};const dn=displayFor(u)||name;const profileRoom=rooms.find(r=>String(r.id)===String(u.room));
  let inlineAdmin='';
- const memberAdminPermissions=['rank_assign','grant_likes','member_banner_manage','avatar_delete','member_nicknames_view','gifts','global_kick','kick_room','global_ban','mute_room','wall_delete_user','ban_room','reset_likes','vip','profile_edit','private_chat_manage','member_notifications_manage','member_account_lock','member_reconnect','member_ip','member_status_manage','room_move','member_points_manage','member_decoration_manage','member_password_reset'];
+ const memberAdminPermissions=['rank_assign','grant_likes','member_banner_manage','avatar_delete','member_nicknames_view','gifts','global_kick','kick_room','global_ban','mute_room','wall_delete_user','ban_room','reset_likes','vip','profile_edit','private_chat_manage','member_notifications_manage','member_account_lock','member_account_delete','member_reconnect','member_ip','member_status_manage','room_move','member_points_manage','member_decoration_manage','member_password_reset'];
  const hasMemberAdminAccess=!!me?.staff||memberAdminPermissions.some(permission=>hasClientPermission(permission));
  if(hasMemberAdminAccess&&key(name)!==key(me.name)){
   try{
@@ -1495,6 +1495,7 @@ async function openMemberProfile(name){
    const mainHtml=primaryRows.map(renderAction).filter(Boolean).join('')+likeAction;
    const roomOptions=(d.rooms||[]).map(r=>`<option value="${esc(r.id)}">[${esc(r.id)}] ${esc(r.name)}</option>`).join('');
    if(can('member_account_lock')&&uAdmin.type==='member'&&uAdmin.role!=='owner')secondaryRows.push(uAdmin.locked?['member_account_lock','فتح حساب العضو 🔓',`adminSetMemberAccountLock(${jsq(name)},false)`]:['member_account_lock','قفل حساب العضو 🔒',`adminSetMemberAccountLock(${jsq(name)},true)`]);
+   if(can('member_account_delete')&&uAdmin.role!=='owner')secondaryRows.push(['member_account_delete','حذف الحساب نهائياً 🗑️',`adminDeleteMemberAccount(${jsq(name)})`]);
    if(can('member_reconnect')&&uAdmin.role!=='owner'&&uAdmin.online)secondaryRows.push(['member_reconnect','إعادة اتصال العضو 🔄',`adminReconnectMember(${jsq(name)})`]);
    const secondaryHtml=secondaryRows.map(renderAction).filter(Boolean).join('');
    const currentAssignedRank=String(uAdmin.profile?.rank||'');
@@ -1885,6 +1886,19 @@ async function saveClassicSelectedRank(n){
  try{await api('/api/admin/rank',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:n,rank,durationDays:days})});toast('تم حفظ الرتبة والمدة');if(activeOverlay==='memberAdmin')await refreshMemberAdminMenu(n);else await openMemberProfile(n)}catch(e){toast(e.message)}
 }
 async function adminSetMemberAccountLock(n,locked){if(!hasClientPermission('member_account_lock'))return toast('ما عندك صلاحية قفل حسابات الأعضاء');const action=locked?'قفل':'فتح';if(!confirm(action+' حساب العضو '+n+'؟ '+(locked?'سيتم إنهاء جلساته الحالية ومنعه من تسجيل الدخول.':'سيتمكن من تسجيل الدخول مجدداً.')))return;try{const result=await api('/api/admin/member-account/'+encodeURIComponent(n),{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({locked})});const user=(window.adminCachedUsers||[]).find(x=>key(x.name)===key(n));if(user)user.locked=locked;toast(locked?'تم قفل الحساب وإنهاء جلساته':'تم فتح الحساب');await openMemberProfile(n)}catch(e){toast(e.message||'تعذر تغيير حالة الحساب')}}
+async function adminDeleteMemberAccount(n){
+ if(!hasClientPermission('member_account_delete'))return toast('ما عندك صلاحية حذف الحسابات');
+ const warning='تحذير نهائي: سيتم حذف حساب '+n+' وكل ما يرتبط به بالكامل، بما في ذلك الرسائل والمنشورات والتعليقات والإعجابات والصور والملفات والرتب والصلاحيات والاشتراكات وسجلاته وجلساته. لا يمكن التراجع عن الحذف. يمكن تسجيل اسم الحساب من جديد بعد نجاح العملية بحساب نظيف تماماً. هل تؤكد الحذف؟';
+ if(!confirm(warning))return;
+ try{
+  await api('/api/admin/member-account/'+encodeURIComponent(n),{method:'DELETE',headers:{'Content-Type':'application/json'},body:JSON.stringify({confirm:true})});
+  closeLayer();
+  window.adminCacheValid=false;
+  window.adminCachedUsers=(window.adminCachedUsers||[]).filter(user=>key(user.name)!==key(n));
+  toast('تم حذف الحساب وجميع البيانات المرتبطة به');
+  await adminTab('members');
+ }catch(e){toast(e.message||'تعذر حذف الحساب؛ لم يتم تأكيد أي حذف')}
+}
 async function adminReconnectMember(n){if(!hasClientPermission('member_reconnect'))return toast('ما عندك صلاحية إعادة اتصال الأعضاء');if(!confirm('إعادة اتصال العضو '+n+'؟'))return;try{const result=await api('/api/admin/member-reconnect/'+encodeURIComponent(n),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:n})});toast('تم إرسال طلب إعادة الاتصال إلى '+result.requested+' جلسة');}catch(e){toast(e.message||'تعذر إرسال طلب إعادة الاتصال')}}
 async function adminResetMemberPassword(n){if(!hasClientPermission('member_password_reset'))return toast('ما عندك صلاحية تغيير كلمات المرور');const field=document.getElementById('memberPasswordReset'),newPassword=String(field?.value||'');if(newPassword.length<8||newPassword.length>72)return toast('كلمة المرور لازم تكون بين 8 و72 حرفاً');if(!confirm('تغيير كلمة مرور العضو '+n+'؟ سيتم إنهاء جميع جلساته الحالية.'))return;try{await api('/api/admin/member-password/'+encodeURIComponent(n),{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({newPassword})});if(field)field.value='';toast('تم تغيير كلمة المرور وإنهاء الجلسات الحالية');if(activeOverlay==='memberAdmin')await refreshMemberAdminMenu(n);else await openMemberProfile(n)}catch(e){toast(e.message||'تعذر تغيير كلمة المرور')}}
 async function adminSetMemberPreference(n,field,value){if(!['privateOpen','notificationsOpen'].includes(field))return toast('إعداد غير معروف');const permission=field==='privateOpen'?'private_chat_manage':'member_notifications_manage';if(!hasClientPermission(permission))return toast('ما عندك صلاحية لهذا الإجراء');if(!confirm((value?'تفعيل ':'إيقاف ')+(field==='privateOpen'?'المحادثات الخاصة':'التنبيهات')+' للعضو '+n+'؟'))return;try{await api('/api/admin/member-preferences/'+encodeURIComponent(n),{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({[field]:value})});const u=(window.adminCachedUsers||[]).find(x=>key(x.name)===key(n));if(u){u.profile=u.profile||{};u.profile[field]=value}toast('تم حفظ إعداد العضو');await openMemberProfile(n)}catch(e){toast(e.message||'تعذر حفظ إعداد العضو')}}
