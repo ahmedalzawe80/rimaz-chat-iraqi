@@ -259,6 +259,28 @@ test('normal login binds its new session to the credential version verified befo
   assert.deepEqual(h.state.sessionCalls[0], ['member', 'member', { credentialVersion: 12345 }]);
 });
 
+test('login rechecks the account inside the persistence transaction before creating a session', async () => {
+  let transactionCalls = 0;
+  const h = createHarness({
+    bcrypt: {
+      hash: async password => 'hash:' + password,
+      compare: async () => {
+        delete h.dependencies.db.users.member;
+        return true;
+      }
+    },
+    withChatPersistenceTransaction: async work => {
+      transactionCalls++;
+      return work();
+    }
+  });
+  const result = await h.invoke('/api/login', { name: 'member', password: 'correct' });
+  assert.equal(transactionCalls, 1);
+  assert.equal(result.statusCode, 500);
+  assert.equal(h.state.sessionCalls.length, 0);
+  assert.match(result.body.error, /تعذر تسجيل الدخول/);
+});
+
 test('successful login resets the failed-attempt counter', async () => {
   const h = createHarness();
   await h.invoke('/api/login', { name: 'member', password: 'wrong' });
